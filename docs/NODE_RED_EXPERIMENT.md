@@ -23,3 +23,10 @@
 - `debug` id `17a05f2eaf87ae7c`: активен, выводит msg.payload в sidebar.
 - Связи: inject → function → debug. Экспорт имеет валидную структуру массива Node-RED; формат сценария Quest Game ещё не определён.
 - Следующий шаг: изменить код function на тестовое событие QUEST_STARTED, повторить экспорт, сравнить JSON. Развёртывание/исполнение и работа валидатора пока не подтверждены.
+
+## Второй экспорт: игровое событие сохранено (получено от заказчика)
+- Экспорт содержит три узла (без tab): inject `79ae4d832314c807` → function `c160ee4e8f80b581` → debug `17a05f2eaf87ae7c`.
+- Function переименован в «Создать игровое задание»; поле `func` содержит присваивание `msg.payload` с `questId=QUEST_TEST_001`, `event=QUEST_STARTED`, `team=ALPHA`, `task.id=TASK_001`, `title=Два разведчика`, `type=team_gps`, `status=waiting`, `requiredPlayers=2`, `reward=100`; завершает `return msg;`.
+- JSON доказывает сериализацию узлов, связей и кода, **но не выполнение flow** и не реальную механику GPS/очков.
+- Запрошен локальный runtime-тест: Deploy → inject → проверка debug. Ожидается объект с `QUEST_STARTED`.
+- Для канонического Quest Game JSON нужен явный структурированный сценарий, не исполнение произвольного `func` из импортированного Node-RED JSON.
