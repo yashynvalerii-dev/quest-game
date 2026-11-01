@@ -11,7 +11,7 @@ Read automatically in every session. Permanent rules only; current state lives i
 ## Project essence
 Multiplayer GPS urban quest platform with a visual scenario editor (organizer builds quests; teams play on phones).
 Full requirements: `docs/TECHNICAL_SPEC.md`, decisions: `docs/DECISION_LOG.md`, architecture: `docs/ARCHITECTURE.md`,
-Node-RED prototype log: `docs/NODE_RED_EXPERIMENT.md` (currently on branch `docs/project-foundation-2026-10-30`).
+Node-RED prototype log: `docs/NODE_RED_EXPERIMENT.md`.
 - **Approved** = only D-001…D-014 in the decision log (requirements v0.1–v1.3).
 - **Proposed, NOT approved**: hybrid editor (P-015) and tech stack TypeScript/React/Node.js/Firebase/PWA (P-016).
   Never present proposals, the JSON scenario format, a validator or a simulator as decided or implemented.
