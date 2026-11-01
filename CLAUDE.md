@@ -18,6 +18,10 @@ Node-RED prototype log: `docs/NODE_RED_EXPERIMENT.md` (currently on branch `docs
 - Node-RED is an external experiment on the owner's PC, not the chosen engine.
 - Not this project's job: Radar Fox, STALKER GPS, GameGIS Broker — ideas may be studied, the projects stay isolated.
 
+## Infrastructure
+- Firebase project `quest-game-city` (Spark, free; site `quest-game-city.web.app`). Owner does console steps
+  by Claude's instructions; Claude never enters passwords/keys and never runs `firebase deploy` by hand.
+
 ## Hard rules (without an explicit owner «да» in chat)
 1. Do not change other repositories, Firebase projects or sites of other projects.
 2. No paid resources or subscriptions.
