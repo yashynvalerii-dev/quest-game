@@ -1,0 +1,53 @@
+{
+  "project": "Quest Game",
+  "updatedAt": "2026-10-30",
+  "phase": "requirements_and_node_red_prototype",
+  "implementation": "not_started",
+  "documentationBranch": "docs/project-foundation-2026-10-30",
+  "approvedRequirementsThrough": "v1.3",
+  "approvedDecisionIds": [
+    "D-001",
+    "D-002",
+    "D-003",
+    "D-004",
+    "D-005",
+    "D-006",
+    "D-007",
+    "D-008",
+    "D-009",
+    "D-010",
+    "D-011",
+    "D-012",
+    "D-013",
+    "D-014"
+  ],
+  "proposedArchitecture": [
+    "TypeScript",
+    "React",
+    "Node.js",
+    "Firebase",
+    "React Flow",
+    "JSON schema"
+  ],
+  "nodeRed": {
+    "version": "5.0.9",
+    "localDirectory": "C:\\QuestGame-Sandbox",
+    "safeMode": true,
+    "flowNodesConnected": [
+      "inject",
+      "function",
+      "debug"
+    ],
+    "jsonExportConfirmed": false,
+    "validatorImplemented": false,
+    "simulatorImplemented": false
+  },
+  "nextActions": [
+    "review documentation",
+    "configure basic Node-RED flow",
+    "export actual flow JSON",
+    "design canonical JSON schema",
+    "implement validation and simulation only after design approval"
+  ],
+  "separationRule": "Do not modify Radar Fox, STALKER GPS, GameGIS Broker or their deployment."
+}
