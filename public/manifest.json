@@ -1,0 +1,21 @@
+{
+  "id": "/",
+  "name": "Quest Game",
+  "short_name": "Quest Game",
+  "description": "Городские GPS-квесты",
+  "lang": "ru",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f1a15",
+  "theme_color": "#14231c",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
