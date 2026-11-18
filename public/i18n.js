@@ -18,9 +18,19 @@ export function hasKey(key, code = current) {
   return Object.prototype.hasOwnProperty.call(LOCALES[code], key);
 }
 
+// Placeholders: positional {0} {1}… from the arguments, or named {name} when one plain object is passed.
 export function t(key, ...args) {
   const text = hasKey(key) ? LOCALES[current][key] : key;
-  return text.replace(/\{(\d+)\}/g, (match, i) => (args[i] !== undefined ? String(args[i]) : match));
+  const named = args.length === 1 && args[0] !== null && typeof args[0] === 'object' ? args[0] : null;
+  return text.replace(/\{(\w+)\}/g, (match, name) => {
+    const value = named ? named[name] : args[name];
+    return value !== undefined ? String(value) : match;
+  });
+}
+
+// Text of a validator issue (public/quest/format.js) in the current language.
+export function issueText(issue) {
+  return t(`issue.${issue.code}`, issue.params ?? {});
 }
 
 // Fills every element marked data-i18n="key" (optional data-i18n-args="a|b").

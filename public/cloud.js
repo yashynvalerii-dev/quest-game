@@ -1,0 +1,83 @@
+// Quest Game Firebase layer: Google sign-in and the organizer check. Thin I/O only — screens decide what to show.
+// Follows dev-hub guides FIREBASE_GOOGLE_SIGNIN.md / FIREBASE_CLOUD_DATA.md (proven in Radar Fox and STALKER GPS):
+//  - config from /__/firebase/init.json; require projectId, apiKey, authDomain — NOT appId;
+//  - keep the default authDomain (quest-game-city.firebaseapp.com), never the page host (redirect_uri_mismatch);
+//  - signInWithPopup straight from the click, SDK preloaded; redirect only when the popup is blocked;
+//  - the service worker lets /__/* through to the network.
+// No keys, tokens or e-mail addresses live in this file.
+
+export const PROJECT = 'quest-game-city';
+export const SDK_VERSION = '13.1.0'; // same pinned version as Radar Fox (works on Android Chrome since b0034)
+const SDK = `https://www.gstatic.com/firebasejs/${SDK_VERSION}/`;
+
+export async function loadConfig(fetchImpl = globalThis.fetch) {
+  const response = await fetchImpl('/__/firebase/init.json', {cache: 'no-store'});
+  if (!response.ok) throw cloudError('config/unavailable', `HTTP ${response.status}`);
+  const c = await response.json();
+  // Fail closed: this site must belong to the Quest Game project and nothing else.
+  if (!c || c.projectId !== PROJECT || !c.apiKey || !c.authDomain) throw cloudError('config/invalid', 'not the Quest Game project');
+  return c;
+}
+
+export async function loadSdk() {
+  const [app, auth, store] = await Promise.all([
+    import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'), import(SDK + 'firebase-firestore.js')]);
+  return {...app, ...auth, ...store};
+}
+
+export function cloudError(code, message) {
+  return Object.assign(new Error(message || code), {code});
+}
+
+// sdk/config are injectable for tests.
+export async function createCloud({sdk, config} = {}) {
+  config ??= await loadConfig(); // first: cheap, and fails closed on a site that is not Quest Game
+  if (!sdk) {
+    try { sdk = await loadSdk(); } catch (error) { throw cloudError('sdk/load', String(error?.message || error)); }
+  }
+  const app = sdk.initializeApp(config, 'quest-game');
+  const auth = sdk.getAuth(app);
+  const db = sdk.getFirestore(app);
+  let redirectError = null;
+  try { await sdk.getRedirectResult(auth); } catch (error) { redirectError = error; }
+  await auth.authStateReady?.();
+
+  const user = () => auth.currentUser;
+  const google = () => Boolean(user()?.providerData?.some(p => p.providerId === 'google.com'));
+
+  return {
+    redirectError,
+    onChange: callback => sdk.onAuthStateChanged(auth, callback),
+    signedIn: () => google() && Boolean(user()?.emailVerified),
+    displayName: () => (google() ? user().displayName || user().email || '' : ''),
+
+    async signIn() {
+      const provider = new sdk.GoogleAuthProvider();
+      provider.setCustomParameters({prompt: 'select_account'});
+      try {
+        await sdk.signInWithPopup(auth, provider);
+        return 'popup';
+      } catch (error) {
+        if (error?.code !== 'auth/popup-blocked' && error?.code !== 'auth/operation-not-supported-in-this-environment') throw error;
+        await sdk.signInWithRedirect(auth, provider);
+        return 'redirect';
+      }
+    },
+
+    signOut: () => sdk.signOut(auth),
+
+    // Organizer = the account written in the console-only document access/owner. The page cannot read that
+    // document; it asks the server for the organizer-only quest list instead. Server reads only: a cached answer is
+    // not checked by the rules (lesson from Radar Fox b0041). permission-denied = not an organizer.
+    async isOrganizer() {
+      if (!google() || !user()?.emailVerified) return false;
+      try {
+        await sdk.getDocsFromServer(sdk.query(sdk.collection(db, 'quests'), sdk.limit(1)));
+        return true;
+      } catch (error) {
+        if (error?.code === 'permission-denied') return false;
+        throw error;
+      }
+    },
+  };
+}

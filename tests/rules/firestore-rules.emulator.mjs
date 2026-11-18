@@ -1,0 +1,60 @@
+// firestore.rules on the local Firestore emulator (CI job "firestore-rules"; free, no project access, no secrets).
+// Run: npx firebase emulators:exec --only firestore --project demo-quest-game "node tests/rules/firestore-rules.emulator.mjs"
+// Fake addresses only.
+import {readFileSync} from 'node:fs';
+import {initializeTestEnvironment, assertSucceeds, assertFails} from '@firebase/rules-unit-testing';
+import {doc, getDoc, setDoc, deleteDoc, collection, getDocs, query, limit} from 'firebase/firestore';
+
+const OWNER = 'organizer@example.test';
+const env = await initializeTestEnvironment({
+  projectId: 'demo-quest-game',
+  firestore: {rules: readFileSync('firestore.rules', 'utf8')},
+});
+await env.withSecurityRulesDisabled(async c => {
+  await setDoc(doc(c.firestore(), 'access', 'owner'), {email: OWNER});
+});
+
+const as = (uid, email, extra = {}) =>
+  env.authenticatedContext(uid, {email, email_verified: true, firebase: {sign_in_provider: 'google.com'}, ...extra}).firestore();
+const organizer = as('U1', OWNER);
+const stranger = as('U2', 'someone@example.test');
+const unverified = as('U1', OWNER, {email_verified: false});
+const password = as('U1', OWNER, {firebase: {sign_in_provider: 'password'}});
+const guest = env.authenticatedContext('G1', {firebase: {sign_in_provider: 'anonymous'}}).firestore();
+const nobody = env.unauthenticatedContext().firestore();
+
+const quest = (uid, o = {}) => ({
+  format: 'quest-game/scenario', formatVersion: 1, id: 'q1', title: 'Прогулка', status: 'draft',
+  participants: [], start: 'end', nodes: [{id: 'end', type: 'finish', text: 'Готово'}], edges: [], ownerUid: uid, ...o,
+});
+
+// The owner record stays console-only, even for the organizer.
+await assertFails(getDoc(doc(organizer, 'access', 'owner')));
+await assertFails(setDoc(doc(organizer, 'access', 'owner'), {email: 'x@example.test'}));
+
+// The organizer check of the page: listing quests from the server.
+await assertSucceeds(getDocs(query(collection(organizer, 'quests'), limit(1))));
+for (const db of [stranger, unverified, password, guest, nobody]) {
+  await assertFails(getDocs(query(collection(db, 'quests'), limit(1))));
+}
+
+// Writing quests: organizer only, valid shape only.
+for (const db of [stranger, unverified, password, guest, nobody]) await assertFails(setDoc(doc(db, 'quests', 'q1'), quest('U1')));
+await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1')));
+await assertSucceeds(getDoc(doc(organizer, 'quests', 'q1')));
+await assertFails(getDoc(doc(stranger, 'quests', 'q1')));
+await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 2})));
+await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {status: 'running'})));
+await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U2')));            // ownerUid must be the writer
+await assertFails(setDoc(doc(organizer, 'quests', 'q2'), quest('U1')));            // id must match the document
+await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {extra: 1}))); // no unknown fields
+await assertFails(setDoc(doc(organizer, 'quests', 'Q 1'), quest('U1', {id: 'Q 1'})));
+await assertFails(deleteDoc(doc(stranger, 'quests', 'q1')));
+await assertSucceeds(deleteDoc(doc(organizer, 'quests', 'q1')));
+
+// Anything else is closed.
+await assertFails(setDoc(doc(organizer, 'other', 'x'), {a: 1}));
+await assertFails(getDoc(doc(organizer, 'other', 'x')));
+
+await env.cleanup();
+console.log('PASS firestore.rules');

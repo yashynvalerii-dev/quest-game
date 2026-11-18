@@ -1,12 +1,13 @@
 // G1 step 1: structural checks of the static site. Run: npm test (Node >= 22).
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync, existsSync} from 'node:fs';
+import {readFileSync, existsSync, readdirSync} from 'node:fs';
 import {join} from 'node:path';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const PUBLIC = join(ROOT, 'public');
 const read = path => readFileSync(join(ROOT, path), 'utf8');
+const publicFiles = ext => readdirSync(PUBLIC, {recursive: true}).map(String).map(f => f.replaceAll('\\', '/')).filter(f => f.endsWith(ext)).sort();
 
 const {APP, displayVersion} = await import('../public/version.js');
 const {t, hasKey, setLocale} = await import('../public/i18n.js');
@@ -30,7 +31,7 @@ test('every file of the service worker app shell exists', () => {
     if (path === '/') continue;
     assert.ok(existsSync(join(PUBLIC, path)), `missing ${path}`);
   }
-  for (const module of ['app.js', 'version.js', 'i18n.js', 'locales/ru.js']) {
+  for (const module of publicFiles('.js').filter(f => f !== 'service-worker.js')) {
     assert.ok(list.includes(`/${module}`), `${module} must be in the app shell`);
   }
 });
@@ -42,9 +43,10 @@ test('all data-i18n keys in index.html exist in the Russian locale', () => {
   for (const key of keys) assert.ok(hasKey(key, 'ru'), `missing locale key ${key}`);
 });
 
-test('all t() keys used in app.js exist in the Russian locale', () => {
-  const app = read('public/app.js');
-  for (const [, key] of app.matchAll(/\bt\('([^']+)'/g)) assert.ok(hasKey(key, 'ru'), `missing locale key ${key}`);
+test('all t() keys used in the site code exist in the Russian locale', () => {
+  for (const file of publicFiles('.js').filter(f => f !== 'i18n.js')) { // i18n.js shows t('key') in its own docs
+    for (const [, key] of read(`public/${file}`).matchAll(/\bt\('([^']+)'/g)) assert.ok(hasKey(key, 'ru'), `${file}: missing locale key ${key}`);
+  }
 });
 
 test('t() substitutes placeholders and falls back to the key', () => {
@@ -75,14 +77,14 @@ test('Firebase config targets quest-game-city and serves public/', () => {
   assert.equal(config.firestore.rules, 'firestore.rules');
 });
 
-test('Firestore rules stay closed in step 1', () => {
+test('Firestore rules never open anything to everyone', () => {
   const rules = read('firestore.rules');
-  assert.match(rules, /allow read, write: if false;/);
   assert.doesNotMatch(rules, /if true/);
+  assert.match(rules, /match \/\{document=\*\*\}\s*\{\s*allow read, write: if false;/);
 });
 
 test('no secrets or e-mail addresses in the published site', () => {
-  for (const file of ['index.html', 'app.js', 'version.js', 'i18n.js', 'locales/ru.js', 'service-worker.js']) {
+  for (const file of [...publicFiles('.js'), ...publicFiles('.html'), ...publicFiles('.json')]) {
     const text = readFileSync(join(PUBLIC, file), 'utf8');
     assert.doesNotMatch(text, /[\w.+-]+@[\w-]+\.[\w.]+/, `${file} contains an e-mail address`);
     assert.doesNotMatch(text, /AIza[0-9A-Za-z_-]{20,}|-----BEGIN|private_key/, `${file} contains a secret`);
