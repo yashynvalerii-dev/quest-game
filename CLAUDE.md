@@ -22,6 +22,17 @@ Node-RED prototype log: `docs/NODE_RED_EXPERIMENT.md`.
 - Firebase project `quest-game-city` (Spark, free; site `quest-game-city.web.app`). Owner does console steps
   by Claude's instructions; Claude never enters passwords/keys and never runs `firebase deploy` by hand.
 
+## Code and release
+- Static site without a build step (owner decision 2026-11-01): plain JavaScript modules in `public/`, texts in
+  `public/locales/` (never in code), version in `public/version.js` (bump with the service worker cache name).
+  Map: Leaflet + OpenStreetMap tiles. Firebase SDK straight from Google's CDN.
+- Tests: `npm test` (Node >= 22, `tests/*.test.mjs`); every feature gets its tests.
+- Release: branch `feature/…` → pull request → CI tests → 7-day preview link → owner checks on the phone →
+  **owner says «да» in chat for that PR** → merge → `Quest Game live` publishes `quest-game-city.web.app`.
+- **Never push `public/`, `firebase.json`, `.firebaserc` or workflows straight to `main`** — that publishes live.
+  Documents may go to `main` directly. Secret `FIREBASE_SERVICE_ACCOUNT_QUEST_GAME_CITY` is never read or copied.
+- `firestore.rules` is not auto-deployed: the owner pastes it in the console (Firestore → Rules) when it changes.
+
 ## Hard rules (without an explicit owner «да» in chat)
 1. Do not change other repositories, Firebase projects or sites of other projects.
 2. No paid resources or subscriptions.

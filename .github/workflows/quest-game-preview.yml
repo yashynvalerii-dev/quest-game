@@ -1,0 +1,45 @@
+name: Quest Game preview
+# Every non-draft pull request from this repository: tests, then the shared 'preview' channel on Firebase Hosting.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+permissions:
+  contents: read
+concurrency:
+  group: quest-game-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Syntax check and tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r -d '' file; do node --check "$file"; done < <(find public -name '*.js' -print0)
+          npm test
+  preview:
+    needs: tests
+    if: ${{ github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      checks: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_QUEST_GAME_CITY }}
+          projectId: quest-game-city
+          # One stable preview address for every PR (as in STALKER GPS), so Google sign-in needs a single
+          # authorized domain in Firebase Authentication -> Settings -> Authorized domains.
+          channelId: preview
+          expires: 7d
