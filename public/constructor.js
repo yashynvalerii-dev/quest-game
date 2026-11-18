@@ -273,9 +273,15 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet} = {})
     const p = tk.place;
     const custom = !RADIUS_PRESETS.includes(p.radiusM);
 
-    ui.props.append(
-      h('h2', {}, t('ed.task-n', n)),
-      field(t('ed.f.title'), h('input', {value: tk.title, maxlength: String(LIMITS.title), oninput: e => up({title: e.target.value})})),
+    const heading = title => `${t('ed.task-n', n)} · ${title || t('ed.untitled')}`;
+    const head = h('h2', {}, heading(tk.title));
+    // append() would print a skipped (null) part as the text "null", hence the filter.
+    ui.props.append(...[
+      head,
+      field(t('ed.f.title'), h('input', {value: tk.title, maxlength: String(LIMITS.title), oninput: e => {
+        up({title: e.target.value});
+        head.textContent = heading(e.target.value);
+      }})),
       field(t('ed.f.text'), h('textarea', {rows: 4, maxlength: String(LIMITS.text), value: tk.text, oninput: e => up({text: e.target.value})})),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.f.radius')),
         choice(t('ed.f.radius'), [...RADIUS_PRESETS.map(r => [r, `${r} ${t('unit.m')}`]), ['custom', t('ed.f.custom')]],
@@ -300,7 +306,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet} = {})
         if (!confirm(t('ed.delete-confirm', tk.title || t('ed.task-n', n)))) return;
         selected = null;
         apply(E.removeTask(quest, tk.id), {props: true});
-      }}, t('ed.delete')));
+      }}, t('ed.delete'))].filter(Boolean));
   }
 
   function coordField(tk, upProps) {
@@ -319,7 +325,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet} = {})
   function nextLabel(tk) {
     const tasks = E.tasksOf(quest);
     const i = tasks.indexOf(tk);
-    return i < tasks.length - 1 ? `${t('ed.task-n', i + 2)} · ${tasks[i + 1].title || t('ed.untitled')}` : t('ed.finish');
+    return i < tasks.length - 1 ? `${t('ed.task-n', i + 2)} · «${tasks[i + 1].title || t('ed.untitled')}»` : t('ed.finish');
   }
 
   // --- open / close ----------------------------------------------------------------------------------------------
