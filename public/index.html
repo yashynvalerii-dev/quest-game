@@ -18,20 +18,32 @@
     </div>
   </header>
 
-  <main class="choices">
-    <section class="card" aria-disabled="true">
+  <main id="home" class="choices">
+    <a class="card card-link" href="#organizer">
       <h2 data-i18n="home.organizer.title"></h2>
       <p data-i18n="home.organizer.text"></p>
-      <span class="badge" data-i18n="home.soon"></span>
-    </section>
+      <span class="badge" data-i18n="home.organizer.open"></span>
+    </a>
     <section class="card" aria-disabled="true">
       <h2 data-i18n="home.player.title"></h2>
       <p data-i18n="home.player.text"></p>
-      <span class="badge" data-i18n="home.soon"></span>
+      <span class="badge badge-muted" data-i18n="home.soon"></span>
     </section>
+    <p class="stage" data-i18n="home.stage"></p>
   </main>
 
-  <p class="stage" id="stage"></p>
+  <main id="organizer" class="panel" hidden>
+    <a class="back" href="#" data-i18n="org.back"></a>
+    <section class="card">
+      <h2 data-i18n="org.title"></h2>
+      <p class="muted" data-i18n="org.lead"></p>
+      <p class="status" data-org="status" role="status" aria-live="polite"></p>
+      <div class="actions">
+        <button class="button primary" type="button" data-org="signin" data-i18n="org.signin" hidden></button>
+        <button class="button" type="button" data-org="signout" data-i18n="org.signout" hidden></button>
+      </div>
+    </section>
+  </main>
 
   <footer class="bottom">
     <span id="version"></span>
