@@ -24,7 +24,7 @@ Preview — один постоянный канал `preview` для всех P
 ## Ждём от владельца
 - По руководству dev-hub `guides/FIREBASE_CLOUD_DATA.md` (сверено 18.11): (1) ✅ веб-приложение «Quest Game» зарегистрировано
   18.11 (без связи с Hosting — не нужна); (2) ✅ GitHub и Firebase связаны 18.11;
-  (3) добавить preview-домен `quest-game-city--preview-7x3w8i4i.web.app` в Authorized domains (один раз);
+  (3) ✅ preview-домен `quest-game-city--preview-7x3w8i4i.web.app` добавлен в Authorized domains 18.11;
   (4) проверить preview на телефоне → «да» на PR #1 → основной сайт.
   Позже: публикация `firestore.rules` (шаги 2–3), читатель отчётов через Cloud Shell (шаг 4, журнал).
 - Доступ помощника к записи в GitHub: блокируется системами безопасности OpenAI; пока письма — через владельца.
