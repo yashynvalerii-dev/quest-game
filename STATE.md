@@ -16,10 +16,14 @@ Updated: 2026-11-01
 Первая цель `docs/GOAL_1.md` и формат сценария v0 `docs/SCENARIO_FORMAT.md` утверждены.
 Реализация G1, шаг 1 (каркас и публикация): PR #1 `feature/g1-step1-skeleton` (v0.1.0 b0001) — тесты в CI зелёные,
 тестовая публикация ждёт связки GitHub ↔ Firebase (секрет `FIREBASE_SERVICE_ACCOUNT_QUEST_GAME_CITY`).
+Preview — один постоянный канал `preview` для всех PR (как в STALKER GPS), домен входа добавляется один раз.
 Дальше: шаг 2 организатор → 3 игрок → 4 журнал и шлифовка → 5 Тюрингия.
 
 ## Ждём от владельца
-- Связать GitHub и Firebase (`firebase init hosting:github`, инструкция в чате) → проверить тестовую ссылку PR #1.
+- По руководству dev-hub `guides/FIREBASE_CLOUD_DATA.md` (сверено 18.11): (1) зарегистрировать веб-приложение </>
+  в Project settings; (2) связать GitHub и Firebase (`firebase init hosting:github`) — без этого нет тестовой ссылки PR #1;
+  (3) после первой публикации добавить постоянный preview-домен в Authorized domains (один раз).
+  Позже: публикация `firestore.rules` (шаги 2–3), читатель отчётов через Cloud Shell (шаг 4, журнал).
 - Доступ помощника к записи в GitHub: блокируется системами безопасности OpenAI; пока письма — через владельца.
 
 ## Решения владельца
