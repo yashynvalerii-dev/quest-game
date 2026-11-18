@@ -15,6 +15,7 @@ html, body { margin: 0; }
 
 body {
   min-height: 100vh;
+  min-height: 100dvh; /* mobile: exclude browser toolbars so the version footer stays visible */
   display: flex;
   flex-direction: column;
   gap: 20px;
