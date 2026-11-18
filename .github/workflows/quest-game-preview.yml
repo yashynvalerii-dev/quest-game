@@ -1,5 +1,5 @@
 name: Quest Game preview
-# Every non-draft pull request from this repository: tests, then a 7-day preview channel on Firebase Hosting.
+# Every non-draft pull request from this repository: tests, then the shared 'preview' channel on Firebase Hosting.
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -39,4 +39,7 @@ jobs:
           repoToken: ${{ secrets.GITHUB_TOKEN }}
           firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_QUEST_GAME_CITY }}
           projectId: quest-game-city
+          # One stable preview address for every PR (as in STALKER GPS), so Google sign-in needs a single
+          # authorized domain in Firebase Authentication -> Settings -> Authorized domains.
+          channelId: preview
           expires: 7d
