@@ -1,8 +1,9 @@
-// Organizer screen, G1 step 2.2: Google sign-in and the organizer check.
-// The constructor itself arrives in step 2.3; here the organizer only learns that the door opens for them.
+// Organizer screen: Google sign-in, the organizer check (G1 step 2.2) and the list of quests (step 2.3).
+// The constructor itself lives in constructor.js and opens at #edit/<quest id>.
 import {t} from './i18n.js';
 import {createCloud} from './cloud.js';
 import {record, errorData} from './diagnostics.js';
+import {createQuest} from './quest/edit.js';
 
 // state: loading | signed-out | signing | checking | organizer | not-organizer | error | offline | unavailable
 export function organizerView(root, {createCloudImpl = createCloud, online = () => navigator.onLine} = {}) {
@@ -10,6 +11,9 @@ export function organizerView(root, {createCloudImpl = createCloud, online = () 
     status: root.querySelector('[data-org="status"]'),
     signin: root.querySelector('[data-org="signin"]'),
     signout: root.querySelector('[data-org="signout"]'),
+    quests: root.querySelector('[data-org="quests"]'),
+    list: root.querySelector('[data-org="list"]'),
+    create: root.querySelector('[data-org="create"]'),
   };
   let cloud = null;
   let loading = null;
@@ -23,7 +27,7 @@ export function organizerView(root, {createCloudImpl = createCloud, online = () 
       'signed-out': note,
       signing: t('org.signing'),
       checking: t('org.checking'),
-      organizer: `${t('org.welcome', name)} ${t('org.is-organizer')}`,
+      organizer: t('org.welcome', name),
       'not-organizer': `${t('org.welcome', name)} ${t('org.not-organizer')}`,
       error: note,
       offline: t('org.offline'),
@@ -34,7 +38,29 @@ export function organizerView(root, {createCloudImpl = createCloud, online = () 
     el.signin.hidden = !['signed-out', 'error'].includes(state) || !cloud;
     el.signin.disabled = !cloud;
     el.signout.hidden = !['organizer', 'not-organizer'].includes(state);
+    if (el.quests) el.quests.hidden = state !== 'organizer';
     root.dataset.state = state;
+  }
+
+  async function showQuests() {
+    if (!el.list) return;
+    el.list.textContent = t('org.quests.loading');
+    try {
+      const quests = await cloud.listQuests();
+      el.list.textContent = '';
+      if (!quests.length) { el.list.textContent = t('org.quests.empty'); return; }
+      for (const q of quests) {
+        const a = document.createElement('a');
+        a.className = 'quest-row';
+        a.href = `#edit/${q.id}`;
+        const title = document.createElement('b');
+        title.textContent = q.title || t('org.quests.untitled');
+        const meta = document.createElement('span');
+        meta.textContent = `${t(`status.${q.status}`)} · ${t('org.quests.tasks', q.tasks)}`;
+        a.append(title, meta);
+        el.list.append(a);
+      }
+    } catch (error) { fail('quests.list', error); }
   }
 
   function set(next, text = '') { state = next; note = text; render(); }
@@ -48,7 +74,9 @@ export function organizerView(root, {createCloudImpl = createCloud, online = () 
     if (!cloud.signedIn()) { set('signed-out'); return; }
     set('checking');
     try {
-      set((await cloud.isOrganizer()) ? 'organizer' : 'not-organizer');
+      const organizer = await cloud.isOrganizer();
+      set(organizer ? 'organizer' : 'not-organizer');
+      if (organizer) await showQuests();
     } catch (error) { fail('organizer.check', error); }
   }
 
@@ -85,9 +113,24 @@ export function organizerView(root, {createCloudImpl = createCloud, online = () 
     }
   });
 
+  el.create?.addEventListener('click', async () => {
+    el.create.disabled = true;
+    try {
+      const quest = createQuest(t('org.quests.new-title'));
+      await cloud.saveQuest(quest);
+      location.hash = `#edit/${quest.id}`;
+    } catch (error) { fail('quests.create', error); } finally { el.create.disabled = false; }
+  });
+
   el.signout.addEventListener('click', async () => {
     try { await cloud.signOut(); set('signed-out'); } catch (error) { fail('signout', error); }
   });
 
-  return {open, get state() { return state; }};
+  // For the constructor screen: the cloud, once the organizer is confirmed (null otherwise).
+  async function ensure() {
+    await open();
+    return state === 'organizer' ? cloud : null;
+  }
+
+  return {open, ensure, get state() { return state; }};
 }

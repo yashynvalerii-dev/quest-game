@@ -107,7 +107,7 @@ test('organizer screen: sign in → organizer; sign out → back to the button',
   assert.equal(root.parts.signin.hidden, false);
   await root.parts.signin.click();
   assert.equal(view.state, 'organizer');
-  assert.match(root.parts.status.textContent, /Valerii.*организатор/);
+  assert.equal(root.parts.status.textContent, 'Вы вошли как Valerii.');
   assert.equal(root.parts.signout.hidden, false);
   await root.parts.signout.click();
   assert.equal(view.state, 'signed-out');

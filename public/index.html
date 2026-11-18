@@ -43,7 +43,17 @@
         <button class="button" type="button" data-org="signout" data-i18n="org.signout" hidden></button>
       </div>
     </section>
+    <section class="card" data-org="quests" hidden>
+      <div class="row-between">
+        <h2 data-i18n="org.quests.title"></h2>
+        <button class="button primary" type="button" data-org="create" data-i18n="org.quests.create"></button>
+      </div>
+      <div class="quest-list" data-org="list"></div>
+      <p class="muted small" data-i18n="org.quests.pc"></p>
+    </section>
   </main>
+
+  <main id="editor" class="editor" hidden></main>
 
   <footer class="bottom">
     <span id="version"></span>
