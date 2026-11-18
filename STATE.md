@@ -15,14 +15,17 @@ Updated: 2026-11-01
 ## Следующий шаг
 Первая цель `docs/GOAL_1.md` и формат сценария v0 `docs/SCENARIO_FORMAT.md` утверждены.
 Реализация G1, шаг 1 (каркас и публикация): PR #1 `feature/g1-step1-skeleton` (v0.1.0 b0001) — тесты в CI зелёные,
-тестовая публикация ждёт связки GitHub ↔ Firebase (секрет `FIREBASE_SERVICE_ACCOUNT_QUEST_GAME_CITY`).
+тестовая публикация работает с 18.11 (секрет `FIREBASE_SERVICE_ACCOUNT_QUEST_GAME_CITY` создан владельцем через
+`firebase init hosting:github` в cmd; в PowerShell запуск скриптов запрещён — использовать cmd).
+Preview: https://quest-game-city--preview-7x3w8i4i.web.app (CI tests + preview SUCCESS, коммит 98839f6).
 Preview — один постоянный канал `preview` для всех PR (как в STALKER GPS), домен входа добавляется один раз.
 Дальше: шаг 2 организатор → 3 игрок → 4 журнал и шлифовка → 5 Тюрингия.
 
 ## Ждём от владельца
 - По руководству dev-hub `guides/FIREBASE_CLOUD_DATA.md` (сверено 18.11): (1) ✅ веб-приложение «Quest Game» зарегистрировано
-  18.11 (без связи с Hosting — не нужна); (2) связать GitHub и Firebase (`firebase init hosting:github`) — без этого нет тестовой ссылки PR #1;
-  (3) после первой публикации добавить постоянный preview-домен в Authorized domains (один раз).
+  18.11 (без связи с Hosting — не нужна); (2) ✅ GitHub и Firebase связаны 18.11;
+  (3) добавить preview-домен `quest-game-city--preview-7x3w8i4i.web.app` в Authorized domains (один раз);
+  (4) проверить preview на телефоне → «да» на PR #1 → основной сайт.
   Позже: публикация `firestore.rules` (шаги 2–3), читатель отчётов через Cloud Shell (шаг 4, журнал).
 - Доступ помощника к записи в GitHub: блокируется системами безопасности OpenAI; пока письма — через владельца.
 
