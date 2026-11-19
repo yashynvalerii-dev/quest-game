@@ -1,3 +1,15 @@
-full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 238 ms
-status: Объектов: 4 738; probes with a card: 20/20; page errors: 0
-OK full-erfurt-johannesplatz
+full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 530 ms
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+locator.uncheck: Timeout 30000ms exceeded.
+Call log:
+  - waiting for locator('label.ed-layer').filter({ hasText: 'OSM' }).locator('input')
+
+    at shots (/home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:83:75)
+    at /home/runner/work/quest-game/quest-game/async file:/home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:100:39 {
+  name: 'TimeoutError'
+}
+
+Node.js v24.22.2
