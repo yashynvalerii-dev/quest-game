@@ -80,7 +80,7 @@ async function shots() {
     probes.push({cell: `${ix},${iy}`, hover, card});
   }
   await shot('2-card');
-  await page.locator('label.ed-layer', {hasText: 'OSM'}).locator('input').uncheck();
+  await page.locator('.ed-layer', {hasText: 'OSM'}).locator('input[type=checkbox]').uncheck();
   await page.waitForTimeout(600);
   await shot('3-objects-only');
   await page.evaluate(() => window.__map.setZoom(window.__map.getZoom() + 2));
