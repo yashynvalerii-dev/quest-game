@@ -73,7 +73,8 @@ function nowView(opts, kept) {
 
 function taskCard(it, act, kept) {
   const parts = [h('h3', {}, it.title || t('play.task')), h('p', {}, it.text)];
-  if (it.show === 'distance' && Number.isFinite(it.distance)) parts.push(h('p', {class: 'ph-distance'}, t('play.distance', roundDistance(it.distance))));
+  // What the player sees on the way is the organizer's choice per task (text / map point / distance) — the distance
+  // is shown only in the "distance" mode, and only once.
   if (it.show === 'map-point') parts.push(h('p', {class: 'ph-hint-line'}, t('play.on-map')));
   const many = it.checks.length > 1;
   if (many) parts.push(h('small', {class: 'ph-need'}, it.need >= it.checks.length ? t('play.need-all') : t('play.need-n', it.need, it.checks.length)));
@@ -83,7 +84,8 @@ function taskCard(it, act, kept) {
       parts.push(h('div', {class: `ph-check${done ? ' is-done' : ''}`},
         done ? t('play.check.done') : it.inside ? h('div', {class: 'ph-here'}, h('b', {}, t('play.here')),
           h('button', {type: 'button', class: 'button primary', onclick: () => act({type: 'confirm', node: it.id})}, c.confirm || t('play.confirm')))
-          : h('span', {}, Number.isFinite(it.distance) && it.show !== 'text' ? t('play.go-distance', roundDistance(it.distance)) : t('play.go'))));
+          : h('span', {class: it.show === 'distance' ? 'ph-distance' : ''},
+            it.show === 'distance' && Number.isFinite(it.distance) ? t('play.go-distance', roundDistance(it.distance)) : t('play.go'))));
       continue;
     }
     const key = `${it.id}:${c.kind}`;

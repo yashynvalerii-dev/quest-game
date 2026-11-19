@@ -212,7 +212,6 @@ export default Object.freeze({
   'play.parallel': 'Выполнено {0} из {1} нужных',
   'play.choice': 'Выбор',
   'play.task': 'Задание',
-  'play.distance': 'До места ≈ {0} м',
   'play.on-map': 'Место отмечено на карте.',
   'play.need-all': 'Нужно пройти все проверки',
   'play.need-n': 'Достаточно {0} из {1} проверок',
