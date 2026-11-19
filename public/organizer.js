@@ -50,6 +50,8 @@ export function organizerView(root, {createCloudImpl = createCloud, online = () 
       el.list.textContent = '';
       if (!quests.length) { el.list.textContent = t('org.quests.empty'); return; }
       for (const q of quests) {
+        const row = document.createElement('div');
+        row.className = 'quest-line';
         const a = document.createElement('a');
         a.className = 'quest-row';
         a.href = `#edit/${q.id}`;
@@ -58,7 +60,12 @@ export function organizerView(root, {createCloudImpl = createCloud, online = () 
         const meta = document.createElement('span');
         meta.textContent = `${t(`status.${q.status}`)} · ${t('org.quests.tasks', q.tasks)}`;
         a.append(title, meta);
-        el.list.append(a);
+        const lab = document.createElement('a');
+        lab.className = 'quest-lab';
+        lab.href = `#lab/${q.id}`;
+        lab.textContent = t('org.lab');
+        row.append(a, lab);
+        el.list.append(row);
       }
     } catch (error) { fail('quests.list', error); }
   }

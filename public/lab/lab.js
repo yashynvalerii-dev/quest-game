@@ -1,0 +1,471 @@
+// Test lab (owner 2026-11-19): virtual players walk the real game area while the REAL engine plays the quest.
+// Map (base picture + Broker objects + task zones + players) | players list | the selected player's phone,
+// journal and a simple organizer console. Works for the built-in demo (#lab) and organizer quests (#lab/<id>).
+// Nothing here touches real games: the lab keeps its own state in this browser (localStorage) and a local
+// "server" that stores synced events once.
+import {h} from '../ui/h.js';
+import {t} from '../i18n.js';
+import {record, errorData} from '../diagnostics.js';
+import {createAreaSource} from '../map/areas.js';
+import {createObjectLayer, OBJECTS_MIN_ZOOM} from '../map/layer.js';
+import {newGame, apply, viewOf} from '../engine/game.js';
+import {toV2, nodeOf} from '../engine/v2.js';
+import {demoQuest} from '../engine/demo.js';
+import {enqueue, flush, receive, createClock} from '../engine/sync.js';
+import {WALK, toLocal, toLatLon, walk, obstaclesFromObjects, createGpsNoise, bearing} from '../engine/walker.js';
+import {zoneRadius} from '../engine/arrival.js';
+import {renderPlayerScreen, rank} from '../player/screen.js';
+import {buildLabReport} from './report.js';
+
+const SAVE_KEY = 'quest-game.lab.';
+const COLORS = ['#e4572e', '#2e86ab', '#7cb518', '#9c4dcc', '#f2b544', '#17bebb', '#d1495b', '#5c6bc0'];
+const MAX_PLAYERS = 8;
+const SPEEDS = [1, 10, 60];
+const POS_SYNC_MS = 30000; // positions go to the organizer every 30 s (economy, docs/SCENARIOS.md §5)
+const LOG_MAX = 400;
+const REPORT_EVERY_MS = 20000; // the run report goes to the cloud at most every 20 s (real time) while something changes
+
+export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, areaSource = createAreaSource(), storage = globalThis.localStorage} = {}) {
+  let L = null, map = null, quest = null, origin = null, obstacles = [], objects = null;
+  let players = [], selected = null, server = [], log = [], gpsMode = 'ideal', timer = null, lastGame = 0, lastPaint = 0, lastSave = 0;
+  let clock = createClock();
+  let phoneTab = 'now';
+  let sideSig = '';
+  let report = {dirty: false, cloud: undefined, last: 0, state: 'wait', at: null, busy: false};
+  const noises = new Map();
+  const markers = new Map();
+  let zoneLayer = null;
+  const ui = {};
+
+  const P = () => players.find(p => p.id === selected) || players[0] || null;
+
+  // --- persistence (this browser only; a lab is a sandbox) --------------------------------------------------------
+  function save() {
+    try {
+      storage?.setItem(SAVE_KEY + quest.id, JSON.stringify({v: 1, rev: questRev(), players, server: server.slice(-500), log: log.slice(-150),
+        gameNow: clock.now(), speed: clock.speed, gpsMode, selected}));
+    } catch {}
+  }
+  function load() {
+    try { return JSON.parse(storage?.getItem(SAVE_KEY + quest.id) || 'null'); } catch { return null; }
+  }
+  const questRev = () => quest.nodes.map(n => `${n.id}:${n.revision ?? 1}`).join(',');
+
+  // --- players -------------------------------------------------------------------------------------------------------
+  function startPoint(i) {
+    const first = nodeOf(quest, quest.start)?.place;
+    const c = Number.isFinite(first?.lat) ? first : origin;
+    return toLatLon(c, {x: -60 + i * 25, y: -140}); // a short walk south-west of the first place
+  }
+
+  function addPlayer() {
+    if (players.length >= MAX_PLAYERS) return;
+    const n = players.reduce((m, p) => Math.max(m, Number(p.id.slice(1)) || 0), 0) + 1;
+    const p = {id: `p${n}`, name: t('lab.player-n', n), color: COLORS[(n - 1) % COLORS.length], pos: startPoint(players.length),
+      heading: 0, mult: 1, walking: false, target: null, online: true, seed: n * 7919, state: newGame(quest, `p${n}`),
+      outbox: {}, sinceGps: 0, sincePos: 0};
+    players.push(p);
+    selected = p.id;
+    journal(p, t('lab.log.joined'));
+    paint(true);
+    save();
+  }
+
+  function resetPlayer(p) {
+    Object.assign(p, {pos: startPoint(players.indexOf(p)), walking: false, target: null, state: newGame(quest, p.id), outbox: {}});
+    noises.delete(p.id);
+    journal(p, t('lab.log.reset'));
+    paint(true);
+  }
+
+  // --- the engine ------------------------------------------------------------------------------------------------------
+  function dispatch(p, event, {sync = true} = {}) {
+    const ev = {...event, at: clock.now()};
+    const r = apply(quest, p.state, ev);
+    p.state = r.state;
+    for (const n of r.notes) noteToLog(p, n);
+    if (sync && !(ev.type === 'tick')) {
+      p.outbox = enqueue(p.outbox, p.id, ev);
+      trySync(p);
+    }
+    if (r.notes.length || sync) paint(true);
+    if (sync) save(); // a reload right after an action must not lose it
+    return r;
+  }
+
+  async function trySync(p) {
+    if (!p.online || p.syncing || !p.outbox.items?.length) return;
+    p.syncing = true;
+    try {
+      const before = p.outbox.items.length;
+      p.outbox = await flush(p.outbox, async items => { const r = receive(server, items); server = r.store; return r.acked; });
+      if (before > 3) journal(p, t('lab.log.synced', before));
+    } finally { p.syncing = false; }
+  }
+
+  function noteToLog(p, n) {
+    if (n.type === 'refused' && ['not-inside', 'finished'].includes(n.reason)) return;
+    const title = n.node ? (nodeOf(quest, n.node)?.title || n.node) : '';
+    journal(p, t(`lab.note.${n.type}`, {title, points: n.points ?? '', reason: n.reason ?? '', kind: n.kind ?? '', attempts: n.attempts ?? '', cost: n.cost ?? ''}), n.type);
+  }
+
+  function journal(p, text, kind = 'info') {
+    report.dirty = true;
+    if (kind === 'finished') setTimeout(() => sendReport(true), 0);
+    log.push({at: clock.now(), player: p?.id ?? null, text, kind});
+    if (log.length > LOG_MAX) log = log.slice(-LOG_MAX);
+  }
+
+  // --- movement loop --------------------------------------------------------------------------------------------------
+  function tick() {
+    const now = clock.now();
+    const dtS = Math.min(5, Math.max(0, (now - lastGame) / 1000));
+    lastGame = now;
+    for (const p of players) {
+      if (p.target) {
+        const here = toLocal(origin, p.pos), there = toLocal(origin, p.target);
+        if (Math.hypot(there.x - here.x, there.y - here.y) < 1.5) { p.target = null; p.walking = false; control(p, 'lab.log.reached'); }
+        else p.heading = bearing(here, there);
+      }
+      if (p.walking) {
+        const speed = WALK.speedKmh / 3.6 * WALK.multipliers[p.mult];
+        const from = toLocal(origin, p.pos);
+        const r = walk(from, p.heading, speed, dtS, obstacles);
+        p.pos = toLatLon(origin, r.pos);
+        p.stats = {...(p.stats || {}), walkedM: (p.stats?.walkedM || 0) + Math.hypot(r.pos.x - from.x, r.pos.y - from.y)};
+        if (r.blocked) p.stats.blocked = (p.stats.blocked || 0) + (p.wasBlocked ? 0 : 1);
+        if (r.blocked && !p.wasBlocked) control(p, 'lab.log.blocked-by', {what: t(r.obstacle === 'water' ? 'lab.log.water' : 'lab.log.building')});
+        p.wasBlocked = r.blocked;
+        if (r.blocked && p.target) { p.target = null; p.walking = false; }
+      }
+      p.sinceGps += dtS * 1000;
+      p.sincePos += dtS * 1000;
+      if (p.sinceGps >= WALK.sampleMs) {
+        p.sinceGps = 0;
+        let fix = {lat: p.pos.lat, lon: p.pos.lon, accuracy: 3};
+        if (gpsMode === 'real') {
+          if (!noises.has(p.id)) noises.set(p.id, createGpsNoise({seed: p.seed}));
+          const e = noises.get(p.id).next(1);
+          fix = {...toLatLon(p.pos, {x: e.ex, y: e.ey}), accuracy: e.accuracy};
+        }
+        p.fix = fix;
+        if (p.state.startedAt && !p.state.finished) {
+          const sendPos = p.sincePos >= POS_SYNC_MS;
+          if (sendPos) p.sincePos = 0;
+          dispatch(p, {type: 'gps', ...fix}, {sync: sendPos});
+          dispatch(p, {type: 'tick'}, {sync: false});
+        }
+      }
+    }
+    moveMarkers();
+    const real = performance.now();
+    if (real - lastPaint > 500) paint();
+    if (real - lastSave > 2000) { lastSave = real; save(); }
+    if (report.dirty && real - report.last > REPORT_EVERY_MS) sendReport();
+  }
+
+  // The run report for the developer (no coordinates): needs the organizer's sign-in; otherwise the lab just works.
+  async function sendReport(force = false) {
+    if (report.busy || (!report.dirty && !force) || !quest) return;
+    report.busy = true;
+    report.last = performance.now();
+    try {
+      if (report.cloud === undefined) { try { report.cloud = (await getCloud?.()) || null; } catch { report.cloud = null; } }
+      if (!report.cloud?.saveLabRun) { report.state = 'off'; return; }
+      report.dirty = false;
+      await report.cloud.saveLabRun(quest.id, quest.title, buildLabReport({quest, players, log, gpsMode, speed: clock.speed, now: clock.now()}));
+      report.state = 'ok';
+      report.at = Date.now();
+    } catch (error) {
+      report.dirty = true;
+      report.state = 'error';
+      record('lab.report', errorData(error));
+    } finally { report.busy = false; }
+  }
+
+  // --- map -----------------------------------------------------------------------------------------------------------
+  async function startMap() {
+    L = await leaflet();
+    map = L.map(ui.map, {zoomControl: true, maxZoom: 20});
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 20, maxNativeZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'}).addTo(map);
+    const layer = createObjectLayer(L, map, {interactive: false});
+    if (objects) { layer.setObjects(objects); layer.setOverlay(true); layer.setVisible(true); }
+    zoneLayer = L.layerGroup().addTo(map);
+    const places = quest.nodes.filter(n => Number.isFinite(n.place?.lat)).map(n => [n.place.lat, n.place.lon]);
+    const pts = [...places, ...players.map(p => [p.pos.lat, p.pos.lon])];
+    if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.2), {maxZoom: 17}); else map.setView([origin.lat, origin.lon], 16);
+    map.on('click', e => {
+      const p = P(); if (!p) return;
+      p.target = {lat: e.latlng.lat, lon: e.latlng.lng}; p.walking = true;
+      control(p, 'lab.log.go', {m: metresBetween(p.pos, p.target)});
+      paint(true);
+    });
+    map.on('contextmenu', e => { const p = P(); if (!p) return; teleport(p, {lat: e.latlng.lat, lon: e.latlng.lng}); });
+    map.on('zoomend', () => paintZones());
+    paintZones();
+    setTimeout(() => map.invalidateSize(), 0);
+  }
+
+  // Controls go to the journal too (owner 2026-11-19: the developer sees what was done in a run) — as distances
+  // and directions, never as coordinates.
+  const metresBetween = (a, b) => { const x = toLocal(origin, a), y = toLocal(origin, b); return Math.round(Math.hypot(y.x - x.x, y.y - x.y)); };
+  function toTask(p) {
+    const id = Object.keys(p.state.active).find(k => Number.isFinite(nodeOf(quest, k)?.place?.lat) && !nodeOf(quest, k).hidden);
+    const n = id && nodeOf(quest, id);
+    return n ? t('lab.log.to-task', {title: n.title || n.id, m: metresBetween(p.pos, n.place)}) : '';
+  }
+  function control(p, key, params = {}) { const tt = toTask(p); journal(p, `${t(key, params)}${tt ? ` · ${tt}` : ''}`, 'ctl'); }
+
+  function teleport(p, pos, how = 'click') {
+    const m = metresBetween(p.pos, pos);
+    p.pos = pos; p.target = null; p.walking = false;
+    p.stats = {...(p.stats || {}), teleports: (p.stats?.teleports || 0) + 1};
+    control(p, how === 'drag' ? 'lab.log.teleport-drag' : 'lab.log.teleport', {m});
+    paint(true);
+  }
+
+  function playerIcon(p) {
+    const sel = p.id === selected;
+    return L.divIcon({className: '', iconSize: [34, 34], iconAnchor: [17, 17],
+      html: `<div class="lab-me${sel ? ' is-sel' : ''}" style="--c:${p.color}"><i style="transform:rotate(${Math.round(p.heading)}deg)"></i><b>${p.id.slice(1)}</b></div>`});
+  }
+
+  function moveMarkers() {
+    if (!map) return;
+    for (const p of players) {
+      let m = markers.get(p.id);
+      if (!m) {
+        m = L.marker([p.pos.lat, p.pos.lon], {draggable: true, icon: playerIcon(p), zIndexOffset: 1000, keyboard: false});
+        m.on('click', () => { selected = p.id; paint(true); });
+        m.on('dragstart', () => { m._qgDragging = true; selected = p.id; });
+        m.on('dragend', () => { m._qgDragging = false; const ll = m.getLatLng(); teleport(p, {lat: ll.lat, lon: ll.lng}, 'drag'); });
+        m.addTo(map);
+        markers.set(p.id, m);
+      }
+      if (m._qgDragging) continue; // the mouse holds the figure: the loop must not pull it back
+      m.setLatLng([p.pos.lat, p.pos.lon]);
+      const key = `${Math.round(p.heading)}|${p.id === selected}`;
+      if (m._qgKey !== key) { m.setIcon(playerIcon(p)); m._qgKey = key; }
+    }
+    for (const [id, m] of markers) if (!players.some(p => p.id === id)) { m.remove(); markers.delete(id); }
+  }
+
+  function paintZones() {
+    if (!zoneLayer) return;
+    zoneLayer.clearLayers();
+    const p = P();
+    for (const n of quest.nodes) {
+      if (n.type !== 'task' || !Number.isFinite(n.place?.lat)) continue;
+      const active = Boolean(p?.state.active[n.id]);
+      const done = Boolean(p?.state.done[n.id]);
+      const color = done ? '#2f9e44' : active ? '#e67700' : n.hidden ? '#9c4dcc' : '#6c757d';
+      L.circle([n.place.lat, n.place.lon], {radius: n.place.radiusM || 0, color, weight: active ? 3 : 1.5, fillOpacity: active ? 0.2 : 0.06,
+        dashArray: n.hidden || n.reserve ? '4 5' : null, interactive: false}).addTo(zoneLayer);
+      L.circle([n.place.lat, n.place.lon], {radius: zoneRadius(n.place), color, weight: 1, fill: false, dashArray: '2 6', interactive: false}).addTo(zoneLayer);
+      if (map.getZoom() >= 15) {
+        L.marker([n.place.lat, n.place.lon], {interactive: false, keyboard: false,
+          icon: L.divIcon({className: 'lab-zone-label', html: `<span style="--c:${color}">${escapeHtml(n.title || n.id)}</span>`, iconSize: [140, 18], iconAnchor: [70, -6]})}).addTo(zoneLayer);
+      }
+    }
+  }
+
+  // --- screen ----------------------------------------------------------------------------------------------------------
+  function build() {
+    root.textContent = '';
+    ui.map = h('div', {class: 'lab-map'});
+    ui.players = h('ol', {class: 'lab-players'});
+    ui.controls = h('div', {class: 'lab-controls'});
+    ui.phone = h('div', {class: 'phone'});
+    ui.side = h('div', {class: 'lab-side'});
+    ui.time = h('div', {class: 'lab-time'});
+    root.append(
+      h('header', {class: 'ed-bar'},
+        h('a', {class: 'ed-back', href: '#organizer'}, t('ed.back')),
+        h('b', {class: 'lab-title'}, t('lab.title', quest.title || '')),
+        ui.time),
+      h('div', {class: 'lab-body'},
+        h('nav', {class: 'lab-left'},
+          h('h2', {}, t('lab.players')), ui.players,
+          h('button', {type: 'button', class: 'ed-add', onclick: addPlayer}, t('lab.add-player')),
+          h('p', {class: 'ed-note'}, t('lab.how'))),
+        h('section', {class: 'lab-center'}, ui.map, ui.controls),
+        h('aside', {class: 'lab-right'}, h('div', {class: 'phone-frame'}, ui.phone), ui.side)));
+  }
+
+  function paint(force = false) {
+    if (!ui.players) return;
+    lastPaint = performance.now();
+    const now = clock.now();
+    // time
+    ui.time.textContent = '';
+    ui.time.append(
+      h('span', {}, new Date(now).toLocaleString('ru-RU', {weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit'})),
+      ...SPEEDS.map(s => h('button', {type: 'button', class: clock.speed === s ? 'is-on' : '', onclick: () => { clock.setSpeed(s); journal(null, t('lab.log.time', s), 'ctl'); paint(true); }}, `×${s}`)),
+      h('button', {type: 'button', onclick: () => { clock.skip(5 * 60000); journal(null, t('lab.log.skip')); paint(true); }}, t('lab.skip')),
+      h('small', {class: `lab-report r-${report.state}`, title: t('lab.report.hint')},
+        report.state === 'ok' ? t('lab.report.ok', new Date(report.at).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'}))
+          : t(`lab.report.${report.state}`)));
+    // players
+    ui.players.textContent = '';
+    for (const p of players) {
+      const v = viewOf(quest, p.state);
+      const now1 = v.finished ? t('lab.finished') : v.items.map(i => i.title).filter(Boolean).join(', ') || (v.started ? t('lab.waiting') : t('lab.not-started'));
+      const queued = p.outbox.items?.length || 0;
+      ui.players.append(h('li', {class: p.id === selected ? 'is-sel' : ''},
+        h('button', {type: 'button', onclick: () => { selected = p.id; paint(true); }},
+          h('i', {class: 'lab-dot', style: {background: p.color}}),
+          h('span', {}, h('b', {}, p.name), h('small', {}, now1)),
+          h('small', {class: 'lab-pts'}, v.points ?? ''),
+          !p.online ? h('small', {class: 'lab-off'}, t('lab.offline-n', queued)) : null)));
+    }
+    if (force) { paintControls(); paintZones(); }
+    paintPhone();
+    const sig = `${log.length}|${server.length}|${selected}|${players.length}|${players.map(x => x.state.startedAt ? 1 : 0).join('')}`;
+    if (force || sig !== sideSig) { sideSig = sig; paintSide(); }
+  }
+
+  function paintControls() {
+    const p = P();
+    ui.controls.textContent = '';
+    if (!p) return;
+    // Tap = 15°, hold = smooth 45°/s (STALKER ADR-044). The stop listens on window: the button may be redrawn meanwhile.
+    const hold = d => ({onpointerdown: e => {
+      e.preventDefault();
+      p.target = null;
+      p.heading = (p.heading + d + 360) % 360;
+      let turned = d;
+      const iv = setInterval(() => { const step = Math.sign(d) * WALK.turnRateDegPerS / 10; turned += step; p.heading = (p.heading + step + 360) % 360; }, 100);
+      const stop = () => {
+        clearInterval(iv); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop);
+        control(p, 'lab.log.turn', {deg: Math.round(turned), heading: Math.round(p.heading)});
+      };
+      window.addEventListener('pointerup', stop);
+      window.addEventListener('pointercancel', stop);
+    }});
+    ui.controls.append(
+      h('b', {class: 'lab-who', style: {color: p.color}}, p.name),
+      h('button', {type: 'button', title: t('lab.turn-cw'), ...hold(15)}, '⟳'),
+      h('button', {type: 'button', class: p.walking ? 'is-on' : '', onclick: () => { p.walking = !p.walking; if (!p.walking) p.target = null; control(p, p.walking ? 'lab.log.walk' : 'lab.log.stop', {heading: Math.round(p.heading)}); paint(true); }},
+        p.walking ? t('lab.stop') : t('lab.walk')),
+      h('button', {type: 'button', title: t('lab.turn-ccw'), ...hold(-15)}, '⟲'),
+      h('button', {type: 'button', title: t('lab.speed'), onclick: () => { p.mult = (p.mult + 1) % WALK.multipliers.length; control(p, 'lab.log.speed', {x: WALK.multipliers[p.mult]}); paint(true); }},
+        `×${WALK.multipliers[p.mult]}`),
+      h('span', {class: 'lab-sep'}),
+      h('button', {type: 'button', class: gpsMode === 'real' ? 'is-on' : '', title: t('lab.gps-hint'),
+        onclick: () => { gpsMode = gpsMode === 'real' ? 'ideal' : 'real'; journal(null, t(gpsMode === 'real' ? 'lab.gps.real' : 'lab.gps.ideal'), 'ctl'); paint(true); }}, gpsMode === 'real' ? t('lab.gps.real') : t('lab.gps.ideal')),
+      h('button', {type: 'button', class: p.online ? '' : 'is-warn', onclick: () => { p.online = !p.online; journal(p, t(p.online ? 'lab.log.online' : 'lab.log.offline')); if (p.online) trySync(p); paint(true); }},
+        p.online ? t('lab.net.on') : t('lab.net.off')),
+      h('button', {type: 'button', title: t('lab.reload-hint'), onclick: () => {
+        p.state = JSON.parse(JSON.stringify(p.state)); p.outbox = JSON.parse(JSON.stringify(p.outbox)); phoneTab = 'now';
+        journal(p, t('lab.log.reload')); paint(true);
+      }}, t('lab.reload')),
+      h('button', {type: 'button', class: 'danger', onclick: () => { if (confirm(t('lab.reset-confirm', p.name))) resetPlayer(p); }}, t('lab.reset')),
+      players.length > 1 ? h('button', {type: 'button', class: 'danger', onclick: () => {
+        players = players.filter(x => x !== p); selected = players[0]?.id ?? null; paint(true); save();
+      }}, t('lab.remove')) : '');
+    ui.controls.append(h('small', {class: 'lab-tip'}, map && map.getZoom() < OBJECTS_MIN_ZOOM ? t('ed.objects.zoom') : t('lab.tip')));
+  }
+
+  function paintPhone() {
+    const p = P();
+    if (!p) { ui.phone.textContent = ''; return; }
+    const ranking = rank(players.map(x => {
+      const v = viewOf(quest, x.state);
+      return {name: x.name, points: v.points, finished: Boolean(x.state.finished), me: x === p,
+        ms: x.state.finished && x.state.startedAt ? x.state.finished.at - x.state.startedAt : null};
+    }));
+    renderPlayerScreen(ui.phone, {view: viewOf(quest, p.state), diary: p.state.diary, ranking, now: clock.now(), online: p.online,
+      queued: p.outbox.items?.length || 0, tab: phoneTab, onTab: tab => { phoneTab = tab; paint(true); },
+      onAction: ev => dispatch(p, ev)});
+  }
+
+  function paintSide() {
+    const p = P();
+    const keep = ui.side.querySelector('.lab-msg')?.value || '';
+    const keepTask = ui.side.querySelector('select')?.value;
+    ui.side.textContent = '';
+    // organizer console (simple): give a task, send a message
+    const tasks = quest.nodes.filter(n => n.type === 'task').sort((a, b) => Number(Boolean(b.reserve)) - Number(Boolean(a.reserve)));
+    const pick = h('select', {'aria-label': t('lab.pult.task')}, tasks.map(n => h('option', {value: n.id}, `${n.reserve ? '★ ' : ''}${n.title || n.id}`)));
+    if (keepTask) pick.value = keepTask;
+    const msg = h('input', {class: 'lab-msg', type: 'text', value: keep, placeholder: t('lab.pult.message'), 'aria-label': t('lab.pult.message')});
+    const send = all => { if (!msg.value.trim()) return; for (const x of all ? players : [p]) dispatch(x, {type: 'organizer', action: 'message', text: msg.value}); msg.value = ''; };
+    ui.side.append(
+      h('details', {class: 'lab-pult', open: true}, h('summary', {}, t('lab.pult')),
+        h('div', {class: 'ph-row'}, pick, h('button', {type: 'button', class: 'button', disabled: !p?.state.startedAt,
+          onclick: () => dispatch(p, {type: 'organizer', action: 'give', node: pick.value})}, t('lab.pult.give'))),
+        h('div', {class: 'ph-row'}, msg, h('button', {type: 'button', class: 'button', onclick: () => send(false)}, t('lab.pult.to-one')),
+          h('button', {type: 'button', class: 'button', onclick: () => send(true)}, t('lab.pult.to-all')))),
+      h('details', {class: 'lab-log', open: true}, h('summary', {}, t('lab.journal', server.length)),
+        h('ol', {}, log.slice(-60).reverse().map(e => {
+          const who = players.find(x => x.id === e.player);
+          return h('li', {class: `k-${e.kind}`}, h('small', {}, new Date(e.at).toLocaleTimeString('ru-RU')),
+            who ? h('b', {style: {color: who.color}}, ` ${who.name} `) : ' ', e.text);
+        }))));
+  }
+
+  // --- open / close ------------------------------------------------------------------------------------------------------
+  async function open(id) {
+    close();
+    root.textContent = t('lab.loading');
+    let areas = [];
+    try { areas = await areaSource.list(); } catch (error) { record('lab.areas', errorData(error)); }
+    try {
+      if (id) {
+        const cloud = await ensureCloud?.();
+        if (!cloud) { location.hash = '#organizer'; return; }
+        quest = toV2(await cloud.loadQuest(id));
+        if (!quest) { root.textContent = t('ed.not-found'); return; }
+      } else {
+        if (!areas.length) { root.textContent = t('lab.no-area'); return; }
+        quest = demoQuest(areas[0].bbox);
+      }
+    } catch (error) {
+      record('lab.quest', errorData(error));
+      root.textContent = t('ed.load-error', error?.code || 'unknown');
+      return;
+    }
+    const first = quest.nodes.find(n => Number.isFinite(n.place?.lat))?.place;
+    const area = areas.find(a => first && first.lat >= a.bbox.south && first.lat <= a.bbox.north && first.lon >= a.bbox.west && first.lon <= a.bbox.east)
+      || (id ? null : areas[0]);
+    origin = area ? {lat: (area.bbox.south + area.bbox.north) / 2, lon: (area.bbox.west + area.bbox.east) / 2}
+      : first ? {lat: first.lat, lon: first.lon} : {lat: 50.98, lon: 11.03};
+    objects = null; obstacles = [];
+    if (area) {
+      try { const built = await areaSource.load(area.id); objects = built.objects; obstacles = obstaclesFromObjects(objects, origin); }
+      catch (error) { record('lab.objects', errorData(error)); }
+    }
+    const saved = load();
+    players = []; server = []; log = []; selected = null;
+    report = {dirty: true, cloud: undefined, last: 0, state: 'wait', at: null, busy: false};
+    if (saved?.v === 1 && Array.isArray(saved.players)) {
+      players = saved.players.map(p => ({...p, syncing: false, sinceGps: 0}));
+      server = saved.server || []; log = saved.log || []; gpsMode = saved.gpsMode || 'ideal'; selected = saved.selected;
+      clock = createClock({offset: null});
+      clock.skip((saved.gameNow || Date.now()) - clock.now());
+      clock.setSpeed(saved.speed || 1);
+      if (saved.rev !== questRev()) journal(null, t('lab.log.quest-changed'), 'warn');
+      journal(null, t('lab.log.restored'));
+    } else clock = createClock();
+    build();
+    if (!players.length) addPlayer();
+    lastGame = clock.now();
+    paint(true);
+    try { await startMap(); } catch (error) { record('lab.map', errorData(error)); ui.map.textContent = t('ed.map-error'); }
+    moveMarkers();
+    timer = setInterval(tick, 100);
+  }
+
+  function close() {
+    clearInterval(timer); timer = null;
+    if (quest && players.length) { save(); sendReport(); }
+    map?.remove(); map = null; markers.clear(); zoneLayer = null;
+  }
+
+  return {open, close, get players() { return players; }, get quest() { return quest; }, flush: save};
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+}

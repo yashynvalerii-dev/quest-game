@@ -1,0 +1,127 @@
+// The player's phone screen: «Сейчас» (what to do now), «Дневник» (everything received), «Рейтинг».
+// Owner 2026-11-19: easy access to current information, so nobody asks the organizer about the obvious.
+// The same module draws the phone in the lab and (Э3) the real player's screen; it only reads the engine's view
+// (public/engine/game.js viewOf) and reports actions — it never changes the game itself.
+import {h} from '../ui/h.js';
+import {t} from '../i18n.js';
+
+const fmtTime = ms => {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const hh = Math.floor(s / 3600), mm = Math.floor(s / 60) % 60, ss = s % 60;
+  return hh ? `${hh}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}` : `${mm}:${String(ss).padStart(2, '0')}`;
+};
+const roundDistance = d => (d < 100 ? Math.round(d / 5) * 5 : Math.round(d / 10) * 10);
+
+/**
+ * opts: {view, diary, ranking, now, online, queued, onAction(event), tab, onTab(tab)}
+ * Re-rendering keeps what the player is typing (inputs carry data-key).
+ */
+export function renderPlayerScreen(root, opts) {
+  const kept = {};
+  let focusKey = null;
+  for (const input of root.querySelectorAll('input[data-key]')) {
+    kept[input.dataset.key] = input.value;
+    if (input === document.activeElement) focusKey = input.dataset.key;
+  }
+  root.textContent = '';
+  const {view, tab = 'now'} = opts;
+  const tabs = h('nav', {class: 'ph-tabs', role: 'tablist'},
+    ['now', 'diary', 'rating'].map(k => h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k),
+      class: tab === k ? 'is-on' : '', onclick: () => opts.onTab?.(k)}, t(`play.tab.${k}`))));
+  const status = h('div', {class: 'ph-status'},
+    h('span', {}, view.startedAt ? t('play.time', fmtTime(opts.now - view.startedAt)) : ''),
+    view.points !== null ? h('b', {}, t('play.points', view.points)) : null,
+    h('span', {class: opts.online ? 'ph-online' : 'ph-offline'}, opts.online ? t('play.online') : t('play.offline', opts.queued || 0)));
+  const body = h('div', {class: 'ph-body'});
+  if (tab === 'diary') body.append(diaryView(opts.diary || []));
+  else if (tab === 'rating') body.append(ratingView(opts.ranking || []));
+  else body.append(nowView(opts, kept));
+  root.append(status, body, tabs);
+  if (focusKey) root.querySelector(`input[data-key="${CSS.escape(focusKey)}"]`)?.focus();
+}
+
+function nowView(opts, kept) {
+  const {view} = opts;
+  const act = ev => opts.onAction?.(ev);
+  if (!view.started) {
+    return h('div', {class: 'ph-card'}, h('p', {}, t('play.not-started')),
+      h('button', {type: 'button', class: 'button primary', onclick: () => act({type: 'start'})}, t('play.start')));
+  }
+  if (view.finished) {
+    return h('div', {class: 'ph-card ph-finish'}, h('h3', {}, t('play.finished')), h('p', {}, view.finished.text),
+      view.points !== null ? h('p', {class: 'ph-big'}, t('play.points', view.points)) : null);
+  }
+  const out = [];
+  if (!view.items.length) out.push(h('div', {class: 'ph-card'}, h('p', {}, view.waiting ? t('play.waiting') : t('play.nothing'))));
+  for (const it of view.items) {
+    if (it.kind === 'parallel') {
+      out.push(h('div', {class: 'ph-group'}, h('b', {}, it.title), it.text ? h('p', {}, it.text) : null,
+        h('small', {}, t('play.parallel', it.count, it.target))));
+      continue;
+    }
+    if (it.kind === 'choice') {
+      out.push(h('div', {class: 'ph-card'}, h('h3', {}, it.title || t('play.choice')), it.text ? h('p', {}, it.text) : null,
+        h('div', {class: 'ph-options'}, it.options.map(o => h('button', {type: 'button', class: 'button',
+          onclick: () => act({type: 'choose', node: it.id, option: o.id})}, o.title)))));
+      continue;
+    }
+    out.push(taskCard(it, act, kept));
+  }
+  if (view.eggs) out.push(h('p', {class: 'ph-eggs'}, t('play.eggs', view.eggs.found, view.eggs.total)));
+  return h('div', {class: 'ph-now'}, out);
+}
+
+function taskCard(it, act, kept) {
+  const parts = [h('h3', {}, it.title || t('play.task')), h('p', {}, it.text)];
+  // What the player sees on the way is the organizer's choice per task (text / map point / distance) — the distance
+  // is shown only in the "distance" mode, and only once.
+  if (it.show === 'map-point') parts.push(h('p', {class: 'ph-hint-line'}, t('play.on-map')));
+  const many = it.checks.length > 1;
+  if (many) parts.push(h('small', {class: 'ph-need'}, it.need >= it.checks.length ? t('play.need-all') : t('play.need-n', it.need, it.checks.length)));
+  for (const c of it.checks) {
+    const done = c.state === 'ok';
+    if (c.kind === 'gps') {
+      parts.push(h('div', {class: `ph-check${done ? ' is-done' : ''}`},
+        done ? t('play.check.done') : it.inside ? h('div', {class: 'ph-here'}, h('b', {}, t('play.here')),
+          h('button', {type: 'button', class: 'button primary', onclick: () => act({type: 'confirm', node: it.id})}, c.confirm || t('play.confirm')))
+          : h('span', {class: it.show === 'distance' ? 'ph-distance' : ''},
+            it.show === 'distance' && Number.isFinite(it.distance) ? t('play.go-distance', roundDistance(it.distance)) : t('play.go'))));
+      continue;
+    }
+    const key = `${it.id}:${c.kind}`;
+    const input = h('input', {type: 'text', 'data-key': key, value: kept[key] ?? '', autocomplete: 'off',
+      placeholder: t(`play.check.${c.kind}`), 'aria-label': t(`play.check.${c.kind}`)});
+    const send = () => { if (input.value.trim()) act({type: 'submit', node: it.id, kind: c.kind, value: input.value}); input.value = ''; };
+    input.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
+    parts.push(h('div', {class: `ph-check${done ? ' is-done' : ''}`},
+      done ? t('play.check.done') : [h('div', {class: 'ph-row'}, input, h('button', {type: 'button', class: 'button', onclick: send}, t('play.send'))),
+        c.state === 'wrong' ? h('small', {class: 'ph-wrong'}, t('play.wrong', it.attempts)) : null]));
+  }
+  if (it.hints.length) parts.push(h('ol', {class: 'ph-hints'}, it.hints.map(text => h('li', {}, text))));
+  if (it.nextHint) {
+    parts.push(h('button', {type: 'button', class: 'button ph-hint-btn', onclick: () => act({type: 'hint', node: it.id, index: it.nextHint.index})},
+      it.nextHint.cost ? t('play.hint-cost', it.nextHint.cost) : t('play.hint')));
+  }
+  return h('div', {class: `ph-card${it.inside ? ' is-here' : ''}${it.hidden ? ' is-egg' : ''}`}, parts);
+}
+
+function diaryView(diary) {
+  if (!diary.length) return h('p', {class: 'ph-empty'}, t('play.diary.empty'));
+  return h('ol', {class: 'ph-diary'}, diary.filter(d => d.text || d.points).map(d =>
+    h('li', {class: `d-${d.kind}`},
+      h('small', {}, new Date(d.at).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'}), ' · ', t(`play.diary.${d.kind}`)),
+      d.title ? h('b', {}, d.title) : null,
+      d.kind === 'points' ? h('span', {}, t('play.points-delta', d.points > 0 ? `+${d.points}` : d.points)) : h('span', {}, d.text))));
+}
+
+function ratingView(ranking) {
+  if (!ranking.length) return h('p', {class: 'ph-empty'}, t('play.rating.empty'));
+  return h('ol', {class: 'ph-rating'}, ranking.map((r, i) => h('li', {class: r.me ? 'is-me' : ''},
+    h('b', {}, `${i + 1}.`), h('span', {}, r.name), h('span', {}, r.points ?? '—'),
+    h('small', {}, r.finished ? t('play.rating.finished', fmtTime(r.ms)) : t('play.rating.playing')))));
+}
+
+/** Points first, then the shorter total time (owner 2026-11-19). */
+export function rank(players) {
+  return [...players].sort((a, b) => (b.points ?? 0) - (a.points ?? 0) || (a.ms ?? Infinity) - (b.ms ?? Infinity));
+}

@@ -96,6 +96,14 @@ export async function createCloud({sdk, config} = {}) {
 
     deleteQuest: id => sdk.deleteDoc(sdk.doc(db, 'quests', id)),
 
+    // Lab run report (no coordinates): one document per quest, overwritten; read by the developer's cloud reader.
+    async saveLabRun(questId, title, report) {
+      const uid = user()?.uid;
+      if (!uid) throw cloudError('auth/not-signed-in', 'not signed in');
+      await sdk.setDoc(sdk.doc(db, 'labRuns', questId), {questId, title: String(title || '').slice(0, 120),
+        report: JSON.parse(JSON.stringify(report)), ownerUid: uid, updatedAt: sdk.serverTimestamp()});
+    },
+
     // Organizer = the account written in the console-only document access/owner. The page cannot read that
     // document; it asks the server for the organizer-only quest list instead. Server reads only: a cached answer is
     // not checked by the rules (lesson from Radar Fox b0041). permission-denied = not an organizer.

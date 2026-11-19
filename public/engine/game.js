@@ -1,0 +1,352 @@
+// Game engine — one player's progress through a format v2 quest (docs/SCENARIO_FORMAT_V2.md).
+// A pure reducer: apply(quest, state, event) → {state, notes}. The state is plain JSON, so it is saved to the
+// phone after every step and survives reloads; the same engine runs in the lab, on players' phones and for checks.
+// Time is always the event's `at` (game time from the game clock), never Date.now() inside the engine.
+//
+// Events: start · gps · confirm · submit · hint · choose · tick · organizer.
+// Notes (for the screen): opened · arrived · left · checked · wrong · hint · completed · failed · message · finished ·
+// waiting · refused.
+import {arrivalStep} from './arrival.js';
+import {evaluate} from './conditions.js';
+import {settingsOf, normalizeAnswer, nodeOf, edgesFrom, durationMs} from './v2.js';
+
+export const STATE_VERSION = 1;
+
+export function newGame(quest, player = 'p1') {
+  return {
+    v: STATE_VERSION, questId: quest.id, player, startedAt: null, finished: null,
+    active: {}, done: {}, waiting: {}, closed: [], vars: initialVars(quest), points: 0,
+    pos: null, diary: [], seq: 0, lastAt: null,
+  };
+}
+
+function initialVars(quest) {
+  const vars = {};
+  for (const v of quest.vars || []) vars[v.id] = v.initial ?? (v.kind === 'counter' ? 0 : null);
+  return vars;
+}
+
+const checksOf = node => node?.checks?.list || [];
+const parallelOf = (quest, id) => quest.nodes.find(n => n.type === 'parallel' && (n.tasks || []).includes(id)) || null;
+
+function need(node) {
+  const n = node.checks?.need ?? 'all';
+  const total = checksOf(node).length;
+  if (n === 'any') return Math.min(1, total);
+  if (Number.isInteger(n)) return Math.min(n, total);
+  return total;
+}
+
+export function apply(quest, prev, event) {
+  const st = structuredClone(prev);
+  const notes = [];
+  const at = Number.isFinite(event?.at) ? event.at : st.lastAt ?? 0;
+  st.lastAt = at;
+  const settings = settingsOf(quest);
+  const note = n => notes.push(n);
+  const diary = (kind, node, text, extra = {}) => st.diary.push({at, kind, node, text, ...extra});
+
+  const ctxFor = (id, result = {}) => {
+    const a = st.active[id] || st.waiting[id] || {};
+    return {vars: st.vars, result, now: at, since: a.progressAt ?? a.since, pos: st.pos, place: nodeOf(quest, id)?.place,
+      timeZone: settings.timeZone};
+  };
+
+  // --- moving through the graph -----------------------------------------------------------------------------------
+  function enter(id, depth = 0) {
+    if (depth > 200 || st.finished) return; // a loop of message nodes cannot hang the phone
+    const node = nodeOf(quest, id);
+    if (!node) { note({type: 'refused', reason: 'unknown-node', node: id}); return; }
+    delete st.waiting[id];
+    if (node.type === 'finish') {
+      st.finished = {node: id, at};
+      st.active = {};
+      st.waiting = {};
+      diary('finish', id, node.text || '');
+      note({type: 'finished', node: id});
+      return;
+    }
+    if (node.type === 'message') {
+      diary('message', id, node.text || '', node.burn ? {burn: true} : {});
+      note({type: 'message', node: id});
+      route(id, {}, depth + 1);
+      return;
+    }
+    if (node.type === 'gather') { route(id, {}, depth + 1); return; } // team gathering comes with teams (Э4)
+    st.active[id] = {type: node.type, since: at, progressAt: at, rev: node.revision ?? 1};
+    if (node.type === 'task') {
+      Object.assign(st.active[id], {checks: {}, answer: null, attempts: 0, hints: [], inside: false, goodSince: null, distance: null});
+      if (!node.hidden) diary('task', id, node.text || '', {title: node.title || ''});
+    } else if (node.type === 'choice') {
+      st.active[id].left = (node.options || []).filter(o => !st.closed.includes(`${id}>${o}`));
+      if (node.text) diary('task', id, node.text, {title: node.title || ''});
+    } else if (node.type === 'parallel') {
+      st.active[id].count = 0;
+      if (node.text) diary('task', id, node.text, {title: node.title || ''});
+      for (const t of node.tasks || []) enter(t, depth + 1);
+    }
+    note({type: 'opened', node: id});
+    autoHints();
+  }
+
+  function route(id, result, depth = 0) {
+    for (const e of edgesFrom(quest, id)) {
+      if (!evaluate(e.when, ctxFor(id, result))) continue;
+      doEffects(e.do, e.from);
+      enter(e.to, depth);
+      return true;
+    }
+    if (!edgesFrom(quest, id).length) return false;
+    st.waiting[id] = {since: at, result};
+    note({type: 'waiting', node: id});
+    return false;
+  }
+
+  function doEffects(effects, from) {
+    if (!effects) return;
+    for (const [k, v] of Object.entries(effects.set || {})) st.vars[k] = v;
+    for (const [k, v] of Object.entries(effects.add || {})) st.vars[k] = Number(st.vars[k] ?? 0) + Number(v);
+    if (Number.isFinite(effects.points) && settings.scoring !== 'none') {
+      st.points += effects.points;
+      diary('points', from, '', {points: effects.points});
+    }
+    if (effects.message) enter(effects.message);
+  }
+
+  function pointsFor(node, a) {
+    if (settings.scoring === 'none') return 0;
+    const p = node.points || {};
+    let pts = Number(p.base) || 0;
+    const norm = durationMs(p.norm);
+    if (settings.scoring === 'timed' && norm !== null) {
+      const over = (at - a.since - norm) / 60000;
+      if (over > 0 && Number(p.late)) pts += Number(p.late) * Math.ceil(over);
+      if (over < 0 && Number(p.early)) pts += Number(p.early) * Math.floor(-over);
+      if (Number.isFinite(p.min)) pts = Math.max(p.min, pts);
+    }
+    return pts;
+  }
+
+  function leave(id, result) {
+    const node = nodeOf(quest, id);
+    const a = st.active[id];
+    delete st.active[id];
+    const par = parallelOf(quest, id);
+    if (par && st.active[par.id]) {
+      const pa = st.active[par.id];
+      pa.count += 1;
+      const target = par.need === 'all' || par.need === undefined ? (par.tasks || []).length : Number(par.need);
+      if (pa.count >= target) {
+        for (const t of par.tasks || []) if (st.active[t]) { delete st.active[t]; note({type: 'closed', node: t}); }
+        st.done[par.id] = {at, ms: at - pa.since};
+        delete st.active[par.id];
+        route(par.id, {});
+      }
+      return;
+    }
+    if (node?.type === 'task' && node.reserve && !edgesFrom(quest, id).length) return; // a given extra task ends here
+    route(id, result);
+    void a;
+  }
+
+  function complete(id) {
+    const node = nodeOf(quest, id);
+    const a = st.active[id];
+    const pts = pointsFor(node, a);
+    st.points += pts;
+    st.done[id] = {at, ms: at - a.since, points: pts};
+    if (pts) diary('points', id, '', {points: pts});
+    note({type: 'completed', node: id, points: pts});
+    leave(id, {checks: a.checks, answer: a.answer});
+  }
+
+  function satisfied(id) {
+    const node = nodeOf(quest, id);
+    const ok = Object.values(st.active[id].checks).filter(v => v === 'ok').length;
+    return ok >= need(node);
+  }
+
+  function progress(id) {
+    st.active[id].progressAt = at;
+    if (satisfied(id)) complete(id);
+  }
+
+  function autoHints() {
+    for (const [id, a] of Object.entries(st.active)) {
+      if (a.type !== 'task') continue;
+      const hints = nodeOf(quest, id)?.hints || [];
+      const next = a.hints.length;
+      const h = hints[next];
+      if (h?.when && evaluate(h.when, ctxFor(id, {checks: a.checks, answer: a.answer}))) {
+        a.hints.push(next);
+        diary('hint', id, h.text || '', {index: next});
+        note({type: 'hint', node: id, index: next, free: true});
+      }
+    }
+  }
+
+  function retryWaiting() {
+    for (const [id, w] of Object.entries(st.waiting)) {
+      for (const e of edgesFrom(quest, id)) {
+        if (!evaluate(e.when, {...ctxFor(id, w.result), since: w.since})) continue;
+        delete st.waiting[id];
+        doEffects(e.do, id);
+        enter(e.to);
+        break;
+      }
+    }
+  }
+
+  // --- events -------------------------------------------------------------------------------------------------------
+  const task = id => (st.active[id]?.type === 'task' ? nodeOf(quest, id) : null);
+  const refuse = reason => note({type: 'refused', reason, node: event.node});
+
+  if (st.finished && event.type !== 'tick') { refuse('finished'); return {state: st, notes}; }
+  if (!st.startedAt && event.type !== 'start') { refuse('not-started'); return {state: st, notes}; }
+
+  switch (event.type) {
+    case 'start':
+      if (st.startedAt) { refuse('started'); break; }
+      st.startedAt = at;
+      enter(quest.start);
+      // Easter eggs: hidden tasks nobody leads to are waiting silently from the start (owner 2026-11-19).
+      for (const n of quest.nodes) {
+        if (n.type === 'task' && n.hidden && !n.reserve && !(quest.edges || []).some(e => e.to === n.id) && !st.active[n.id]) enter(n.id);
+      }
+      break;
+
+    case 'gps': {
+      st.pos = {lat: event.lat, lon: event.lon, accuracy: event.accuracy, at};
+      for (const [id, a] of Object.entries(st.active)) {
+        const node = task(id);
+        if (!node || !checksOf(node).some(c => c.kind === 'gps') || a.checks.gps === 'ok' || node.place?.kind !== 'circle') continue;
+        const r = arrivalStep(node.place, st.pos, at, a);
+        if (r.inside && !a.inside) note({type: 'arrived', node: id});
+        if (!r.inside && a.inside) note({type: 'left', node: id});
+        Object.assign(a, {inside: r.inside, goodSince: r.goodSince, distance: r.distance});
+      }
+      break;
+    }
+
+    case 'confirm': {
+      const node = task(event.node);
+      const a = st.active[event.node];
+      if (!node || !checksOf(node).some(c => c.kind === 'gps')) { refuse('no-gps-check'); break; }
+      if (!a.inside) { refuse('not-inside'); break; }
+      a.checks.gps = 'ok';
+      note({type: 'checked', node: event.node, kind: 'gps'});
+      progress(event.node);
+      break;
+    }
+
+    case 'submit': {
+      const node = task(event.node);
+      const check = node && checksOf(node).find(c => c.kind === event.kind);
+      if (!check || !['code', 'qr', 'answer'].includes(check.kind)) { refuse('no-such-check'); break; }
+      const a = st.active[event.node];
+      if (a.checks[check.kind] === 'ok') { refuse('already'); break; }
+      const want = check.kind === 'answer' ? (check.values || []) : [check.value];
+      const got = normalizeAnswer(event.value);
+      const right = want.some(v => normalizeAnswer(v) === got && got !== '');
+      if (right) {
+        a.checks[check.kind] = 'ok';
+        if (check.kind === 'answer') a.answer = 'right';
+        note({type: 'checked', node: event.node, kind: check.kind});
+        progress(event.node);
+      } else {
+        a.attempts += 1;
+        a.checks[check.kind] = 'wrong';
+        if (check.kind === 'answer') a.answer = 'wrong';
+        note({type: 'wrong', node: event.node, kind: check.kind, attempts: a.attempts});
+        if (Number.isInteger(check.attempts) && a.attempts >= check.attempts) {
+          st.done[event.node] = {at, ms: at - a.since, points: 0, failed: true};
+          note({type: 'failed', node: event.node});
+          leave(event.node, {checks: a.checks, answer: 'wrong'});
+        }
+      }
+      break;
+    }
+
+    case 'hint': {
+      const node = task(event.node);
+      const a = st.active[event.node];
+      const h = node?.hints?.[event.index];
+      if (!h || event.index !== a.hints.length) { refuse('no-such-hint'); break; }
+      if (h.when && !Number.isFinite(h.cost)) { refuse('hint-not-yet'); break; } // a free hint that only time opens
+      a.hints.push(event.index);
+      const cost = Number(h.cost) || 0;
+      if (cost && settings.scoring !== 'none') st.points -= cost;
+      diary('hint', event.node, h.text || '', {index: event.index, cost});
+      note({type: 'hint', node: event.node, index: event.index, cost});
+      break;
+    }
+
+    case 'choose': {
+      const node = nodeOf(quest, event.node);
+      const a = st.active[event.node];
+      if (node?.type !== 'choice' || !a?.left?.includes(event.option)) { refuse('no-such-option'); break; }
+      const edge = edgesFrom(quest, node.id).find(e => e.to === event.option && evaluate(e.when, ctxFor(node.id)));
+      if (node.closeOthers === false) {
+        st.closed.push(`${node.id}>${event.option}`);
+        a.left = a.left.filter(o => o !== event.option);
+        if (!a.left.length) delete st.active[node.id];
+      } else delete st.active[node.id];
+      diary('choice', node.id, nodeOf(quest, event.option)?.title || event.option, {option: event.option});
+      if (edge) doEffects(edge.do, node.id);
+      enter(event.option);
+      break;
+    }
+
+    case 'organizer':
+      if (event.action === 'give') { enter(event.node); diary('organizer', event.node, '', {action: 'give'}); }
+      else if (event.action === 'message') { diary('message', null, String(event.text || ''), {from: 'organizer'}); note({type: 'message', node: null}); }
+      else refuse('unknown-action');
+      break;
+
+    case 'tick':
+      break;
+
+    default:
+      refuse('unknown-event');
+  }
+
+  if (!st.finished) { retryWaiting(); autoHints(); }
+  st.seq += 1;
+  return {state: st, notes};
+}
+
+/** Everything the player screen needs ("Что сейчас"), derived from the state — never stored. */
+export function viewOf(quest, st) {
+  const settings = settingsOf(quest);
+  const items = [];
+  for (const [id, a] of Object.entries(st.active)) {
+    const node = nodeOf(quest, id);
+    if (!node) continue;
+    if (a.type === 'task') {
+      if (node.hidden && !a.inside && !Object.keys(a.checks).length) continue; // an egg shows itself only on the spot
+      const hints = node.hints || [];
+      const next = hints[a.hints.length];
+      items.push({
+        id, kind: 'task', title: node.title || '', text: node.text || '', show: node.show?.mode || 'text', place: node.place,
+        checks: checksOf(node).map(c => ({kind: c.kind, state: a.checks[c.kind] || null, confirm: c.confirm})),
+        need: need(node), inside: a.inside, distance: a.distance, attempts: a.attempts,
+        hints: a.hints.map(i => hints[i]?.text || ''),
+        nextHint: next && Number.isFinite(next.cost) ? {index: a.hints.length, cost: next.cost} : next && !next.when ? {index: a.hints.length, cost: 0} : null,
+        since: a.since, hidden: Boolean(node.hidden),
+      });
+    } else if (a.type === 'choice') {
+      items.push({id, kind: 'choice', title: node.title || '', text: node.text || '',
+        options: a.left.map(o => ({id: o, title: nodeOf(quest, o)?.title || o}))});
+    } else if (a.type === 'parallel') {
+      const target = node.need === 'all' || node.need === undefined ? (node.tasks || []).length : Number(node.need);
+      items.push({id, kind: 'parallel', title: node.title || '', text: node.text || '', count: a.count, target});
+    }
+  }
+  const hidden = quest.nodes.filter(n => n.type === 'task' && n.hidden);
+  return {
+    started: Boolean(st.startedAt), finished: st.finished ? {...st.finished, text: nodeOf(quest, st.finished.node)?.text || ''} : null,
+    items, points: settings.scoring === 'none' ? null : st.points, startedAt: st.startedAt,
+    eggs: hidden.length ? {found: hidden.filter(n => st.done[n.id]).length, total: hidden.length} : null,
+    waiting: Object.keys(st.waiting).length > 0 && !items.length,
+  };
+}
