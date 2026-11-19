@@ -307,7 +307,7 @@ export function labView(root, {ensureCloud, leaflet, areaSource = createAreaSour
       h('button', {type: 'button', class: 'danger', onclick: () => { if (confirm(t('lab.reset-confirm', p.name))) resetPlayer(p); }}, t('lab.reset')),
       players.length > 1 ? h('button', {type: 'button', class: 'danger', onclick: () => {
         players = players.filter(x => x !== p); selected = players[0]?.id ?? null; paint(true); save();
-      }}, t('lab.remove')) : null);
+      }}, t('lab.remove')) : '');
     ui.controls.append(h('small', {class: 'lab-tip'}, map && map.getZoom() < OBJECTS_MIN_ZOOM ? t('ed.objects.zoom') : t('lab.tip')));
   }
 
