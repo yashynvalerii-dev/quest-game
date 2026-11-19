@@ -22,6 +22,7 @@ const LINES = {
 const POINTS = {
   tree: {radius: 3.5, color: '#2f7a2c', fillColor: '#5fae4f', weight: 1, fillOpacity: 0.9},
   entrance: {radius: 3, color: '#a3271a', fillColor: '#e0533f', weight: 1, fillOpacity: 0.95},
+  minor: {radius: 2.5, color: '#6f6f6f', fillColor: '#b9b9b9', weight: 1, fillOpacity: 0.9},
   poi: {radius: 4.5, color: '#4c3580', fillColor: '#8a6cc9', weight: 1.2, fillOpacity: 0.95},
 };
 

@@ -53,6 +53,8 @@ test('kinds drive colour and order', () => {
   assert.equal(kindOf({highway: 'primary'}, 'line'), 'road');
   assert.equal(kindOf({natural: 'tree'}, 'point'), 'tree');
   assert.equal(kindOf({amenity: 'bench'}, 'point'), 'poi');
+  assert.equal(kindOf({highway: 'street_lamp'}, 'point'), 'minor');
+  assert.equal(kindOf({highway: 'bus_stop', public_transport: 'platform'}, 'point'), 'poi');
   assert.equal(kindOf({landuse: 'residential'}, 'area'), 'landuse');
 });
 
@@ -123,7 +125,7 @@ test('every kind the model can produce has its own look', async () => {
     {waterway: 'stream'}, {barrier: 'fence'}, {power: 'line'}, {man_made: 'pipeline'}, {highway: 'bus_stop'}, {building: 'yes'}, {natural: 'tree_row'}, {natural: 'water'}];
   const areaTags = [{building: 'yes'}, {leisure: 'park'}, {natural: 'water'}, {landuse: 'residential'}, {amenity: 'parking'},
     {highway: 'pedestrian', area: 'yes'}, {power: 'substation'}, {waterway: 'riverbank'}, {shop: 'kiosk'}];
-  const pointTags = [{natural: 'tree'}, {entrance: 'yes'}, {amenity: 'bench'}, {building: 'yes'}];
+  const pointTags = [{natural: 'tree'}, {entrance: 'yes'}, {amenity: 'bench'}, {building: 'yes'}, {highway: 'street_lamp'}];
   for (const tags of lineTags) assert.ok(KINDS.line.includes(kindOf(tags, 'line')), `line ${JSON.stringify(tags)} → ${kindOf(tags, 'line')}`);
   for (const tags of areaTags) {
     assert.ok(isArea(tags), JSON.stringify(tags));

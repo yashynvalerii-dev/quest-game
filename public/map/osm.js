@@ -60,6 +60,11 @@ function baseKind(tags, shape) {
   if (shape === 'point') {
     if (tags.natural === 'tree') return 'tree';
     if (tags.entrance || tags.door) return 'entrance';
+    // Street furniture and network nodes (lamps, crossings, poles, manholes…): small grey dots, still clickable.
+    const notable = ['amenity', 'shop', 'tourism', 'historic', 'leisure', 'emergency', 'office', 'craft', 'healthcare',
+      'public_transport', 'name'].some(k => tags[k] !== undefined);
+    if (!notable && ['highway', 'barrier', 'power', 'man_made', 'railway', 'traffic_sign', 'crossing', 'kerb', 'advertising']
+      .some(k => tags[k] !== undefined)) return 'minor';
     return 'poi';
   }
   if (tags.building || tags['building:part']) return 'building';
