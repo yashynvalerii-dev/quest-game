@@ -2,25 +2,35 @@
 import {displayVersion} from './version.js';
 import {t, translateDom} from './i18n.js';
 import {organizerView} from './organizer.js';
-import {constructorView} from './constructor.js';
+import {constructorView, loadLeaflet} from './constructor.js';
+import {labView} from './lab/lab.js';
 
 const screens = {
   home: document.getElementById('home'),
   organizer: document.getElementById('organizer'),
   editor: document.getElementById('editor'),
+  lab: document.getElementById('lab'),
 };
 let organizer = null;
 let editor = null;
+let lab = null;
 
-// #organizer — sign-in and quest list; #edit/<quest id> — the constructor (made for a computer).
+// #organizer — sign-in and quest list; #edit/<quest id> — the constructor (made for a computer);
+// #lab — the test lab with the demo quest, #lab/<quest id> — the lab with an organizer's quest.
 function route() {
   const hash = location.hash;
   const edit = hash.match(/^#edit\/([a-z0-9_-]{1,40})$/);
-  const name = edit ? 'editor' : hash === '#organizer' ? 'organizer' : 'home';
+  const labMatch = hash.match(/^#lab(?:\/([a-z0-9_-]{1,40}))?$/);
+  const name = edit ? 'editor' : labMatch ? 'lab' : hash === '#organizer' ? 'organizer' : 'home';
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
-  document.body.classList.toggle('is-editor', name === 'editor');
+  document.body.classList.toggle('is-editor', name === 'editor' || name === 'lab');
   organizer ??= organizerView(screens.organizer);
   if (name !== 'editor') editor?.close();
+  if (name !== 'lab') lab?.close();
+  if (name === 'lab') {
+    lab ??= labView(screens.lab, {ensureCloud: () => organizer.ensure(), leaflet: loadLeaflet});
+    lab.open(labMatch[1] || null);
+  }
   if (name === 'organizer') organizer.open();
   if (name === 'editor') {
     editor ??= constructorView(screens.editor, {ensureCloud: () => organizer.ensure()});
@@ -29,7 +39,7 @@ function route() {
 }
 
 // Unsaved constructor changes are written before the page goes away.
-window.addEventListener('pagehide', () => editor?.flush());
+window.addEventListener('pagehide', () => { editor?.flush(); lab?.flush(); });
 
 function render() {
   translateDom(document);

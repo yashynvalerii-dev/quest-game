@@ -45,7 +45,7 @@ const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
 function serve() {
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-    const file = path === '/harness.html' ? join(ROOT, 'scripts/object-map-harness.html') : join(ROOT, 'public', path);
+    const file = path === '/harness.html' ? join(ROOT, 'scripts/object-map-harness.html') : join(ROOT, 'public', path.endsWith('/') ? `${path}index.html` : path);
     if (!file.startsWith(ROOT) || !existsSync(file)) { res.writeHead(404).end(); return; }
     res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}).end(readFileSync(file));
   });
@@ -88,12 +88,43 @@ async function shots() {
   await shot('4-objects-zoom');
   const status = await page.locator('.ed-area-status').innerText();
   const credit = await page.locator('.leaflet-control-attribution').innerText();
+  const lab = await labCheck(browser, base, shot, errors);
   await browser.close();
   server.close();
-  const report = {status, credit, probes, errors};
+  const report = {status, credit, probes, lab, errors};
   writeFileSync(join(OUT, 'probes.json'), assertSafe(JSON.stringify(report, null, 2)) + '\n');
   console.log(`status: ${status}; probes with a card: ${probes.filter(p => p.card).length}/${probes.length}; page errors: ${errors.length}`);
   if (errors.length) throw new Error(`page errors: ${errors.join(' | ')}`);
+}
+
+// The real app at #lab: the demo quest on the real area; one virtual player walks to the first place and confirms.
+async function labCheck(browser, base, shotOf, errors) {
+  const page = await browser.newPage({viewport: {width: 1440, height: 900}, deviceScaleFactor: 1});
+  page.on('pageerror', e => errors.push(`lab: ${e}`));
+  await page.goto(`${base}/#lab`);
+  await page.waitForSelector('.phone', {timeout: 60000});
+  await page.waitForTimeout(2500);
+  const shot = name => page.screenshot({path: join(OUT, `${name}.png`)});
+  await page.locator('.phone').getByText('Начать квест').click();
+  const label = page.locator('.lab-zone-label', {hasText: 'Сбор у Каменного'}).first();
+  await label.waitFor({timeout: 10000});
+  const b = await label.boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y - 8); // the label hangs just below the place
+  await page.locator('.lab-time button', {hasText: '×60'}).click();
+  let here = false;
+  for (let i = 0; i < 40 && !here; i++) { await page.waitForTimeout(500); here = await page.locator('.phone').getByText('Вы на месте').isVisible(); }
+  await shot('5-lab-arrived');
+  if (here) await page.locator('.phone .ph-here button').click();
+  await page.waitForTimeout(500);
+  const phone = (await page.locator('.phone .ph-body').innerText()).slice(0, 300);
+  await page.locator('.lab-controls button', {hasText: 'GPS:'}).click();
+  await page.waitForTimeout(3000);
+  await shot('6-lab-choice');
+  const players = await page.locator('.lab-players').innerText();
+  await page.close();
+  console.log(`lab: arrived ${here}; phone: ${phone.replace(/\s+/g, ' ').slice(0, 120)}`);
+  if (!here) throw new Error('lab: the virtual player never arrived at the first place');
+  return {arrived: here, phone, players};
 }
 
 const result = await stats();

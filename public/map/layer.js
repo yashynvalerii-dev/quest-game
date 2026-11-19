@@ -4,7 +4,7 @@ import {styleFor} from './style.js';
 
 export const OBJECTS_MIN_ZOOM = 14; // below this the area is a smear of thousands of shapes
 
-export function createObjectLayer(L, map, {onHover = () => {}, onPick = () => {}} = {}) {
+export function createObjectLayer(L, map, {onHover = () => {}, onPick = () => {}, interactive = true} = {}) {
   if (!map.getPane('qg-objects')) map.createPane('qg-objects').style.zIndex = '350';
   const renderer = L.canvas({pane: 'qg-objects', padding: 0.3, tolerance: 4});
   const group = L.layerGroup();
@@ -22,9 +22,10 @@ export function createObjectLayer(L, map, {onHover = () => {}, onPick = () => {}
 
   function make(o) {
     // bubblingMouseEvents: false — a click on an object never reaches the map (the map click adds a task).
-    const opts = {...styleFor(o, {overlay}), renderer, pane: 'qg-objects', interactive: true, bubblingMouseEvents: false};
+    const opts = {...styleFor(o, {overlay}), renderer, pane: 'qg-objects', interactive, bubblingMouseEvents: !interactive};
     const layer = o.shape === 'point' ? L.circleMarker(o.latlngs, opts)
       : o.shape === 'line' ? L.polyline(o.latlngs, opts) : L.polygon(o.latlngs, opts);
+    if (!interactive) return layer; // the lab: clicks go to the map (walk there), objects are only scenery
     layer.on('mouseover', () => { hovered = o.key; restyle(o.key); onHover(o); });
     layer.on('mouseout', () => { if (hovered === o.key) hovered = null; restyle(o.key); onHover(null); });
     layer.on('click', e => onPick(o, e.latlng));
