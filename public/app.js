@@ -2,21 +2,34 @@
 import {displayVersion} from './version.js';
 import {t, translateDom} from './i18n.js';
 import {organizerView} from './organizer.js';
+import {constructorView} from './constructor.js';
 
 const screens = {
   home: document.getElementById('home'),
   organizer: document.getElementById('organizer'),
+  editor: document.getElementById('editor'),
 };
 let organizer = null;
+let editor = null;
 
+// #organizer — sign-in and quest list; #edit/<quest id> — the constructor (made for a computer).
 function route() {
-  const name = location.hash === '#organizer' ? 'organizer' : 'home';
+  const hash = location.hash;
+  const edit = hash.match(/^#edit\/([a-z0-9_-]{1,40})$/);
+  const name = edit ? 'editor' : hash === '#organizer' ? 'organizer' : 'home';
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
-  if (name === 'organizer') {
-    organizer ??= organizerView(screens.organizer);
-    organizer.open();
+  document.body.classList.toggle('is-editor', name === 'editor');
+  organizer ??= organizerView(screens.organizer);
+  if (name !== 'editor') editor?.close();
+  if (name === 'organizer') organizer.open();
+  if (name === 'editor') {
+    editor ??= constructorView(screens.editor, {ensureCloud: () => organizer.ensure()});
+    editor.open(edit[1]);
   }
 }
+
+// Unsaved constructor changes are written before the page goes away.
+window.addEventListener('pagehide', () => editor?.flush());
 
 function render() {
   translateDom(document);

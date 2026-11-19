@@ -86,7 +86,7 @@ test('Firestore rules never open anything to everyone', () => {
 test('no secrets or e-mail addresses in the published site', () => {
   for (const file of [...publicFiles('.js'), ...publicFiles('.html'), ...publicFiles('.json')]) {
     const text = readFileSync(join(PUBLIC, file), 'utf8');
-    assert.doesNotMatch(text, /[\w.+-]+@[\w-]+\.[\w.]+/, `${file} contains an e-mail address`);
+    assert.doesNotMatch(text, /[\w.+-]+@[\w-]+(\.[\w-]+)*\.[a-z]{2,}\b/i, `${file} contains an e-mail address`); // not 'pkg@1.9.4'
     assert.doesNotMatch(text, /AIza[0-9A-Za-z_-]{20,}|-----BEGIN|private_key/, `${file} contains a secret`);
   }
 });

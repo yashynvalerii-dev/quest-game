@@ -1,0 +1,88 @@
+// Quest editing model of the constructor (public/quest/edit.js). Coordinates are made up.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+
+const E = await import('../public/quest/edit.js');
+const {validateQuest} = await import('../public/quest/format.js');
+
+function filled(q, id, title) {
+  return E.updateTask(q, id, {title, text: `Идите к точке «${title}».`});
+}
+
+test('a new quest has only the finish; tasks are added before it and linked in order', () => {
+  let q = E.createQuest('Прогулка', 'q-test');
+  assert.deepEqual(q.nodes.map(n => n.type), ['finish']);
+  assert.equal(q.start, 'end');
+  let r = E.addTask(q, {lat: 50.1, lon: 11}); q = r.quest;
+  assert.equal(r.id, 't1');
+  r = E.addTask(q, {lat: 50.101, lon: 11.002}); q = r.quest;
+  assert.equal(r.id, 't2');
+  assert.deepEqual(q.nodes.map(n => n.id), ['t1', 't2', 'end']);
+  assert.equal(q.start, 't1');
+  assert.deepEqual(q.edges, [{from: 't1', to: 't2'}, {from: 't2', to: 'end'}]);
+});
+
+test('a constructor-built quest passes the validator once texts are written', () => {
+  let q = E.createQuest('Прогулка', 'q-test');
+  q = E.addTask(q, {lat: 50.1, lon: 11}).quest;
+  q = E.addTask(q, {lat: 50.101, lon: 11.002}).quest;
+  const before = validateQuest(q);
+  assert.equal(before.ok, false);
+  assert.ok(before.issues.some(i => i.code === 'task.title' && i.node === 't1'));
+  q = filled(filled(q, 't1', 'Фонтан'), 't2', 'Дуб');
+  assert.deepEqual(validateQuest(q), {ok: true, issues: []});
+});
+
+test('move and remove keep the chain correct; ids are reused only when free', () => {
+  let q = E.createQuest('X', 'q-test');
+  for (let i = 0; i < 3; i += 1) q = E.addTask(q, {lat: 50, lon: 11}).quest;
+  q = E.moveTask(q, 't3', -1);
+  assert.deepEqual(E.tasksOf(q).map(t => t.id), ['t1', 't3', 't2']);
+  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t3', 't3>t2', 't2>end']);
+  assert.deepEqual(E.tasksOf(E.moveTask(q, 't1', -1)).map(t => t.id), ['t1', 't3', 't2']); // edge: no move
+  q = E.removeTask(q, 't3');
+  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t2', 't2>end']);
+  assert.equal(E.addTask(q).id, 't3');
+  q = E.removeTask(E.removeTask(q, 't1'), 't2');
+  assert.equal(q.start, 'end');
+  assert.deepEqual(q.edges, []);
+});
+
+test('updateTask merges nested parts and never touches the input', () => {
+  const q0 = E.addTask(E.createQuest('X', 'q-test'), {lat: 50, lon: 11}).quest;
+  const q1 = E.updateTask(q0, 't1', {place: {radiusM: 15}, complete: {button: 'Я тут'}});
+  const t = E.tasksOf(q1)[0];
+  assert.equal(t.place.radiusM, 15);
+  assert.equal(t.place.playerRadiusM, 30);
+  assert.equal(t.place.lat, 50);
+  assert.equal(t.complete.type, 'arrive-confirm');
+  assert.equal(t.complete.button, 'Я тут');
+  assert.equal(E.tasksOf(q0)[0].place.radiusM, 30);
+  assert.equal(t.revision, 1); // draft: no revision count
+});
+
+test('edits of a switched-on quest raise the task revision (live edits)', () => {
+  let q = E.addTask(E.createQuest('X', 'q-test'), {lat: 50, lon: 11}).quest;
+  q = {...q, status: 'active'};
+  q = E.updateTask(q, 't1', {text: 'Новый текст'});
+  q = E.updateTask(q, 't1', {place: {lat: 50.0001}});
+  assert.equal(E.tasksOf(q)[0].revision, 3);
+});
+
+test('coordinates as people paste them', () => {
+  const ok = [
+    ['50.97, 11.02', {lat: 50.97, lon: 11.02}],
+    ['50,97 11,02', {lat: 50.97, lon: 11.02}],
+    ['50.97 11.02', {lat: 50.97, lon: 11.02}],
+    ['50.97;11.02', {lat: 50.97, lon: 11.02}],
+    ['-33.8688, 151.2093', {lat: -33.8688, lon: 151.2093}],
+    ['https://www.google.com/maps/place/X/@50.9,11.0,17z/data=!3d50.9712345!4d11.0298765', {lat: 50.971235, lon: 11.029877}],
+    ['https://www.google.com/maps/@50.9712,11.0298,15z', {lat: 50.9712, lon: 11.0298}],
+  ];
+  for (const [text, want] of ok) assert.deepEqual(E.parseCoordinates(text), want, text);
+  for (const bad of ['', 'Erfurt', '51,01,11,00', '91, 10', '50, 181', '50.1']) assert.equal(E.parseCoordinates(bad), null, bad);
+});
+
+test('random quest ids fit the rules pattern', () => {
+  for (let i = 0; i < 50; i += 1) assert.match(E.randomId('q-'), /^q-[a-z0-9]{10}$/);
+});

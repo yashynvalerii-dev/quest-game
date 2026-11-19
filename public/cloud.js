@@ -66,6 +66,36 @@ export async function createCloud({sdk, config} = {}) {
 
     signOut: () => sdk.signOut(auth),
 
+    // --- Quests (organizer only; firestore.rules check the shape, public/quest/format.js the meaning) ---
+    async listQuests() {
+      const snap = await sdk.getDocs(sdk.collection(db, 'quests'));
+      return snap.docs.map(d => {
+        const q = d.data();
+        return {
+          id: d.id, title: q.title || '', status: q.status,
+          tasks: Array.isArray(q.nodes) ? q.nodes.filter(n => n?.type === 'task').length : 0,
+          updatedAt: q.updatedAt?.toMillis?.() ?? 0,
+        };
+      }).sort((a, b) => b.updatedAt - a.updatedAt);
+    },
+
+    async loadQuest(id) {
+      const snap = await sdk.getDocFromServer(sdk.doc(db, 'quests', id));
+      if (!snap.exists()) return null;
+      const {ownerUid, updatedAt, ...quest} = snap.data();
+      return quest;
+    },
+
+    async saveQuest(quest) {
+      const uid = user()?.uid;
+      if (!uid) throw cloudError('auth/not-signed-in', 'not signed in');
+      // JSON round trip drops `undefined` (a task without a point yet), which Firestore refuses.
+      const data = JSON.parse(JSON.stringify(quest));
+      await sdk.setDoc(sdk.doc(db, 'quests', quest.id), {...data, ownerUid: uid, updatedAt: sdk.serverTimestamp()});
+    },
+
+    deleteQuest: id => sdk.deleteDoc(sdk.doc(db, 'quests', id)),
+
     // Organizer = the account written in the console-only document access/owner. The page cannot read that
     // document; it asks the server for the organizer-only quest list instead. Server reads only: a cached answer is
     // not checked by the rules (lesson from Radar Fox b0041). permission-denied = not an organizer.
