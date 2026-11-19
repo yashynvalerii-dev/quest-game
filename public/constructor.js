@@ -6,20 +6,21 @@ import {validateQuest, RADIUS_PRESETS, DEFAULTS, LIMITS} from './quest/format.js
 import * as E from './quest/edit.js';
 import {record, errorData} from './diagnostics.js';
 import {createObjectLayer, OBJECTS_MIN_ZOOM} from './map/layer.js';
-import {createAreaSource, overlaps} from './map/areas.js';
+import {createAreaSource} from './map/areas.js';
 import {titleText, typeText, detailsText} from './map/labels.js';
 import {sizeText} from './map/osm.js';
+import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
 
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/';
 const START_VIEW = {lat: 50.98, lon: 11.03, zoom: 12}; // Erfurt, Thuringia — where the field tests are
 const SAVE_DELAY_MS = 1000;
-const LAYERS_KEY = 'quest-game.layers'; // per-viewer convenience only: which map layers were on
+const LAYERS_KEY = 'quest-game.layers.'; // + quest id. Per-viewer convenience only: the organizer's layer panel
 
-function loadLayerPrefs() {
-  try { return {osm: true, objects: true, ...JSON.parse(localStorage.getItem(LAYERS_KEY) || '{}')}; } catch { return {osm: true, objects: true}; }
+function loadStack(questId) {
+  try { return JSON.parse(localStorage.getItem(LAYERS_KEY + questId) || 'null'); } catch { return null; }
 }
-function saveLayerPrefs(prefs) {
-  try { localStorage.setItem(LAYERS_KEY, JSON.stringify(prefs)); } catch {}
+function saveStack(questId, stack) {
+  try { localStorage.setItem(LAYERS_KEY + questId, JSON.stringify(stack)); } catch {}
 }
 
 let leafletPromise = null;
@@ -58,8 +59,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   let dirty = false;
   let L = null;
   let map = null;
-  let layers = null;
   let fitted = false;
+  let stack = [];           // layer panel, top first (public/map/stack.js)
+  let drawn = [];           // task and route shapes currently on the map
+  const panes = {};         // layer id → {pane name, svg renderer}
   // Object map (owner decisions 2026-11-19): the organizer sees the truth; every object of the area is clickable.
   let osmTiles = null;
   let objects = null;       // object layer (public/map/layer.js)
@@ -68,7 +71,6 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   let areaState = 'idle';   // idle | loading | ready | none | error
   let areaError = '';
   let picked = null;        // {o, latlng}: object whose card is open
-  const prefs = loadLayerPrefs();
 
   const ui = {};
 
@@ -193,6 +195,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   }
 
   function onMapClick(e) {
+    // A click inside a control whose buttons were just redrawn (layer panel) arrives with a detached target: not a map click.
+    const target = e.originalEvent?.target;
+    if (target && (!ui.mapBox.contains(target) || target.closest?.('.leaflet-control'))) return;
     const point = {lat: E.round(e.latlng.lat), lon: E.round(e.latlng.lng)};
     if (picked) { picked = null; objects?.select(null); }
     const tk = task(selected);
@@ -200,22 +205,36 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     else addTask(point);
   }
 
+  // Every layer of the panel has its own Leaflet pane: z-index = place in the panel, opacity, display.
+  function paneOf(id) {
+    if (!panes[id]) {
+      const name = id === 'objects' ? 'qg-objects' : `qg-${id.replace(/[^\w-]/g, '-')}`;
+      if (!map.getPane(name)) map.createPane(name);
+      panes[id] = {name, renderer: id === 'objects' || id === 'base' ? null : L.svg({pane: name, padding: 0.5})};
+    }
+    return panes[id];
+  }
+
   function renderMap() {
     if (!map) return;
-    layers.clearLayers();
+    syncStack();
+    for (const layer of drawn) layer.remove();
+    drawn = [];
+    const add = layer => { drawn.push(layer.addTo(map)); return layer; };
     const tasks = E.tasksOf(quest);
     const line = [];
     tasks.forEach((tk, i) => {
       if (!hasPoint(tk)) return;
+      const {name: pane, renderer} = paneOf(taskLayer(tk.id));
       const at = [tk.place.lat, tk.place.lon];
       line.push(at);
       const isSel = tk.id === selected;
-      L.circle(at, {radius: tk.place.radiusM + tk.place.playerRadiusM, color: '#9a6a0e', weight: 1.5, dashArray: '4 6', fill: false, interactive: false}).addTo(layers);
-      L.circle(at, {radius: tk.place.radiusM, color: '#c98a12', weight: isSel ? 3 : 2, fillColor: '#f2b544', fillOpacity: isSel ? 0.3 : 0.18, interactive: false}).addTo(layers);
-      const marker = L.marker(at, {
-        draggable: true, keyboard: true, title: tk.title || t('ed.untitled'), alt: `${i + 1}`,
+      add(L.circle(at, {pane, renderer, radius: tk.place.radiusM + tk.place.playerRadiusM, color: '#9a6a0e', weight: 1.5, dashArray: '4 6', fill: false, interactive: false}));
+      add(L.circle(at, {pane, renderer, radius: tk.place.radiusM, color: '#c98a12', weight: isSel ? 3 : 2, fillColor: '#f2b544', fillOpacity: isSel ? 0.3 : 0.18, interactive: false}));
+      const marker = add(L.marker(at, {
+        pane, draggable: true, keyboard: true, title: tk.title || t('ed.untitled'), alt: `${i + 1}`,
         icon: L.divIcon({className: '', html: `<span class="ed-pin${isSel ? ' is-selected' : ''}"><b>${i + 1}</b></span>`, iconSize: [34, 34], iconAnchor: [17, 34]}),
-      }).addTo(layers);
+      }));
       marker.on('click', () => select(tk.id));
       marker.on('dragend', () => {
         const ll = marker.getLatLng();
@@ -223,7 +242,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         apply(E.updateTask(quest, tk.id, {place: {lat: E.round(ll.lat), lon: E.round(ll.lng)}}), {props: true});
       });
     });
-    if (line.length > 1) L.polyline(line, {color: '#14231c', weight: 2.5, dashArray: '8 8', interactive: false}).addTo(layers);
+    if (line.length > 1) {
+      const {name: pane, renderer} = paneOf('route');
+      add(L.polyline(line, {pane, renderer, color: '#14231c', weight: 2.5, dashArray: '8 8', interactive: false}));
+    }
     if (!fitted && line.length) {
       fitted = true;
       map.fitBounds(L.latLngBounds(line).pad(0.3), {maxZoom: 17});
@@ -240,51 +262,105 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     }
     map = L.map(ui.mapBox, {zoomControl: true, maxZoom: 20}).setView([START_VIEW.lat, START_VIEW.lon], START_VIEW.zoom);
     osmTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 20, maxNativeZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      pane: paneOf('base').name, maxZoom: 20, maxNativeZoom: 19,
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     });
-    layers = L.layerGroup().addTo(map);
     objects = createObjectLayer(L, map, {onHover: showHover, onPick: pickObject});
     addLayerControl();
-    applyLayers();
     map.on('click', onMapClick);
     map.on('zoomend', () => { renderHint(); renderAreaStatus(); });
     renderMap();
+    applyLayers();
     setTimeout(() => map.invalidateSize(), 0);
     loadAreas();
   }
 
-  // --- object map: layers, Broker areas, hover, object card ------------------------------------------------------
+  // --- layer panel (Photoshop-style: show/hide, up/down, opacity) ---------------------------------------------------
+  function syncStack() {
+    const next = normalizeStack(stack, E.tasksOf(quest).map(tk => tk.id));
+    const changed = JSON.stringify(next) !== JSON.stringify(stack);
+    stack = next;
+    renderLayers(); // names follow task titles and numbers
+    if (changed) applyLayers();
+  }
+
+  function changeStack(next) {
+    stack = next;
+    saveStack(quest.id, stack);
+    renderLayers();
+    applyLayers();
+  }
+
+  function layerName(id) {
+    if (!isTaskLayer(id)) return t(`ed.layer.${id}`);
+    const tasks = E.tasksOf(quest);
+    const i = tasks.findIndex(tk => taskLayer(tk.id) === id);
+    return `${t('ed.task-n', i + 1)} · ${tasks[i]?.title || t('ed.untitled')}`;
+  }
+
   function applyLayers() {
-    if (prefs.osm && !map.hasLayer(osmTiles)) osmTiles.addTo(map);
-    if (!prefs.osm && map.hasLayer(osmTiles)) osmTiles.remove();
-    ui.mapBox.classList.toggle('no-tiles', !prefs.osm);
-    objects.setOverlay(prefs.osm);
-    objects.setVisible(prefs.objects);
+    if (!map) return;
+    const z = zIndexes(stack);
+    for (const e of stack) {
+      const pane = map.getPane(paneOf(e.id).name);
+      pane.style.zIndex = String(z[e.id]);
+      pane.style.opacity = String(e.opacity);
+      if (e.id === 'base') {
+        if (e.visible && !map.hasLayer(osmTiles)) osmTiles.addTo(map);
+        if (!e.visible && map.hasLayer(osmTiles)) osmTiles.remove();
+      } else if (e.id === 'objects') objects.setVisible(e.visible);
+      else pane.style.display = e.visible ? '' : 'none';
+    }
+    const base = stack.find(e => e.id === 'base');
+    const obj = stack.find(e => e.id === 'objects');
+    const baseShown = Boolean(base?.visible && base.opacity > 0);
+    ui.mapBox.classList.toggle('no-tiles', !baseShown);
+    // Objects lying right on the picture get thin fills so the picture stays readable.
+    objects.setOverlay(baseShown && stack.indexOf(obj) < stack.indexOf(base));
     // ODbL: the objects are OSM data too — keep the credit when the plain map is switched off.
     const credit = t('ed.objects.credit');
     map.attributionControl.removeAttribution(credit);
-    if (prefs.objects && !prefs.osm) map.attributionControl.addAttribution(credit);
-    if (ui.layerOsm) { ui.layerOsm.checked = prefs.osm; ui.layerObjects.checked = prefs.objects; }
+    if (obj?.visible && !baseShown) map.attributionControl.addAttribution(credit);
     renderHint(); renderAreaStatus();
   }
 
+  function renderLayers() {
+    if (!ui.layerList) return;
+    ui.layerList.textContent = '';
+    stack.forEach((e, i) => {
+      const name = layerName(e.id);
+      const task = isTaskLayer(e.id) ? e.id.slice(5) : null;
+      ui.layerList.append(h('li', {class: `ed-layer${task && task === selected ? ' is-selected' : ''}${e.visible ? '' : ' is-hidden'}`},
+        h('input', {type: 'checkbox', checked: e.visible, 'aria-label': t('ed.layer.show', name), title: t('ed.layer.show', name),
+          onchange: ev => changeStack(setLayer(stack, e.id, {visible: ev.target.checked}))}),
+        task ? h('button', {type: 'button', class: 'ed-layer-name linklike', title: name, onclick: () => select(task)}, name)
+          : h('span', {class: 'ed-layer-name', title: name}, name),
+        h('span', {class: 'ed-layer-move'},
+          h('button', {type: 'button', 'aria-label': t('ed.layer.up', name), title: t('ed.layer.up', name), disabled: i === 0,
+            onclick: () => changeStack(moveLayer(stack, e.id, -1))}, '↑'),
+          h('button', {type: 'button', 'aria-label': t('ed.layer.down', name), title: t('ed.layer.down', name), disabled: i === stack.length - 1,
+            onclick: () => changeStack(moveLayer(stack, e.id, 1))}, '↓')),
+        h('input', {type: 'range', class: 'ed-layer-opacity', min: '0', max: '100', step: '5', value: String(Math.round(e.opacity * 100)),
+          'aria-label': t('ed.layer.opacity', name), title: t('ed.layer.opacity-value', Math.round(e.opacity * 100)),
+          oninput: ev => {
+            stack = setLayer(stack, e.id, {opacity: Number(ev.target.value) / 100});
+            ev.target.title = t('ed.layer.opacity-value', ev.target.value);
+            applyLayers();
+          },
+          onchange: () => saveStack(quest.id, stack)})));
+    });
+  }
+
   function addLayerControl() {
-    const box = h('div', {class: 'ed-layers leaflet-bar'});
-    const toggle = (key, label) => {
-      const input = h('input', {type: 'checkbox', checked: prefs[key], onchange: e => {
-        prefs[key] = e.target.checked;
-        saveLayerPrefs(prefs);
-        applyLayers();
-      }});
-      box.append(h('label', {class: 'ed-layer'}, input, ' ', label));
-      return input;
-    };
-    box.append(h('b', {}, t('ed.layers')));
-    ui.layerOsm = toggle('osm', t('ed.layer.osm'));
-    ui.layerObjects = toggle('objects', t('ed.layer.objects'));
+    ui.layerList = h('ol', {class: 'ed-layer-list'});
     ui.areaStatus = h('small', {class: 'ed-area-status', role: 'status'});
     ui.areaList = h('div', {class: 'ed-area-list'});
-    box.append(ui.areaStatus, ui.areaList);
+    const body = h('div', {class: 'ed-layers-body'}, ui.layerList, ui.areaStatus, ui.areaList);
+    const head = h('button', {type: 'button', class: 'ed-layers-head', 'aria-expanded': 'true', onclick: () => {
+      body.hidden = !body.hidden;
+      head.setAttribute('aria-expanded', String(!body.hidden));
+    }}, t('ed.layers'));
+    const box = h('div', {class: 'ed-layers leaflet-bar'}, head, body);
     L.DomEvent.disableClickPropagation(box);
     L.DomEvent.disableScrollPropagation(box);
     const Control = L.Control.extend({onAdd: () => box});
@@ -293,6 +369,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     L.DomEvent.disableClickPropagation(ui.hover);
     const Hover = L.Control.extend({onAdd: () => ui.hover});
     new Hover({position: 'bottomleft'}).addTo(map);
+    renderLayers();
   }
 
   function renderAreaStatus() {
@@ -302,7 +379,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     else if (areaState === 'error') text = t('ed.objects.error', areaError);
     else if (areaState === 'none') text = t('ed.objects.none');
     else if (areaState === 'ready') {
-      text = !prefs.objects ? t('ed.objects.off')
+      text = !stack.find(e => e.id === 'objects')?.visible ? t('ed.objects.off')
         : map.getZoom() < OBJECTS_MIN_ZOOM ? t('ed.objects.zoom')
         : t('ed.objects.ready', world.count.toLocaleString('ru-RU'));
     }
@@ -514,7 +591,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const check = validateQuest(quest);
     if (check.issues.some(i => i.code === 'quest.format-version')) { root.textContent = issueText(check.issues[0]); return; }
     selected = E.tasksOf(quest)[0]?.id ?? null;
-    fitted = false; map = null; dirty = false; picked = null; objects = null; ui.layerOsm = null; ui.areaStatus = null; ui.hover = null;
+    fitted = false; map = null; dirty = false; picked = null; objects = null; ui.layerList = null; ui.areaStatus = null; ui.hover = null;
+    stack = loadStack(quest.id) || []; drawn = [];
+    for (const k of Object.keys(panes)) delete panes[k];
     build();
     setMode(mode);
     renderList(); renderIssues(); renderHint(); renderProps();
