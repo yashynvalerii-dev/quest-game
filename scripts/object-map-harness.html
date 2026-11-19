@@ -1,0 +1,17 @@
+<!doctype html>
+<!-- Test page for scripts/object-map-check.mjs: the real constructor screen, real Leaflet, real Broker area,
+     a fake cloud (nothing is saved anywhere). Never published: Hosting serves public/ only. -->
+<html lang="ru"><head><meta charset="utf-8"><title>Object map check</title><link rel="stylesheet" href="/style.css"></head>
+<body><main id="ed" class="editor"></main>
+<script type="module">
+import {constructorView, loadLeaflet} from '/constructor.js';
+import {createQuest} from '/quest/edit.js';
+try {
+  const quest = createQuest('Проверка карты объектов', 'q-check');
+  const cloud = {loadQuest: async () => quest, saveQuest: async () => {}};
+  const leaflet = async () => { const L = await loadLeaflet(); return {...L, map: (...a) => (window.__map = L.map(...a))}; };
+  const view = constructorView(document.getElementById('ed'), {ensureCloud: async () => cloud, leaflet});
+  await view.open('q-check');
+  window.ready = true;
+} catch (error) { window.failed = String(error); }
+</script></body></html>

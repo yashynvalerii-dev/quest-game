@@ -5,10 +5,22 @@ import {t, issueText} from './i18n.js';
 import {validateQuest, RADIUS_PRESETS, DEFAULTS, LIMITS} from './quest/format.js';
 import * as E from './quest/edit.js';
 import {record, errorData} from './diagnostics.js';
+import {createObjectLayer, OBJECTS_MIN_ZOOM} from './map/layer.js';
+import {createAreaSource, overlaps} from './map/areas.js';
+import {titleText, typeText, detailsText} from './map/labels.js';
+import {sizeText} from './map/osm.js';
 
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/';
 const START_VIEW = {lat: 50.98, lon: 11.03, zoom: 12}; // Erfurt, Thuringia — where the field tests are
 const SAVE_DELAY_MS = 1000;
+const LAYERS_KEY = 'quest-game.layers'; // per-viewer convenience only: which map layers were on
+
+function loadLayerPrefs() {
+  try { return {osm: true, objects: true, ...JSON.parse(localStorage.getItem(LAYERS_KEY) || '{}')}; } catch { return {osm: true, objects: true}; }
+}
+function saveLayerPrefs(prefs) {
+  try { localStorage.setItem(LAYERS_KEY, JSON.stringify(prefs)); } catch {}
+}
 
 let leafletPromise = null;
 export function loadLeaflet() {
@@ -36,7 +48,7 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 
-export function constructorView(root, {ensureCloud, leaflet = loadLeaflet} = {}) {
+export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaSource = createAreaSource()} = {}) {
   let cloud = null;
   let quest = null;
   let selected = null;
@@ -48,6 +60,15 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet} = {})
   let map = null;
   let layers = null;
   let fitted = false;
+  // Object map (owner decisions 2026-11-19): the organizer sees the truth; every object of the area is clickable.
+  let osmTiles = null;
+  let objects = null;       // object layer (public/map/layer.js)
+  let world = null;         // {byKey, relations, count} of all loaded areas
+  let areas = [];           // Broker full-map areas [{id, name, bbox}]
+  let areaState = 'idle';   // idle | loading | ready | none | error
+  let areaError = '';
+  let picked = null;        // {o, latlng}: object whose card is open
+  const prefs = loadLayerPrefs();
 
   const ui = {};
 
@@ -94,6 +115,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet} = {})
 
   function select(id) {
     selected = id;
+    if (picked) { picked = null; objects?.select(null); }
     renderList(); renderMap(); renderProps(); renderHint();
   }
 
@@ -166,11 +188,13 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet} = {})
   function renderHint() {
     const tk = task(selected);
     const n = E.tasksOf(quest).indexOf(tk) + 1;
-    ui.hint.textContent = tk && !hasPoint(tk) ? t('ed.hint.place', n) : t('ed.hint.add');
+    ui.hint.textContent = tk && !hasPoint(tk) ? t('ed.hint.place', n)
+      : objects?.shown ? t('ed.hint.objects') : t('ed.hint.add');
   }
 
   function onMapClick(e) {
     const point = {lat: E.round(e.latlng.lat), lon: E.round(e.latlng.lng)};
+    if (picked) { picked = null; objects?.select(null); }
     const tk = task(selected);
     if (tk && !hasPoint(tk)) apply(E.updateTask(quest, tk.id, {place: point}), {props: true});
     else addTask(point);
@@ -214,14 +238,159 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet} = {})
       ui.mapBox.textContent = t('ed.map-error');
       return;
     }
-    map = L.map(ui.mapBox, {zoomControl: true}).setView([START_VIEW.lat, START_VIEW.lon], START_VIEW.zoom);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(map);
+    map = L.map(ui.mapBox, {zoomControl: true, maxZoom: 20}).setView([START_VIEW.lat, START_VIEW.lon], START_VIEW.zoom);
+    osmTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 20, maxNativeZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    });
     layers = L.layerGroup().addTo(map);
+    objects = createObjectLayer(L, map, {onHover: showHover, onPick: pickObject});
+    addLayerControl();
+    applyLayers();
     map.on('click', onMapClick);
+    map.on('zoomend', () => { renderHint(); renderAreaStatus(); });
     renderMap();
     setTimeout(() => map.invalidateSize(), 0);
+    loadAreas();
+  }
+
+  // --- object map: layers, Broker areas, hover, object card ------------------------------------------------------
+  function applyLayers() {
+    if (prefs.osm && !map.hasLayer(osmTiles)) osmTiles.addTo(map);
+    if (!prefs.osm && map.hasLayer(osmTiles)) osmTiles.remove();
+    ui.mapBox.classList.toggle('no-tiles', !prefs.osm);
+    objects.setOverlay(prefs.osm);
+    objects.setVisible(prefs.objects);
+    // ODbL: the objects are OSM data too — keep the credit when the plain map is switched off.
+    const credit = t('ed.objects.credit');
+    map.attributionControl.removeAttribution(credit);
+    if (prefs.objects && !prefs.osm) map.attributionControl.addAttribution(credit);
+    if (ui.layerOsm) { ui.layerOsm.checked = prefs.osm; ui.layerObjects.checked = prefs.objects; }
+    renderHint(); renderAreaStatus();
+  }
+
+  function addLayerControl() {
+    const box = h('div', {class: 'ed-layers leaflet-bar'});
+    const toggle = (key, label) => {
+      const input = h('input', {type: 'checkbox', checked: prefs[key], onchange: e => {
+        prefs[key] = e.target.checked;
+        saveLayerPrefs(prefs);
+        applyLayers();
+      }});
+      box.append(h('label', {class: 'ed-layer'}, input, ' ', label));
+      return input;
+    };
+    box.append(h('b', {}, t('ed.layers')));
+    ui.layerOsm = toggle('osm', t('ed.layer.osm'));
+    ui.layerObjects = toggle('objects', t('ed.layer.objects'));
+    ui.areaStatus = h('small', {class: 'ed-area-status', role: 'status'});
+    ui.areaList = h('div', {class: 'ed-area-list'});
+    box.append(ui.areaStatus, ui.areaList);
+    L.DomEvent.disableClickPropagation(box);
+    L.DomEvent.disableScrollPropagation(box);
+    const Control = L.Control.extend({onAdd: () => box});
+    new Control({position: 'topright'}).addTo(map);
+    ui.hover = h('div', {class: 'ed-hover', hidden: true});
+    L.DomEvent.disableClickPropagation(ui.hover);
+    const Hover = L.Control.extend({onAdd: () => ui.hover});
+    new Hover({position: 'bottomleft'}).addTo(map);
+  }
+
+  function renderAreaStatus() {
+    if (!ui.areaStatus) return;
+    let text = '';
+    if (areaState === 'loading') text = t('ed.objects.loading');
+    else if (areaState === 'error') text = t('ed.objects.error', areaError);
+    else if (areaState === 'none') text = t('ed.objects.none');
+    else if (areaState === 'ready') {
+      text = !prefs.objects ? t('ed.objects.off')
+        : map.getZoom() < OBJECTS_MIN_ZOOM ? t('ed.objects.zoom')
+        : t('ed.objects.ready', world.count.toLocaleString('ru-RU'));
+    }
+    ui.areaStatus.textContent = text;
+    ui.areaList.textContent = '';
+    if (areas.length) {
+      ui.areaList.append(h('span', {}, t('ed.objects.areas')), ...areas.map(a =>
+        h('button', {type: 'button', class: 'linklike', onclick: () => fitArea(a)}, a.name)));
+    }
+  }
+
+  function fitArea(a) {
+    map.fitBounds([[a.bbox.south, a.bbox.west], [a.bbox.north, a.bbox.east]], {maxZoom: 17});
+  }
+
+  async function loadAreas() {
+    areaState = 'loading'; renderAreaStatus();
+    try {
+      areas = await areaSource.list();
+      if (!areas.length) { areaState = 'none'; renderAreaStatus(); return; }
+      const loaded = await Promise.all(areas.map(a => areaSource.load(a.id)));
+      if (!map) return; // the screen was closed meanwhile
+      const all = new Map();
+      const relations = new Map();
+      for (const part of loaded) {
+        for (const o of part.objects) if (!all.has(o.key)) all.set(o.key, o);
+        for (const [k, r] of part.relations) relations.set(k, r);
+      }
+      world = {byKey: all, relations, count: all.size};
+      objects.setObjects([...all.values()]);
+      areaState = 'ready';
+      // A fresh quest has no points yet: start where the objects are.
+      if (!E.tasksOf(quest).some(hasPoint)) { fitted = true; fitArea(areas[0]); }
+    } catch (error) {
+      record('map.areas', errorData(error));
+      areaError = error?.code || error?.message?.split(':')[0] || 'unknown';
+      areaState = 'error';
+    }
+    renderAreaStatus(); renderHint();
+  }
+
+  function showHover(o) {
+    if (!ui.hover) return;
+    ui.hover.hidden = !o;
+    if (!o) return;
+    const details = detailsText(o);
+    ui.hover.textContent = details ? `${titleText(o)} · ${details}` : titleText(o);
+  }
+
+  function pickObject(o, latlng) {
+    picked = {o, latlng};
+    objects.select(o.key);
+    renderProps();
+  }
+
+  function objectCard({o, latlng}) {
+    const size = sizeText(o);
+    const rel = key => world?.relations.get(key);
+    const relLabel = key => {
+      const r = rel(key);
+      if (!r) return key;
+      const label = typeText({type: 'relation', tags: r.tags});
+      return r.tags.name ? `${r.tags.name} — ${label}` : r.tags.ref ? `${label} ${r.tags.ref}` : label;
+    };
+    const tags = Object.entries(o.tags).sort(([a], [b]) => a.localeCompare(b));
+    return [
+      h('p', {class: 'ed-obj-kicker'}, t('ed.obj.title')),
+      h('h2', {}, o.tags.name || typeText(o)),
+      h('p', {class: 'ed-obj-type'}, [o.tags.name ? typeText(o) : null, detailsText(o) || null].filter(Boolean).join(' · ') || null),
+      size ? h('p', {}, t(`ed.obj.size.${size.unit}`, size.value.toLocaleString('ru-RU'))) : null,
+      o.members ? h('p', {}, t('ed.obj.members', o.members.length)) : null,
+      o.memberOf.length ? h('div', {class: 'ed-obj-rel'}, h('span', {}, t('ed.obj.member-of')),
+        h('ul', {}, o.memberOf.map(key => h('li', {}, world?.byKey.has(key)
+          ? h('button', {type: 'button', class: 'linklike', onclick: () => pickObject(world.byKey.get(key), latlng)}, relLabel(key))
+          : relLabel(key))))) : null,
+      h('details', {class: 'ed-obj-tags', open: true},
+        h('summary', {}, t('ed.obj.tags', tags.length)),
+        tags.length ? h('dl', {}, tags.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])) : h('p', {}, t('ed.obj.no-tags'))),
+      h('p', {class: 'ed-obj-id'}, t('ed.obj.id'), ' ', h('code', {}, o.key), ' · ',
+        h('a', {href: `https://www.openstreetmap.org/${o.type}/${o.id}`, target: '_blank', rel: 'noopener'}, t('ed.obj.open-osm'))),
+      h('div', {class: 'actions'},
+        h('button', {type: 'button', class: 'button primary', onclick: () => {
+          const point = {lat: E.round(latlng.lat), lon: E.round(latlng.lng)};
+          picked = null; objects.select(null);
+          addTask(point);
+        }}, t('ed.obj.task-here')),
+        h('button', {type: 'button', class: 'button', onclick: () => { picked = null; objects.select(null); renderProps(); }}, t('ed.obj.close'))),
+    ].filter(Boolean);
   }
 
   // --- center bottom: validation ---------------------------------------------------------------------------------
@@ -259,6 +428,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet} = {})
 
   function renderProps() {
     ui.props.textContent = '';
+    if (picked) { ui.props.append(...objectCard(picked)); return; }
     if (selected === 'end') {
       ui.props.append(h('h2', {}, t('ed.finish')),
         field(t('ed.finish-text'), h('textarea', {rows: 4, maxlength: String(LIMITS.text), value: E.finishOf(quest).text,
@@ -344,7 +514,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet} = {})
     const check = validateQuest(quest);
     if (check.issues.some(i => i.code === 'quest.format-version')) { root.textContent = issueText(check.issues[0]); return; }
     selected = E.tasksOf(quest)[0]?.id ?? null;
-    fitted = false; map = null; dirty = false;
+    fitted = false; map = null; dirty = false; picked = null; objects = null; ui.layerOsm = null; ui.areaStatus = null; ui.hover = null;
     build();
     setMode(mode);
     renderList(); renderIssues(); renderHint(); renderProps();
@@ -357,6 +527,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet} = {})
     if (dirty) saveNow();
     map?.remove();
     map = null;
+    objects = null;
   }
 
   return {open, close, get quest() { return quest; }, flush: saveNow};
