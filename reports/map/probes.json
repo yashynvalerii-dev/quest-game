@@ -1,5 +1,5 @@
 {
-  "status": "Объектов: 4 738",
+  "status": "Объектов: 5 038",
   "credit": " Leaflet | © OpenStreetMap contributors (ODbL) · GameGIS Broker",
   "probes": [
     {
@@ -44,13 +44,13 @@
     },
     {
       "cell": "4,2",
-      "hover": "Многоквартирный дом · 11 эт.",
-      "card": "Многоквартирный дом"
+      "hover": "",
+      "card": "Bibliothek Johannesplatz"
     },
     {
       "cell": "5,2",
-      "hover": "Reseda — Садовые участки",
-      "card": "Reseda"
+      "hover": "",
+      "card": "Bibliothek Johannesplatz"
     },
     {
       "cell": "1,3",
@@ -103,5 +103,10 @@
       "card": "Dahlie"
     }
   ],
+  "lab": {
+    "arrived": true,
+    "phone": "Две тропы\n\nСтражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков.\n\nЧитающая Дева\nХранилище Свитков\n\nНайдено тайников: 0 из 1",
+    "players": "Игрок 1\nДве тропы\n10"
+  },
   "errors": []
 }

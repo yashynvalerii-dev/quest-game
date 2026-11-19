@@ -1,12 +1,12 @@
 {
-  "checkedAt": "2026-11-19T10:29:11.848Z",
+  "checkedAt": "2026-11-19T13:29:57.995Z",
   "areas": [
     {
       "id": "full-erfurt-johannesplatz",
       "name": "full-erfurt-johannesplatz",
       "dataTimestamp": "2026-11-17T21:24:30.000Z",
       "license": "ODbL 1.0 — © OpenStreetMap contributors",
-      "loadMs": 279,
+      "loadMs": 241,
       "elements": 4804,
       "drawn": 4738,
       "covered": 66,
@@ -50,6 +50,54 @@
         "poi": 257,
         "entrance": 382,
         "tree": 215
+      }
+    },
+    {
+      "id": "full-forst-zinna",
+      "name": "full-forst-zinna",
+      "dataTimestamp": "2026-11-18T21:21:02.000Z",
+      "license": "ODbL 1.0 — © OpenStreetMap contributors",
+      "loadMs": 283,
+      "elements": 330,
+      "drawn": 300,
+      "covered": 30,
+      "skipped": 0,
+      "named": 14,
+      "kinds": {
+        "green": 24,
+        "landuse": 5,
+        "water": 3,
+        "building": 134,
+        "waterway": 2,
+        "rail": 2,
+        "road": 3,
+        "street": 12,
+        "path": 56,
+        "line": 7,
+        "barrier": 15,
+        "minor": 31,
+        "poi": 6
+      },
+      "skippedKeys": [],
+      "types": {
+        "way:area": 163,
+        "relation:area": 3,
+        "way:line": 97,
+        "node:point": 37
+      },
+      "unnamedByKind": {
+        "green": 23,
+        "landuse": 5,
+        "water": 2,
+        "building": 134,
+        "rail": 1,
+        "road": 3,
+        "street": 10,
+        "path": 53,
+        "line": 5,
+        "barrier": 15,
+        "minor": 31,
+        "poi": 4
       }
     }
   ]
