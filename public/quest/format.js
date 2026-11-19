@@ -1,27 +1,29 @@
-// Quest format v1 — the engine's language (owner decisions 2026-11-01 / 2026-11-18, docs/SCENARIO_FORMAT.md).
+// Quest format v2 — the engine's language (owner decisions 2026-11-01 / 2026-11-18 / 2026-11-19,
+// docs/SCENARIO_FORMAT_V2.md). v1 quests are read through toV2().
 // Pure module: no DOM, no network. Used by the constructor, the validator, the game and the tests alike.
 //
 // validateQuest(quest) never throws: it returns {ok, issues}. Each issue is {level, code, node?, params?};
 // the text a person reads lives in the locale under `issue.<code>` (never in code).
 
 export const FORMAT = 'quest-game/scenario';
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2; // v2 approved 2026-11-19 (docs/SCENARIO_FORMAT_V2.md); v1 quests are read through toV2()
 
 export const STATUSES = Object.freeze(['draft', 'active', 'disabled']);
-export const NODE_TYPES = Object.freeze(['task', 'wait-all', 'finish']);
-// What the engine of this version can play. The format already names more (docs/SCENARIO_FORMAT.md §2.1);
-// those are reported as "not supported yet" instead of being silently ignored.
+export const NODE_TYPES = Object.freeze(['task', 'choice', 'parallel', 'gather', 'message', 'finish']);
+// What the engine of this version can play. The format names more; those are reported as "not supported yet".
 export const SUPPORTED = Object.freeze({
-  who: ['each'],
   place: ['circle'],
   show: ['text', 'map-point', 'distance'],
-  complete: ['arrive-confirm'],
+  checks: ['gps', 'code', 'qr', 'answer'],
+  scoring: ['none', 'fixed', 'timed'],
+  mode: ['event', 'self'],
 });
 export const DEFAULTS = Object.freeze({radiusM: 30, playerRadiusM: 30, exitBufferPct: 15, button: 'Отметиться'});
 export const RADIUS_PRESETS = Object.freeze([15, 30, 50]);
 export const LIMITS = Object.freeze({
   title: 120, text: 2000, button: 40, nodes: 200, participants: 500,
   radiusMin: 1, radiusMax: 1000, radiusGpsWarn: 10, playerRadiusMax: 200, exitBufferMax: 100,
+  checks: 6, hints: 10, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50,
 });
 
 // Participant codes: 6 symbols without look-alikes (no 0/O, 1/I/L), owner decision 2026-11-01.
@@ -60,20 +62,41 @@ export function generateCodes(count, existing = [], randomBytes = n => globalThi
 
 export function newTask(id, {lat, lon} = {}) {
   return {
-    id, type: 'task', title: '', text: '', who: 'each', revision: 1,
+    id, type: 'task', title: '', text: '', revision: 1,
     place: {kind: 'circle', lat, lon, radiusM: DEFAULTS.radiusM, playerRadiusM: DEFAULTS.playerRadiusM, exitBufferPct: DEFAULTS.exitBufferPct},
     show: {mode: 'map-point'},
-    complete: {type: 'arrive-confirm', button: DEFAULTS.button},
+    checks: {need: 'all', list: [{kind: 'gps', confirm: DEFAULTS.button}]},
   };
 }
 
 export function newQuest(id, title = '') {
   return {
     format: FORMAT, formatVersion: FORMAT_VERSION, id, title, status: 'draft',
+    settings: {scoring: 'none', mode: 'event', contact: ''}, vars: [],
     participants: [], start: 'end',
     nodes: [{id: 'end', type: 'finish', text: 'Квест пройден!'}],
     edges: [],
   };
+}
+
+/** v1 → v2 (the editor converts old quests when it opens them). v2 → a copy. Anything else → null. */
+export function toV2(quest) {
+  if (!quest || quest.format !== FORMAT) return null;
+  if (quest.formatVersion === 2) return structuredClone(quest);
+  if (quest.formatVersion !== 1) return null;
+  const q = structuredClone(quest);
+  q.formatVersion = 2;
+  q.settings = {scoring: 'none', mode: 'event', contact: ''};
+  q.vars = [];
+  q.nodes = (q.nodes || []).map(n => {
+    if (n?.type === 'wait-all') return {...n, type: 'gather'};
+    if (n?.type !== 'task') return n;
+    const {complete, who, ...rest} = n;
+    const out = {...rest, checks: {need: 'all', list: [{kind: 'gps', confirm: complete?.button || DEFAULTS.button}]}};
+    if (who && who !== 'each') out.who = who; // teams come later; kept so the validator can say so
+    return out;
+  });
+  return q;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -82,21 +105,25 @@ export function newQuest(id, title = '') {
 const isObj = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isText = (v, max) => typeof v === 'string' && v.trim().length > 0 && v.length <= max;
 const num = (v, min, max) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
+const DURATION_RE = /^\d+(\.\d+)?\s*(s|m|h)$/;
+const CONDITION_KEYS = ['all', 'any', 'not', 'check', 'answer', 'flag', 'counter', 'time', 'idle', 'near', 'review', 'teamSize', 'script'];
+const PLAYABLE_CONDITIONS = ['all', 'any', 'not', 'check', 'answer', 'flag', 'counter', 'time', 'idle', 'near'];
 
-export function validateQuest(quest) {
+export function validateQuest(input) {
   const issues = [];
   const err = (code, node, params) => issues.push(clean({level: 'error', code, node, params}));
   const warn = (code, node, params) => issues.push(clean({level: 'warning', code, node, params}));
 
-  if (!isObj(quest)) { err('quest.not-object'); return result(issues); }
-  if (quest.format !== FORMAT) { err('quest.format'); return result(issues); }
-  if (quest.formatVersion !== FORMAT_VERSION) {
-    // Old formats are not read (owner decision 2026-11-01): the editor offers to update the quest instead.
-    err('quest.format-version', undefined, {found: quest.formatVersion, expected: FORMAT_VERSION});
+  if (!isObj(input)) { err('quest.not-object'); return result(issues); }
+  if (input.format !== FORMAT) { err('quest.format'); return result(issues); }
+  if (input.formatVersion !== 1 && input.formatVersion !== FORMAT_VERSION) {
+    err('quest.format-version', undefined, {found: input.formatVersion, expected: FORMAT_VERSION});
     return result(issues);
   }
+  const quest = toV2(input);
   if (!isText(quest.title, LIMITS.title)) err('quest.title');
   if (!STATUSES.includes(quest.status)) err('quest.status');
+  checkSettings(quest, err, warn);
 
   // Participants
   if (!Array.isArray(quest.participants)) err('quest.participants');
@@ -111,6 +138,14 @@ export function validateQuest(quest) {
     if (quest.status === 'active' && quest.participants.length === 0) warn('participants.none');
   }
 
+  // Variables (flags and counters)
+  const vars = new Set();
+  if (quest.vars !== undefined && !Array.isArray(quest.vars)) err('quest.vars');
+  for (const v of Array.isArray(quest.vars) ? quest.vars : []) {
+    if (!isObj(v) || typeof v.id !== 'string' || !ID_RE.test(v.id) || !['flag', 'counter'].includes(v.kind)) { err('var.bad', undefined, {id: String(v?.id ?? '')}); continue; }
+    vars.add(v.id);
+  }
+
   // Nodes
   const nodes = new Map();
   if (!Array.isArray(quest.nodes) || quest.nodes.length === 0) { err('quest.nodes'); return result(issues); }
@@ -120,77 +155,161 @@ export function validateQuest(quest) {
     if (nodes.has(node.id)) { err('node.duplicate', node.id); continue; }
     nodes.set(node.id, node);
     if (!NODE_TYPES.includes(node.type)) { err('node.type', node.id, {type: String(node.type)}); continue; }
-    if (node.type === 'task') checkTask(node, err, warn);
+    if (node.type === 'task') checkTask(node, quest, err, warn);
     if (node.type === 'finish' && !isText(node.text, LIMITS.text)) err('finish.text', node.id);
+    if (node.type === 'message' && !isText(node.text, LIMITS.text)) err('message.text', node.id);
+    if (node.type === 'gather') err('gather.unsupported', node.id);
+  }
+  for (const node of nodes.values()) {
+    if (node.type === 'choice') {
+      if (!Array.isArray(node.options) || node.options.length < 2) err('choice.options', node.id);
+      else for (const o of node.options) if (!nodes.has(o)) err('choice.unknown-option', node.id, {to: String(o)});
+    }
+    if (node.type === 'parallel') {
+      const list = Array.isArray(node.tasks) ? node.tasks : [];
+      if (list.length < 2 || list.some(t => nodes.get(t)?.type !== 'task')) err('parallel.tasks', node.id);
+      if (node.need !== undefined && node.need !== 'all' && !(Number.isInteger(node.need) && node.need >= 1 && node.need <= list.length)) err('parallel.need', node.id);
+    }
   }
   if (!nodes.has(quest.start)) err('quest.start');
-  if (![...nodes.values()].some(n => n.type === 'task')) err('quest.no-tasks');
+  if (![...nodes.values()].some(n => n.type === 'task' && !n.hidden && !n.reserve)) err('quest.no-tasks');
 
-  // Edges
+  // Edges: an exit with a condition is a branch; exits are tried in order, a plain exit is the fallback.
   const out = new Map([...nodes.keys()].map(id => [id, []]));
-  const incoming = new Map([...nodes.keys()].map(id => [id, 0]));
+  const plainExits = new Map([...nodes.keys()].map(id => [id, 0]));
   if (!Array.isArray(quest.edges)) err('quest.edges');
   else for (const edge of quest.edges) {
     if (!isObj(edge) || !nodes.has(edge.from) || !nodes.has(edge.to)) {
       err('edge.unknown-node', undefined, {from: String(edge?.from ?? ''), to: String(edge?.to ?? '')});
       continue;
     }
-    if (edge.when !== undefined) err('edge.condition-unsupported', edge.from); // conditions arrive after G1
     if (nodes.get(edge.from).type === 'finish') err('edge.from-finish', edge.from);
+    if (edge.when !== undefined) checkCondition(edge.when, edge.from, vars, err);
+    else {
+      if (plainExits.get(edge.from) > 0 && nodes.get(edge.from).type !== 'choice') err('node.ambiguous-exits', edge.from, {count: plainExits.get(edge.from) + 1});
+      plainExits.set(edge.from, plainExits.get(edge.from) + 1);
+    }
+    for (const key of Object.keys(edge.do?.set || {}).concat(Object.keys(edge.do?.add || {}))) {
+      if (!vars.has(key)) err('var.unknown', edge.from, {id: key});
+    }
     out.get(edge.from).push(edge.to);
-    incoming.set(edge.to, incoming.get(edge.to) + 1);
   }
+  // The graph the player can walk: choices lead to their options, a parallel to its tasks, its tasks back to it.
+  const inParallel = new Map();
+  for (const n of nodes.values()) {
+    if (n.type === 'choice') for (const o of n.options || []) if (nodes.has(o) && !out.get(n.id).includes(o)) out.get(n.id).push(o);
+    if (n.type === 'parallel') for (const t of n.tasks || []) if (nodes.has(t)) { out.get(n.id).push(t); inParallel.set(t, n.id); }
+  }
+  for (const [t, par] of inParallel) out.set(t, [par]);
+  const free = n => n.type === 'task' && (n.hidden || n.reserve); // eggs and reserve tasks live outside the route
 
   for (const [id, node] of nodes) {
-    if (!NODE_TYPES.includes(node.type)) continue;
-    const next = out.get(id);
-    if (node.type !== 'finish' && next.length === 0) err('node.dead-end', id);
-    // Without conditions two exits from a task are ambiguous; parallel splits come with roles after G1.
-    if (node.type === 'task' && next.length > 1) err('node.ambiguous-exits', id, {count: next.length});
-    if (node.type === 'wait-all' && incoming.get(id) < 2) warn('wait-all.single-input', id);
+    if (!NODE_TYPES.includes(node.type) || node.type === 'finish' || free(node)) continue;
+    if (out.get(id).length === 0) err('node.dead-end', id);
   }
 
-  if (nodes.has(quest.start) && Array.isArray(quest.edges)) checkGraph(quest.start, nodes, out, err, warn);
+  if (nodes.has(quest.start) && Array.isArray(quest.edges)) checkGraph(quest.start, nodes, out, free, err, warn);
   return result(issues);
 }
 
-function checkTask(task, err, warn) {
+function checkSettings(quest, err, warn) {
+  const s = quest.settings ?? {};
+  if (!isObj(s)) { err('settings.bad'); return; }
+  if (s.scoring !== undefined && !SUPPORTED.scoring.includes(s.scoring)) err('settings.scoring');
+  if (s.mode !== undefined && !SUPPORTED.mode.includes(s.mode)) err('settings.mode');
+  if (s.contact !== undefined && (typeof s.contact !== 'string' || s.contact.length > LIMITS.contact)) err('settings.contact');
+  // Owner 2026-11-19: a player in trouble must have a way to reach the organizer — no switching on without it.
+  if (!isText(s.contact ?? '', LIMITS.contact)) (quest.status === 'active' ? err : warn)('settings.contact-missing');
+}
+
+function checkCondition(cond, from, vars, err, depth = 0) {
+  if (!isObj(cond) || depth > 10) { err('edge.condition-bad', from); return; }
+  const key = Object.keys(cond).find(k => CONDITION_KEYS.includes(k));
+  if (!key) { err('edge.condition-bad', from); return; }
+  if (!PLAYABLE_CONDITIONS.includes(key)) { err('edge.condition-unsupported', from, {kind: key}); return; }
+  if (key === 'all' || key === 'any') {
+    if (!Array.isArray(cond[key]) || !cond[key].length) err('edge.condition-bad', from);
+    else for (const c of cond[key]) checkCondition(c, from, vars, err, depth + 1);
+  }
+  if (key === 'not') checkCondition(cond.not, from, vars, err, depth + 1);
+  if ((key === 'flag' || key === 'counter') && !vars.has(cond[key])) err('var.unknown', from, {id: String(cond[key])});
+  if (key === 'idle' && !DURATION_RE.test(String(cond.idle)) && !Number.isFinite(cond.idle)) err('edge.condition-bad', from);
+}
+
+function checkTask(task, quest, err, warn) {
   const id = task.id;
   if (!isText(task.title, LIMITS.title)) err('task.title', id);
   if (!isText(task.text, LIMITS.text)) err('task.text', id);
   if (!Number.isInteger(task.revision) || task.revision < 1) err('task.revision', id);
-  if (!SUPPORTED.who.includes(task.who)) err('task.who-unsupported', id, {who: String(task.who)});
+  if (task.who !== undefined && task.who !== 'each') err('task.who-unsupported', id, {who: String(task.who)});
 
-  const p = task.place;
-  if (!isObj(p) || !SUPPORTED.place.includes(p.kind)) err('place.kind-unsupported', id, {kind: String(p?.kind)});
-  else {
-    if (!num(p.lat, -90, 90) || !num(p.lon, -180, 180)) err('place.coordinates', id);
-    if (!num(p.radiusM, LIMITS.radiusMin, LIMITS.radiusMax)) err('place.radius', id, {min: LIMITS.radiusMin, max: LIMITS.radiusMax});
-    else if (p.radiusM + (num(p.playerRadiusM, 0, LIMITS.playerRadiusMax) ? p.playerRadiusM : 0) < LIMITS.radiusGpsWarn) {
-      warn('place.radius-small', id, {min: LIMITS.radiusGpsWarn});
+  const list = Array.isArray(task.checks?.list) ? task.checks.list : null;
+  if (!list || list.length === 0) err('checks.none', id);
+  else if (list.length > LIMITS.checks) err('checks.too-many', id, {max: LIMITS.checks});
+  const kinds = new Set();
+  for (const c of list || []) {
+    if (!isObj(c) || !SUPPORTED.checks.includes(c.kind)) { err('checks.kind-unsupported', id, {kind: String(c?.kind)}); continue; }
+    if (kinds.has(c.kind)) err('checks.duplicate', id, {kind: c.kind});
+    kinds.add(c.kind);
+    if (c.kind === 'gps' && !isText(c.confirm, LIMITS.button)) err('complete.button', id, {max: LIMITS.button});
+    if ((c.kind === 'code' || c.kind === 'qr') && !isText(c.value, LIMITS.answer)) err(`checks.${c.kind}-value`, id);
+    if (c.kind === 'answer') {
+      const values = Array.isArray(c.values) ? c.values.filter(v => isText(v, LIMITS.answer)) : [];
+      if (!values.length) err('checks.answer-values', id);
+      if (c.attempts !== undefined && !(Number.isInteger(c.attempts) && c.attempts >= 1 && c.attempts <= LIMITS.attempts)) err('checks.attempts', id, {max: LIMITS.attempts});
     }
-    if (!num(p.playerRadiusM, 0, LIMITS.playerRadiusMax)) err('place.player-radius', id, {max: LIMITS.playerRadiusMax});
-    if (!num(p.exitBufferPct, 0, LIMITS.exitBufferMax)) err('place.exit-buffer', id, {max: LIMITS.exitBufferMax});
   }
+  const need = task.checks?.need ?? 'all';
+  if (!(need === 'all' || need === 'any' || (Number.isInteger(need) && need >= 1 && need <= (list?.length || 0)))) err('checks.need', id);
 
+  // The place matters when the player must get there (GPS) or sees it (map point, distance).
+  const p = task.place;
+  const needsPlace = kinds.has('gps') || ['map-point', 'distance'].includes(task.show?.mode);
+  if (needsPlace || p !== undefined) {
+    if (!isObj(p) || !SUPPORTED.place.includes(p.kind)) err('place.kind-unsupported', id, {kind: String(p?.kind)});
+    else {
+      if (!num(p.lat, -90, 90) || !num(p.lon, -180, 180)) err('place.coordinates', id);
+      if (!num(p.radiusM, LIMITS.radiusMin, LIMITS.radiusMax)) err('place.radius', id, {min: LIMITS.radiusMin, max: LIMITS.radiusMax});
+      else if (kinds.has('gps') && p.radiusM + (num(p.playerRadiusM, 0, LIMITS.playerRadiusMax) ? p.playerRadiusM : 0) < LIMITS.radiusGpsWarn) {
+        warn('place.radius-small', id, {min: LIMITS.radiusGpsWarn});
+      }
+      if (!num(p.playerRadiusM, 0, LIMITS.playerRadiusMax)) err('place.player-radius', id, {max: LIMITS.playerRadiusMax});
+      if (!num(p.exitBufferPct, 0, LIMITS.exitBufferMax)) err('place.exit-buffer', id, {max: LIMITS.exitBufferMax});
+    }
+  }
   if (!isObj(task.show) || !SUPPORTED.show.includes(task.show.mode)) err('show.mode-unsupported', id, {mode: String(task.show?.mode)});
 
-  const c = task.complete;
-  if (!isObj(c) || !SUPPORTED.complete.includes(c.type)) err('complete.type-unsupported', id, {type: String(c?.type)});
-  else if (!isText(c.button, LIMITS.button)) err('complete.button', id, {max: LIMITS.button});
+  if (task.points !== undefined) {
+    const pt = task.points;
+    const ok = isObj(pt) && ['base', 'late', 'early', 'min'].every(k => pt[k] === undefined || num(pt[k], -LIMITS.points, LIMITS.points))
+      && (pt.norm === undefined || DURATION_RE.test(String(pt.norm)) || num(pt.norm, 0, 100000));
+    if (!ok) err('points.bad', id);
+    else if ((quest.settings?.scoring ?? 'none') === 'none' && Number(pt.base)) warn('points.ignored', id);
+  }
+  const hints = task.hints;
+  if (hints !== undefined) {
+    if (!Array.isArray(hints) || hints.length > LIMITS.hints) err('hints.bad', id);
+    else hints.forEach((h, i) => {
+      if (!isObj(h) || !isText(h.text, LIMITS.text)) err('hints.text', id, {n: i + 1});
+      else if (h.cost !== undefined && !num(h.cost, 0, LIMITS.points)) err('hints.cost', id, {n: i + 1});
+      else if (h.when === undefined && h.cost === undefined) { /* a free hint by button — fine */ }
+    });
+  }
+  if (task.hidden && task.reserve) err('task.hidden-reserve', id);
 }
 
-// Every node must be reachable from the start, and from every reachable node some finish must be reachable
-// (otherwise the player is stuck in a dead end or in a loop without an exit).
-function checkGraph(start, nodes, out, err, warn) {
+// Every node must be reachable from the start (eggs and reserve tasks excepted), and from every reachable node some
+// finish must be reachable (otherwise the player is stuck in a dead end or in a loop without an exit).
+function checkGraph(start, nodes, out, free, err, warn) {
   const reachable = walk([start], id => out.get(id));
   const back = new Map([...nodes.keys()].map(id => [id, []]));
-  for (const [from, list] of out) for (const to of list) back.get(to).push(from);
+  for (const [from, list] of out) for (const to of list) back.get(to)?.push(from);
   const finishes = [...nodes.values()].filter(n => n.type === 'finish').map(n => n.id);
   const canFinish = walk(finishes, id => back.get(id));
 
   if (!finishes.some(id => reachable.has(id))) err('quest.finish-unreachable');
-  for (const id of nodes.keys()) {
+  for (const [id, node] of nodes) {
+    if (free(node)) continue;
     if (!reachable.has(id)) warn('node.unreachable', id);
     else if (!canFinish.has(id)) err('node.no-way-to-finish', id);
   }

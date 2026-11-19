@@ -1,6 +1,6 @@
 // Quest Game service worker: network first for the app shell, cache only as an offline fallback.
 // Network-first keeps every phone on the newest build; Firebase reserved paths (/__/) always go to the network.
-const CACHE_NAME = 'quest-game-b0006';
+const CACHE_NAME = 'quest-game-b0007';
 const APP_SHELL = [
   '/', '/index.html', '/style.css', '/app.js', '/version.js', '/i18n.js', '/locales/ru.js',
   '/organizer.js', '/constructor.js', '/cloud.js', '/diagnostics.js', '/quest/format.js', '/quest/edit.js',

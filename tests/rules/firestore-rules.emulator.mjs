@@ -43,7 +43,9 @@ for (const db of [stranger, unverified, password, guest, nobody]) await assertFa
 await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1')));
 await assertSucceeds(getDoc(doc(organizer, 'quests', 'q1')));
 await assertFails(getDoc(doc(stranger, 'quests', 'q1')));
-await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 2})));
+await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 2, settings: {scoring: 'none', contact: ''}, vars: []})));
+await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 3})));
+await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 2, settings: 'x'})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {status: 'running'})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U2')));            // ownerUid must be the writer
 await assertFails(setDoc(doc(organizer, 'quests', 'q2'), quest('U1')));            // id must match the document

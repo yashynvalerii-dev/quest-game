@@ -1,5 +1,5 @@
-// Quest format v1 and validator (public/quest/format.js). Examples follow docs/SCENARIO_FORMAT.md §3.1;
-// coordinates are made up.
+// Quest format v2 and validator (public/quest/format.js); v1 quests are read through toV2().
+// Examples follow docs/SCENARIO_FORMAT.md §3.1 and SCENARIO_FORMAT_V2.md; coordinates are made up.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -11,8 +11,8 @@ const clone = v => structuredClone(v);
 const codes = r => r.issues.map(i => i.code);
 const errors = r => r.issues.filter(i => i.level === 'error').map(i => i.code);
 
-// docs/SCENARIO_FORMAT.md §3.1 — the G1 two-task quest.
-const G1 = {
+// docs/SCENARIO_FORMAT.md §3.1 — the G1 two-task quest (v1, as stored before 2026-11-19).
+const G1v1 = {
   format: 'quest-game/scenario', formatVersion: 1,
   id: 'demo-g1', title: 'Прогулка', status: 'active',
   participants: [{code: 'K7M3QX'}, {code: 'P4W9TR'}],
@@ -28,11 +28,18 @@ const G1 = {
   ],
   edges: [{from: 't1', to: 't2'}, {from: 't2', to: 'end'}],
 };
+// The same quest in v2, with the organizer's contact (required to switch a quest on).
+const G1 = {...F.toV2(G1v1), settings: {scoring: 'none', mode: 'event', contact: 'Telegram @org'}};
 
-test('the G1 example from the format document is valid', () => {
+test('the G1 example from the format document is valid; v1 converts to v2 without loss', () => {
   const r = F.validateQuest(G1);
   assert.deepEqual(r.issues, []);
   assert.equal(r.ok, true);
+  assert.equal(G1.formatVersion, 2);
+  assert.deepEqual(G1.nodes[1].checks, {need: 'all', list: [{kind: 'gps', confirm: 'Я у дуба'}]});
+  assert.equal(G1.nodes[0].who, undefined);
+  // an active v1 quest has no contact yet: that is the only thing to fix
+  assert.deepEqual(errors(F.validateQuest(G1v1)), ['settings.contact-missing']);
 });
 
 test('newTask + newQuest build a quest that validates once filled in', () => {
@@ -41,6 +48,8 @@ test('newTask + newQuest build a quest that validates once filled in', () => {
   const t = F.newTask('t1', {lat: 50.1, lon: 11});
   t.title = 'Точка'; t.text = 'Идите сюда.';
   q.nodes.unshift(t); q.start = 't1'; q.edges.push({from: 't1', to: 'end'});
+  assert.deepEqual(F.validateQuest(q), {ok: true, issues: [{level: 'warning', code: 'settings.contact-missing'}]});
+  q.settings.contact = '+49 000';
   assert.deepEqual(F.validateQuest(q), {ok: true, issues: []});
   assert.equal(t.place.radiusM, 30);
   assert.equal(t.place.playerRadiusM, 30);
@@ -57,7 +66,7 @@ test('never throws on garbage', () => {
 test('an outdated format version is recognized, not read', () => {
   const r = F.validateQuest({...clone(G1), formatVersion: 0});
   assert.deepEqual(codes(r), ['quest.format-version']);
-  assert.deepEqual(r.issues[0].params, {found: 0, expected: 1});
+  assert.deepEqual(r.issues[0].params, {found: 0, expected: 2});
 });
 
 test('finish unreachable, dead end and loop without exit are errors', () => {
@@ -84,14 +93,46 @@ test('an orphan task is a warning; two plain exits from a task are an error', ()
   assert.deepEqual(errors(F.validateQuest(fork)), ['node.ambiguous-exits']);
 });
 
-test('things the format names but G1 cannot play are reported, not ignored', () => {
+test('things the format names but this engine cannot play are reported, not ignored', () => {
   const q = clone(G1);
   q.nodes[0].who = {role: 'captain'};
   q.nodes[0].show = {mode: 'search-area'};
-  q.nodes[1].complete = {type: 'qr'};
-  q.edges[0].when = {answer: 'correct'};
+  q.nodes[1].checks.list.push({kind: 'review'});
+  q.edges[0].when = {review: 'accepted'};
   assert.deepEqual(errors(F.validateQuest(q)).sort(), [
-    'complete.type-unsupported', 'edge.condition-unsupported', 'show.mode-unsupported', 'task.who-unsupported']);
+    'checks.kind-unsupported', 'edge.condition-unsupported', 'show.mode-unsupported', 'task.who-unsupported']);
+});
+
+test('v2 bricks: checks, points, hints, eggs, reserve tasks, choice, parallel, conditions, flags', () => {
+  const q = clone(G1);
+  q.settings.scoring = 'timed';
+  q.vars = [{id: 'trust', kind: 'counter', initial: 0}];
+  Object.assign(q.nodes[1], {
+    checks: {need: 'any', list: [{kind: 'gps', confirm: 'Тут'}, {kind: 'code', value: 'Eiche 7'}, {kind: 'answer', values: ['7'], attempts: 3}]},
+    points: {base: 10, norm: '15m', late: -1, min: 3},
+    hints: [{when: {idle: '5m'}, text: 'Ищите табличку'}, {cost: 5, text: 'Ответ: 7'}],
+  });
+  q.nodes.splice(2, 0,
+    {id: 'egg', type: 'task', title: 'Тайник', text: 'Нашли!', revision: 1, hidden: true, place: clone(G1.nodes[0].place), show: {mode: 'text'}, checks: {need: 'all', list: [{kind: 'gps', confirm: 'Взять'}]}},
+    {id: 'r1', type: 'task', title: 'Запас', text: 'Запасное.', revision: 1, reserve: true, show: {mode: 'text'}, checks: {need: 'all', list: [{kind: 'code', value: 'A1'}]}});
+  q.edges = [{from: 't1', to: 't2'}, {from: 't2', to: 'end', when: {counter: 'trust', '>=': 0}, do: {add: {trust: 1}}}, {from: 't2', to: 'end'}];
+  assert.deepEqual(F.validateQuest(q).issues, []);
+
+  const bad = clone(q);
+  bad.nodes[1].checks = {need: 5, list: [{kind: 'code', value: ''}, {kind: 'answer', values: []}, {kind: 'answer', values: ['x']}]};
+  bad.nodes[1].hints = [{text: ''}];
+  bad.nodes[3].hidden = true; // reserve and hidden at once
+  bad.edges[1].when = {flag: 'nope'};
+  assert.deepEqual(errors(F.validateQuest(bad)).sort(), ['checks.answer-values', 'checks.code-value', 'checks.duplicate',
+    'checks.need', 'hints.text', 'task.hidden-reserve', 'var.unknown']);
+
+  const graph = clone(G1);
+  graph.nodes.splice(2, 0, {id: 'c1', type: 'choice', options: ['end', 'p1']},
+    {id: 'p1', type: 'parallel', tasks: ['t2', 'x'], need: 1});
+  graph.edges = [{from: 't1', to: 'c1'}, {from: 'p1', to: 'end'}];
+  assert.deepEqual(errors(F.validateQuest(graph)), ['parallel.tasks']);
+  const none = clone(G1); none.nodes[0].checks.list = [];
+  assert.deepEqual(errors(F.validateQuest(none)), ['checks.none']);
 });
 
 test('places: coordinates, radius limits and a GPS warning for tiny zones', () => {
@@ -150,5 +191,5 @@ test('every issue code the validator can emit has a Russian text', () => {
 
 test('issue texts fill in their named parameters', () => {
   const r = F.validateQuest({...clone(G1), formatVersion: 7});
-  assert.equal(issueText(r.issues[0]), 'Квест сохранён в устаревшем формате (версия 7, нужна 1). Обновите его в конструкторе.');
+  assert.equal(issueText(r.issues[0]), 'Квест сохранён в устаревшем формате (версия 7, нужна 2). Обновите его в конструкторе.');
 });

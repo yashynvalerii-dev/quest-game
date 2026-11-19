@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Quest Game — G1 step 2.2 + lab reports (Э1). Only the organizer (the owner) may read and write quests and lab
+// Quest Game — G1 step 2.2 + lab reports (Э1) + quest format v2 (Э1б). Only the organizer (the owner) may read and write quests and lab
 // run reports; everything else is closed.
 // The organizer's e-mail is NOT in Git: it lives in the console-only document access/owner (field `email`,
 // lower case), which clients can neither read nor change (dev-hub guides/FIREBASE_CLOUD_DATA.md).
@@ -20,11 +20,13 @@ service cloud.firestore {
     // Shape only; the full meaning of a quest is checked by public/quest/format.js before it is switched on.
     function validQuest(questId, d) {
       return d.keys().hasOnly(['format', 'formatVersion', 'id', 'title', 'status', 'participants', 'start',
-                               'nodes', 'edges', 'ownerUid', 'updatedAt'])
+                               'nodes', 'edges', 'ownerUid', 'updatedAt', 'settings', 'vars'])
         && d.keys().hasAll(['format', 'formatVersion', 'id', 'title', 'status', 'participants', 'start',
                             'nodes', 'edges', 'ownerUid'])
         && d.format == 'quest-game/scenario'
-        && d.formatVersion == 1
+        && d.formatVersion in [1, 2]
+        && (!('settings' in d) || d.settings is map)
+        && (!('vars' in d) || (d.vars is list && d.vars.size() <= 50))
         && d.id == questId
         && d.title is string && d.title.size() <= 120
         && d.status in ['draft', 'active', 'disabled']
