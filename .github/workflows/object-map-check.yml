@@ -1,0 +1,59 @@
+# Object map against real GameGIS Broker data (Broker's sites are not reachable from the developer's sandbox).
+# Runs on feature branches that touch the map; writes counts, hover/click probes and screenshots to the
+# branch ops/map-check (never to main). Public map data only; no secrets, no Firebase.
+name: Object map check
+on:
+  push:
+    branches: ['feature/**']
+    paths: ['public/map/**', 'public/constructor.js', 'public/vendor/**', 'scripts/object-map-*', '.github/workflows/object-map-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: object-map-check
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Playwright (test only, not part of the site)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Check real areas
+        shell: bash
+        run: |
+          set +e
+          node scripts/object-map-check.mjs --shots > check.log 2>&1; status=$?
+          set -e
+          cat check.log
+          if [ $status -ne 0 ]; then
+            tail -c 1500 check.log | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g' | sed 's/^/::error title=object-map::/'
+          else
+            echo "::notice title=object-map::$(tail -1 check.log)"
+          fi
+          echo "STATUS=$status" >> "$GITHUB_ENV"
+      - name: Publish report to ops/map-check
+        if: always()
+        shell: bash
+        run: |
+          src="${GITHUB_SHA::7}"
+          cp check.log reports/map/check.log 2>/dev/null || true
+          mkdir -p /tmp/report && cp -r reports/map/. /tmp/report/
+          rm -rf reports/map check.log
+          git config user.name "object-map-check"
+          git config user.email "object-map-check@users.noreply.github.com"
+          git fetch origin ops/map-check || true
+          if git rev-parse --verify -q origin/ops/map-check >/dev/null; then git checkout -B ops/map-check origin/ops/map-check; else git checkout --orphan ops/map-check && git rm -rfq .; fi
+          rm -rf reports && mkdir -p reports/map && cp -r /tmp/report/. reports/map/
+          echo "$GITHUB_REF_NAME $src status=$STATUS" > reports/map/SOURCE.txt
+          git add reports
+          git commit -qm "object map check: $GITHUB_REF_NAME $src (status $STATUS) [skip ci]" || exit 0
+          git push origin ops/map-check
+      - name: Result
+        run: exit "$STATUS"

@@ -1,0 +1,101 @@
+// Object map against REAL Broker data (runs in GitHub Actions: Broker's sites are not reachable from Claude's
+// sandbox). Part 1 (always): every published full-map area → buildObjects → stats; fails if any element is lost.
+// Part 2 (--shots, needs the `playwright` package): the real constructor screen with real Leaflet and the real
+// area, hover/click probes and screenshots. Output: reports/map/ — counts and pictures only, no coordinates.
+import {mkdirSync, writeFileSync, readFileSync, existsSync} from 'node:fs';
+import {createServer} from 'node:http';
+import {join, extname} from 'node:path';
+import {createAreaSource} from '../public/map/areas.js';
+
+const ROOT = new URL('..', import.meta.url).pathname;
+const OUT = join(ROOT, 'reports/map');
+mkdirSync(OUT, {recursive: true});
+
+// Reports go to Git: numbers and words only. Any number with 5+ decimals looks like a coordinate — refuse.
+export function assertSafe(text) {
+  if (/\d+\.\d{5,}/.test(text)) throw new Error('report contains coordinate-like numbers');
+  return text;
+}
+
+async function stats() {
+  const source = createAreaSource();
+  const areas = await source.list();
+  if (!areas.length) throw new Error('Broker publishes no full-map areas');
+  const out = [];
+  for (const a of areas) {
+    const t0 = performance.now();
+    const built = await source.load(a.id);
+    const ms = Math.round(performance.now() - t0);
+    const types = {};
+    for (const o of built.objects) types[`${o.type}:${o.shape}`] = (types[`${o.type}:${o.shape}`] || 0) + 1;
+    const unnamedTypes = {};
+    for (const o of built.objects) if (!o.tags.name) unnamedTypes[o.kind] = (unnamedTypes[o.kind] || 0) + 1;
+    out.push({id: a.id, name: a.name, dataTimestamp: built.area.dataTimestamp, license: built.area.license, loadMs: ms,
+      ...built.stats, types, unnamedByKind: unnamedTypes});
+    console.log(`${a.id}: ${built.stats.elements} elements → drawn ${built.stats.drawn}, in cards ${built.stats.covered}, ` +
+      `lost ${built.stats.skipped}; named ${built.stats.named}; ${ms} ms`);
+  }
+  writeFileSync(join(OUT, 'stats.json'), assertSafe(JSON.stringify({checkedAt: new Date().toISOString(), areas: out}, null, 2)) + '\n');
+  const lost = out.filter(a => a.skipped > 0);
+  if (lost.length) throw new Error(`elements lost: ${lost.map(a => `${a.id} ${a.skipped} (${a.skippedKeys.join(', ')})`).join('; ')}`);
+  return out;
+}
+
+const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml'};
+function serve() {
+  const server = createServer((req, res) => {
+    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    const file = path === '/harness.html' ? join(ROOT, 'scripts/object-map-harness.html') : join(ROOT, 'public', path);
+    if (!file.startsWith(ROOT) || !existsSync(file)) { res.writeHead(404).end(); return; }
+    res.writeHead(200, {'Content-Type': TYPES[extname(file)] || 'application/octet-stream'}).end(readFileSync(file));
+  });
+  return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server)));
+}
+
+async function shots() {
+  const {chromium} = await import('playwright');
+  const server = await serve();
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const browser = await chromium.launch();
+  const page = await browser.newPage({viewport: {width: 1440, height: 860}, deviceScaleFactor: 1});
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(`${base}/harness.html`);
+  await page.waitForFunction(() => window.ready === true || window.failed, null, {timeout: 60000});
+  await page.waitForFunction(() => /\d/.test(document.querySelector('.ed-area-status')?.textContent || ''), null, {timeout: 60000});
+  await page.waitForTimeout(2500); // OSM tiles
+  const probes = [];
+  const shot = async name => page.screenshot({path: join(OUT, `${name}.png`)});
+  await shot('1-overlay');
+  // hover + click on a 5×4 grid of the map: what does the organizer get under the cursor?
+  const box = await page.locator('.ed-map').boundingBox();
+  for (let iy = 1; iy <= 4; iy++) for (let ix = 1; ix <= 5; ix++) {
+    const x = box.x + box.width * ix / 6, y = box.y + box.height * iy / 5;
+    await page.mouse.move(x, y);
+    await page.waitForTimeout(60);
+    const hover = await page.locator('.ed-hover').isVisible() ? await page.locator('.ed-hover').innerText() : '';
+    await page.mouse.click(x, y);
+    await page.waitForTimeout(80);
+    const card = await page.locator('.ed-props h2').first().innerText().catch(() => '');
+    probes.push({cell: `${ix},${iy}`, hover, card});
+  }
+  await shot('2-card');
+  await page.locator('.ed-layer', {hasText: 'OSM'}).locator('input[type=checkbox]').uncheck();
+  await page.waitForTimeout(600);
+  await shot('3-objects-only');
+  await page.evaluate(() => window.__map.setZoom(window.__map.getZoom() + 2));
+  await page.waitForTimeout(800);
+  await shot('4-objects-zoom');
+  const status = await page.locator('.ed-area-status').innerText();
+  const credit = await page.locator('.leaflet-control-attribution').innerText();
+  await browser.close();
+  server.close();
+  const report = {status, credit, probes, errors};
+  writeFileSync(join(OUT, 'probes.json'), assertSafe(JSON.stringify(report, null, 2)) + '\n');
+  console.log(`status: ${status}; probes with a card: ${probes.filter(p => p.card).length}/${probes.length}; page errors: ${errors.length}`);
+  if (errors.length) throw new Error(`page errors: ${errors.join(' | ')}`);
+}
+
+const result = await stats();
+if (process.argv.includes('--shots')) await shots();
+console.log(`OK ${result.map(a => a.id).join(', ')}`);
