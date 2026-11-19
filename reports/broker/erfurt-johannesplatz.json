@@ -1,0 +1,6395 @@
+{
+ "slug": "erfurt-johannesplatz",
+ "title": "Erfurt, Johannesplatz (naming trial)",
+ "radiusM": 380,
+ "centerFrom": "streets(195 pts)",
+ "status": "PARTIAL",
+ "readyTiles": 48,
+ "totalTiles": 49,
+ "dataTimestamp": "2026-11-17T21:24:30.000Z",
+ "attribution": "© OpenStreetMap contributors (ODbL)",
+ "counts": {
+  "buildings": 100,
+  "entrances": 147,
+  "landUse": 7,
+  "majorRoads": 6,
+  "occupants": 4,
+  "pois": 3,
+  "power": 2,
+  "railways": 2,
+  "restrictedAreas": 1,
+  "restrictedWays": 14,
+  "sidewalkStreets": 5,
+  "transport": 29,
+  "walkableWays": 122
+ },
+ "objects": [
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/769587083",
+   "distM": 30,
+   "dir": "ЮЮЗ",
+   "x": -8,
+   "y": -28,
+   "areaM2": 311,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220975",
+   "distM": 40,
+   "dir": "ЮВ",
+   "x": 32,
+   "y": -23,
+   "areaM2": 392,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/1119606317",
+   "distM": 40,
+   "dir": "ССВ",
+   "x": 9,
+   "y": 34,
+   "areaM2": 1502,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "5"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/769587082",
+   "distM": 50,
+   "dir": "ЮЗ",
+   "x": -44,
+   "y": -32,
+   "areaM2": 300,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/1119606318",
+   "distM": 80,
+   "dir": "ЗСЗ",
+   "x": -69,
+   "y": 31,
+   "areaM2": 1770,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "5"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220976",
+   "distM": 80,
+   "dir": "Ю",
+   "x": -10,
+   "y": -84,
+   "areaM2": 356,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/769587081",
+   "distM": 90,
+   "dir": "ЗЮЗ",
+   "x": -78,
+   "y": -34,
+   "areaM2": 383,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=yes",
+   "name": "",
+   "ref": "way/1248820468",
+   "distM": 100,
+   "dir": "ССВ",
+   "x": 42,
+   "y": 87,
+   "areaM2": 21,
+   "tags": {
+    "building": "yes",
+    "location": "indoor",
+    "power": "substation"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220968",
+   "distM": 110,
+   "dir": "ЮЮВ",
+   "x": 29,
+   "y": -102,
+   "areaM2": 445,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220984",
+   "distM": 110,
+   "dir": "ЮЮЗ",
+   "x": -57,
+   "y": -90,
+   "areaM2": 400,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=allotment_house",
+   "name": "",
+   "ref": "way/727674565",
+   "distM": 120,
+   "dir": "ЮВ",
+   "x": 90,
+   "y": -78,
+   "areaM2": 31,
+   "tags": {
+    "building": "allotment_house"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/769647678",
+   "distM": 120,
+   "dir": "ЮЮЗ",
+   "x": -34,
+   "y": -114,
+   "areaM2": 115,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220958",
+   "distM": 130,
+   "dir": "СВ",
+   "x": 94,
+   "y": 89,
+   "areaM2": 2318,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "11",
+    "building:use": "residential"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=yes",
+   "name": "",
+   "ref": "way/578135820",
+   "distM": 130,
+   "dir": "ССЗ",
+   "x": -67,
+   "y": 111,
+   "areaM2": 152,
+   "tags": {
+    "building": "yes"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/607370168",
+   "distM": 130,
+   "dir": "Ю",
+   "x": 7,
+   "y": -134,
+   "areaM2": 105,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220957",
+   "distM": 140,
+   "dir": "ЮЗ",
+   "x": -104,
+   "y": -100,
+   "areaM2": 353,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/769647686",
+   "distM": 140,
+   "dir": "Ю",
+   "x": -20,
+   "y": -139,
+   "areaM2": 365,
+   "tags": {
+    "building": "apartments"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=yes",
+   "name": "",
+   "ref": "way/91932211",
+   "distM": 150,
+   "dir": "ВЮВ",
+   "x": 150,
+   "y": -37,
+   "areaM2": 363,
+   "tags": {
+    "building": "yes",
+    "building:levels": "1"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/769647679",
+   "distM": 150,
+   "dir": "ЮЮЗ",
+   "x": -80,
+   "y": -123,
+   "areaM2": 112,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/905335202",
+   "distM": 160,
+   "dir": "З",
+   "x": -159,
+   "y": 7,
+   "areaM2": 710,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "16"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220959",
+   "distM": 160,
+   "dir": "ЮЮВ",
+   "x": 32,
+   "y": -157,
+   "areaM2": 372,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/769647685",
+   "distM": 160,
+   "dir": "ЮЮЗ",
+   "x": -56,
+   "y": -148,
+   "areaM2": 375,
+   "tags": {
+    "building": "apartments"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=allotment_house",
+   "name": "",
+   "ref": "way/1220307799",
+   "distM": 160,
+   "dir": "ЮВ",
+   "x": 95,
+   "y": -125,
+   "areaM2": 36,
+   "tags": {
+    "building": "allotment_house"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/769647687",
+   "distM": 170,
+   "dir": "Ю",
+   "x": -19,
+   "y": -168,
+   "areaM2": 372,
+   "tags": {
+    "building": "apartments"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=house",
+   "name": "",
+   "ref": "way/101220953",
+   "distM": 180,
+   "dir": "ЮЗ",
+   "x": -141,
+   "y": -118,
+   "areaM2": 613,
+   "tags": {
+    "building": "house",
+    "building:levels": "2"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/769647683",
+   "distM": 180,
+   "dir": "ЮЮЗ",
+   "x": -94,
+   "y": -157,
+   "areaM2": 377,
+   "tags": {
+    "building": "apartments"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=yes",
+   "name": "",
+   "ref": "way/578135816",
+   "distM": 190,
+   "dir": "ЗСЗ",
+   "x": -172,
+   "y": 84,
+   "areaM2": 1057,
+   "tags": {
+    "building": "yes"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=school",
+   "name": "",
+   "ref": "way/769587069",
+   "distM": 190,
+   "dir": "С",
+   "x": -5,
+   "y": 186,
+   "areaM2": 536,
+   "tags": {
+    "building": "school",
+    "building:levels": "1"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=school",
+   "name": "",
+   "ref": "way/1124106424",
+   "distM": 190,
+   "dir": "СЗ",
+   "x": -106,
+   "y": 153,
+   "areaM2": 2169,
+   "tags": {
+    "building": "school",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=school",
+   "name": "",
+   "ref": "way/769587070",
+   "distM": 200,
+   "dir": "С",
+   "x": -15,
+   "y": 196,
+   "areaM2": 42,
+   "tags": {
+    "building": "school",
+    "building:levels": "1"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=school",
+   "name": "",
+   "ref": "way/769587071",
+   "distM": 200,
+   "dir": "С",
+   "x": 11,
+   "y": 196,
+   "areaM2": 37,
+   "tags": {
+    "building": "school",
+    "building:levels": "1"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/769647684",
+   "distM": 200,
+   "dir": "ЮЮЗ",
+   "x": -73,
+   "y": -182,
+   "areaM2": 379,
+   "tags": {
+    "building": "apartments"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=retail",
+   "name": "",
+   "ref": "way/101311101",
+   "distM": 210,
+   "dir": "СЗ",
+   "x": -159,
+   "y": 130,
+   "areaM2": 577,
+   "tags": {
+    "building": "retail",
+    "building:levels": "1"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=school",
+   "name": "",
+   "ref": "way/769587068",
+   "distM": 210,
+   "dir": "С",
+   "x": -5,
+   "y": 206,
+   "areaM2": 661,
+   "tags": {
+    "building": "school",
+    "building:levels": "2"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=yes",
+   "name": "WG - Johannesgärten",
+   "ref": "way/337017461",
+   "distM": 210,
+   "dir": "Ю",
+   "x": 33,
+   "y": -211,
+   "areaM2": 6,
+   "tags": {
+    "building": "yes",
+    "building:levels": "1",
+    "power": "substation",
+    "ref": "03364"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/769647682",
+   "distM": 210,
+   "dir": "Ю",
+   "x": -18,
+   "y": -212,
+   "areaM2": 731,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "4"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=parking",
+   "name": "",
+   "ref": "way/769648893",
+   "distM": 210,
+   "dir": "Ю",
+   "x": 11,
+   "y": -206,
+   "areaM2": 139,
+   "tags": {
+    "building": "parking",
+    "building:levels": "1"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=kindergarten",
+   "name": "",
+   "ref": "way/529077804",
+   "distM": 220,
+   "dir": "ЮЗ",
+   "x": -147,
+   "y": -165,
+   "areaM2": 1071,
+   "tags": {
+    "building": "kindergarten"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=allotment_house",
+   "name": "",
+   "ref": "way/727674559",
+   "distM": 220,
+   "dir": "ВЮВ",
+   "x": 193,
+   "y": -116,
+   "areaM2": 25,
+   "tags": {
+    "building": "allotment_house"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=allotment_house",
+   "name": "",
+   "ref": "way/727674560",
+   "distM": 220,
+   "dir": "ЮВ",
+   "x": 184,
+   "y": -129,
+   "areaM2": 65,
+   "tags": {
+    "building": "allotment_house"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=allotment_house",
+   "name": "",
+   "ref": "way/727653583",
+   "distM": 230,
+   "dir": "ВЮВ",
+   "x": 210,
+   "y": -103,
+   "areaM2": 28,
+   "tags": {
+    "building": "allotment_house",
+    "building:levels": "1"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=allotment_house",
+   "name": "",
+   "ref": "way/727674561",
+   "distM": 230,
+   "dir": "ВЮВ",
+   "x": 214,
+   "y": -96,
+   "areaM2": 25,
+   "tags": {
+    "building": "allotment_house"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/337017460",
+   "distM": 240,
+   "dir": "Ю",
+   "x": 4,
+   "y": -239,
+   "areaM2": 214,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "5"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=allotment_house",
+   "name": "",
+   "ref": "way/727653584",
+   "distM": 240,
+   "dir": "ВЮВ",
+   "x": 219,
+   "y": -106,
+   "areaM2": 27,
+   "tags": {
+    "building": "allotment_house"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/769647681",
+   "distM": 240,
+   "dir": "ЮЮЗ",
+   "x": -80,
+   "y": -227,
+   "areaM2": 725,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "4"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=parking",
+   "name": "",
+   "ref": "way/769648897",
+   "distM": 240,
+   "dir": "Ю",
+   "x": 14,
+   "y": -239,
+   "areaM2": 101,
+   "tags": {
+    "building": "parking",
+    "building:levels": "1"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=retail",
+   "name": "",
+   "ref": "way/92031390",
+   "distM": 250,
+   "dir": "СЗ",
+   "x": -203,
+   "y": 148,
+   "areaM2": 3774,
+   "tags": {
+    "building": "retail",
+    "building:levels": "1"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/142756265",
+   "distM": 250,
+   "dir": "ЮЮВ",
+   "x": 50,
+   "y": -247,
+   "areaM2": 456,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/92031386",
+   "distM": 260,
+   "dir": "ЗСЗ",
+   "x": -245,
+   "y": 96,
+   "areaM2": 2381,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "11"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=retail",
+   "name": "",
+   "ref": "way/101311111",
+   "distM": 260,
+   "dir": "СЗ",
+   "x": -162,
+   "y": 201,
+   "areaM2": 357,
+   "tags": {
+    "building": "retail",
+    "building:levels": "1"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=cabin",
+   "name": "",
+   "ref": "way/727674564",
+   "distM": 260,
+   "dir": "СВ",
+   "x": 158,
+   "y": 205,
+   "areaM2": 33,
+   "tags": {
+    "building": "cabin"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/363943931",
+   "distM": 260,
+   "dir": "Ю",
+   "x": -48,
+   "y": -252,
+   "areaM2": 615,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "4"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220982",
+   "distM": 270,
+   "dir": "С",
+   "x": -49,
+   "y": 262,
+   "areaM2": 1464,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "5"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=yes",
+   "name": "",
+   "ref": "way/101311103",
+   "distM": 270,
+   "dir": "ССВ",
+   "x": 106,
+   "y": 245,
+   "areaM2": 456,
+   "tags": {
+    "building": "yes"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/204144725",
+   "distM": 270,
+   "dir": "ССВ",
+   "x": 137,
+   "y": 237,
+   "areaM2": 82,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/769647680",
+   "distM": 270,
+   "dir": "ЮЮЗ",
+   "x": -135,
+   "y": -233,
+   "areaM2": 474,
+   "tags": {
+    "building": "apartments"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/1356634198",
+   "distM": 270,
+   "dir": "Ю",
+   "x": 8,
+   "y": -270,
+   "areaM2": 359,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/204144726",
+   "distM": 280,
+   "dir": "ССВ",
+   "x": 123,
+   "y": 250,
+   "areaM2": 112,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/363943924",
+   "distM": 280,
+   "dir": "Ю",
+   "x": -20,
+   "y": -277,
+   "areaM2": 355,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=yes",
+   "name": "",
+   "ref": "way/483219991",
+   "distM": 280,
+   "dir": "ВЮВ",
+   "x": 231,
+   "y": -153,
+   "areaM2": 545,
+   "tags": {
+    "building": "yes",
+    "building:levels": "1"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/204144730",
+   "distM": 290,
+   "dir": "ССВ",
+   "x": 138,
+   "y": 251,
+   "areaM2": 155,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/142756264",
+   "distM": 290,
+   "dir": "ЮЮВ",
+   "x": 65,
+   "y": -282,
+   "areaM2": 358,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/363943928",
+   "distM": 290,
+   "dir": "ЮЮЗ",
+   "x": -113,
+   "y": -269,
+   "areaM2": 644,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "4"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/769650281",
+   "distM": 290,
+   "dir": "Ю",
+   "x": -55,
+   "y": -287,
+   "areaM2": 310,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/204144724",
+   "distM": 300,
+   "dir": "ССВ",
+   "x": 134,
+   "y": 267,
+   "areaM2": 121,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/349561299",
+   "distM": 300,
+   "dir": "Ю",
+   "x": 0,
+   "y": -303,
+   "areaM2": 330,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220981",
+   "distM": 310,
+   "dir": "С",
+   "x": 48,
+   "y": 306,
+   "areaM2": 1781,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "5"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/769650282",
+   "distM": 310,
+   "dir": "ЮЮЗ",
+   "x": -88,
+   "y": -296,
+   "areaM2": 319,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220956",
+   "distM": 320,
+   "dir": "С",
+   "x": -48,
+   "y": 316,
+   "areaM2": 1644,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "5"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/1356634197",
+   "distM": 320,
+   "dir": "Ю",
+   "x": -44,
+   "y": -312,
+   "areaM2": 307,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/769650283",
+   "distM": 330,
+   "dir": "ЮЮЗ",
+   "x": -85,
+   "y": -323,
+   "areaM2": 311,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220954",
+   "distM": 340,
+   "dir": "ССЗ",
+   "x": -157,
+   "y": 303,
+   "areaM2": 1509,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "11"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=service",
+   "name": "",
+   "ref": "way/705418507",
+   "distM": 340,
+   "dir": "СЗ",
+   "x": -269,
+   "y": 213,
+   "areaM2": 51,
+   "tags": {
+    "building": "service"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=cabin",
+   "name": "",
+   "ref": "way/727674563",
+   "distM": 340,
+   "dir": "СВ",
+   "x": 257,
+   "y": 220,
+   "areaM2": 30,
+   "tags": {
+    "building": "cabin"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220961",
+   "distM": 340,
+   "dir": "Ю",
+   "x": 12,
+   "y": -339,
+   "areaM2": 1251,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/769665633",
+   "distM": 340,
+   "dir": "Ю",
+   "x": -54,
+   "y": -336,
+   "areaM2": 124,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=yes",
+   "name": "Schwimmhalle Johannesplatz",
+   "ref": "way/101309536",
+   "distM": 350,
+   "dir": "ССВ",
+   "x": 96,
+   "y": 335,
+   "areaM2": 2175,
+   "tags": {
+    "access": "customers",
+    "building": "yes",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/495201510",
+   "distM": 350,
+   "dir": "ЮЮЗ",
+   "x": -120,
+   "y": -325,
+   "areaM2": 800,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "4"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/769665632",
+   "distM": 350,
+   "dir": "Ю",
+   "x": -63,
+   "y": -348,
+   "areaM2": 129,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/92031389",
+   "distM": 360,
+   "dir": "З",
+   "x": -362,
+   "y": 34,
+   "areaM2": 1430,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "5"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/92031388",
+   "distM": 370,
+   "dir": "ЗСЗ",
+   "x": -362,
+   "y": 86,
+   "areaM2": 1426,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "5"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220962",
+   "distM": 370,
+   "dir": "С",
+   "x": -48,
+   "y": 368,
+   "areaM2": 1649,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "5"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/134557953",
+   "distM": 370,
+   "dir": "ЮЮЗ",
+   "x": -111,
+   "y": -357,
+   "areaM2": 165,
+   "tags": {
+    "building": "apartments"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/134557960",
+   "distM": 370,
+   "dir": "Ю",
+   "x": -68,
+   "y": -364,
+   "areaM2": 149,
+   "tags": {
+    "building": "apartments"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=allotment_house",
+   "name": "",
+   "ref": "way/1220307803",
+   "distM": 370,
+   "dir": "ВЮВ",
+   "x": 326,
+   "y": -168,
+   "areaM2": 20,
+   "tags": {
+    "building": "allotment_house"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/1356634203",
+   "distM": 370,
+   "dir": "ЮЮВ",
+   "x": 91,
+   "y": -355,
+   "areaM2": 56,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/134557951",
+   "distM": 380,
+   "dir": "ЮЮЗ",
+   "x": -82,
+   "y": -368,
+   "areaM2": 149,
+   "tags": {
+    "building": "apartments"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/134557964",
+   "distM": 380,
+   "dir": "ЮЮЗ",
+   "x": -95,
+   "y": -371,
+   "areaM2": 149,
+   "tags": {
+    "building": "apartments"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/141634971",
+   "distM": 380,
+   "dir": "Ю",
+   "x": 50,
+   "y": -377,
+   "areaM2": 249,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/1356643255",
+   "distM": 380,
+   "dir": "Ю",
+   "x": 9,
+   "y": -376,
+   "areaM2": 67,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/92031392",
+   "distM": 390,
+   "dir": "ЗСЗ",
+   "x": -362,
+   "y": 139,
+   "areaM2": 1451,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "5"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220979",
+   "distM": 390,
+   "dir": "СЗ",
+   "x": -287,
+   "y": 265,
+   "areaM2": 1472,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "5"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=parking",
+   "name": "Parkhaus SWE",
+   "ref": "way/35171912",
+   "distM": 390,
+   "dir": "ЮЮЗ",
+   "x": -202,
+   "y": -333,
+   "areaM2": 3202,
+   "tags": {
+    "access": "private",
+    "amenity": "parking",
+    "building": "parking",
+    "building:levels": "3",
+    "surface": "paved",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220971",
+   "distM": 390,
+   "dir": "ЮЮВ",
+   "x": 111,
+   "y": -372,
+   "areaM2": 518,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220973",
+   "distM": 390,
+   "dir": "Ю",
+   "x": 28,
+   "y": -392,
+   "areaM2": 531,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220987",
+   "distM": 390,
+   "dir": "ЮЮВ",
+   "x": 79,
+   "y": -382,
+   "areaM2": 528,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "3"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/134557980",
+   "distM": 390,
+   "dir": "ЮЮЗ",
+   "x": -107,
+   "y": -371,
+   "areaM2": 206,
+   "tags": {
+    "building": "apartments"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/135700533",
+   "distM": 400,
+   "dir": "Ю",
+   "x": -5,
+   "y": -397,
+   "areaM2": 548,
+   "tags": {
+    "building": "apartments"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=kindergarten",
+   "name": "",
+   "ref": "relation/9242925",
+   "distM": 410,
+   "dir": "ЗСЗ",
+   "x": -354,
+   "y": 200,
+   "areaM2": 1424,
+   "tags": {
+    "building": "kindergarten",
+    "building:levels": "2",
+    "type": "multipolygon"
+   }
+  },
+  {
+   "group": "buildings",
+   "kind": "building=apartments",
+   "name": "",
+   "ref": "way/101220974",
+   "distM": 430,
+   "dir": "СЗ",
+   "x": -287,
+   "y": 318,
+   "areaM2": 1474,
+   "tags": {
+    "building": "apartments",
+    "building:levels": "5"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7183706355",
+   "distM": 20,
+   "dir": "ЮЮЗ",
+   "x": -5,
+   "y": -18,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7183706356",
+   "distM": 30,
+   "dir": "Ю",
+   "x": -4,
+   "y": -33,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042146",
+   "distM": 40,
+   "dir": "ВЮВ",
+   "x": 36,
+   "y": -10,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7183706354",
+   "distM": 50,
+   "dir": "ЮВ",
+   "x": 35,
+   "y": -30,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7183706357",
+   "distM": 50,
+   "dir": "ЗЮЗ",
+   "x": -41,
+   "y": -22,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7183706358",
+   "distM": 50,
+   "dir": "ЮЗ",
+   "x": -39,
+   "y": -37,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2473441070",
+   "distM": 80,
+   "dir": "ЮЮЗ",
+   "x": -21,
+   "y": -82,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2473441107",
+   "distM": 80,
+   "dir": "Ю",
+   "x": -4,
+   "y": -80,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7183706359",
+   "distM": 80,
+   "dir": "ЗЮЗ",
+   "x": -74,
+   "y": -40,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7183706360",
+   "distM": 80,
+   "dir": "ЗЮЗ",
+   "x": -77,
+   "y": -22,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042140",
+   "distM": 100,
+   "dir": "ЮЮВ",
+   "x": 33,
+   "y": -95,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2473441009",
+   "distM": 100,
+   "dir": "ЮЮЗ",
+   "x": -51,
+   "y": -87,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2473440968",
+   "distM": 110,
+   "dir": "ЮЗ",
+   "x": -69,
+   "y": -89,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042136",
+   "distM": 120,
+   "dir": "ЮЮВ",
+   "x": 33,
+   "y": -115,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2473440954",
+   "distM": 140,
+   "dir": "ЮЗ",
+   "x": -99,
+   "y": -96,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=yes",
+   "name": "",
+   "ref": "node/7183706326",
+   "distM": 150,
+   "dir": "СЗ",
+   "x": -107,
+   "y": 111,
+   "tags": {
+    "entrance": "yes",
+    "wheelchair": "no"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2473440947",
+   "distM": 150,
+   "dir": "ЮЗ",
+   "x": -116,
+   "y": -99,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6249027513",
+   "distM": 150,
+   "dir": "Ю",
+   "x": -16,
+   "y": -151,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042131",
+   "distM": 160,
+   "dir": "ЮЮВ",
+   "x": 34,
+   "y": -151,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6249027514",
+   "distM": 160,
+   "dir": "Ю",
+   "x": -20,
+   "y": -160,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/8407496533",
+   "distM": 170,
+   "dir": "З",
+   "x": -168,
+   "y": 14,
+   "tags": {
+    "entrance": "main",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042128",
+   "distM": 170,
+   "dir": "ЮЮВ",
+   "x": 36,
+   "y": -169,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6249027512",
+   "distM": 170,
+   "dir": "ЮЮЗ",
+   "x": -52,
+   "y": -159,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6249027510",
+   "distM": 190,
+   "dir": "ЮЮЗ",
+   "x": -74,
+   "y": -173,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6249027511",
+   "distM": 190,
+   "dir": "ЮЮЗ",
+   "x": -89,
+   "y": -169,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7183706307",
+   "distM": 210,
+   "dir": "С",
+   "x": 14,
+   "y": 212,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7183706308",
+   "distM": 210,
+   "dir": "С",
+   "x": -16,
+   "y": 212,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=yes",
+   "name": "",
+   "ref": "node/7183706312",
+   "distM": 210,
+   "dir": "ССЗ",
+   "x": -108,
+   "y": 182,
+   "tags": {
+    "entrance": "yes"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=yes",
+   "name": "",
+   "ref": "node/7183706313",
+   "distM": 210,
+   "dir": "ССЗ",
+   "x": -102,
+   "y": 182,
+   "tags": {
+    "entrance": "yes"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6249027516",
+   "distM": 210,
+   "dir": "Ю",
+   "x": -2,
+   "y": -215,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6249027515",
+   "distM": 220,
+   "dir": "Ю",
+   "x": -23,
+   "y": -219,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6249027509",
+   "distM": 240,
+   "dir": "ЮЮЗ",
+   "x": -64,
+   "y": -230,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7184291891",
+   "distM": 240,
+   "dir": "Ю",
+   "x": 1,
+   "y": -236,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7184439471",
+   "distM": 240,
+   "dir": "ЮЮВ",
+   "x": 49,
+   "y": -231,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042154",
+   "distM": 250,
+   "dir": "ССВ",
+   "x": 50,
+   "y": 240,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6248998898",
+   "distM": 250,
+   "dir": "Ю",
+   "x": -34,
+   "y": -245,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6249027508",
+   "distM": 250,
+   "dir": "ЮЮЗ",
+   "x": -85,
+   "y": -236,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7184439470",
+   "distM": 250,
+   "dir": "ЮЮВ",
+   "x": 54,
+   "y": -246,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042151",
+   "distM": 260,
+   "dir": "С",
+   "x": 50,
+   "y": 250,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042152",
+   "distM": 260,
+   "dir": "С",
+   "x": 50,
+   "y": 259,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7825345104",
+   "distM": 260,
+   "dir": "С",
+   "x": -12,
+   "y": 265,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7825345105",
+   "distM": 260,
+   "dir": "С",
+   "x": -3,
+   "y": 265,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7825345106",
+   "distM": 260,
+   "dir": "С",
+   "x": 7,
+   "y": 265,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6248998897",
+   "distM": 260,
+   "dir": "ЮЮЗ",
+   "x": -59,
+   "y": -251,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=yes",
+   "name": "",
+   "ref": "node/12556155701",
+   "distM": 260,
+   "dir": "Ю",
+   "x": 5,
+   "y": -259,
+   "tags": {
+    "entrance": "yes"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042153",
+   "distM": 270,
+   "dir": "С",
+   "x": 50,
+   "y": 269,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7825345098",
+   "distM": 270,
+   "dir": "ССЗ",
+   "x": -70,
+   "y": 265,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7825345099",
+   "distM": 270,
+   "dir": "ССЗ",
+   "x": -60,
+   "y": 265,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7825345100",
+   "distM": 270,
+   "dir": "С",
+   "x": -50,
+   "y": 265,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7825345101",
+   "distM": 270,
+   "dir": "С",
+   "x": -41,
+   "y": 265,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7825345102",
+   "distM": 270,
+   "dir": "С",
+   "x": -32,
+   "y": 265,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7825345103",
+   "distM": 270,
+   "dir": "С",
+   "x": -21,
+   "y": 265,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6249027507",
+   "distM": 270,
+   "dir": "ЮЮЗ",
+   "x": -123,
+   "y": -236,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7184291888",
+   "distM": 270,
+   "dir": "Ю",
+   "x": 3,
+   "y": -271,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=yes",
+   "name": "",
+   "ref": "node/7184439460",
+   "distM": 270,
+   "dir": "Ю",
+   "x": -22,
+   "y": -266,
+   "tags": {
+    "entrance": "yes"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7184439469",
+   "distM": 270,
+   "dir": "ЮЮВ",
+   "x": 59,
+   "y": -260,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042160",
+   "distM": 280,
+   "dir": "С",
+   "x": 50,
+   "y": 279,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7825345095",
+   "distM": 280,
+   "dir": "ССЗ",
+   "x": -99,
+   "y": 265,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7825345096",
+   "distM": 280,
+   "dir": "ССЗ",
+   "x": -90,
+   "y": 265,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7825345097",
+   "distM": 280,
+   "dir": "ССЗ",
+   "x": -80,
+   "y": 265,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7184291890",
+   "distM": 280,
+   "dir": "Ю",
+   "x": -14,
+   "y": -276,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7184439468",
+   "distM": 280,
+   "dir": "ЮЮВ",
+   "x": 66,
+   "y": -277,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/11201786056",
+   "distM": 280,
+   "dir": "ЮЮЗ",
+   "x": -101,
+   "y": -261,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=yes",
+   "name": "",
+   "ref": "node/12556155704",
+   "distM": 280,
+   "dir": "Ю",
+   "x": 6,
+   "y": -285,
+   "tags": {
+    "entrance": "yes"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042156",
+   "distM": 290,
+   "dir": "С",
+   "x": 50,
+   "y": 289,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7184284742",
+   "distM": 290,
+   "dir": "ЮЮЗ",
+   "x": -62,
+   "y": -288,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=yes",
+   "name": "",
+   "ref": "node/7184439461",
+   "distM": 290,
+   "dir": "Ю",
+   "x": -11,
+   "y": -289,
+   "tags": {
+    "entrance": "yes"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042157",
+   "distM": 300,
+   "dir": "С",
+   "x": 50,
+   "y": 298,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7184284745",
+   "distM": 300,
+   "dir": "ЮЮЗ",
+   "x": -79,
+   "y": -292,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7184291889",
+   "distM": 300,
+   "dir": "Ю",
+   "x": -3,
+   "y": -300,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7184439467",
+   "distM": 300,
+   "dir": "ЮЮВ",
+   "x": 73,
+   "y": -294,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/11201786057",
+   "distM": 300,
+   "dir": "ЮЮЗ",
+   "x": -126,
+   "y": -267,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343916",
+   "distM": 310,
+   "dir": "З",
+   "x": -307,
+   "y": 36,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2143936815",
+   "distM": 310,
+   "dir": "ССЗ",
+   "x": -155,
+   "y": 269,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042158",
+   "distM": 310,
+   "dir": "С",
+   "x": 50,
+   "y": 308,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343888",
+   "distM": 320,
+   "dir": "ЗСЗ",
+   "x": -307,
+   "y": 88,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343917",
+   "distM": 320,
+   "dir": "З",
+   "x": -316,
+   "y": 36,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/632514359",
+   "distM": 320,
+   "dir": "С",
+   "x": -20,
+   "y": 318,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042184",
+   "distM": 320,
+   "dir": "С",
+   "x": 50,
+   "y": 318,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6274193858",
+   "distM": 320,
+   "dir": "С",
+   "x": 8,
+   "y": 317,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6274193859",
+   "distM": 320,
+   "dir": "С",
+   "x": -1,
+   "y": 317,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6274193860",
+   "distM": 320,
+   "dir": "С",
+   "x": -11,
+   "y": 317,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6274193864",
+   "distM": 320,
+   "dir": "С",
+   "x": -60,
+   "y": 318,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6274193865",
+   "distM": 320,
+   "dir": "С",
+   "x": -49,
+   "y": 318,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6274193866",
+   "distM": 320,
+   "dir": "С",
+   "x": -40,
+   "y": 318,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6274193867",
+   "distM": 320,
+   "dir": "С",
+   "x": -31,
+   "y": 318,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7184284743",
+   "distM": 320,
+   "dir": "Ю",
+   "x": -52,
+   "y": -312,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343889",
+   "distM": 330,
+   "dir": "ЗСЗ",
+   "x": -315,
+   "y": 88,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343918",
+   "distM": 330,
+   "dir": "З",
+   "x": -326,
+   "y": 36,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/632514362",
+   "distM": 330,
+   "dir": "ССЗ",
+   "x": -88,
+   "y": 318,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042174",
+   "distM": 330,
+   "dir": "С",
+   "x": 50,
+   "y": 327,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=yes",
+   "name": "",
+   "ref": "node/6273830136",
+   "distM": 330,
+   "dir": "ССВ",
+   "x": 89,
+   "y": 320,
+   "tags": {
+    "entrance": "yes",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6273830137",
+   "distM": 330,
+   "dir": "ССВ",
+   "x": 71,
+   "y": 320,
+   "tags": {
+    "entrance": "main",
+    "level": "1",
+    "wheelchair": "no"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6274193861",
+   "distM": 330,
+   "dir": "ССЗ",
+   "x": -98,
+   "y": 318,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6274193862",
+   "distM": 330,
+   "dir": "ССЗ",
+   "x": -78,
+   "y": 318,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/6274193863",
+   "distM": 330,
+   "dir": "ССЗ",
+   "x": -69,
+   "y": 318,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/412520410",
+   "distM": 330,
+   "dir": "Ю",
+   "x": 61,
+   "y": -324,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2783471241",
+   "distM": 330,
+   "dir": "Ю",
+   "x": 25,
+   "y": -332,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2783471244",
+   "distM": 330,
+   "dir": "Ю",
+   "x": 44,
+   "y": -328,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/7184284744",
+   "distM": 330,
+   "dir": "ЮЮЗ",
+   "x": -76,
+   "y": -319,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/11096856151",
+   "distM": 330,
+   "dir": "ЮЮЗ",
+   "x": -130,
+   "y": -305,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343890",
+   "distM": 340,
+   "dir": "ЗСЗ",
+   "x": -325,
+   "y": 88,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343903",
+   "distM": 340,
+   "dir": "ЗСЗ",
+   "x": -307,
+   "y": 140,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343919",
+   "distM": 340,
+   "dir": "З",
+   "x": -335,
+   "y": 36,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042179",
+   "distM": 340,
+   "dir": "С",
+   "x": 50,
+   "y": 337,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=yes",
+   "name": "",
+   "ref": "node/6075573829",
+   "distM": 340,
+   "dir": "ССВ",
+   "x": 93,
+   "y": 322,
+   "tags": {
+    "entrance": "yes"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2783471238",
+   "distM": 340,
+   "dir": "Ю",
+   "x": -11,
+   "y": -341,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2783471239",
+   "distM": 340,
+   "dir": "Ю",
+   "x": 8,
+   "y": -337,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/632508413",
+   "distM": 350,
+   "dir": "СЗ",
+   "x": -231,
+   "y": 267,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343892",
+   "distM": 350,
+   "dir": "ЗСЗ",
+   "x": -335,
+   "y": 88,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343904",
+   "distM": 350,
+   "dir": "ЗСЗ",
+   "x": -316,
+   "y": 140,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343905",
+   "distM": 350,
+   "dir": "ЗСЗ",
+   "x": -325,
+   "y": 141,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343920",
+   "distM": 350,
+   "dir": "З",
+   "x": -344,
+   "y": 37,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2143936809",
+   "distM": 350,
+   "dir": "ССЗ",
+   "x": -154,
+   "y": 311,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042183",
+   "distM": 350,
+   "dir": "С",
+   "x": 50,
+   "y": 346,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=yes",
+   "name": "",
+   "ref": "node/6075573827",
+   "distM": 350,
+   "dir": "ССВ",
+   "x": 111,
+   "y": 332,
+   "tags": {
+    "entrance": "yes"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/412520412",
+   "distM": 350,
+   "dir": "Ю",
+   "x": -27,
+   "y": -346,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/11096856150",
+   "distM": 350,
+   "dir": "ЮЮЗ",
+   "x": -125,
+   "y": -322,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2473441145",
+   "distM": 360,
+   "dir": "СЗ",
+   "x": -241,
+   "y": 267,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343881",
+   "distM": 360,
+   "dir": "З",
+   "x": -354,
+   "y": 37,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343893",
+   "distM": 360,
+   "dir": "ЗСЗ",
+   "x": -344,
+   "y": 89,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343894",
+   "distM": 360,
+   "dir": "ЗСЗ",
+   "x": -354,
+   "y": 89,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343906",
+   "distM": 360,
+   "dir": "ЗСЗ",
+   "x": -335,
+   "y": 141,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042189",
+   "distM": 360,
+   "dir": "С",
+   "x": 50,
+   "y": 356,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/11096856149",
+   "distM": 360,
+   "dir": "ЮЮЗ",
+   "x": -120,
+   "y": -341,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2473441133",
+   "distM": 370,
+   "dir": "СЗ",
+   "x": -260,
+   "y": 267,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2473441142",
+   "distM": 370,
+   "dir": "СЗ",
+   "x": -250,
+   "y": 267,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343882",
+   "distM": 370,
+   "dir": "З",
+   "x": -364,
+   "y": 37,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343883",
+   "distM": 370,
+   "dir": "З",
+   "x": -373,
+   "y": 37,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343896",
+   "distM": 370,
+   "dir": "ЗСЗ",
+   "x": -363,
+   "y": 89,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "door=hinged",
+   "name": "",
+   "ref": "node/2604343907",
+   "distM": 370,
+   "dir": "ЗСЗ",
+   "x": -345,
+   "y": 141,
+   "tags": {
+    "door": "hinged",
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/632514369",
+   "distM": 370,
+   "dir": "С",
+   "x": 8,
+   "y": 369,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042143",
+   "distM": 370,
+   "dir": "С",
+   "x": -58,
+   "y": 370,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042147",
+   "distM": 370,
+   "dir": "С",
+   "x": -49,
+   "y": 370,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042148",
+   "distM": 370,
+   "dir": "С",
+   "x": -39,
+   "y": 370,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042150",
+   "distM": 370,
+   "dir": "С",
+   "x": -29,
+   "y": 370,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042155",
+   "distM": 370,
+   "dir": "С",
+   "x": -20,
+   "y": 370,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042165",
+   "distM": 370,
+   "dir": "С",
+   "x": -11,
+   "y": 370,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042185",
+   "distM": 370,
+   "dir": "С",
+   "x": -1,
+   "y": 369,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042187",
+   "distM": 370,
+   "dir": "С",
+   "x": 50,
+   "y": 365,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/12556155706",
+   "distM": 370,
+   "dir": "Ю",
+   "x": 72,
+   "y": -366,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/12556155742",
+   "distM": 370,
+   "dir": "ЮЮВ",
+   "x": 107,
+   "y": -356,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2473441112",
+   "distM": 380,
+   "dir": "СЗ",
+   "x": -270,
+   "y": 267,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042137",
+   "distM": 380,
+   "dir": "ССЗ",
+   "x": -78,
+   "y": 370,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/2471042141",
+   "distM": 380,
+   "dir": "С",
+   "x": -68,
+   "y": 370,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/4490472453",
+   "distM": 380,
+   "dir": "Ю",
+   "x": 27,
+   "y": -376,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "entrances",
+   "kind": "entrance=main",
+   "name": "",
+   "ref": "node/11096856147",
+   "distM": 380,
+   "dir": "ЮЮЗ",
+   "x": -116,
+   "y": -359,
+   "tags": {
+    "entrance": "main"
+   }
+  },
+  {
+   "group": "landUse",
+   "kind": "amenity=school",
+   "name": "Integrierte Gesamtschule Erfurt",
+   "ref": "way/546330610",
+   "distM": 160,
+   "dir": "ССЗ",
+   "x": -76,
+   "y": 142,
+   "areaM2": 15648,
+   "tags": {
+    "amenity": "school"
+   }
+  },
+  {
+   "group": "landUse",
+   "kind": "amenity=school",
+   "name": "Grundschule am Johannesplatz",
+   "ref": "way/546330611",
+   "distM": 180,
+   "dir": "С",
+   "x": 19,
+   "y": 180,
+   "areaM2": 7700,
+   "tags": {
+    "amenity": "school"
+   }
+  },
+  {
+   "group": "landUse",
+   "kind": "amenity=kindergarten",
+   "name": "Fuchs und Elster",
+   "ref": "way/363943933",
+   "distM": 210,
+   "dir": "ЮЗ",
+   "x": -147,
+   "y": -145,
+   "areaM2": 4167,
+   "tags": {
+    "amenity": "kindergarten"
+   }
+  },
+  {
+   "group": "landUse",
+   "kind": "landuse=construction",
+   "name": "Ortsteilzentrum Johannesplatz",
+   "ref": "way/705418508",
+   "distM": 240,
+   "dir": "СЗ",
+   "x": -198,
+   "y": 144,
+   "areaM2": 15435,
+   "tags": {
+    "landuse": "construction"
+   }
+  },
+  {
+   "group": "landUse",
+   "kind": "landuse=garages",
+   "name": "",
+   "ref": "way/204144732",
+   "distM": 280,
+   "dir": "ССВ",
+   "x": 134,
+   "y": 251,
+   "areaM2": 996,
+   "tags": {
+    "landuse": "garages"
+   }
+  },
+  {
+   "group": "landUse",
+   "kind": "amenity=kindergarten",
+   "name": "Johannesplatzkäfer",
+   "ref": "way/107431029",
+   "distM": 420,
+   "dir": "ЗСЗ",
+   "x": -379,
+   "y": 184,
+   "areaM2": 8236,
+   "tags": {
+    "amenity": "kindergarten"
+   }
+  },
+  {
+   "group": "landUse",
+   "kind": "landuse=residential",
+   "name": "",
+   "ref": "relation/5176558",
+   "distM": 600,
+   "dir": "ЗСЗ",
+   "x": -565,
+   "y": 210,
+   "areaM2": 2060604,
+   "tags": {
+    "landuse": "residential"
+   }
+  },
+  {
+   "group": "majorRoads",
+   "kind": "highway=tertiary",
+   "name": "Friedrich-Engels-Straße",
+   "ref": "way/1229866360",
+   "distM": 60,
+   "dir": "В",
+   "x": 60,
+   "y": -5,
+   "lengthM": 28,
+   "tags": {
+    "highway": "tertiary",
+    "lit": "yes",
+    "surface": "asphalt"
+   }
+  },
+  {
+   "group": "majorRoads",
+   "kind": "highway=tertiary",
+   "name": "Friedrich-Engels-Straße",
+   "ref": "way/295793662",
+   "distM": 80,
+   "dir": "ЮВ",
+   "x": 59,
+   "y": -57,
+   "lengthM": 70,
+   "tags": {
+    "highway": "tertiary",
+    "lit": "yes",
+    "surface": "asphalt"
+   }
+  },
+  {
+   "group": "majorRoads",
+   "kind": "highway=tertiary",
+   "name": "Eislebener Straße",
+   "ref": "way/37149137",
+   "distM": 100,
+   "dir": "ЮЗ",
+   "x": -69,
+   "y": -76,
+   "lengthM": 279,
+   "tags": {
+    "foot": "use_sidepath",
+    "highway": "tertiary",
+    "lit": "yes",
+    "surface": "asphalt"
+   }
+  },
+  {
+   "group": "majorRoads",
+   "kind": "highway=tertiary",
+   "name": "Friedrich-Engels-Straße",
+   "ref": "way/1229866361",
+   "distM": 120,
+   "dir": "ССВ",
+   "x": 61,
+   "y": 106,
+   "lengthM": 191,
+   "tags": {
+    "highway": "tertiary",
+    "lit": "yes",
+    "surface": "asphalt"
+   }
+  },
+  {
+   "group": "majorRoads",
+   "kind": "highway=tertiary",
+   "name": "Friedrich-Engels-Straße",
+   "ref": "way/295791223",
+   "distM": 280,
+   "dir": "ЮЮВ",
+   "x": 92,
+   "y": -262,
+   "lengthM": 419,
+   "tags": {
+    "highway": "tertiary",
+    "lit": "yes",
+    "surface": "asphalt"
+   }
+  },
+  {
+   "group": "majorRoads",
+   "kind": "highway=tertiary",
+   "name": "Friedrich-Engels-Straße",
+   "ref": "way/295791224",
+   "distM": 330,
+   "dir": "С",
+   "x": 63,
+   "y": 328,
+   "lengthM": 241,
+   "tags": {
+    "highway": "tertiary",
+    "lit": "yes",
+    "surface": "asphalt"
+   }
+  },
+  {
+   "group": "occupants",
+   "kind": "amenity=restaurant",
+   "name": "Gartenlokal Reseda",
+   "ref": "node/4759761941",
+   "distM": 150,
+   "dir": "ВЮВ",
+   "x": 148,
+   "y": -37,
+   "tags": {
+    "amenity": "restaurant"
+   }
+  },
+  {
+   "group": "occupants",
+   "kind": "amenity=library",
+   "name": "Bibliothek Johannesplatz",
+   "ref": "node/2923085978",
+   "distM": 190,
+   "dir": "ССЗ",
+   "x": -106,
+   "y": 162,
+   "tags": {
+    "amenity": "library"
+   }
+  },
+  {
+   "group": "occupants",
+   "kind": "amenity=biergarten",
+   "name": "",
+   "ref": "node/4759761938",
+   "distM": 270,
+   "dir": "ВЮВ",
+   "x": 231,
+   "y": -141,
+   "tags": {
+    "amenity": "biergarten"
+   }
+  },
+  {
+   "group": "occupants",
+   "kind": "amenity=restaurant",
+   "name": "Dahlie",
+   "ref": "node/480438340",
+   "distM": 280,
+   "dir": "ЮВ",
+   "x": 232,
+   "y": -158,
+   "tags": {
+    "amenity": "restaurant"
+   }
+  },
+  {
+   "group": "pois",
+   "kind": "tourism=artwork",
+   "name": "",
+   "ref": "node/11182921591",
+   "distM": 90,
+   "dir": "ВСВ",
+   "x": 90,
+   "y": 19,
+   "tags": {
+    "tourism": "artwork"
+   }
+  },
+  {
+   "group": "pois",
+   "kind": "tourism=artwork",
+   "name": "Lesende",
+   "ref": "node/3564625222",
+   "distM": 280,
+   "dir": "СЗ",
+   "x": -166,
+   "y": 221,
+   "tags": {
+    "tourism": "artwork"
+   }
+  },
+  {
+   "group": "pois",
+   "kind": "tourism=artwork",
+   "name": "Lebensfreude",
+   "ref": "node/2525443740",
+   "distM": 300,
+   "dir": "СЗ",
+   "x": -186,
+   "y": 240,
+   "tags": {
+    "tourism": "artwork"
+   }
+  },
+  {
+   "group": "power",
+   "kind": "building=yes",
+   "name": "",
+   "ref": "way/1248820468",
+   "distM": 100,
+   "dir": "ССВ",
+   "x": 42,
+   "y": 87,
+   "lengthM": 19,
+   "tags": {
+    "building": "yes",
+    "location": "indoor",
+    "power": "substation"
+   }
+  },
+  {
+   "group": "power",
+   "kind": "building=yes",
+   "name": "WG - Johannesgärten",
+   "ref": "way/337017461",
+   "distM": 210,
+   "dir": "Ю",
+   "x": 33,
+   "y": -211,
+   "lengthM": 11,
+   "tags": {
+    "building": "yes",
+    "building:levels": "1",
+    "power": "substation",
+    "ref": "03364"
+   }
+  },
+  {
+   "group": "railways",
+   "kind": "railway=proposed",
+   "name": "",
+   "ref": "way/1250885978",
+   "distM": 1060,
+   "dir": "ЮЮВ",
+   "x": 343,
+   "y": -1000,
+   "lengthM": 3869,
+   "tags": {
+    "railway": "proposed",
+    "voltage": "750"
+   }
+  },
+  {
+   "group": "railways",
+   "kind": "railway=proposed",
+   "name": "",
+   "ref": "way/1579841178",
+   "distM": 1090,
+   "dir": "ЮЮВ",
+   "x": 356,
+   "y": -1033,
+   "lengthM": 3879,
+   "tags": {
+    "railway": "proposed",
+    "voltage": "750"
+   }
+  },
+  {
+   "group": "restrictedAreas",
+   "kind": "building=parking",
+   "name": "Parkhaus SWE",
+   "ref": "way/35171912",
+   "distM": 390,
+   "dir": "ЮЮЗ",
+   "x": -202,
+   "y": -333,
+   "areaM2": 3202,
+   "tags": {
+    "access": "private",
+    "building": "parking",
+    "building:levels": "3",
+    "surface": "paved",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "group": "restrictedWays",
+   "kind": "access=private",
+   "name": "",
+   "ref": "way/1248820458",
+   "distM": 20,
+   "dir": "ССВ",
+   "x": 12,
+   "y": 19,
+   "lengthM": 115,
+   "tags": {
+    "access": "private"
+   }
+  },
+  {
+   "group": "restrictedWays",
+   "kind": "access=private",
+   "name": "",
+   "ref": "way/1248820440",
+   "distM": 70,
+   "dir": "З",
+   "x": -68,
+   "y": 11,
+   "lengthM": 138,
+   "tags": {
+    "access": "private"
+   }
+  },
+  {
+   "group": "restrictedWays",
+   "kind": "access=private",
+   "name": "",
+   "ref": "way/1248820496",
+   "distM": 70,
+   "dir": "ССВ",
+   "x": 21,
+   "y": 66,
+   "lengthM": 42,
+   "tags": {
+    "access": "private"
+   }
+  },
+  {
+   "group": "restrictedWays",
+   "kind": "access=private",
+   "name": "",
+   "ref": "way/1248820497",
+   "distM": 70,
+   "dir": "С",
+   "x": 2,
+   "y": 66,
+   "lengthM": 42,
+   "tags": {
+    "access": "private"
+   }
+  },
+  {
+   "group": "restrictedWays",
+   "kind": "access=private",
+   "name": "",
+   "ref": "way/1248820498",
+   "distM": 70,
+   "dir": "ССЗ",
+   "x": -17,
+   "y": 66,
+   "lengthM": 42,
+   "tags": {
+    "access": "private"
+   }
+  },
+  {
+   "group": "restrictedWays",
+   "kind": "access=private",
+   "name": "",
+   "ref": "way/1248820487",
+   "distM": 80,
+   "dir": "С",
+   "x": 11,
+   "y": 79,
+   "lengthM": 235,
+   "tags": {
+    "access": "private",
+    "lit": "yes",
+    "smoothness": "excellent",
+    "surface": "asphalt"
+   }
+  },
+  {
+   "group": "restrictedWays",
+   "kind": "highway=service",
+   "name": "",
+   "ref": "way/727653588",
+   "distM": 190,
+   "dir": "ВЮВ",
+   "x": 169,
+   "y": -82,
+   "lengthM": 54,
+   "tags": {
+    "access": "private",
+    "highway": "service",
+    "service": "driveway"
+   }
+  },
+  {
+   "group": "restrictedWays",
+   "kind": "highway=service",
+   "name": "",
+   "ref": "way/1220304608",
+   "distM": 200,
+   "dir": "Ю",
+   "x": 32,
+   "y": -199,
+   "lengthM": 42,
+   "tags": {
+    "access": "private",
+    "highway": "service",
+    "service": "parking_aisle"
+   }
+  },
+  {
+   "group": "restrictedWays",
+   "kind": "access=private",
+   "name": "",
+   "ref": "way/1220304609",
+   "distM": 200,
+   "dir": "Ю",
+   "x": 33,
+   "y": -202,
+   "lengthM": 105,
+   "tags": {
+    "access": "private"
+   }
+  },
+  {
+   "group": "restrictedWays",
+   "kind": "highway=service",
+   "name": "",
+   "ref": "way/769587076",
+   "distM": 230,
+   "dir": "ССЗ",
+   "x": -84,
+   "y": 209,
+   "lengthM": 86,
+   "tags": {
+    "access": "private",
+    "highway": "service",
+    "service": "driveway"
+   }
+  },
+  {
+   "group": "restrictedWays",
+   "kind": "highway=service",
+   "name": "",
+   "ref": "way/35169717",
+   "distM": 260,
+   "dir": "Ю",
+   "x": 43,
+   "y": -259,
+   "lengthM": 104,
+   "tags": {
+    "access": "private",
+    "highway": "service",
+    "service": "alley",
+    "surface": "cobblestone"
+   }
+  },
+  {
+   "group": "restrictedWays",
+   "kind": "access=private",
+   "name": "",
+   "ref": "way/727674558",
+   "distM": 260,
+   "dir": "ВЮВ",
+   "x": 230,
+   "y": -111,
+   "lengthM": 10,
+   "tags": {
+    "access": "private"
+   }
+  },
+  {
+   "group": "restrictedWays",
+   "kind": "building=yes",
+   "name": "Schwimmhalle Johannesplatz",
+   "ref": "way/101309536",
+   "distM": 350,
+   "dir": "ССВ",
+   "x": 96,
+   "y": 335,
+   "lengthM": 228,
+   "tags": {
+    "access": "customers",
+    "building": "yes",
+    "wheelchair": "yes"
+   }
+  },
+  {
+   "group": "restrictedWays",
+   "kind": "access=private",
+   "name": "",
+   "ref": "way/646810548",
+   "distM": 370,
+   "dir": "ЮЗ",
+   "x": -213,
+   "y": -308,
+   "lengthM": 232,
+   "tags": {
+    "access": "private"
+   }
+  },
+  {
+   "group": "sidewalkStreets",
+   "kind": "highway=residential",
+   "name": "Martin-Niemöller-Straße",
+   "ref": "way/24717199",
+   "distM": 230,
+   "dir": "З",
+   "x": -230,
+   "y": -26,
+   "lengthM": 65,
+   "tags": {
+    "highway": "residential",
+    "lit": "yes",
+    "maxspeed": "30",
+    "sidewalk:left": "yes",
+    "sidewalk:right": "separate",
+    "surface": "asphalt"
+   }
+  },
+  {
+   "group": "sidewalkStreets",
+   "kind": "highway=residential",
+   "name": "Lassallestraße",
+   "ref": "way/667410239",
+   "distM": 240,
+   "dir": "Ю",
+   "x": -39,
+   "y": -236,
+   "lengthM": 225,
+   "tags": {
+    "highway": "residential",
+    "lit": "yes",
+    "maxspeed": "30",
+    "sidewalk:left": "yes",
+    "sidewalk:right": "separate",
+    "surface": "asphalt"
+   }
+  },
+  {
+   "group": "sidewalkStreets",
+   "kind": "highway=residential",
+   "name": "Lassallestraße",
+   "ref": "way/1220304604",
+   "distM": 370,
+   "dir": "ЮЮЗ",
+   "x": -128,
+   "y": -350,
+   "lengthM": 129,
+   "tags": {
+    "highway": "residential",
+    "lit": "yes",
+    "maxspeed": "30",
+    "sidewalk:both": "separate",
+    "surface": "asphalt"
+   }
+  },
+  {
+   "group": "sidewalkStreets",
+   "kind": "highway=residential",
+   "name": "Breitscheidstraße",
+   "ref": "way/242985434",
+   "distM": 420,
+   "dir": "ЮЮЗ",
+   "x": -131,
+   "y": -398,
+   "lengthM": 482,
+   "tags": {
+    "highway": "residential",
+    "lit": "yes",
+    "maxspeed": "30",
+    "sidewalk:both": "separate",
+    "surface": "asphalt"
+   }
+  },
+  {
+   "group": "sidewalkStreets",
+   "kind": "highway=residential",
+   "name": "Josef-Ries-Straße",
+   "ref": "way/14428233",
+   "distM": 480,
+   "dir": "Ю",
+   "x": 0,
+   "y": -480,
+   "lengthM": 185,
+   "tags": {
+    "highway": "residential",
+    "lit": "yes",
+    "maxspeed": "30",
+    "oneway": "no",
+    "sidewalk:both": "yes",
+    "surface": "sett"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "amenity=parking",
+   "name": "",
+   "ref": "way/1248820424",
+   "distM": 60,
+   "dir": "В",
+   "x": 55,
+   "y": 10,
+   "areaM2": 374,
+   "tags": {
+    "amenity": "parking",
+    "parking": "street_side"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "public_transport=stop_position",
+   "name": "Eislebener Straße",
+   "ref": "node/2995542182",
+   "distM": 60,
+   "dir": "ВЮВ",
+   "x": 60,
+   "y": -19,
+   "tags": {
+    "bus": "yes",
+    "public_transport": "stop_position"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "amenity=parking",
+   "name": "",
+   "ref": "way/1248820496",
+   "distM": 70,
+   "dir": "ССВ",
+   "x": 23,
+   "y": 68,
+   "areaM2": 75,
+   "tags": {
+    "access": "private",
+    "amenity": "parking",
+    "parking": "street_side"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "amenity=parking",
+   "name": "",
+   "ref": "way/1248820497",
+   "distM": 70,
+   "dir": "С",
+   "x": 3,
+   "y": 67,
+   "areaM2": 75,
+   "tags": {
+    "access": "private",
+    "amenity": "parking",
+    "parking": "street_side"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "amenity=parking",
+   "name": "",
+   "ref": "way/1248820498",
+   "distM": 70,
+   "dir": "ССЗ",
+   "x": -15,
+   "y": 67,
+   "areaM2": 75,
+   "tags": {
+    "access": "private",
+    "amenity": "parking",
+    "parking": "street_side"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "highway=bus_stop",
+   "name": "Eislebener Straße",
+   "ref": "node/566136543",
+   "distM": 70,
+   "dir": "ВЮВ",
+   "x": 66,
+   "y": -22,
+   "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "public_transport": "platform",
+    "shelter": "yes"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "amenity=parking",
+   "name": "",
+   "ref": "way/1248820487",
+   "distM": 80,
+   "dir": "С",
+   "x": 11,
+   "y": 80,
+   "areaM2": 1037,
+   "tags": {
+    "access": "private",
+    "amenity": "parking",
+    "parking": "surface"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "highway=bus_stop",
+   "name": "Eislebener Straße",
+   "ref": "node/566136356",
+   "distM": 100,
+   "dir": "ЮЮВ",
+   "x": 52,
+   "y": -88,
+   "tags": {
+    "bus": "yes",
+    "highway": "bus_stop",
+    "public_transport": "platform",
+    "shelter": "yes"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "public_transport=stop_position",
+   "name": "Eislebener Straße",
+   "ref": "node/2995503763",
+   "distM": 110,
+   "dir": "ЮЮВ",
+   "x": 59,
+   "y": -89,
+   "tags": {
+    "bus": "yes",
+    "public_transport": "stop_position"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "amenity=parking",
+   "name": "",
+   "ref": "way/198500503",
+   "distM": 110,
+   "dir": "ЗЮЗ",
+   "x": -99,
+   "y": -41,
+   "areaM2": 207,
+   "tags": {
+    "amenity": "parking",
+    "parking": "surface"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "amenity=parking",
+   "name": "",
+   "ref": "way/1248820425",
+   "distM": 120,
+   "dir": "ССВ",
+   "x": 55,
+   "y": 101,
+   "areaM2": 314,
+   "tags": {
+    "amenity": "parking",
+    "parking": "street_side"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "amenity=parking",
+   "name": "",
+   "ref": "way/1248820426",
+   "distM": 120,
+   "dir": "ССВ",
+   "x": 68,
+   "y": 105,
+   "areaM2": 768,
+   "tags": {
+    "amenity": "parking",
+    "parking": "street_side"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/769647678",
+   "distM": 120,
+   "dir": "ЮЮЗ",
+   "x": -32,
+   "y": -112,
+   "areaM2": 115,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/607370168",
+   "distM": 130,
+   "dir": "Ю",
+   "x": 8,
+   "y": -132,
+   "areaM2": 105,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "amenity=parking",
+   "name": "",
+   "ref": "way/198500502",
+   "distM": 140,
+   "dir": "ЗЮЗ",
+   "x": -137,
+   "y": -39,
+   "areaM2": 2386,
+   "tags": {
+    "amenity": "parking",
+    "parking": "surface"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/769647679",
+   "distM": 150,
+   "dir": "ЮЮЗ",
+   "x": -78,
+   "y": -126,
+   "areaM2": 112,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "amenity=parking",
+   "name": "",
+   "ref": "way/1220304609",
+   "distM": 200,
+   "dir": "Ю",
+   "x": 29,
+   "y": -195,
+   "areaM2": 479,
+   "tags": {
+    "access": "private",
+    "amenity": "parking",
+    "parking": "surface"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/204144725",
+   "distM": 270,
+   "dir": "ССВ",
+   "x": 139,
+   "y": 237,
+   "areaM2": 82,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/204144726",
+   "distM": 270,
+   "dir": "ССВ",
+   "x": 122,
+   "y": 245,
+   "areaM2": 112,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/204144730",
+   "distM": 290,
+   "dir": "ССВ",
+   "x": 139,
+   "y": 255,
+   "areaM2": 155,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "landuse=garages",
+   "name": "",
+   "ref": "way/204144732",
+   "distM": 290,
+   "dir": "ССВ",
+   "x": 133,
+   "y": 252,
+   "areaM2": 996,
+   "tags": {
+    "landuse": "garages"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "amenity=parking",
+   "name": "",
+   "ref": "way/24718193",
+   "distM": 300,
+   "dir": "ССВ",
+   "x": 90,
+   "y": 284,
+   "areaM2": 2651,
+   "tags": {
+    "amenity": "parking",
+    "parking": "surface"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/204144724",
+   "distM": 300,
+   "dir": "ССВ",
+   "x": 136,
+   "y": 267,
+   "areaM2": 121,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/769665633",
+   "distM": 340,
+   "dir": "Ю",
+   "x": -52,
+   "y": -336,
+   "areaM2": 124,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "amenity=parking",
+   "name": "",
+   "ref": "way/646810548",
+   "distM": 360,
+   "dir": "ЮЮЗ",
+   "x": -191,
+   "y": -304,
+   "areaM2": 1703,
+   "tags": {
+    "access": "private",
+    "amenity": "parking",
+    "parking": "surface"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/769665632",
+   "distM": 360,
+   "dir": "Ю",
+   "x": -63,
+   "y": -350,
+   "areaM2": 129,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/1356634203",
+   "distM": 370,
+   "dir": "ЮЮВ",
+   "x": 91,
+   "y": -356,
+   "areaM2": 56,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "building=parking",
+   "name": "Parkhaus SWE",
+   "ref": "way/35171912",
+   "distM": 380,
+   "dir": "ЮЮЗ",
+   "x": -190,
+   "y": -331,
+   "areaM2": 3202,
+   "tags": {
+    "access": "private",
+    "amenity": "parking",
+    "building": "parking",
+    "parking": "multi-storey"
+   }
+  },
+  {
+   "group": "transport",
+   "kind": "building=garages",
+   "name": "",
+   "ref": "way/1356643255",
+   "distM": 380,
+   "dir": "Ю",
+   "x": 8,
+   "y": -377,
+   "areaM2": 67,
+   "tags": {
+    "building": "garages"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820414",
+   "distM": 20,
+   "dir": "СВ",
+   "x": 13,
+   "y": 12,
+   "lengthM": 9,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820462",
+   "distM": 20,
+   "dir": "ВСВ",
+   "x": 21,
+   "y": 11,
+   "lengthM": 71,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769587090",
+   "distM": 30,
+   "dir": "Ю",
+   "x": -1,
+   "y": -30,
+   "lengthM": 38,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769587091",
+   "distM": 30,
+   "dir": "Ю",
+   "x": -2,
+   "y": -33,
+   "lengthM": 4,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769587084",
+   "distM": 40,
+   "dir": "ВЮВ",
+   "x": 43,
+   "y": -11,
+   "lengthM": 15,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820409",
+   "distM": 50,
+   "dir": "ВСВ",
+   "x": 46,
+   "y": 26,
+   "lengthM": 9,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769587085",
+   "distM": 50,
+   "dir": "ЮВ",
+   "x": 43,
+   "y": -31,
+   "lengthM": 15,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769587088",
+   "distM": 50,
+   "dir": "ЮЗ",
+   "x": -36,
+   "y": -34,
+   "lengthM": 40,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769587089",
+   "distM": 50,
+   "dir": "ЮЗ",
+   "x": -37,
+   "y": -36,
+   "lengthM": 4,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=living_street",
+   "name": "Friedrich-Engels-Straße",
+   "ref": "way/1119606319",
+   "distM": 60,
+   "dir": "С",
+   "x": 5,
+   "y": 57,
+   "lengthM": 136,
+   "tags": {
+    "highway": "living_street",
+    "lit": "yes",
+    "surface": "asphalt"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820413",
+   "distM": 70,
+   "dir": "З",
+   "x": -70,
+   "y": 2,
+   "lengthM": 7,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820493",
+   "distM": 70,
+   "dir": "С",
+   "x": 13,
+   "y": 71,
+   "lengthM": 18,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820494",
+   "distM": 70,
+   "dir": "С",
+   "x": -6,
+   "y": 71,
+   "lengthM": 18,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/44574182",
+   "distM": 70,
+   "dir": "ЮВ",
+   "x": 54,
+   "y": -43,
+   "lengthM": 11,
+   "tags": {
+    "footway": "track",
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "concrete"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/44574106",
+   "distM": 80,
+   "dir": "ВЮВ",
+   "x": 81,
+   "y": -21,
+   "lengthM": 76,
+   "tags": {
+    "highway": "footway",
+    "lit": "no",
+    "surface": "compacted"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820485",
+   "distM": 80,
+   "dir": "ССЗ",
+   "x": -27,
+   "y": 80,
+   "lengthM": 34,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820486",
+   "distM": 80,
+   "dir": "ССЗ",
+   "x": -24,
+   "y": 80,
+   "lengthM": 5,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/44574608",
+   "distM": 80,
+   "dir": "ЮВ",
+   "x": 49,
+   "y": -57,
+   "lengthM": 17,
+   "tags": {
+    "footway": "crossing",
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "asphalt"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769587086",
+   "distM": 80,
+   "dir": "ЗЮЗ",
+   "x": -72,
+   "y": -36,
+   "lengthM": 45,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769587087",
+   "distM": 80,
+   "dir": "ЗЮЗ",
+   "x": -72,
+   "y": -40,
+   "lengthM": 4,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=track",
+   "name": "",
+   "ref": "way/1569460439",
+   "distM": 90,
+   "dir": "ЮВ",
+   "x": 63,
+   "y": -63,
+   "lengthM": 8,
+   "tags": {
+    "highway": "track",
+    "lit": "no",
+    "surface": "compacted"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=steps",
+   "name": "",
+   "ref": "way/1569460440",
+   "distM": 90,
+   "dir": "ЮВ",
+   "x": 67,
+   "y": -60,
+   "lengthM": 4,
+   "tags": {
+    "access": "yes",
+    "highway": "steps",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820484",
+   "distM": 100,
+   "dir": "ССЗ",
+   "x": -40,
+   "y": 96,
+   "lengthM": 167,
+   "tags": {
+    "highway": "footway",
+    "lit": "no",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/727674566",
+   "distM": 110,
+   "dir": "ЗЮЗ",
+   "x": -103,
+   "y": -39,
+   "lengthM": 733,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1569461375",
+   "distM": 110,
+   "dir": "В",
+   "x": 110,
+   "y": -1,
+   "lengthM": 28,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820461",
+   "distM": 110,
+   "dir": "З",
+   "x": -108,
+   "y": -4,
+   "lengthM": 18,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820445",
+   "distM": 120,
+   "dir": "З",
+   "x": -120,
+   "y": 24,
+   "lengthM": 27,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820454",
+   "distM": 120,
+   "dir": "СЗ",
+   "x": -70,
+   "y": 93,
+   "lengthM": 3,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=steps",
+   "name": "",
+   "ref": "way/1569461376",
+   "distM": 120,
+   "dir": "В",
+   "x": 119,
+   "y": -14,
+   "lengthM": 6,
+   "tags": {
+    "access": "yes",
+    "highway": "steps",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/204133569",
+   "distM": 130,
+   "dir": "ВСВ",
+   "x": 121,
+   "y": 38,
+   "lengthM": 27,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/210588368",
+   "distM": 130,
+   "dir": "З",
+   "x": -125,
+   "y": 10,
+   "lengthM": 81,
+   "tags": {
+    "highway": "footway",
+    "surface": "compacted"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/727674567",
+   "distM": 130,
+   "dir": "СВ",
+   "x": 72,
+   "y": 105,
+   "lengthM": 191,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820438",
+   "distM": 130,
+   "dir": "ЗСЗ",
+   "x": -124,
+   "y": 35,
+   "lengthM": 12,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820439",
+   "distM": 130,
+   "dir": "ЗСЗ",
+   "x": -121,
+   "y": 39,
+   "lengthM": 42,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/91932212",
+   "distM": 130,
+   "dir": "ВЮВ",
+   "x": 130,
+   "y": -31,
+   "lengthM": 49,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820457",
+   "distM": 140,
+   "dir": "ЗСЗ",
+   "x": -129,
+   "y": 61,
+   "lengthM": 35,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/38335373",
+   "distM": 140,
+   "dir": "ЮВ",
+   "x": 106,
+   "y": -91,
+   "lengthM": 116,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/204133567",
+   "distM": 150,
+   "dir": "СВ",
+   "x": 122,
+   "y": 88,
+   "lengthM": 25,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/210588361",
+   "distM": 150,
+   "dir": "ЗСЗ",
+   "x": -146,
+   "y": 29,
+   "lengthM": 16,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1248820456",
+   "distM": 150,
+   "dir": "СЗ",
+   "x": -120,
+   "y": 83,
+   "lengthM": 64,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/204133566",
+   "distM": 160,
+   "dir": "СВ",
+   "x": 128,
+   "y": 92,
+   "lengthM": 244,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/460480439",
+   "distM": 160,
+   "dir": "ЗЮЗ",
+   "x": -134,
+   "y": -82,
+   "lengthM": 7,
+   "tags": {
+    "footway": "track",
+    "highway": "footway",
+    "surface": "asphalt"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/204133565",
+   "distM": 170,
+   "dir": "СВ",
+   "x": 119,
+   "y": 123,
+   "lengthM": 19,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=path",
+   "name": "",
+   "ref": "way/243101471",
+   "distM": 190,
+   "dir": "З",
+   "x": -185,
+   "y": 6,
+   "lengthM": 21,
+   "tags": {
+    "highway": "path"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1220304603",
+   "distM": 190,
+   "dir": "ЮЮЗ",
+   "x": -41,
+   "y": -182,
+   "lengthM": 51,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=path",
+   "name": "",
+   "ref": "way/243101474",
+   "distM": 200,
+   "dir": "З",
+   "x": -196,
+   "y": -3,
+   "lengthM": 54,
+   "tags": {
+    "highway": "path"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/91932210",
+   "distM": 200,
+   "dir": "В",
+   "x": 195,
+   "y": -21,
+   "lengthM": 114,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769647677",
+   "distM": 200,
+   "dir": "ЮЮВ",
+   "x": 63,
+   "y": -195,
+   "lengthM": 266,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "concrete"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/210588363",
+   "distM": 210,
+   "dir": "З",
+   "x": -207,
+   "y": 11,
+   "lengthM": 56,
+   "tags": {
+    "highway": "footway",
+    "lit": "no",
+    "surface": "fine_gravel"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/204133568",
+   "distM": 210,
+   "dir": "СВ",
+   "x": 123,
+   "y": 171,
+   "lengthM": 27,
+   "tags": {
+    "highway": "footway",
+    "lit": "no",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=path",
+   "name": "",
+   "ref": "way/243101472",
+   "distM": 220,
+   "dir": "З",
+   "x": -222,
+   "y": 14,
+   "lengthM": 154,
+   "tags": {
+    "highway": "path",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/44574252",
+   "distM": 220,
+   "dir": "ЗЮЗ",
+   "x": -191,
+   "y": -115,
+   "lengthM": 535,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/204133559",
+   "distM": 230,
+   "dir": "ССВ",
+   "x": 117,
+   "y": 203,
+   "lengthM": 28,
+   "tags": {
+    "highway": "footway",
+    "lit": "no",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/204144757",
+   "distM": 230,
+   "dir": "ССВ",
+   "x": 100,
+   "y": 207,
+   "lengthM": 17,
+   "tags": {
+    "highway": "footway",
+    "lit": "no",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=pedestrian",
+   "name": "Wendenstraße",
+   "ref": "way/24717207",
+   "distM": 240,
+   "dir": "ЗСЗ",
+   "x": -201,
+   "y": 127,
+   "lengthM": 172,
+   "tags": {
+    "highway": "pedestrian",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/210588367",
+   "distM": 240,
+   "dir": "С",
+   "x": 31,
+   "y": 238,
+   "lengthM": 37,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/39986976",
+   "distM": 240,
+   "dir": "ЮЮВ",
+   "x": 120,
+   "y": -213,
+   "lengthM": 194,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/210588365",
+   "distM": 250,
+   "dir": "С",
+   "x": 20,
+   "y": 249,
+   "lengthM": 47,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=path",
+   "name": "",
+   "ref": "way/1220307801",
+   "distM": 250,
+   "dir": "ВСВ",
+   "x": 215,
+   "y": 118,
+   "lengthM": 77,
+   "tags": {
+    "highway": "path"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769670547",
+   "distM": 250,
+   "dir": "Ю",
+   "x": -41,
+   "y": -242,
+   "lengthM": 214,
+   "tags": {
+    "footway": "sidewalk",
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/204389516",
+   "distM": 260,
+   "dir": "ССЗ",
+   "x": -108,
+   "y": 241,
+   "lengthM": 58,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/667410238",
+   "distM": 260,
+   "dir": "ЮЗ",
+   "x": -162,
+   "y": -207,
+   "lengthM": 162,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "concrete"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=living_street",
+   "name": "Wendenstraße",
+   "ref": "way/254623498",
+   "distM": 270,
+   "dir": "СЗ",
+   "x": -155,
+   "y": 224,
+   "lengthM": 476,
+   "tags": {
+    "highway": "living_street",
+    "lit": "yes",
+    "surface": "concrete"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=track",
+   "name": "",
+   "ref": "way/91932214",
+   "distM": 270,
+   "dir": "ВСВ",
+   "x": 261,
+   "y": 62,
+   "lengthM": 478,
+   "tags": {
+    "highway": "track",
+    "lit": "no",
+    "surface": "compacted"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=path",
+   "name": "",
+   "ref": "way/1220307800",
+   "distM": 270,
+   "dir": "СВ",
+   "x": 210,
+   "y": 162,
+   "lengthM": 94,
+   "tags": {
+    "highway": "path"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/667413398",
+   "distM": 270,
+   "dir": "Ю",
+   "x": -53,
+   "y": -268,
+   "lengthM": 68,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769647670",
+   "distM": 270,
+   "dir": "ЮЗ",
+   "x": -173,
+   "y": -206,
+   "lengthM": 59,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769670546",
+   "distM": 270,
+   "dir": "Ю",
+   "x": -6,
+   "y": -274,
+   "lengthM": 17,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=path",
+   "name": "",
+   "ref": "way/938291484",
+   "distM": 280,
+   "dir": "З",
+   "x": -276,
+   "y": 41,
+   "lengthM": 9,
+   "tags": {
+    "highway": "path",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=steps",
+   "name": "Wendenstraße",
+   "ref": "way/1193528287",
+   "distM": 280,
+   "dir": "СЗ",
+   "x": -176,
+   "y": 220,
+   "lengthM": 8,
+   "tags": {
+    "highway": "steps",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/204389523",
+   "distM": 280,
+   "dir": "ССЗ",
+   "x": -139,
+   "y": 239,
+   "lengthM": 37,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/543724355",
+   "distM": 280,
+   "dir": "ЮЗ",
+   "x": -194,
+   "y": -202,
+   "lengthM": 170,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "concrete"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/838469770",
+   "distM": 290,
+   "dir": "ССЗ",
+   "x": -162,
+   "y": 246,
+   "lengthM": 28,
+   "tags": {
+    "highway": "footway",
+    "lit": "no",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/838469771",
+   "distM": 290,
+   "dir": "СЗ",
+   "x": -162,
+   "y": 236,
+   "lengthM": 28,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=path",
+   "name": "",
+   "ref": "way/938291483",
+   "distM": 290,
+   "dir": "ЗСЗ",
+   "x": -276,
+   "y": 83,
+   "lengthM": 8,
+   "tags": {
+    "highway": "path",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/838469768",
+   "distM": 290,
+   "dir": "ССЗ",
+   "x": -148,
+   "y": 246,
+   "lengthM": 33,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/838469769",
+   "distM": 290,
+   "dir": "ССЗ",
+   "x": -139,
+   "y": 249,
+   "lengthM": 19,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/938291480",
+   "distM": 300,
+   "dir": "ЗСЗ",
+   "x": -272,
+   "y": 116,
+   "lengthM": 189,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=path",
+   "name": "",
+   "ref": "way/938291482",
+   "distM": 300,
+   "dir": "ЗСЗ",
+   "x": -275,
+   "y": 126,
+   "lengthM": 9,
+   "tags": {
+    "highway": "path"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=path",
+   "name": "",
+   "ref": "way/204133564",
+   "distM": 300,
+   "dir": "СВ",
+   "x": 199,
+   "y": 222,
+   "lengthM": 433,
+   "tags": {
+    "highway": "path",
+    "lit": "no"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769650286",
+   "distM": 300,
+   "dir": "ЮЮЗ",
+   "x": -70,
+   "y": -293,
+   "lengthM": 8,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1220304605",
+   "distM": 300,
+   "dir": "ЮЮЗ",
+   "x": -108,
+   "y": -284,
+   "lengthM": 61,
+   "tags": {
+    "highway": "footway",
+    "surface": "concrete:plates"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1220304606",
+   "distM": 300,
+   "dir": "ЮЮЗ",
+   "x": -66,
+   "y": -297,
+   "lengthM": 47,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=path",
+   "name": "",
+   "ref": "way/176924157",
+   "distM": 310,
+   "dir": "СЗ",
+   "x": -228,
+   "y": 210,
+   "lengthM": 31,
+   "tags": {
+    "highway": "path",
+    "lit": "no",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=pedestrian",
+   "name": "",
+   "ref": "way/838469772",
+   "distM": 310,
+   "dir": "СЗ",
+   "x": -199,
+   "y": 242,
+   "lengthM": 143,
+   "tags": {
+    "area": "yes",
+    "highway": "pedestrian",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/838469773",
+   "distM": 310,
+   "dir": "СЗ",
+   "x": -185,
+   "y": 255,
+   "lengthM": 16,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/938291479",
+   "distM": 310,
+   "dir": "ЗСЗ",
+   "x": -291,
+   "y": 94,
+   "lengthM": 105,
+   "tags": {
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/727653585",
+   "distM": 310,
+   "dir": "ВЮВ",
+   "x": 304,
+   "y": -68,
+   "lengthM": 190,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1220304607",
+   "distM": 310,
+   "dir": "ЮЮЗ",
+   "x": -68,
+   "y": -305,
+   "lengthM": 8,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=path",
+   "name": "",
+   "ref": "way/938291481",
+   "distM": 320,
+   "dir": "ЗСЗ",
+   "x": -275,
+   "y": 167,
+   "lengthM": 9,
+   "tags": {
+    "highway": "path"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=living_street",
+   "name": "Lilo-Herrmann-Straße",
+   "ref": "way/24665398",
+   "distM": 320,
+   "dir": "С",
+   "x": -26,
+   "y": 319,
+   "lengthM": 274,
+   "tags": {
+    "highway": "living_street",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/39986974",
+   "distM": 320,
+   "dir": "ВЮВ",
+   "x": 276,
+   "y": -152,
+   "lengthM": 133,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=path",
+   "name": "",
+   "ref": "way/55217434",
+   "distM": 330,
+   "dir": "СЗ",
+   "x": -219,
+   "y": 245,
+   "lengthM": 48,
+   "tags": {
+    "highway": "path",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=living_street",
+   "name": "Lilo-Herrmann-Straße",
+   "ref": "way/24665399",
+   "distM": 330,
+   "dir": "ССЗ",
+   "x": -73,
+   "y": 324,
+   "lengthM": 143,
+   "tags": {
+    "highway": "living_street",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/646741618",
+   "distM": 330,
+   "dir": "ССВ",
+   "x": 92,
+   "y": 318,
+   "lengthM": 49,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/646741619",
+   "distM": 330,
+   "dir": "ССВ",
+   "x": 80,
+   "y": 317,
+   "lengthM": 2,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/646741620",
+   "distM": 330,
+   "dir": "ССВ",
+   "x": 95,
+   "y": 317,
+   "lengthM": 2,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/646741621",
+   "distM": 330,
+   "dir": "ССВ",
+   "x": 93,
+   "y": 320,
+   "lengthM": 4,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=steps",
+   "name": "",
+   "ref": "way/1322149203",
+   "distM": 330,
+   "dir": "ССВ",
+   "x": 77,
+   "y": 320,
+   "lengthM": 10,
+   "tags": {
+    "access": "yes",
+    "highway": "steps",
+    "surface": "concrete"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769650285",
+   "distM": 330,
+   "dir": "ЮЮЗ",
+   "x": -64,
+   "y": -319,
+   "lengthM": 19,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1573382742",
+   "distM": 340,
+   "dir": "СЗ",
+   "x": -201,
+   "y": 281,
+   "lengthM": 55,
+   "tags": {
+    "highway": "footway",
+    "lit": "no",
+    "surface": "fine_gravel"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/204389526",
+   "distM": 340,
+   "dir": "ССЗ",
+   "x": -114,
+   "y": 324,
+   "lengthM": 152,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769647672",
+   "distM": 340,
+   "dir": "ЮЮЗ",
+   "x": -144,
+   "y": -312,
+   "lengthM": 120,
+   "tags": {
+    "footway": "sidewalk",
+    "highway": "footway",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=path",
+   "name": "",
+   "ref": "way/55217436",
+   "distM": 350,
+   "dir": "ССЗ",
+   "x": -176,
+   "y": 299,
+   "lengthM": 178,
+   "tags": {
+    "highway": "path",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=path",
+   "name": "",
+   "ref": "way/176924156",
+   "distM": 350,
+   "dir": "СЗ",
+   "x": -281,
+   "y": 209,
+   "lengthM": 33,
+   "tags": {
+    "highway": "path",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/727653587",
+   "distM": 350,
+   "dir": "ЮЮВ",
+   "x": 188,
+   "y": -295,
+   "lengthM": 201,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/727680968",
+   "distM": 350,
+   "dir": "ЮЮВ",
+   "x": 115,
+   "y": -334,
+   "lengthM": 7,
+   "tags": {
+    "highway": "footway",
+    "surface": "concrete:plates"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/769647676",
+   "distM": 350,
+   "dir": "Ю",
+   "x": -14,
+   "y": -347,
+   "lengthM": 487,
+   "tags": {
+    "footway": "sidewalk",
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=living_street",
+   "name": "Maximilian-Kolbe-Straße",
+   "ref": "way/1327511823",
+   "distM": 360,
+   "dir": "СЗ",
+   "x": -219,
+   "y": 286,
+   "lengthM": 27,
+   "tags": {
+    "highway": "living_street",
+    "lit": "no",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=path",
+   "name": "",
+   "ref": "way/905382034",
+   "distM": 360,
+   "dir": "ЮЗ",
+   "x": -203,
+   "y": -293,
+   "lengthM": 106,
+   "tags": {
+    "highway": "path",
+    "surface": "grass"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/727653586",
+   "distM": 370,
+   "dir": "В",
+   "x": 369,
+   "y": -43,
+   "lengthM": 535,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=living_street",
+   "name": "Maximilian-Kolbe-Straße",
+   "ref": "way/1573382746",
+   "distM": 380,
+   "dir": "СЗ",
+   "x": -220,
+   "y": 312,
+   "lengthM": 27,
+   "tags": {
+    "highway": "living_street",
+    "lit": "no",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=living_street",
+   "name": "Lilo-Herrmann-Straße",
+   "ref": "way/24665400",
+   "distM": 380,
+   "dir": "С",
+   "x": -72,
+   "y": 376,
+   "lengthM": 143,
+   "tags": {
+    "highway": "living_street",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/1195666816",
+   "distM": 380,
+   "dir": "Ю",
+   "x": -19,
+   "y": -380,
+   "lengthM": 7,
+   "tags": {
+    "highway": "footway",
+    "surface": "sett"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/204389515",
+   "distM": 390,
+   "dir": "ССЗ",
+   "x": -197,
+   "y": 341,
+   "lengthM": 123,
+   "tags": {
+    "highway": "footway",
+    "lit": "no",
+    "surface": "fine_gravel"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=living_street",
+   "name": "Breitscheidstraße",
+   "ref": "way/35169712",
+   "distM": 390,
+   "dir": "Ю",
+   "x": 68,
+   "y": -379,
+   "lengthM": 61,
+   "tags": {
+    "highway": "living_street",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=living_street",
+   "name": "Breitscheidstraße",
+   "ref": "way/1356634200",
+   "distM": 390,
+   "dir": "Ю",
+   "x": 36,
+   "y": -387,
+   "lengthM": 61,
+   "tags": {
+    "highway": "living_street",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=living_street",
+   "name": "Maximilian-Kolbe-Straße",
+   "ref": "way/1573382744",
+   "distM": 400,
+   "dir": "СЗ",
+   "x": -286,
+   "y": 273,
+   "lengthM": 134,
+   "tags": {
+    "highway": "living_street",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/727680969",
+   "distM": 400,
+   "dir": "ЮЮВ",
+   "x": 180,
+   "y": -357,
+   "lengthM": 138,
+   "tags": {
+    "highway": "footway"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=track",
+   "name": "",
+   "ref": "way/91932208",
+   "distM": 420,
+   "dir": "ВСВ",
+   "x": 382,
+   "y": 169,
+   "lengthM": 329,
+   "tags": {
+    "highway": "track"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/142756263",
+   "distM": 420,
+   "dir": "ЮЗ",
+   "x": -292,
+   "y": -305,
+   "lengthM": 283,
+   "tags": {
+    "bicycle": "yes",
+    "highway": "footway",
+    "lit": "yes",
+    "surface": "paving_stones"
+   }
+  },
+  {
+   "group": "walkableWays",
+   "kind": "highway=footway",
+   "name": "",
+   "ref": "way/905382057",
+   "distM": 450,
+   "dir": "ЮЮВ",
+   "x": 110,
+   "y": -439,
+   "lengthM": 311,
+   "tags": {
+    "highway": "footway",
+    "lit": "yes",
+    "smoothness": "good",
+    "surface": "paving_stones"
+   }
+  }
+ ]
+}
