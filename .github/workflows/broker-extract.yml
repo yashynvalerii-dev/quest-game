@@ -1,0 +1,43 @@
+# Lists map objects of a small area from GameGIS Broker for naming them after a quest legend (owner decision 2026-11-19).
+# Lives on branch ops/broker-extract. Start: change .github/broker-extract-request.json on this branch and push.
+# Public map data only; no secrets, no project access.
+name: Broker area extract
+on:
+  push:
+    branches: [ops/broker-extract]
+    paths: ['.github/broker-extract-request.json']
+permissions:
+  contents: write
+concurrency:
+  group: broker-extract
+  cancel-in-progress: false
+jobs:
+  extract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Extract
+        shell: bash
+        run: |
+          set +e
+          node scripts/broker-extract.mjs > extract.log 2>&1; status=$?
+          set -e
+          cat extract.log
+          if [ $status -ne 0 ]; then
+            tail -c 2000 extract.log | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g' | sed 's/^/::error title=broker-extract::/'
+            exit $status
+          fi
+          echo "::notice title=broker-extract::$(tail -1 extract.log)"
+      - name: Commit
+        shell: bash
+        run: |
+          git config user.name "broker-extract"
+          git config user.email "broker-extract@users.noreply.github.com"
+          git add reports/broker
+          if git diff --cached --quiet; then echo "::notice title=broker-extract::no changes"; exit 0; fi
+          git commit -m "broker extract: $(node -p "require('./.github/broker-extract-request.json').slug") [skip ci]"
+          git push

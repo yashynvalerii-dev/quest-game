@@ -1,0 +1,9 @@
+{
+  "slug": "erfurt-johannesplatz",
+  "title": "Erfurt, Johannesplatz (naming trial)",
+  "lat": 50.99,
+  "lon": 11.045,
+  "searchRadiusM": 2500,
+  "anchorStreets": ["Friedrich-Engels-Straße", "Eislebener Straße", "Wendenstraße"],
+  "radiusM": 380
+}
