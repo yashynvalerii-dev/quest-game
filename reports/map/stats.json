@@ -1,12 +1,12 @@
 {
-  "checkedAt": "2026-11-19T10:11:34.954Z",
+  "checkedAt": "2026-11-19T10:13:24.159Z",
   "areas": [
     {
       "id": "full-erfurt-johannesplatz",
       "name": "full-erfurt-johannesplatz",
       "dataTimestamp": "2026-11-17T21:24:30.000Z",
       "license": "ODbL 1.0 — © OpenStreetMap contributors",
-      "loadMs": 428,
+      "loadMs": 238,
       "elements": 4804,
       "drawn": 4738,
       "covered": 66,
@@ -23,7 +23,8 @@
         "path": 523,
         "line": 62,
         "barrier": 113,
-        "poi": 648,
+        "minor": 226,
+        "poi": 422,
         "entrance": 385,
         "tree": 215
       },
@@ -45,7 +46,8 @@
         "path": 490,
         "line": 61,
         "barrier": 111,
-        "poi": 483,
+        "minor": 226,
+        "poi": 257,
         "entrance": 382,
         "tree": 215
       }
