@@ -31,7 +31,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
   let clock = createClock();
   let phoneTab = 'now';
   let sideSig = '';
-  let report = {dirty: false, cloud: undefined, last: 0, state: 'off', at: null, busy: false};
+  let report = {dirty: false, cloud: undefined, last: 0, state: 'wait', at: null, busy: false};
   const noises = new Map();
   const markers = new Map();
   let zoneLayer = null;
@@ -410,14 +410,14 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
     }
     const saved = load();
     players = []; server = []; log = []; selected = null;
-    report = {dirty: true, cloud: undefined, last: 0, state: 'off', at: null, busy: false};
+    report = {dirty: true, cloud: undefined, last: 0, state: 'wait', at: null, busy: false};
     if (saved?.v === 1 && Array.isArray(saved.players)) {
       players = saved.players.map(p => ({...p, syncing: false, sinceGps: 0}));
       server = saved.server || []; log = saved.log || []; gpsMode = saved.gpsMode || 'ideal'; selected = saved.selected;
       clock = createClock({offset: null});
       clock.skip((saved.gameNow || Date.now()) - clock.now());
       clock.setSpeed(saved.speed || 1);
-      if (saved.rev !== questRev()) journal(null, t('lab.log.quest-changed'));
+      if (saved.rev !== questRev()) journal(null, t('lab.log.quest-changed'), 'warn');
       journal(null, t('lab.log.restored'));
     } else clock = createClock();
     build();

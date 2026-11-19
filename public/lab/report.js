@@ -7,7 +7,7 @@ export const REPORT_VERSION = 1;
 const JOURNAL_MAX = 200;
 
 export function buildLabReport({quest, players, log, gpsMode, speed, now}) {
-  const title = id => nodeOf(quest, id)?.title || id;
+  const title = id => { const n = nodeOf(quest, id); return n?.title || (n?.type === 'finish' ? n.text : '') || id; };
   const names = new Map(players.map(p => [p.id, p.name]));
   return {
     v: REPORT_VERSION, at: new Date(now).toISOString(), questId: quest.id, title: quest.title || '',

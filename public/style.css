@@ -320,7 +320,7 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .lab-log ol { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 3px; font-size: 13px; max-height: 320px; overflow: auto; }
 .lab-log small { color: var(--muted); }
 .lab-log li.k-finished, .lab-log li.k-completed { color: #b9f0cd; }
-.lab-log li.k-wrong, .lab-log li.k-failed, .lab-log li.k-refused { color: #ffb4a1; }
+.lab-log li.k-wrong, .lab-log li.k-failed, .lab-log li.k-refused, .lab-log li.k-warn { color: #ffb4a1; }
 @media (max-width: 1000px) {
   .lab-body { grid-template-columns: 1fr; overflow: auto; }
   .lab-map { min-height: 55vh; }
