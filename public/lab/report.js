@@ -17,6 +17,7 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now}) {
       const v = viewOf(quest, st);
       return {
         name: p.name, online: p.online, queued: p.outbox?.items?.length || 0,
+        walkedM: Math.round(p.stats?.walkedM || 0), teleports: p.stats?.teleports || 0, blocked: p.stats?.blocked || 0,
         started: st.startedAt ? new Date(st.startedAt).toISOString() : null,
         finished: st.finished ? {node: st.finished.node, title: title(st.finished.node), minutes: Math.round((st.finished.at - st.startedAt) / 6000) / 10} : null,
         points: v.points, vars: st.vars,
@@ -27,6 +28,7 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now}) {
         wrong: Object.values(st.active).reduce((s, a) => s + (a.attempts || 0), 0),
       };
     }),
-    journal: log.slice(-JOURNAL_MAX).map(e => ({t: new Date(e.at).toISOString().slice(11, 19), who: names.get(e.player) || '', kind: e.kind, text: e.text})),
+    // Times in the organizer's zone (Erfurt), as in the lab journal.
+    journal: log.slice(-JOURNAL_MAX).map(e => ({t: new Date(e.at).toLocaleTimeString('ru-RU', {timeZone: 'Europe/Berlin'}), who: names.get(e.player) || '', kind: e.kind, text: e.text})),
   };
 }

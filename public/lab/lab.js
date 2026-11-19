@@ -124,14 +124,19 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
     for (const p of players) {
       if (p.target) {
         const here = toLocal(origin, p.pos), there = toLocal(origin, p.target);
-        if (Math.hypot(there.x - here.x, there.y - here.y) < 1.5) { p.target = null; p.walking = false; }
+        if (Math.hypot(there.x - here.x, there.y - here.y) < 1.5) { p.target = null; p.walking = false; control(p, 'lab.log.reached'); }
         else p.heading = bearing(here, there);
       }
       if (p.walking) {
         const speed = WALK.speedKmh / 3.6 * WALK.multipliers[p.mult];
-        const r = walk(toLocal(origin, p.pos), p.heading, speed, dtS, obstacles);
+        const from = toLocal(origin, p.pos);
+        const r = walk(from, p.heading, speed, dtS, obstacles);
         p.pos = toLatLon(origin, r.pos);
-        if (r.blocked && p.target) { p.target = null; p.walking = false; journal(p, t('lab.log.blocked')); }
+        p.stats = {...(p.stats || {}), walkedM: (p.stats?.walkedM || 0) + Math.hypot(r.pos.x - from.x, r.pos.y - from.y)};
+        if (r.blocked) p.stats.blocked = (p.stats.blocked || 0) + (p.wasBlocked ? 0 : 1);
+        if (r.blocked && !p.wasBlocked) control(p, 'lab.log.blocked-by', {what: t(r.obstacle === 'water' ? 'lab.log.water' : 'lab.log.building')});
+        p.wasBlocked = r.blocked;
+        if (r.blocked && p.target) { p.target = null; p.walking = false; }
       }
       p.sinceGps += dtS * 1000;
       p.sincePos += dtS * 1000;
@@ -190,16 +195,33 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
     const places = quest.nodes.filter(n => Number.isFinite(n.place?.lat)).map(n => [n.place.lat, n.place.lon]);
     const pts = [...places, ...players.map(p => [p.pos.lat, p.pos.lon])];
     if (pts.length) map.fitBounds(L.latLngBounds(pts).pad(0.2), {maxZoom: 17}); else map.setView([origin.lat, origin.lon], 16);
-    map.on('click', e => { const p = P(); if (!p) return; p.target = {lat: e.latlng.lat, lon: e.latlng.lng}; p.walking = true; paint(true); });
+    map.on('click', e => {
+      const p = P(); if (!p) return;
+      p.target = {lat: e.latlng.lat, lon: e.latlng.lng}; p.walking = true;
+      control(p, 'lab.log.go', {m: metresBetween(p.pos, p.target)});
+      paint(true);
+    });
     map.on('contextmenu', e => { const p = P(); if (!p) return; teleport(p, {lat: e.latlng.lat, lon: e.latlng.lng}); });
     map.on('zoomend', () => paintZones());
     paintZones();
     setTimeout(() => map.invalidateSize(), 0);
   }
 
-  function teleport(p, pos) {
+  // Controls go to the journal too (owner 2026-11-19: the developer sees what was done in a run) — as distances
+  // and directions, never as coordinates.
+  const metresBetween = (a, b) => { const x = toLocal(origin, a), y = toLocal(origin, b); return Math.round(Math.hypot(y.x - x.x, y.y - x.y)); };
+  function toTask(p) {
+    const id = Object.keys(p.state.active).find(k => Number.isFinite(nodeOf(quest, k)?.place?.lat) && !nodeOf(quest, k).hidden);
+    const n = id && nodeOf(quest, id);
+    return n ? t('lab.log.to-task', {title: n.title || n.id, m: metresBetween(p.pos, n.place)}) : '';
+  }
+  function control(p, key, params = {}) { const tt = toTask(p); journal(p, `${t(key, params)}${tt ? ` · ${tt}` : ''}`, 'ctl'); }
+
+  function teleport(p, pos, how = 'click') {
+    const m = metresBetween(p.pos, pos);
     p.pos = pos; p.target = null; p.walking = false;
-    journal(p, t('lab.log.teleport'));
+    p.stats = {...(p.stats || {}), teleports: (p.stats?.teleports || 0) + 1};
+    control(p, how === 'drag' ? 'lab.log.teleport-drag' : 'lab.log.teleport', {m});
     paint(true);
   }
 
@@ -216,7 +238,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
       if (!m) {
         m = L.marker([p.pos.lat, p.pos.lon], {draggable: true, icon: playerIcon(p), zIndexOffset: 1000, keyboard: false});
         m.on('click', () => { selected = p.id; paint(true); });
-        m.on('dragend', () => { const ll = m.getLatLng(); teleport(p, {lat: ll.lat, lon: ll.lng}); });
+        m.on('dragend', () => { const ll = m.getLatLng(); teleport(p, {lat: ll.lat, lon: ll.lng}, 'drag'); });
         m.addTo(map);
         markers.set(p.id, m);
       }
@@ -277,7 +299,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
     ui.time.textContent = '';
     ui.time.append(
       h('span', {}, new Date(now).toLocaleString('ru-RU', {weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit'})),
-      ...SPEEDS.map(s => h('button', {type: 'button', class: clock.speed === s ? 'is-on' : '', onclick: () => { clock.setSpeed(s); paint(true); }}, `×${s}`)),
+      ...SPEEDS.map(s => h('button', {type: 'button', class: clock.speed === s ? 'is-on' : '', onclick: () => { clock.setSpeed(s); journal(null, t('lab.log.time', s), 'ctl'); paint(true); }}, `×${s}`)),
       h('button', {type: 'button', onclick: () => { clock.skip(5 * 60000); journal(null, t('lab.log.skip')); paint(true); }}, t('lab.skip')),
       h('small', {class: `lab-report r-${report.state}`, title: t('lab.report.hint')},
         report.state === 'ok' ? t('lab.report.ok', new Date(report.at).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'}))
@@ -310,22 +332,26 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
       e.preventDefault();
       p.target = null;
       p.heading = (p.heading + d + 360) % 360;
-      const iv = setInterval(() => { p.heading = (p.heading + Math.sign(d) * WALK.turnRateDegPerS / 10 + 360) % 360; }, 100);
-      const stop = () => { clearInterval(iv); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); };
+      let turned = d;
+      const iv = setInterval(() => { const step = Math.sign(d) * WALK.turnRateDegPerS / 10; turned += step; p.heading = (p.heading + step + 360) % 360; }, 100);
+      const stop = () => {
+        clearInterval(iv); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop);
+        control(p, 'lab.log.turn', {deg: Math.round(turned), heading: Math.round(p.heading)});
+      };
       window.addEventListener('pointerup', stop);
       window.addEventListener('pointercancel', stop);
     }});
     ui.controls.append(
       h('b', {class: 'lab-who', style: {color: p.color}}, p.name),
       h('button', {type: 'button', title: t('lab.turn-cw'), ...hold(15)}, '⟳'),
-      h('button', {type: 'button', class: p.walking ? 'is-on' : '', onclick: () => { p.walking = !p.walking; if (!p.walking) p.target = null; paint(true); }},
+      h('button', {type: 'button', class: p.walking ? 'is-on' : '', onclick: () => { p.walking = !p.walking; if (!p.walking) p.target = null; control(p, p.walking ? 'lab.log.walk' : 'lab.log.stop', {heading: Math.round(p.heading)}); paint(true); }},
         p.walking ? t('lab.stop') : t('lab.walk')),
       h('button', {type: 'button', title: t('lab.turn-ccw'), ...hold(-15)}, '⟲'),
-      h('button', {type: 'button', title: t('lab.speed'), onclick: () => { p.mult = (p.mult + 1) % WALK.multipliers.length; paint(true); }},
+      h('button', {type: 'button', title: t('lab.speed'), onclick: () => { p.mult = (p.mult + 1) % WALK.multipliers.length; control(p, 'lab.log.speed', {x: WALK.multipliers[p.mult]}); paint(true); }},
         `×${WALK.multipliers[p.mult]}`),
       h('span', {class: 'lab-sep'}),
       h('button', {type: 'button', class: gpsMode === 'real' ? 'is-on' : '', title: t('lab.gps-hint'),
-        onclick: () => { gpsMode = gpsMode === 'real' ? 'ideal' : 'real'; paint(true); }}, gpsMode === 'real' ? t('lab.gps.real') : t('lab.gps.ideal')),
+        onclick: () => { gpsMode = gpsMode === 'real' ? 'ideal' : 'real'; journal(null, t(gpsMode === 'real' ? 'lab.gps.real' : 'lab.gps.ideal'), 'ctl'); paint(true); }}, gpsMode === 'real' ? t('lab.gps.real') : t('lab.gps.ideal')),
       h('button', {type: 'button', class: p.online ? '' : 'is-warn', onclick: () => { p.online = !p.online; journal(p, t(p.online ? 'lab.log.online' : 'lab.log.offline')); if (p.online) trySync(p); paint(true); }},
         p.online ? t('lab.net.on') : t('lab.net.off')),
       h('button', {type: 'button', title: t('lab.reload-hint'), onclick: () => {
