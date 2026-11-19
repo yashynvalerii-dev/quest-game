@@ -1,12 +1,12 @@
 {
-  "checkedAt": "2026-11-19T10:25:44.673Z",
+  "checkedAt": "2026-11-19T10:29:11.848Z",
   "areas": [
     {
       "id": "full-erfurt-johannesplatz",
       "name": "full-erfurt-johannesplatz",
       "dataTimestamp": "2026-11-17T21:24:30.000Z",
       "license": "ODbL 1.0 — © OpenStreetMap contributors",
-      "loadMs": 530,
+      "loadMs": 279,
       "elements": 4804,
       "drawn": 4738,
       "covered": 66,
