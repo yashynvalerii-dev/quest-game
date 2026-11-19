@@ -2,7 +2,7 @@
 // The screen edits the quest only through public/quest/edit.js and checks it with public/quest/format.js,
 // so what is saved is always the engine's own format. The map is Leaflet with OpenStreetMap tiles.
 import {t, issueText} from './i18n.js';
-import {validateQuest, toV2, RADIUS_PRESETS, DEFAULTS, LIMITS} from './quest/format.js';
+import {validateQuest, RADIUS_PRESETS, DEFAULTS, LIMITS} from './quest/format.js';
 import * as E from './quest/edit.js';
 import {record, errorData} from './diagnostics.js';
 import {createObjectLayer, OBJECTS_MIN_ZOOM} from './map/layer.js';
@@ -701,10 +701,17 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     }
     if (!quest) { root.textContent = t('ed.not-found'); return; }
     const check = validateQuest(quest);
-    if (check.issues.some(i => i.code === 'quest.format-version')) { root.textContent = issueText(check.issues[0]); return; }
-    // Format v2 (Э1б): an older quest is converted when opened and saved as v2 with the next change.
-    const converted = quest.formatVersion !== 2;
-    if (converted) quest = toV2(quest);
+    if (check.issues.some(i => i.code === 'quest.format-version')) { // owner 2026-11-19: old formats are not kept alive
+      const id0 = quest.id;
+      root.textContent = '';
+      root.append(h('div', {class: 'ed-old'}, h('p', {}, issueText(check.issues[0])),
+        h('button', {type: 'button', class: 'button danger', onclick: async () => {
+          if (!confirm(t('ed.old.delete-confirm', quest.title || id0))) return;
+          try { await cloud.deleteQuest(id0); location.hash = '#organizer'; } catch (error) { record('quest.delete', errorData(error)); }
+        }}, t('ed.old.delete')),
+        h('a', {class: 'button', href: '#organizer'}, t('ed.back'))));
+      return;
+    }
     selected = E.tasksOf(quest)[0]?.id ?? null;
     fitted = false; map = null; dirty = false; picked = null; objects = null; ui.layerList = null; ui.areaStatus = null; ui.hover = null;
     stack = loadStack(quest.id) || []; drawn = [];

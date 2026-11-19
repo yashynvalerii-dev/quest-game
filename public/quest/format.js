@@ -1,12 +1,12 @@
 // Quest format v2 — the engine's language (owner decisions 2026-11-01 / 2026-11-18 / 2026-11-19,
-// docs/SCENARIO_FORMAT_V2.md). v1 quests are read through toV2().
+// docs/SCENARIO_FORMAT_V2.md). Owner 2026-11-19: while the game is being built, older formats are not supported.
 // Pure module: no DOM, no network. Used by the constructor, the validator, the game and the tests alike.
 //
 // validateQuest(quest) never throws: it returns {ok, issues}. Each issue is {level, code, node?, params?};
 // the text a person reads lives in the locale under `issue.<code>` (never in code).
 
 export const FORMAT = 'quest-game/scenario';
-export const FORMAT_VERSION = 2; // v2 approved 2026-11-19 (docs/SCENARIO_FORMAT_V2.md); v1 quests are read through toV2()
+export const FORMAT_VERSION = 2; // v2 approved 2026-11-19 (docs/SCENARIO_FORMAT_V2.md)
 
 export const STATUSES = Object.freeze(['draft', 'active', 'disabled']);
 export const NODE_TYPES = Object.freeze(['task', 'choice', 'parallel', 'gather', 'message', 'finish']);
@@ -79,24 +79,9 @@ export function newQuest(id, title = '') {
   };
 }
 
-/** v1 → v2 (the editor converts old quests when it opens them). v2 → a copy. Anything else → null. */
+/** A playable copy of a quest of the current format, or null (other formats are not read — owner 2026-11-19). */
 export function toV2(quest) {
-  if (!quest || quest.format !== FORMAT) return null;
-  if (quest.formatVersion === 2) return structuredClone(quest);
-  if (quest.formatVersion !== 1) return null;
-  const q = structuredClone(quest);
-  q.formatVersion = 2;
-  q.settings = {scoring: 'none', mode: 'event', contact: ''};
-  q.vars = [];
-  q.nodes = (q.nodes || []).map(n => {
-    if (n?.type === 'wait-all') return {...n, type: 'gather'};
-    if (n?.type !== 'task') return n;
-    const {complete, who, ...rest} = n;
-    const out = {...rest, checks: {need: 'all', list: [{kind: 'gps', confirm: complete?.button || DEFAULTS.button}]}};
-    if (who && who !== 'each') out.who = who; // teams come later; kept so the validator can say so
-    return out;
-  });
-  return q;
+  return quest?.format === FORMAT && quest.formatVersion === FORMAT_VERSION ? structuredClone(quest) : null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -116,7 +101,7 @@ export function validateQuest(input) {
 
   if (!isObj(input)) { err('quest.not-object'); return result(issues); }
   if (input.format !== FORMAT) { err('quest.format'); return result(issues); }
-  if (input.formatVersion !== 1 && input.formatVersion !== FORMAT_VERSION) {
+  if (input.formatVersion !== FORMAT_VERSION) {
     err('quest.format-version', undefined, {found: input.formatVersion, expected: FORMAT_VERSION});
     return result(issues);
   }

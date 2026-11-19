@@ -16,7 +16,7 @@ export function settingsOf(quest) {
   return {...SETTINGS_DEFAULTS, ...s, teams: {...SETTINGS_DEFAULTS.teams, ...(s.teams || {})}, end: {...SETTINGS_DEFAULTS.end, ...(s.end || {})}};
 }
 
-// v1 → v2 lives with the validator (public/quest/format.js), one source for the editor, the lab and the engine.
+// The playable-copy check lives with the validator (public/quest/format.js): one source for editor, lab and engine.
 export {toV2} from '../quest/format.js';
 
 /**

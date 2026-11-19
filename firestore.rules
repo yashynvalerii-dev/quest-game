@@ -24,7 +24,7 @@ service cloud.firestore {
         && d.keys().hasAll(['format', 'formatVersion', 'id', 'title', 'status', 'participants', 'start',
                             'nodes', 'edges', 'ownerUid'])
         && d.format == 'quest-game/scenario'
-        && d.formatVersion in [1, 2]
+        && d.formatVersion == 2
         && (!('settings' in d) || d.settings is map)
         && (!('vars' in d) || (d.vars is list && d.vars.size() <= 50))
         && d.id == questId

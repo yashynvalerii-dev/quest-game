@@ -24,7 +24,7 @@ const guest = env.authenticatedContext('G1', {firebase: {sign_in_provider: 'anon
 const nobody = env.unauthenticatedContext().firestore();
 
 const quest = (uid, o = {}) => ({
-  format: 'quest-game/scenario', formatVersion: 1, id: 'q1', title: 'Прогулка', status: 'draft',
+  format: 'quest-game/scenario', formatVersion: 2, id: 'q1', title: 'Прогулка', status: 'draft',
   participants: [], start: 'end', nodes: [{id: 'end', type: 'finish', text: 'Готово'}], edges: [], ownerUid: uid, ...o,
 });
 
@@ -43,7 +43,8 @@ for (const db of [stranger, unverified, password, guest, nobody]) await assertFa
 await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1')));
 await assertSucceeds(getDoc(doc(organizer, 'quests', 'q1')));
 await assertFails(getDoc(doc(stranger, 'quests', 'q1')));
-await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 2, settings: {scoring: 'none', contact: ''}, vars: []})));
+await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {settings: {scoring: 'none', contact: ''}, vars: []})));
+await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 1})));             // old formats: no
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 3})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 2, settings: 'x'})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {status: 'running'})));

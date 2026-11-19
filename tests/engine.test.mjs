@@ -32,18 +32,12 @@ function player() {
   };
 }
 
-test('helpers: answers, durations, migration of a v1 quest', () => {
+test('helpers: answers, durations, only the current format plays', () => {
   assert.equal(normalizeAnswer(' Johannes-Platz ёлка '), 'johannesplatzелка');
   assert.equal(durationMs('15m'), 900000);
   assert.equal(durationMs('x'), null);
-  const v1 = {format: 'quest-game/scenario', formatVersion: 1, id: 'q', title: 'Q', status: 'draft', participants: [], start: 't1',
-    nodes: [{id: 't1', type: 'task', title: 'A', text: 'a', who: 'each', revision: 1, place: {kind: 'circle', lat: 1, lon: 2, radiusM: 30, playerRadiusM: 30, exitBufferPct: 15},
-      show: {mode: 'map-point'}, complete: {type: 'arrive-confirm', button: 'Тут'}}, {id: 'end', type: 'finish', text: 'Конец'}],
-    edges: [{from: 't1', to: 'end'}]};
-  const v2 = toV2(v1);
-  assert.equal(v2.formatVersion, 2);
-  assert.deepEqual(v2.nodes[0].checks, {need: 'all', list: [{kind: 'gps', confirm: 'Тут'}]});
-  assert.equal(v2.nodes[0].complete, undefined);
+  assert.equal(toV2({format: 'quest-game/scenario', formatVersion: 1}), null, 'old formats are not read');
+  assert.deepEqual(toV2(Q), Q);
   assert.equal(toV2({format: 'x'}), null);
 });
 

@@ -1,4 +1,4 @@
-// Quest format v2 and validator (public/quest/format.js); v1 quests are read through toV2().
+// Quest format v2 and validator (public/quest/format.js). Older formats are not read (owner 2026-11-19).
 // Examples follow docs/SCENARIO_FORMAT.md §3.1 and SCENARIO_FORMAT_V2.md; coordinates are made up.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
@@ -11,35 +11,32 @@ const clone = v => structuredClone(v);
 const codes = r => r.issues.map(i => i.code);
 const errors = r => r.issues.filter(i => i.level === 'error').map(i => i.code);
 
-// docs/SCENARIO_FORMAT.md §3.1 — the G1 two-task quest (v1, as stored before 2026-11-19).
-const G1v1 = {
-  format: 'quest-game/scenario', formatVersion: 1,
+// docs/SCENARIO_FORMAT.md §3.1 — the G1 two-task quest, in format v2.
+const G1 = {
+  format: 'quest-game/scenario', formatVersion: 2, settings: {scoring: 'none', mode: 'event', contact: 'Telegram @org'}, vars: [],
   id: 'demo-g1', title: 'Прогулка', status: 'active',
   participants: [{code: 'K7M3QX'}, {code: 'P4W9TR'}],
   start: 't1',
   nodes: [
-    {id: 't1', type: 'task', title: 'Старт у фонтана', text: 'Найдите фонтан на площади.', who: 'each', revision: 1,
+    {id: 't1', type: 'task', title: 'Старт у фонтана', text: 'Найдите фонтан на площади.', revision: 1,
       place: {kind: 'circle', lat: 50.10000, lon: 11.00000, radiusM: 30, playerRadiusM: 30, exitBufferPct: 15},
-      show: {mode: 'map-point'}, complete: {type: 'arrive-confirm', button: 'Отметиться'}},
-    {id: 't2', type: 'task', title: 'Старый дуб', text: 'Идите к самому старому дереву парка.', who: 'each', revision: 1,
+      show: {mode: 'map-point'}, checks: {need: 'all', list: [{kind: 'gps', confirm: 'Отметиться'}]}},
+    {id: 't2', type: 'task', title: 'Старый дуб', text: 'Идите к самому старому дереву парка.', revision: 1,
       place: {kind: 'circle', lat: 50.10150, lon: 11.00200, radiusM: 15, playerRadiusM: 30, exitBufferPct: 15},
-      show: {mode: 'distance'}, complete: {type: 'arrive-confirm', button: 'Я у дуба'}},
+      show: {mode: 'distance'}, checks: {need: 'all', list: [{kind: 'gps', confirm: 'Я у дуба'}]}},
     {id: 'end', type: 'finish', text: 'Квест пройден!'},
   ],
   edges: [{from: 't1', to: 't2'}, {from: 't2', to: 'end'}],
 };
-// The same quest in v2, with the organizer's contact (required to switch a quest on).
-const G1 = {...F.toV2(G1v1), settings: {scoring: 'none', mode: 'event', contact: 'Telegram @org'}};
-
-test('the G1 example from the format document is valid; v1 converts to v2 without loss', () => {
+test('the G1 example is valid; an active quest needs the organizer contact; old formats are not read', () => {
   const r = F.validateQuest(G1);
   assert.deepEqual(r.issues, []);
   assert.equal(r.ok, true);
-  assert.equal(G1.formatVersion, 2);
-  assert.deepEqual(G1.nodes[1].checks, {need: 'all', list: [{kind: 'gps', confirm: 'Я у дуба'}]});
-  assert.equal(G1.nodes[0].who, undefined);
-  // an active v1 quest has no contact yet: that is the only thing to fix
-  assert.deepEqual(errors(F.validateQuest(G1v1)), ['settings.contact-missing']);
+  const noContact = clone(G1); noContact.settings.contact = '';
+  assert.deepEqual(errors(F.validateQuest(noContact)), ['settings.contact-missing']);
+  assert.deepEqual(codes(F.validateQuest({...clone(G1), formatVersion: 1})), ['quest.format-version']);
+  assert.equal(F.toV2({...clone(G1), formatVersion: 1}), null);
+  assert.deepEqual(F.toV2(G1), G1);
 });
 
 test('newTask + newQuest build a quest that validates once filled in', () => {
@@ -191,5 +188,5 @@ test('every issue code the validator can emit has a Russian text', () => {
 
 test('issue texts fill in their named parameters', () => {
   const r = F.validateQuest({...clone(G1), formatVersion: 7});
-  assert.equal(issueText(r.issues[0]), 'Квест сохранён в устаревшем формате (версия 7, нужна 2). Обновите его в конструкторе.');
+  assert.equal(issueText(r.issues[0]), 'Квест сделан в старом формате (версия 7, нужна 2). Пока игра в разработке, старые форматы не поддерживаются — удалите квест и создайте заново.');
 });
