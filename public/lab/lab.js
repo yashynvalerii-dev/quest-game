@@ -238,10 +238,12 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
       if (!m) {
         m = L.marker([p.pos.lat, p.pos.lon], {draggable: true, icon: playerIcon(p), zIndexOffset: 1000, keyboard: false});
         m.on('click', () => { selected = p.id; paint(true); });
-        m.on('dragend', () => { const ll = m.getLatLng(); teleport(p, {lat: ll.lat, lon: ll.lng}, 'drag'); });
+        m.on('dragstart', () => { m._qgDragging = true; selected = p.id; });
+        m.on('dragend', () => { m._qgDragging = false; const ll = m.getLatLng(); teleport(p, {lat: ll.lat, lon: ll.lng}, 'drag'); });
         m.addTo(map);
         markers.set(p.id, m);
       }
+      if (m._qgDragging) continue; // the mouse holds the figure: the loop must not pull it back
       m.setLatLng([p.pos.lat, p.pos.lon]);
       const key = `${Math.round(p.heading)}|${p.id === selected}`;
       if (m._qgKey !== key) { m.setIcon(playerIcon(p)); m._qgKey = key; }
