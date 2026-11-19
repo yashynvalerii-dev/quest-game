@@ -1,6 +1,7 @@
 rules_version = '2';
 
-// Quest Game — G1 step 2.2. Only the organizer (the owner) may read and write quests; everything else is closed.
+// Quest Game — G1 step 2.2 + lab reports (Э1). Only the organizer (the owner) may read and write quests and lab
+// run reports; everything else is closed.
 // The organizer's e-mail is NOT in Git: it lives in the console-only document access/owner (field `email`,
 // lower case), which clients can neither read nor change (dev-hub guides/FIREBASE_CLOUD_DATA.md).
 // Players get their own narrow rules in step 3.
@@ -37,6 +38,19 @@ service cloud.firestore {
     match /quests/{questId} {
       allow get, list: if organizer();
       allow create, update: if organizer() && questId.matches('[a-z0-9_-]{1,40}') && validQuest(questId, request.resource.data);
+      allow delete: if organizer();
+    }
+
+    // Lab run reports (owner 2026-11-19: the developer must see test runs). One document per quest, overwritten;
+    // a summary without coordinates, written by the organizer's lab, read by the read-only cloud reader.
+    match /labRuns/{runId} {
+      allow get, list: if organizer();
+      allow create, update: if organizer() && runId.matches('[a-z0-9_-]{1,40}')
+        && request.resource.data.keys().hasOnly(['questId', 'title', 'report', 'ownerUid', 'updatedAt'])
+        && request.resource.data.questId == runId
+        && request.resource.data.title is string && request.resource.data.title.size() <= 120
+        && request.resource.data.report is map
+        && request.resource.data.ownerUid == request.auth.uid;
       allow delete: if organizer();
     }
 

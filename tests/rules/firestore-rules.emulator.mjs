@@ -52,6 +52,16 @@ await assertFails(setDoc(doc(organizer, 'quests', 'Q 1'), quest('U1', {id: 'Q 1'
 await assertFails(deleteDoc(doc(stranger, 'quests', 'q1')));
 await assertSucceeds(deleteDoc(doc(organizer, 'quests', 'q1')));
 
+// Lab run reports: organizer only, fixed shape.
+const run = (uid, o = {}) => ({questId: 'q1', title: 'Прогулка', report: {players: []}, ownerUid: uid, ...o});
+for (const db of [stranger, unverified, password, guest, nobody]) await assertFails(setDoc(doc(db, 'labRuns', 'q1'), run('U1')));
+await assertSucceeds(setDoc(doc(organizer, 'labRuns', 'q1'), run('U1')));
+await assertSucceeds(getDoc(doc(organizer, 'labRuns', 'q1')));
+await assertFails(getDoc(doc(stranger, 'labRuns', 'q1')));
+await assertFails(setDoc(doc(organizer, 'labRuns', 'q2'), run('U1')));             // questId must match
+await assertFails(setDoc(doc(organizer, 'labRuns', 'q1'), run('U1', {extra: 1})));
+await assertFails(setDoc(doc(organizer, 'labRuns', 'q1'), run('U2')));
+
 // Anything else is closed.
 await assertFails(setDoc(doc(organizer, 'other', 'x'), {a: 1}));
 await assertFails(getDoc(doc(organizer, 'other', 'x')));

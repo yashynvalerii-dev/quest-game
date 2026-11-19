@@ -15,6 +15,7 @@ import {enqueue, flush, receive, createClock} from '../engine/sync.js';
 import {WALK, toLocal, toLatLon, walk, obstaclesFromObjects, createGpsNoise, bearing} from '../engine/walker.js';
 import {zoneRadius} from '../engine/arrival.js';
 import {renderPlayerScreen, rank} from '../player/screen.js';
+import {buildLabReport} from './report.js';
 
 const SAVE_KEY = 'quest-game.lab.';
 const COLORS = ['#e4572e', '#2e86ab', '#7cb518', '#9c4dcc', '#f2b544', '#17bebb', '#d1495b', '#5c6bc0'];
@@ -22,13 +23,15 @@ const MAX_PLAYERS = 8;
 const SPEEDS = [1, 10, 60];
 const POS_SYNC_MS = 30000; // positions go to the organizer every 30 s (economy, docs/SCENARIOS.md §5)
 const LOG_MAX = 400;
+const REPORT_EVERY_MS = 20000; // the run report goes to the cloud at most every 20 s (real time) while something changes
 
-export function labView(root, {ensureCloud, leaflet, areaSource = createAreaSource(), storage = globalThis.localStorage} = {}) {
+export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, areaSource = createAreaSource(), storage = globalThis.localStorage} = {}) {
   let L = null, map = null, quest = null, origin = null, obstacles = [], objects = null;
   let players = [], selected = null, server = [], log = [], gpsMode = 'ideal', timer = null, lastGame = 0, lastPaint = 0, lastSave = 0;
   let clock = createClock();
   let phoneTab = 'now';
   let sideSig = '';
+  let report = {dirty: false, cloud: undefined, last: 0, state: 'off', at: null, busy: false};
   const noises = new Map();
   const markers = new Map();
   let zoneLayer = null;
@@ -107,6 +110,8 @@ export function labView(root, {ensureCloud, leaflet, areaSource = createAreaSour
   }
 
   function journal(p, text, kind = 'info') {
+    report.dirty = true;
+    if (kind === 'finished') setTimeout(() => sendReport(true), 0);
     log.push({at: clock.now(), player: p?.id ?? null, text, kind});
     if (log.length > LOG_MAX) log = log.slice(-LOG_MAX);
   }
@@ -151,6 +156,26 @@ export function labView(root, {ensureCloud, leaflet, areaSource = createAreaSour
     const real = performance.now();
     if (real - lastPaint > 500) paint();
     if (real - lastSave > 2000) { lastSave = real; save(); }
+    if (report.dirty && real - report.last > REPORT_EVERY_MS) sendReport();
+  }
+
+  // The run report for the developer (no coordinates): needs the organizer's sign-in; otherwise the lab just works.
+  async function sendReport(force = false) {
+    if (report.busy || (!report.dirty && !force) || !quest) return;
+    report.busy = true;
+    report.last = performance.now();
+    try {
+      if (report.cloud === undefined) { try { report.cloud = (await getCloud?.()) || null; } catch { report.cloud = null; } }
+      if (!report.cloud?.saveLabRun) { report.state = 'off'; return; }
+      report.dirty = false;
+      await report.cloud.saveLabRun(quest.id, quest.title, buildLabReport({quest, players, log, gpsMode, speed: clock.speed, now: clock.now()}));
+      report.state = 'ok';
+      report.at = Date.now();
+    } catch (error) {
+      report.dirty = true;
+      report.state = 'error';
+      record('lab.report', errorData(error));
+    } finally { report.busy = false; }
   }
 
   // --- map -----------------------------------------------------------------------------------------------------------
@@ -253,7 +278,10 @@ export function labView(root, {ensureCloud, leaflet, areaSource = createAreaSour
     ui.time.append(
       h('span', {}, new Date(now).toLocaleString('ru-RU', {weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit'})),
       ...SPEEDS.map(s => h('button', {type: 'button', class: clock.speed === s ? 'is-on' : '', onclick: () => { clock.setSpeed(s); paint(true); }}, `×${s}`)),
-      h('button', {type: 'button', onclick: () => { clock.skip(5 * 60000); journal(null, t('lab.log.skip')); paint(true); }}, t('lab.skip')));
+      h('button', {type: 'button', onclick: () => { clock.skip(5 * 60000); journal(null, t('lab.log.skip')); paint(true); }}, t('lab.skip')),
+      h('small', {class: `lab-report r-${report.state}`, title: t('lab.report.hint')},
+        report.state === 'ok' ? t('lab.report.ok', new Date(report.at).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'}))
+          : t(`lab.report.${report.state}`)));
     // players
     ui.players.textContent = '';
     for (const p of players) {
@@ -382,6 +410,7 @@ export function labView(root, {ensureCloud, leaflet, areaSource = createAreaSour
     }
     const saved = load();
     players = []; server = []; log = []; selected = null;
+    report = {dirty: true, cloud: undefined, last: 0, state: 'off', at: null, busy: false};
     if (saved?.v === 1 && Array.isArray(saved.players)) {
       players = saved.players.map(p => ({...p, syncing: false, sinceGps: 0}));
       server = saved.server || []; log = saved.log || []; gpsMode = saved.gpsMode || 'ideal'; selected = saved.selected;
@@ -402,7 +431,7 @@ export function labView(root, {ensureCloud, leaflet, areaSource = createAreaSour
 
   function close() {
     clearInterval(timer); timer = null;
-    if (quest && players.length) save();
+    if (quest && players.length) { save(); sendReport(); }
     map?.remove(); map = null; markers.clear(); zoneLayer = null;
   }
 

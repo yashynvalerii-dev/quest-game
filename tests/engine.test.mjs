@@ -179,3 +179,19 @@ test('outbox: stable ids, resend after a failure never doubles; clock ignores th
   mono = 7000;
   assert.equal(clock.now(), 2011000);
 });
+
+test('lab run report: players and journal, no coordinates', async () => {
+  const {buildLabReport} = await import('../public/lab/report.js');
+  const p = player();
+  p.run({type: 'start'});
+  p.stand(node('t1').place); p.run({type: 'confirm', node: 't1'});
+  const rep = buildLabReport({quest: Q, players: [{id: 'p1', name: 'Игрок 1', online: true, outbox: {items: [{}]}, state: p.st, pos: {lat: 10, lon: 20}}],
+    log: [{at: T0, player: 'p1', text: 'открыто: Старт', kind: 'opened'}], gpsMode: 'ideal', speed: 10, now: T0});
+  assert.equal(rep.players[0].done[0].title, 'Сбор у Каменного леса');
+  assert.equal(rep.players[0].queued, 1);
+  assert.deepEqual(rep.players[0].now, ['Две тропы']);
+  assert.equal(rep.journal[0].who, 'Игрок 1');
+  const text = JSON.stringify(rep);
+  assert.doesNotMatch(text, /"(lat|lon)"/);
+  assert.doesNotMatch(text, /\d+\.\d{5,}/);
+});

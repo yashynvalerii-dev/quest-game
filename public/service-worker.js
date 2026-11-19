@@ -7,7 +7,7 @@ const APP_SHELL = [
   '/map/osm.js', '/map/labels.js', '/map/style.js', '/map/layer.js', '/map/areas.js', '/map/stack.js', '/locales/ru-osm.js',
   '/vendor/gamegis-client.js',
   '/engine/v2.js', '/engine/arrival.js', '/engine/conditions.js', '/engine/game.js', '/engine/sync.js', '/engine/demo.js', '/engine/walker.js',
-  '/ui/h.js', '/player/screen.js', '/lab/lab.js',
+  '/ui/h.js', '/player/screen.js', '/lab/lab.js', '/lab/report.js',
   '/manifest.json', '/icon.svg',
 ];
 

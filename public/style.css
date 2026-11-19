@@ -366,3 +366,7 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-rating li { display: grid; grid-template-columns: 28px 1fr auto; gap: 2px 8px; padding: 6px 8px; border-radius: 8px; }
 .ph-rating li small { grid-column: 2 / 4; color: #6b776f; }
 .ph-rating li.is-me { background: #fff7e6; }
+
+.lab-report { color: var(--muted); }
+.lab-report.r-ok { color: #b9f0cd; }
+.lab-report.r-error { color: #ffb4a1; }

@@ -29,6 +29,7 @@ function route() {
   if (name !== 'lab') lab?.close();
   if (name === 'lab') {
     lab ??= labView(screens.lab, {ensureCloud: () => organizer.ensure(), leaflet: loadLeaflet});
+    // the demo lab works without sign-in; the run report reaches the developer only for the signed-in organizer
     lab.open(labMatch[1] || null);
   }
   if (name === 'organizer') organizer.open();
