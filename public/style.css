@@ -388,3 +388,21 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ed-check { display: flex; gap: 6px; align-items: flex-start; font-size: 14px; color: #c9d8cf; cursor: pointer; }
 
 .ed-old { max-width: 640px; margin: 40px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
+
+/* --- Import dialog and lab test files ------------------------------------------------------------------------ */
+.imp { width: min(760px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); padding: 18px; }
+.imp::backdrop { background: rgba(0,0,0,.6); }
+.imp h2 { margin: 0 0 6px; }
+.imp-text, .lab-tests textarea {
+  width: 100%; box-sizing: border-box; margin: 8px 0; padding: 8px; border-radius: 8px; border: 1px solid var(--line);
+  background: var(--bg); color: var(--text); font: 12px/1.4 ui-monospace, Menlo, Consolas, monospace;
+}
+.imp-out ul { margin: 6px 0; padding-left: 18px; max-height: 240px; overflow: auto; font-size: 14px; }
+.imp-out li.lvl-warning { color: #f5e3b8; }
+.imp-out li.lvl-error { color: #ffb4a1; }
+.imp-ok { color: #b9f0cd; font-weight: 700; }
+.imp-bad { color: #ffb4a1; font-weight: 700; }
+.lab-tests summary { cursor: pointer; font-weight: 700; }
+.lab-test-list { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
+.lab-test-list .is-fail { color: #ffb4a1; }
+.lab-test-list .is-pass { color: #b9f0cd; }

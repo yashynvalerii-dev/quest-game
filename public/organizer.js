@@ -4,6 +4,7 @@ import {t} from './i18n.js';
 import {createCloud} from './cloud.js';
 import {record, errorData} from './diagnostics.js';
 import {createQuest} from './quest/edit.js';
+import {openImport} from './import.js';
 
 // state: loading | signed-out | signing | checking | organizer | not-organizer | error | offline | unavailable
 export function organizerView(root, {createCloudImpl = createCloud, online = () => navigator.onLine} = {}) {
@@ -14,6 +15,7 @@ export function organizerView(root, {createCloudImpl = createCloud, online = () 
     quests: root.querySelector('[data-org="quests"]'),
     list: root.querySelector('[data-org="list"]'),
     create: root.querySelector('[data-org="create"]'),
+    import: root.querySelector('[data-org="import"]'),
   };
   let cloud = null;
   let loading = null;
@@ -127,6 +129,10 @@ export function organizerView(root, {createCloudImpl = createCloud, online = () 
       await cloud.saveQuest(quest);
       location.hash = `#edit/${quest.id}`;
     } catch (error) { fail('quests.create', error); } finally { el.create.disabled = false; }
+  });
+
+  el.import?.addEventListener('click', () => {
+    if (cloud && state === 'organizer') openImport({cloud, onSaved: id => { location.hash = `#edit/${id}`; }});
   });
 
   el.signout.addEventListener('click', async () => {

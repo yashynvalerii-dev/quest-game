@@ -30,7 +30,7 @@ export const LIMITS = Object.freeze({
 export const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const CODE_LENGTH = 6;
 const CODE_RE = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`);
-const ID_RE = /^[a-z0-9_-]{1,40}$/;
+const ID_RE = /^[A-Za-z0-9_-]{1,40}$/; // step/var ids; camelCase allowed (docs use endGood)
 
 export function isCode(value) {
   return typeof value === 'string' && CODE_RE.test(value);

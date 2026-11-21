@@ -189,3 +189,30 @@ test('lab run report: players and journal, no coordinates', async () => {
   assert.doesNotMatch(text, /"(lat|lon)"/);
   assert.doesNotMatch(text, /\d+\.\d{5,}/);
 });
+
+test('lab run files: the documented example passes on the demo quest; wrong expectations fail clearly', async () => {
+  const {runLab, checkRunFile} = await import('../public/engine/runner.js');
+  const {readFileSync} = await import('node:fs');
+  const doc = readFileSync(new URL('../docs/LAB_RUN_FORMAT.md', import.meta.url), 'utf8');
+  const file = JSON.parse(doc.match(/```json\n([\s\S]*?)\n```/)[1]);
+  const ok = runLab(Q, file);
+  assert.equal(ok.ok, true, JSON.stringify(ok.results.filter(r => !r.pass)));
+  assert.equal(ok.states.p1.finished.node, 'endGood');
+
+  const bad = structuredClone(file);
+  bad.steps.at(-1).expect = {finished: 'endBad', points: 99};
+  bad.steps.splice(2, 1); // no confirm at t1: the choice never opens
+  const r = runLab(Q, bad);
+  assert.equal(r.ok, false);
+  assert.ok(r.results.some(x => !x.pass && /refused: no-such-option/.test(x.detail)));
+  assert.ok(r.results.at(-1).detail.includes('finished: no (want endBad)'));
+
+  const two = {format: 'quest-game/lab-run', version: 1, players: ['a', 'b'], steps: [
+    {player: 'a', do: 'start'}, {player: 'b', do: 'start'}, {do: 'wait', minutes: 4},
+    {player: 'a', expect: {open: ['t1']}}, {player: 'a', do: 'confirm', node: 't1', expect: {refused: 'not-inside'}},
+    {player: 'b', do: 'at', node: 't1'}, {player: 'b', do: 'confirm', node: 't1'}, {player: 'b', expect: {done: ['t1'], open: ['c1']}},
+    {player: 'a', do: 'hint', node: 't1'}, {player: 'a', expect: {points: -5}}]};
+  const r2 = runLab(Q, two);
+  assert.equal(r2.ok, true, JSON.stringify(r2.results.filter(x => !x.pass)));
+  assert.deepEqual(checkRunFile({format: 'x', version: 1, steps: [{do: 'fly'}]}), ['format', 'step 1: unknown do "fly"']);
+});

@@ -38,7 +38,7 @@ export function demoQuest(bbox) {
       {id: 'g3', type: 'task', title: 'Великан Восток', text: 'Подойдите к Восточному Великану.', place: at(0.5, 0.85), show: {mode: 'map-point'},
         checks: {need: 'all', list: [gps()]}, points: {base: 5}},
       {id: 'm1', type: 'message', text: 'Великаны проснулись. Стражи решают вашу судьбу…'},
-      {id: 'egg', type: 'task', title: 'Тайник', text: 'Вы нашли тайник стражей! +20', hidden: true,
+      {id: 'egg', type: 'task', title: 'Тайник', text: 'Вы нашли тайник стражей! +20', hidden: true, show: {mode: 'text'},
         place: at(0.2, 0.2), checks: {need: 'all', list: [gps('Забрать')]}, points: {base: 20}},
       {id: 'r1', type: 'task', title: 'Запасное задание', text: 'Организатор дал запасное задание: дойдите до южной точки.', reserve: true,
         place: at(0.15, 0.5), show: {mode: 'map-point'}, checks: {need: 'all', list: [gps()]}, points: {base: 5}},

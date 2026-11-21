@@ -190,3 +190,21 @@ test('issue texts fill in their named parameters', () => {
   const r = F.validateQuest({...clone(G1), formatVersion: 7});
   assert.equal(issueText(r.issues[0]), 'Квест сделан в старом формате (версия 7, нужна 2). Пока игра в разработке, старые форматы не поддерживаются — удалите квест и создайте заново.');
 });
+
+test('import: a pasted text is recognised as quest, Node-RED export, unknown or broken', async () => {
+  const {readScenario} = await import('../public/import.js');
+  const {newQuest} = await import('../public/quest/format.js');
+  assert.equal(readScenario(JSON.stringify(newQuest('imp-1', 'Импорт'))).kind, 'quest');
+  assert.equal(readScenario('[{"id":"a1","type":"qg-task","wires":[]}]').kind, 'node-red');
+  assert.equal(readScenario('{"format":"something-else"}').kind, 'unknown');
+  assert.equal(readScenario('{oops').kind, 'broken');
+  const bare = newQuest('imp-2'); bare.nodes.forEach(n => { delete n.revision; });
+  assert.ok(readScenario(JSON.stringify(bare)).data.nodes.filter(n => n.type === 'task').every(n => n.revision === 1));
+});
+
+test('the engine demo quest passes the validator (engine and validator agree)', async () => {
+  const {demoQuest} = await import('../public/engine/demo.js');
+  const {readScenario} = await import('../public/import.js');
+  const q = readScenario(JSON.stringify(demoQuest({west: 11, south: 50.97, east: 11.04, north: 50.99}))).data;
+  assert.deepEqual(F.validateQuest(q).issues, []);
+});
