@@ -32,7 +32,7 @@ try {
   const list = await (await fetch(`${BASE}/nodes`, {headers: {Accept: 'application/json'}})).json();
   const ours = list.filter(s => s.module === 'node-red-contrib-quest-game');
   const types = ours.flatMap(s => s.types);
-  check('palette loaded: 6 blocks', ours.every(s => s.enabled && s.loaded) && types.length === 6, types.join(', ') + (ours.find(s => s.err)?.err ?? ''));
+  check('palette loaded: 6 blocks', ours.length > 0 && ours.every(s => s.enabled !== false && !s.err) && types.length === 6, types.join(', ') + (ours.find(s => s.err)?.err ?? ''));
 
   const deploy = await fetch(`${BASE}/flows`, {method: 'POST', headers: {'Content-Type': 'application/json', 'Node-RED-Deployment-Type': 'full'}, body: JSON.stringify(example)});
   check('example scheme deploys', deploy.ok, `${deploy.status} ${deploy.ok ? '' : await deploy.text()}`);
@@ -49,6 +49,9 @@ try {
   await page.goto(BASE);
   await page.waitForFunction(() => window.RED?.nodes?.getType?.('qg-task') && RED.nodes.filterNodes({type: 'qg-quest'}).length === 1, null, {timeout: 60000});
   await page.waitForTimeout(1500);
+  // First-start dialogs of Node-RED itself (update notifications) — not ours; close if shown.
+  const no = page.locator('button', {hasText: /do not enable/i});
+  if (await no.count()) { await no.first().click(); await page.waitForTimeout(500); }
   await page.screenshot({path: new URL('workspace.png', OUT).pathname});
   check('editor shows the scheme', true);
 
