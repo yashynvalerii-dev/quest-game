@@ -16,6 +16,7 @@ import {WALK, toLocal, toLatLon, walk, obstaclesFromObjects, createGpsNoise, bea
 import {zoneRadius} from '../engine/arrival.js';
 import {renderPlayerScreen, rank} from '../player/screen.js';
 import {buildLabReport} from './report.js';
+import {runLab} from '../engine/runner.js';
 
 const SAVE_KEY = 'quest-game.lab.';
 const COLORS = ['#e4572e', '#2e86ab', '#7cb518', '#9c4dcc', '#f2b544', '#17bebb', '#d1495b', '#5c6bc0'];
@@ -31,6 +32,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
   let clock = createClock();
   let phoneTab = 'now';
   let sideSig = '';
+  let lastTest = null; // the last test-file run (docs/LAB_RUN_FORMAT.md), goes into the report
   let report = {dirty: false, cloud: undefined, last: 0, state: 'wait', at: null, busy: false};
   const noises = new Map();
   const markers = new Map();
@@ -173,7 +175,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
       if (report.cloud === undefined) { try { report.cloud = (await getCloud?.()) || null; } catch { report.cloud = null; } }
       if (!report.cloud?.saveLabRun) { report.state = 'off'; return; }
       report.dirty = false;
-      await report.cloud.saveLabRun(quest.id, quest.title, buildLabReport({quest, players, log, gpsMode, speed: clock.speed, now: clock.now()}));
+      await report.cloud.saveLabRun(quest.id, quest.title, buildLabReport({quest, players, log, gpsMode, speed: clock.speed, now: clock.now(), tests: lastTest}));
       report.state = 'ok';
       report.at = Date.now();
     } catch (error) {
@@ -290,7 +292,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
           h('button', {type: 'button', class: 'ed-add', onclick: addPlayer}, t('lab.add-player')),
           h('p', {class: 'ed-note'}, t('lab.how'))),
         h('section', {class: 'lab-center'}, ui.map, ui.controls),
-        h('aside', {class: 'lab-right'}, h('div', {class: 'phone-frame'}, ui.phone), ui.side)));
+        h('aside', {class: 'lab-right'}, h('div', {class: 'phone-frame'}, ui.phone), ui.side, testsPanel())));
   }
 
   function paint(force = false) {
@@ -403,6 +405,35 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
           return h('li', {class: `k-${e.kind}`}, h('small', {}, new Date(e.at).toLocaleTimeString('ru-RU')),
             who ? h('b', {style: {color: who.color}}, ` ${who.name} `) : ' ', e.text);
         }))));
+  }
+
+  // Test files (docs/LAB_RUN_FORMAT.md): played on the real engine without a screen, PASS/FAIL per expectation.
+  // Built once (not redrawn with the journal), so a pasted file is not lost.
+  function testsPanel() {
+    const area = h('textarea', {rows: 6, spellcheck: false, placeholder: t('lab.test.placeholder'), 'aria-label': t('lab.test')});
+    const out = h('div', {class: 'lab-test-out', role: 'status'});
+    const file = h('input', {type: 'file', accept: '.json,application/json', onchange: async e => {
+      const f = e.target.files?.[0]; if (f) area.value = await f.text();
+    }});
+    const run = () => {
+      out.textContent = '';
+      let data;
+      try { data = JSON.parse(area.value); } catch (error) { out.append(h('p', {class: 'imp-bad'}, t('imp.broken', error.message))); return; }
+      const r = runLab(quest, data);
+      const other = data.quest && data.quest !== quest.id;
+      lastTest = {title: String(data.title || ''), quest: data.quest || null, ok: r.ok, passed: r.passed, failed: r.failed,
+        fails: r.results.filter(x => !x.pass).map(x => ({n: x.n, player: x.player, what: x.what, detail: x.detail || ''}))};
+      out.append(
+        other ? h('p', {class: 'imp-bad'}, t('lab.test.other-quest', data.quest)) : '',
+        h('p', {class: r.ok ? 'imp-ok' : 'imp-bad'}, r.ok ? t('lab.test.pass', r.passed) : t('lab.test.fail', r.failed, r.passed + r.failed)),
+        h('ol', {class: 'lab-test-list'}, r.results.map(x => h('li', {class: x.pass ? 'is-pass' : 'is-fail'},
+          `${x.pass ? '✓' : '✗'} ${x.n}. ${x.player ? `${x.player}: ` : ''}${x.what}${x.detail ? ` — ${x.detail}` : ''}`))));
+      journal(null, r.ok ? t('lab.test.pass', r.passed) : t('lab.test.fail', r.failed, r.passed + r.failed), r.ok ? 'completed' : 'failed');
+      sendReport(true);
+    };
+    return h('details', {class: 'lab-tests'}, h('summary', {}, t('lab.test')),
+      h('p', {class: 'muted'}, t('lab.test.lead')), file, area,
+      h('button', {type: 'button', class: 'button primary', onclick: run}, t('lab.test.run')), out);
   }
 
   // --- open / close ------------------------------------------------------------------------------------------------------
