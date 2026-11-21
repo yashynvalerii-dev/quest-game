@@ -16,25 +16,8 @@ export function settingsOf(quest) {
   return {...SETTINGS_DEFAULTS, ...s, teams: {...SETTINGS_DEFAULTS.teams, ...(s.teams || {})}, end: {...SETTINGS_DEFAULTS.end, ...(s.end || {})}};
 }
 
-/**
- * v1 → v2 without losing anything: a v1 task "arrive and confirm at a circle" becomes a v2 task with one GPS check.
- * A v2 quest is returned as it is (a deep copy). Anything else → null.
- */
-export function toV2(quest) {
-  if (!quest || quest.format !== FORMAT) return null;
-  if (quest.formatVersion === FORMAT_VERSION_V2) return structuredClone(quest);
-  if (quest.formatVersion !== 1) return null;
-  const q = structuredClone(quest);
-  q.formatVersion = FORMAT_VERSION_V2;
-  q.settings = {scoring: 'none'};
-  q.vars = [];
-  q.nodes = q.nodes.map(n => {
-    if (n.type !== 'task') return n.type === 'wait-all' ? {...n, type: 'gather'} : n;
-    const {complete, who, ...rest} = n;
-    return {...rest, checks: {need: 'all', list: [{kind: 'gps', confirm: complete?.button || GPS_DEFAULTS.confirm}]}};
-  });
-  return q;
-}
+// The playable-copy check lives with the validator (public/quest/format.js): one source for editor, lab and engine.
+export {toV2} from '../quest/format.js';
 
 /**
  * What a player typed vs. what is on the sign (owner 2026-11-19): ignore case, spaces, ё/е and dashes.

@@ -30,7 +30,9 @@ test('a constructor-built quest passes the validator once texts are written', ()
   assert.equal(before.ok, false);
   assert.ok(before.issues.some(i => i.code === 'task.title' && i.node === 't1'));
   q = filled(filled(q, 't1', 'Фонтан'), 't2', 'Дуб');
+  q = E.setSettings(q, {contact: 'Telegram @org'});
   assert.deepEqual(validateQuest(q), {ok: true, issues: []});
+  assert.equal(q.formatVersion, 2);
 });
 
 test('move and remove keep the chain correct; ids are reused only when free', () => {
@@ -50,13 +52,12 @@ test('move and remove keep the chain correct; ids are reused only when free', ()
 
 test('updateTask merges nested parts and never touches the input', () => {
   const q0 = E.addTask(E.createQuest('X', 'q-test'), {lat: 50, lon: 11}).quest;
-  const q1 = E.updateTask(q0, 't1', {place: {radiusM: 15}, complete: {button: 'Я тут'}});
+  const q1 = E.setCheck(E.updateTask(q0, 't1', {place: {radiusM: 15}}), 't1', 'gps', {confirm: 'Я тут'});
   const t = E.tasksOf(q1)[0];
   assert.equal(t.place.radiusM, 15);
   assert.equal(t.place.playerRadiusM, 30);
   assert.equal(t.place.lat, 50);
-  assert.equal(t.complete.type, 'arrive-confirm');
-  assert.equal(t.complete.button, 'Я тут');
+  assert.deepEqual(t.checks, {need: 'all', list: [{kind: 'gps', confirm: 'Я тут'}]});
   assert.equal(E.tasksOf(q0)[0].place.radiusM, 30);
   assert.equal(t.revision, 1); // draft: no revision count
 });
@@ -67,6 +68,30 @@ test('edits of a switched-on quest raise the task revision (live edits)', () => 
   q = E.updateTask(q, 't1', {text: 'Новый текст'});
   q = E.updateTask(q, 't1', {place: {lat: 50.0001}});
   assert.equal(E.tasksOf(q)[0].revision, 3);
+});
+
+test('checks, hints, eggs and reserve tasks: the line skips eggs and reserve tasks', () => {
+  let q = E.createQuest('X', 'q-test');
+  for (let i = 0; i < 3; i += 1) q = E.addTask(q, {lat: 50, lon: 11}).quest;
+  q = E.setCheck(q, 't1', 'code', {value: 'Eiche 7'});
+  q = E.setCheck(q, 't1', 'answer', {values: ['7', 'семь']});
+  q = E.updateTask(q, 't1', {checks: {need: 'any'}});
+  assert.deepEqual(E.tasksOf(q)[0].checks.list.map(c => c.kind), ['gps', 'code', 'answer']);
+  assert.equal(E.tasksOf(q)[0].checks.list[2].attempts, 3);
+  q = E.setCheck(q, 't1', 'gps', null);
+  assert.equal(E.tasksOf(q)[0].checks.need, 'any');
+  q = E.setHints(q, 't1', [{text: 'a', when: {idle: '5m'}}, {text: 'b', cost: 5}]);
+  assert.equal(E.tasksOf(q)[0].hints.length, 2);
+  q = E.setHints(q, 't1', []);
+  assert.equal(E.tasksOf(q)[0].hints, undefined);
+  q = E.updateTask(q, 't2', {hidden: true});
+  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t3', 't3>end']);
+  q = E.updateTask(q, 't2', {hidden: undefined, reserve: true});
+  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t3', 't3>end']);
+  q = E.updateTask(q, 't2', {reserve: undefined});
+  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t2', 't2>t3', 't3>end']);
+  assert.match(E.newQrValue(), /^QG-[A-Z0-9]{6}$/);
+  assert.equal(E.setSettings(q, {scoring: 'timed'}).settings.scoring, 'timed');
 });
 
 test('coordinates as people paste them', () => {

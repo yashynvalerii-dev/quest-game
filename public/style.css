@@ -370,3 +370,21 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .lab-report { color: var(--muted); }
 .lab-report.r-ok { color: #b9f0cd; }
 .lab-report.r-error { color: #ffb4a1; }
+
+/* --- Э1б bricks in the constructor ------------------------------------------------------------------------------- */
+.ed-settings { margin-bottom: 4px; }
+.ed-group { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px 12px; margin: 0; display: flex; flex-direction: column; gap: 10px; }
+.ed-group > legend { color: var(--accent); font-weight: 700; font-size: 13px; padding: 0 6px; }
+.ed-brick { border: 1px solid #2f4a3d; border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; background: #172a21; }
+.ed-brick-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ed-brick textarea, .ed-sub input {
+  min-height: 40px; padding: 8px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; resize: vertical;
+}
+.ed-sub { display: flex; flex-direction: column; gap: 8px; }
+.ed-x { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: transparent; color: #ffb4a1; font: inherit; font-size: 18px; cursor: pointer; }
+.ed-add-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.ed-add-row .button, .ed-group > .button { min-height: 36px; padding: 0 12px; font-size: 14px; }
+.ed-warn { margin: 0; color: #ffb4a1; }
+.ed-check { display: flex; gap: 6px; align-items: flex-start; font-size: 14px; color: #c9d8cf; cursor: pointer; }
+
+.ed-old { max-width: 640px; margin: 40px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }

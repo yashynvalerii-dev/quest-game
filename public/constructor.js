@@ -83,6 +83,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.modeAdv = h('button', {type: 'button', onclick: () => setMode('advanced')}, t('ed.mode.advanced'));
     ui.list = h('ol', {class: 'ed-tasks'});
     ui.finish = h('button', {type: 'button', class: 'ed-finish', onclick: () => select('end')});
+    ui.settings = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('settings')});
     ui.hint = h('div', {class: 'ed-hint'});
     ui.mapBox = h('div', {class: 'ed-map', 'aria-label': t('ed.map')});
     ui.issues = h('div', {class: 'ed-issues'});
@@ -97,6 +98,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('div', {class: 'ed-narrow'}, t('ed.narrow')),
       h('div', {class: 'ed-body'},
         h('nav', {class: 'ed-left', 'aria-label': t('ed.tasks')},
+          ui.settings,
           h('h2', {}, t('ed.tasks')),
           ui.list,
           h('button', {type: 'button', class: 'ed-add', onclick: () => addTask()}, t('ed.add')),
@@ -167,9 +169,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const tasks = E.tasksOf(quest);
     ui.list.textContent = '';
     tasks.forEach((tk, i) => {
-      const sub = hasPoint(tk)
-        ? `${t(`show.${tk.show.mode}`)} · ${tk.place.radiusM} ${t('unit.m')}`
-        : t('ed.no-point');
+      const kinds = (tk.checks?.list || []).filter(c => c.kind !== 'gps').map(c => t(`ed.check.short.${c.kind}`));
+      const sub = [tk.hidden ? t('ed.flag.egg') : tk.reserve ? t('ed.flag.reserve') : null,
+        hasPoint(tk) ? `${t(`show.${tk.show.mode}`)} · ${tk.place.radiusM} ${t('unit.m')}` : t('ed.no-point'), ...kinds].filter(Boolean).join(' · ');
       const row = h('li', {class: `ed-task${tk.id === selected ? ' is-selected' : ''}`},
         h('button', {type: 'button', class: 'ed-task-main', onclick: () => select(tk.id), 'aria-current': tk.id === selected ? 'true' : null},
           h('span', {class: 'ed-num'}, String(i + 1)),
@@ -181,6 +183,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
             onclick: () => apply(E.moveTask(quest, tk.id, 1), {props: true})}, '↓')) : null);
       ui.list.append(row);
     });
+    const st = quest.settings || {};
+    ui.settings.className = `ed-finish ed-settings${selected === 'settings' ? ' is-selected' : ''}`;
+    ui.settings.textContent = '';
+    ui.settings.append(h('b', {}, t('ed.settings')), h('small', {}, `${t(`ed.scoring.${st.scoring || 'none'}`)} · ${st.contact ? t('ed.contact-set') : t('ed.contact-missing')}`));
     ui.finish.className = `ed-finish${selected === 'end' ? ' is-selected' : ''}`;
     ui.finish.textContent = '';
     ui.finish.append(h('b', {}, t('ed.finish')), h('small', {}, E.finishOf(quest).text || ''));
@@ -430,6 +436,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   }
 
   function pickObject(o, latlng) {
+    // A selected task still waiting for its point takes the click as its place, even on top of an object.
+    const tk = task(selected);
+    if (tk && !hasPoint(tk)) { apply(E.updateTask(quest, tk.id, {place: {lat: E.round(latlng.lat), lon: E.round(latlng.lng)}}), {props: true}); return; }
     picked = {o, latlng};
     objects.select(o.key);
     renderProps();
@@ -512,12 +521,13 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           oninput: e => apply(E.setFinishText(quest, e.target.value))})));
       return;
     }
+    if (selected === 'settings') { ui.props.append(...settingsPanel()); return; }
     const tk = task(selected);
     if (!tk) { ui.props.append(h('p', {class: 'ed-empty'}, t('ed.select'))); return; }
     const n = E.tasksOf(quest).indexOf(tk) + 1;
     const up = patch => apply(E.updateTask(quest, tk.id, patch));
     const upProps = patch => apply(E.updateTask(quest, tk.id, patch), {props: true});
-    const p = tk.place;
+    const p = tk.place || {};
     const custom = !RADIUS_PRESETS.includes(p.radiusM);
 
     const heading = title => `${t('ed.task-n', n)} · ${title || t('ed.untitled')}`;
@@ -537,23 +547,122 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         custom ? h('input', {type: 'number', min: String(LIMITS.radiusMin), max: String(LIMITS.radiusMax), step: '1', value: String(p.radiusM),
           'aria-label': t('ed.f.radius-m'), onchange: e => upProps({place: {radiusM: Number(e.target.value)}})}) : null),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.f.show')),
-        choice(t('ed.f.show'), ['text', 'map-point', 'distance'].map(m => [m, t(`show.long.${m}`)]), tk.show.mode,
+        choice(t('ed.f.show'), ['text', 'map-point', 'distance'].map(m => [m, t(`show.long.${m}`)]), tk.show?.mode,
           v => upProps({show: {mode: v}}))),
-      field(t('ed.f.button'), h('input', {value: tk.complete.button, maxlength: String(LIMITS.button),
-        oninput: e => up({complete: {button: e.target.value}})}), t('ed.f.button-hint')),
+      checksSection(tk),
+      pointsSection(tk, upProps),
+      hintsSection(tk),
       mode === 'advanced' ? h('fieldset', {class: 'ed-adv'},
         h('legend', {}, t('ed.mode.advanced')),
         coordField(tk, upProps),
         field(t('ed.f.player-radius'), h('input', {type: 'number', min: '0', max: String(LIMITS.playerRadiusMax), value: String(p.playerRadiusM),
           onchange: e => upProps({place: {playerRadiusM: Number(e.target.value)}})}), t('ed.f.player-radius-hint')),
         field(t('ed.f.exit'), h('input', {type: 'number', min: '0', max: String(LIMITS.exitBufferMax), value: String(p.exitBufferPct),
-          onchange: e => upProps({place: {exitBufferPct: Number(e.target.value)}})}), t('ed.f.exit-hint'))) : null,
+          onchange: e => upProps({place: {exitBufferPct: Number(e.target.value)}})}), t('ed.f.exit-hint')),
+        h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(tk.hidden),
+          onchange: e => upProps({hidden: e.target.checked || undefined, reserve: e.target.checked ? undefined : tk.reserve})}), ' ', t('ed.flag.egg-long')),
+        h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(tk.reserve),
+          onchange: e => upProps({reserve: e.target.checked || undefined, hidden: e.target.checked ? undefined : tk.hidden})}), ' ', t('ed.flag.reserve-long'))) : null,
       h('p', {class: 'ed-next'}, t('ed.next'), ' ', h('b', {}, nextLabel(tk))),
       h('button', {type: 'button', class: 'button danger', onclick: () => {
         if (!confirm(t('ed.delete-confirm', tk.title || t('ed.task-n', n)))) return;
         selected = null;
         apply(E.removeTask(quest, tk.id), {props: true});
       }}, t('ed.delete'))].filter(Boolean));
+  }
+
+  // --- Э1б bricks: checks, points, hints, quest settings ----------------------------------------------------------
+  function checksSection(tk) {
+    const list = tk.checks?.list || [];
+    const set = (kind, patch, props = false) => apply(E.setCheck(quest, tk.id, kind, patch), {props});
+    const rows = list.map(c => {
+      const remove = h('button', {type: 'button', class: 'ed-x', title: t('ed.check.remove'), 'aria-label': t('ed.check.remove'),
+        onclick: () => set(c.kind, null, true)}, '×');
+      let body;
+      if (c.kind === 'gps') {
+        body = field(t('ed.f.button'), h('input', {value: c.confirm || '', maxlength: String(LIMITS.button),
+          oninput: e => set('gps', {confirm: e.target.value})}), t('ed.f.button-hint'));
+      } else if (c.kind === 'code' || c.kind === 'qr') {
+        body = field(t(`ed.check.${c.kind}.value`), h('input', {value: c.value || '', maxlength: String(LIMITS.answer),
+          oninput: e => set(c.kind, {value: e.target.value})}), t(`ed.check.${c.kind}.hint`));
+      } else if (c.kind === 'answer') {
+        body = h('div', {class: 'ed-sub'},
+          field(t('ed.check.answer.values'), h('input', {value: (c.values || []).join(', '), maxlength: '1000',
+            onchange: e => set('answer', {values: e.target.value.split(',').map(v => v.trim()).filter(Boolean)}, true)}), t('ed.check.answer.hint')),
+          field(t('ed.check.answer.attempts'), h('input', {type: 'number', min: '1', max: String(LIMITS.attempts), value: String(c.attempts ?? 3),
+            onchange: e => set('answer', {attempts: Math.max(1, Math.round(Number(e.target.value) || 1))}, true)})));
+      } else body = h('p', {}, c.kind);
+      return h('div', {class: 'ed-brick'}, h('div', {class: 'ed-brick-head'}, h('b', {}, t(`ed.check.${c.kind}.title`)), remove), body);
+    });
+    const missing = ['gps', 'code', 'qr', 'answer'].filter(k => !list.some(c => c.kind === k));
+    const need = tk.checks?.need ?? 'all';
+    return h('fieldset', {class: 'ed-group'}, h('legend', {}, t('ed.checks')),
+      rows.length ? rows : h('p', {class: 'ed-warn'}, t('issue.checks.none')),
+      list.length > 1 ? h('div', {class: 'ed-field'}, h('span', {}, t('ed.check.need')),
+        choice(t('ed.check.need'), [['all', t('ed.check.need.all')], ['any', t('ed.check.need.any')],
+          ...Array.from({length: Math.max(0, list.length - 2)}, (_, i) => [i + 2, t('ed.check.need.n', i + 2, list.length)])], need,
+        v => apply(E.updateTask(quest, tk.id, {checks: {need: v}}), {props: true}))) : null,
+      missing.length ? h('div', {class: 'ed-add-row'}, missing.map(k => h('button', {type: 'button', class: 'button',
+        onclick: () => set(k, k === 'qr' ? {value: E.newQrValue()} : {}, true)}, t(`ed.check.add.${k}`)))) : null);
+  }
+
+  function pointsSection(tk, upProps) {
+    const scoring = quest.settings?.scoring || 'none';
+    if (scoring === 'none') return h('p', {class: 'ed-note'}, t('ed.points.off'));
+    const pt = tk.points || {};
+    const numField = (key, label, hint, sign = 1) => field(label, h('input', {type: 'number', step: '1',
+      value: pt[key] === undefined ? '' : String(pt[key] * sign),
+      onchange: e => { const v = e.target.value.trim(); upProps({points: {[key]: v === '' ? undefined : Number(v) * sign}}); }}), hint);
+    return h('fieldset', {class: 'ed-group'}, h('legend', {}, t('ed.points')),
+      numField('base', t('ed.points.base')),
+      scoring === 'timed' ? [
+        field(t('ed.points.norm'), h('input', {type: 'number', min: '0', step: '1', value: pt.norm ? String(parseFloat(pt.norm)) : '',
+          onchange: e => { const v = e.target.value.trim(); upProps({points: {norm: v === '' ? undefined : `${Number(v)}m`}}); }}), t('ed.points.norm-hint')),
+        numField('late', t('ed.points.late'), t('ed.points.late-hint'), -1),
+        numField('early', t('ed.points.early'), t('ed.points.early-hint')),
+        numField('min', t('ed.points.min'), t('ed.points.min-hint'))] : null);
+  }
+
+  function hintsSection(tk) {
+    const hints = tk.hints || [];
+    const save = (list, props = false) => apply(E.setHints(quest, tk.id, list), {props});
+    const scoring = quest.settings?.scoring || 'none';
+    const kindOf = hnt => (hnt.when ? 'time' : Number.isFinite(hnt.cost) && hnt.cost > 0 ? 'cost' : 'button');
+    const rows = hints.map((hnt, i) => {
+      const kind = kindOf(hnt);
+      // Read the hints again at the moment of the change: typing saves without redrawing this panel.
+      const change = patch => { const list = structuredClone(task(tk.id)?.hints || []); list[i] = {...list[i], ...patch}; for (const k of Object.keys(list[i])) if (list[i][k] === undefined) delete list[i][k]; return list; };
+      return h('div', {class: 'ed-brick'},
+        h('div', {class: 'ed-brick-head'}, h('b', {}, t('ed.hint.n', i + 1)),
+          h('button', {type: 'button', class: 'ed-x', title: t('ed.hint.remove'), 'aria-label': t('ed.hint.remove'),
+            onclick: () => save((task(tk.id)?.hints || []).filter((_, j) => j !== i), true)}, '×')),
+        h('textarea', {rows: 2, maxlength: String(LIMITS.text), value: hnt.text || '', 'aria-label': t('ed.hint.text'),
+          oninput: e => save(change({text: e.target.value}))}),
+        choice(t('ed.hint.kind'), [['button', t('ed.hint.kind.button')], ...(scoring !== 'none' ? [['cost', t('ed.hint.kind.cost')]] : []), ['time', t('ed.hint.kind.time')]],
+          kind, v => save(change({when: v === 'time' ? {idle: '10m'} : undefined, cost: v === 'cost' ? 5 : undefined}), true)),
+        kind === 'cost' ? field(t('ed.hint.cost'), h('input', {type: 'number', min: '0', value: String(hnt.cost),
+          onchange: e => save(change({cost: Math.max(0, Number(e.target.value) || 0)}), true)})) : null,
+        kind === 'time' ? field(t('ed.hint.idle'), h('input', {type: 'number', min: '1', value: String(parseFloat(hnt.when.idle) || 10),
+          onchange: e => save(change({when: {idle: `${Math.max(1, Number(e.target.value) || 1)}m`}}), true)}), t('ed.hint.idle-hint')) : null);
+    });
+    return h('fieldset', {class: 'ed-group'}, h('legend', {}, t('ed.hints')),
+      rows.length ? rows : h('p', {class: 'ed-note'}, t('ed.hints.none')),
+      hints.length < LIMITS.hints ? h('button', {type: 'button', class: 'button', onclick: () => save([...(task(tk.id)?.hints || []), {text: ''}], true)}, t('ed.hint.add')) : null);
+  }
+
+  function settingsPanel() {
+    const st = quest.settings || {};
+    const set = (patch, props = true) => apply(E.setSettings(quest, patch), {props});
+    return [
+      h('h2', {}, t('ed.settings')),
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.scoring')),
+        choice(t('ed.scoring'), ['none', 'fixed', 'timed'].map(k => [k, t(`ed.scoring.long.${k}`)]), st.scoring || 'none', v => set({scoring: v}))),
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.quest-mode')),
+        choice(t('ed.quest-mode'), ['event', 'self'].map(k => [k, t(`ed.quest-mode.${k}`)]), st.mode || 'event', v => set({mode: v})),
+        h('small', {}, t('ed.quest-mode.hint'))),
+      field(t('ed.contact'), h('input', {value: st.contact || '', maxlength: String(LIMITS.contact), placeholder: t('ed.contact.placeholder'),
+        oninput: e => set({contact: e.target.value}, false)}), t('ed.contact.hint')),
+    ];
   }
 
   function coordField(tk, upProps) {
@@ -570,9 +679,12 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   }
 
   function nextLabel(tk) {
-    const tasks = E.tasksOf(quest);
-    const i = tasks.indexOf(tk);
-    return i < tasks.length - 1 ? `${t('ed.task-n', i + 2)} · «${tasks[i + 1].title || t('ed.untitled')}»` : t('ed.finish');
+    if (tk.hidden || tk.reserve) return t('ed.next.none');
+    const all = E.tasksOf(quest);
+    const line = all.filter(E.inLine);
+    const i = line.indexOf(tk);
+    const next = line[i + 1];
+    return next ? `${t('ed.task-n', all.indexOf(next) + 1)} · «${next.title || t('ed.untitled')}»` : t('ed.finish');
   }
 
   // --- open / close ----------------------------------------------------------------------------------------------
@@ -589,7 +701,17 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     }
     if (!quest) { root.textContent = t('ed.not-found'); return; }
     const check = validateQuest(quest);
-    if (check.issues.some(i => i.code === 'quest.format-version')) { root.textContent = issueText(check.issues[0]); return; }
+    if (check.issues.some(i => i.code === 'quest.format-version')) { // owner 2026-11-19: old formats are not kept alive
+      const id0 = quest.id;
+      root.textContent = '';
+      root.append(h('div', {class: 'ed-old'}, h('p', {}, issueText(check.issues[0])),
+        h('button', {type: 'button', class: 'button danger', onclick: async () => {
+          if (!confirm(t('ed.old.delete-confirm', quest.title || id0))) return;
+          try { await cloud.deleteQuest(id0); location.hash = '#organizer'; } catch (error) { record('quest.delete', errorData(error)); }
+        }}, t('ed.old.delete')),
+        h('a', {class: 'button', href: '#organizer'}, t('ed.back'))));
+      return;
+    }
     selected = E.tasksOf(quest)[0]?.id ?? null;
     fitted = false; map = null; dirty = false; picked = null; objects = null; ui.layerList = null; ui.areaStatus = null; ui.hover = null;
     stack = loadStack(quest.id) || []; drawn = [];

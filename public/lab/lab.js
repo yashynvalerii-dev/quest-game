@@ -416,7 +416,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
         const cloud = await ensureCloud?.();
         if (!cloud) { location.hash = '#organizer'; return; }
         quest = toV2(await cloud.loadQuest(id));
-        if (!quest) { root.textContent = t('ed.not-found'); return; }
+        if (!quest) { root.textContent = t('lab.old-format'); return; }
       } else {
         if (!areas.length) { root.textContent = t('lab.no-area'); return; }
         quest = demoQuest(areas[0].bbox);

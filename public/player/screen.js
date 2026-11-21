@@ -23,6 +23,9 @@ export function renderPlayerScreen(root, opts) {
     kept[input.dataset.key] = input.value;
     if (input === document.activeElement) focusKey = input.dataset.key;
   }
+  // The lab redraws the phone twice a second: keep the scroll position of the same tab (else it jumps to the top).
+  const prevBody = root.querySelector('.ph-body');
+  const scroll = prevBody && prevBody.dataset.tab === (opts.tab || 'now') ? prevBody.scrollTop : 0;
   root.textContent = '';
   const {view, tab = 'now'} = opts;
   const tabs = h('nav', {class: 'ph-tabs', role: 'tablist'},
@@ -32,11 +35,12 @@ export function renderPlayerScreen(root, opts) {
     h('span', {}, view.startedAt ? t('play.time', fmtTime(opts.now - view.startedAt)) : ''),
     view.points !== null ? h('b', {}, t('play.points', view.points)) : null,
     h('span', {class: opts.online ? 'ph-online' : 'ph-offline'}, opts.online ? t('play.online') : t('play.offline', opts.queued || 0)));
-  const body = h('div', {class: 'ph-body'});
+  const body = h('div', {class: 'ph-body', 'data-tab': tab});
   if (tab === 'diary') body.append(diaryView(opts.diary || []));
   else if (tab === 'rating') body.append(ratingView(opts.ranking || []));
   else body.append(nowView(opts, kept));
   root.append(status, body, tabs);
+  if (scroll) body.scrollTop = scroll;
   if (focusKey) root.querySelector(`input[data-key="${CSS.escape(focusKey)}"]`)?.focus();
 }
 
