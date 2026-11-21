@@ -1,0 +1,457 @@
+[
+  {
+    "id": "a1b2c3d4e5f60001",
+    "type": "tab",
+    "label": "Каменный лес",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "9f00000000000001",
+    "type": "comment",
+    "z": "a1b2c3d4e5f60001",
+    "x": 160,
+    "y": 40,
+    "name": "Демо-квест лаборатории «Каменный лес» на блоках Quest Game",
+    "info": "",
+    "outputs": 0,
+    "wires": []
+  },
+  {
+    "id": "9f00000000000002",
+    "type": "qg-quest",
+    "z": "a1b2c3d4e5f60001",
+    "x": 189,
+    "y": 120,
+    "qid": "demo-stone-forest",
+    "title": "Демо: Каменный лес",
+    "mode": "event",
+    "scoring": "timed",
+    "contact": "Организатор: в чате игры",
+    "vars": [
+      {
+        "id": "path",
+        "kind": "flag",
+        "initial": ""
+      },
+      {
+        "id": "trust",
+        "kind": "counter",
+        "initial": 0
+      }
+    ],
+    "outputs": 1,
+    "wires": [
+      [
+        "9f00000000000003"
+      ]
+    ]
+  },
+  {
+    "id": "9f00000000000003",
+    "type": "qg-task",
+    "z": "a1b2c3d4e5f60001",
+    "x": 459,
+    "y": 120,
+    "qid": "t1",
+    "title": "Сбор у Каменного леса",
+    "text": "Дойдите до центра участка — там начинается легенда.",
+    "show": "map-point",
+    "need": "all",
+    "gps": true,
+    "confirm": "Я на месте",
+    "code": "",
+    "qr": false,
+    "answer": "",
+    "attempts": "",
+    "points": 10,
+    "norm": "10m",
+    "late": -1,
+    "early": "",
+    "min": 3,
+    "hints": [
+      {
+        "idle": 3,
+        "cost": "",
+        "text": "Центр участка — на пересечении больших улиц."
+      },
+      {
+        "idle": "",
+        "cost": 5,
+        "text": "Смотрите на точку на карте: она в середине."
+      }
+    ],
+    "hidden": false,
+    "reserve": false,
+    "rules": [
+      {
+        "label": "дальше",
+        "when": "",
+        "do": ""
+      }
+    ],
+    "outputs": 1,
+    "wires": [
+      [
+        "9f00000000000004"
+      ]
+    ]
+  },
+  {
+    "id": "9f00000000000004",
+    "type": "qg-choice",
+    "z": "a1b2c3d4e5f60001",
+    "x": 729,
+    "y": 120,
+    "qid": "c1",
+    "title": "Две тропы",
+    "text": "Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков.",
+    "rules": [
+      {
+        "label": "к Деве",
+        "do": "{\"set\": {\"path\": \"maiden\"}}"
+      },
+      {
+        "label": "к Хранилищу",
+        "do": "{\"set\": {\"path\": \"scrolls\"}, \"add\": {\"trust\": 1}}"
+      }
+    ],
+    "outputs": 2,
+    "wires": [
+      [
+        "9f00000000000005"
+      ],
+      [
+        "9f00000000000006"
+      ]
+    ]
+  },
+  {
+    "id": "9f00000000000005",
+    "type": "qg-task",
+    "z": "a1b2c3d4e5f60001",
+    "x": 1026,
+    "y": 80,
+    "qid": "t2",
+    "title": "Читающая Дева",
+    "text": "Сколько ступеней у входа к Деве? (ответ для теста: 7)",
+    "show": "distance",
+    "need": "all",
+    "gps": false,
+    "confirm": "",
+    "code": "",
+    "qr": false,
+    "answer": "7; семь",
+    "attempts": 3,
+    "points": 15,
+    "norm": "",
+    "late": "",
+    "early": "",
+    "min": "",
+    "hints": [
+      {
+        "cost": 5,
+        "text": "Число меньше десяти."
+      },
+      {
+        "cost": 10,
+        "text": "Ответ: 7."
+      }
+    ],
+    "hidden": false,
+    "reserve": false,
+    "rules": [
+      {
+        "label": "верно",
+        "when": "{\"answer\": \"right\"}",
+        "do": "{\"add\": {\"trust\": 1}}"
+      },
+      {
+        "label": "иначе",
+        "when": "",
+        "do": ""
+      }
+    ],
+    "outputs": 2,
+    "wires": [
+      [
+        "9f00000000000007"
+      ],
+      [
+        "9f00000000000007"
+      ]
+    ]
+  },
+  {
+    "id": "9f00000000000006",
+    "type": "qg-task",
+    "z": "a1b2c3d4e5f60001",
+    "x": 1026,
+    "y": 160,
+    "qid": "t3",
+    "title": "Хранилище Свитков",
+    "text": "Найдите табличку и введите надпись (для теста: Johannesplatz) — или просто дойдите.",
+    "show": "map-point",
+    "need": "any",
+    "gps": true,
+    "confirm": "Я у Хранилища",
+    "code": "Johannesplatz",
+    "qr": false,
+    "answer": "",
+    "attempts": "",
+    "points": 15,
+    "norm": "",
+    "late": "",
+    "early": "",
+    "min": "",
+    "hints": [],
+    "hidden": false,
+    "reserve": false,
+    "rules": [
+      {
+        "label": "дальше",
+        "when": "",
+        "do": ""
+      }
+    ],
+    "outputs": 1,
+    "wires": [
+      [
+        "9f00000000000007"
+      ]
+    ]
+  },
+  {
+    "id": "9f00000000000007",
+    "type": "junction",
+    "z": "a1b2c3d4e5f60001",
+    "x": 1242,
+    "y": 120,
+    "outputs": 1,
+    "wires": [
+      [
+        "9f00000000000008"
+      ]
+    ]
+  },
+  {
+    "id": "9f00000000000008",
+    "type": "qg-parallel",
+    "z": "a1b2c3d4e5f60001",
+    "x": 1404,
+    "y": 120,
+    "qid": "p1",
+    "title": "Три Великана",
+    "text": "Разбудите любых двух из трёх Великанов — в любом порядке.",
+    "need": "2",
+    "outputs": 2,
+    "wires": [
+      [
+        "9f00000000000009",
+        "9f0000000000000a",
+        "9f0000000000000b"
+      ],
+      [
+        "9f0000000000000c"
+      ]
+    ]
+  },
+  {
+    "id": "9f00000000000009",
+    "type": "qg-task",
+    "z": "a1b2c3d4e5f60001",
+    "x": 1701,
+    "y": 60,
+    "qid": "g1",
+    "title": "Великан Север",
+    "text": "Подойдите к Северному Великану.",
+    "show": "map-point",
+    "need": "all",
+    "gps": true,
+    "confirm": "Я на месте",
+    "code": "",
+    "qr": false,
+    "answer": "",
+    "attempts": "",
+    "points": 5,
+    "norm": "",
+    "late": "",
+    "early": "",
+    "min": "",
+    "hints": [],
+    "hidden": false,
+    "reserve": false,
+    "rules": [],
+    "outputs": 0,
+    "wires": []
+  },
+  {
+    "id": "9f0000000000000a",
+    "type": "qg-task",
+    "z": "a1b2c3d4e5f60001",
+    "x": 1701,
+    "y": 120,
+    "qid": "g2",
+    "title": "Великан Запад",
+    "text": "Подойдите к Западному Великану.",
+    "show": "map-point",
+    "need": "all",
+    "gps": true,
+    "confirm": "Я на месте",
+    "code": "",
+    "qr": false,
+    "answer": "",
+    "attempts": "",
+    "points": 5,
+    "norm": "",
+    "late": "",
+    "early": "",
+    "min": "",
+    "hints": [],
+    "hidden": false,
+    "reserve": false,
+    "rules": [],
+    "outputs": 0,
+    "wires": []
+  },
+  {
+    "id": "9f0000000000000b",
+    "type": "qg-task",
+    "z": "a1b2c3d4e5f60001",
+    "x": 1701,
+    "y": 180,
+    "qid": "g3",
+    "title": "Великан Восток",
+    "text": "Подойдите к Восточному Великану.",
+    "show": "map-point",
+    "need": "all",
+    "gps": true,
+    "confirm": "Я на месте",
+    "code": "",
+    "qr": false,
+    "answer": "",
+    "attempts": "",
+    "points": 5,
+    "norm": "",
+    "late": "",
+    "early": "",
+    "min": "",
+    "hints": [],
+    "hidden": false,
+    "reserve": false,
+    "rules": [],
+    "outputs": 0,
+    "wires": []
+  },
+  {
+    "id": "9f0000000000000c",
+    "type": "qg-message",
+    "z": "a1b2c3d4e5f60001",
+    "x": 1701,
+    "y": 260,
+    "qid": "m1",
+    "text": "Великаны проснулись. Стражи решают вашу судьбу…",
+    "burn": false,
+    "rules": [
+      {
+        "label": "доверие ≥ 1",
+        "when": "{\"counter\": \"trust\", \">=\": 1}",
+        "do": ""
+      },
+      {
+        "label": "иначе",
+        "when": "",
+        "do": ""
+      }
+    ],
+    "outputs": 2,
+    "wires": [
+      [
+        "9f0000000000000d"
+      ],
+      [
+        "9f0000000000000e"
+      ]
+    ]
+  },
+  {
+    "id": "9f0000000000000d",
+    "type": "qg-finish",
+    "z": "a1b2c3d4e5f60001",
+    "x": 1998,
+    "y": 220,
+    "qid": "endGood",
+    "text": "Стражи приняли вас. Каменный лес открыт!",
+    "outputs": 0,
+    "wires": []
+  },
+  {
+    "id": "9f0000000000000e",
+    "type": "qg-finish",
+    "z": "a1b2c3d4e5f60001",
+    "x": 1998,
+    "y": 300,
+    "qid": "endBad",
+    "text": "Стражи не поверили вам. Лес остался закрыт — попробуйте другую тропу.",
+    "outputs": 0,
+    "wires": []
+  },
+  {
+    "id": "9f0000000000000f",
+    "type": "qg-task",
+    "z": "a1b2c3d4e5f60001",
+    "x": 459,
+    "y": 300,
+    "qid": "egg",
+    "title": "Тайник",
+    "text": "Вы нашли тайник стражей! +20",
+    "show": "text",
+    "need": "all",
+    "gps": true,
+    "confirm": "Забрать",
+    "code": "",
+    "qr": false,
+    "answer": "",
+    "attempts": "",
+    "points": 20,
+    "norm": "",
+    "late": "",
+    "early": "",
+    "min": "",
+    "hints": [],
+    "hidden": true,
+    "reserve": false,
+    "rules": [],
+    "outputs": 0,
+    "wires": []
+  },
+  {
+    "id": "9f00000000000010",
+    "type": "qg-task",
+    "z": "a1b2c3d4e5f60001",
+    "x": 459,
+    "y": 380,
+    "qid": "r1",
+    "title": "Запасное задание",
+    "text": "Организатор дал запасное задание: дойдите до южной точки.",
+    "show": "map-point",
+    "need": "all",
+    "gps": true,
+    "confirm": "Я на месте",
+    "code": "",
+    "qr": false,
+    "answer": "",
+    "attempts": "",
+    "points": 5,
+    "norm": "",
+    "late": "",
+    "early": "",
+    "min": "",
+    "hints": [],
+    "hidden": false,
+    "reserve": true,
+    "rules": [],
+    "outputs": 0,
+    "wires": []
+  }
+]

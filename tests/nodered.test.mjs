@@ -117,3 +117,11 @@ test('every importer problem has a Russian text', () => {
   assert.ok(codes.length >= 12);
   for (const c of codes) assert.ok(hasKey(`issue.${c}`), c);
 });
+
+test('the downloadable palette matches the package version, the example is the same scheme', async () => {
+  const {PALETTE_FILE, PALETTE_VERSION, EXAMPLE_FILE} = await import('../public/quest/nodered.js');
+  const pkg = JSON.parse(readFileSync(new URL('../nodered/node-red-contrib-quest-game/package.json', import.meta.url), 'utf8'));
+  assert.equal(pkg.version, PALETTE_VERSION);
+  assert.ok(readFileSync(new URL(`../public${PALETTE_FILE}`, import.meta.url)).length > 1000);
+  assert.deepEqual(JSON.parse(readFileSync(new URL(`../public${EXAMPLE_FILE}`, import.meta.url), 'utf8')), example());
+});

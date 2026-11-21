@@ -21,11 +21,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Pack the palette (the file the owner installs)
+      - name: The downloadable palette file matches the source
+        shell: bash
         run: |
-          cd nodered/node-red-contrib-quest-game
-          npm pack --pack-destination /tmp
-          ls -l /tmp/node-red-contrib-quest-game-*.tgz
+          mkdir -p /tmp/fresh /tmp/a /tmp/b
+          (cd nodered/node-red-contrib-quest-game && npm pack --pack-destination /tmp/fresh)
+          f=$(ls public/downloads/node-red-contrib-quest-game-*.tgz)
+          tar -xzf /tmp/fresh/*.tgz -C /tmp/a && tar -xzf "$f" -C /tmp/b
+          diff -r /tmp/a /tmp/b || { echo "::error title=palette::public/downloads is stale — run npm pack again"; exit 1; }
+          cp "$f" /tmp/
       - name: Node-RED 5.0.9 with the palette
         shell: bash
         run: |

@@ -6,6 +6,11 @@
 import {FORMAT, FORMAT_VERSION} from './format.js';
 import {newQrValue} from './edit.js';
 
+// The palette file people download (public/downloads, built by `npm pack` in nodered/node-red-contrib-quest-game).
+export const PALETTE_VERSION = '0.1.0';
+export const PALETTE_FILE = `/downloads/node-red-contrib-quest-game-${PALETTE_VERSION}.tgz`;
+export const EXAMPLE_FILE = '/downloads/node-red-demo-stone-forest.json';
+
 export const QG_TYPES = ['qg-quest', 'qg-task', 'qg-choice', 'qg-parallel', 'qg-message', 'qg-finish'];
 const IGNORED = ['tab', 'comment', 'group'];
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;

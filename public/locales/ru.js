@@ -209,6 +209,8 @@ export default Object.freeze({
   'imp.placeholder': '{"format": "quest-game/scenario", "formatVersion": 2, …}',
   'imp.broken': 'Это не JSON: {0}',
   'imp.unknown': 'Это не сценарий Quest Game.',
+  'imp.palette': 'Скачать палитру Quest Game для Node-RED (v{0})',
+  'imp.example': 'пример схемы «Каменный лес»',
   'imp.from-node-red': 'Схема Node-RED переведена в квест.',
   'imp.fix-in-node-red': 'Ошибок в схеме: {0}. Исправьте их в Node-RED и сделайте экспорт ещё раз.',
   'imp.bad-id': 'У сценария неверный id (латиница, цифры, - и _, до 40 знаков).',

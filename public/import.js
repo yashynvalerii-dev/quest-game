@@ -5,7 +5,7 @@
 import {h} from './ui/h.js';
 import {t, issueText} from './i18n.js';
 import {validateQuest, FORMAT} from './quest/format.js';
-import {isNodeRedExport, nodeRedToQuest, keepPlaces} from './quest/nodered.js';
+import {isNodeRedExport, nodeRedToQuest, keepPlaces, PALETTE_FILE, PALETTE_VERSION, EXAMPLE_FILE} from './quest/nodered.js';
 import {record, errorData} from './diagnostics.js';
 
 /** Text → {kind: 'quest' | 'node-red' | 'unknown' | 'broken', data, error}. */
@@ -88,6 +88,9 @@ export function openImport({cloud, onSaved}) {
   const dialog = h('dialog', {class: 'imp'},
     h('h2', {}, t('imp.title')),
     h('p', {class: 'muted'}, t('imp.lead')),
+    h('p', {class: 'imp-links'},
+      h('a', {href: PALETTE_FILE, download: ''}, t('imp.palette', PALETTE_VERSION)), ' · ',
+      h('a', {href: EXAMPLE_FILE, download: ''}, t('imp.example'))),
     file, area, out,
     h('div', {class: 'actions'}, save, h('button', {type: 'button', class: 'button', onclick: () => dialog.close()}, t('imp.close'))));
   dialog.addEventListener('close', () => dialog.remove());
