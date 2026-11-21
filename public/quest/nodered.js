@@ -1,0 +1,205 @@
+// Node-RED → quest format v2 (owner 2026-11-21: Node-RED is the window for drawing logic; a normal Node-RED Export is
+// imported by Quest Game itself). Only the Quest Game palette (nodered/node-red-contrib-quest-game) is accepted:
+// qg-quest, qg-task, qg-choice, qg-parallel, qg-message, qg-finish; comments are ignored, junctions are followed.
+// A wire is an edge; outputs are tried top to bottom. Places are not drawn in Node-RED — they are set in the
+// constructor (owner 2026-11-21) and kept when a quest is imported again. Pure; tested (tests/nodered.test.mjs).
+import {FORMAT, FORMAT_VERSION} from './format.js';
+import {newQrValue} from './edit.js';
+
+export const QG_TYPES = ['qg-quest', 'qg-task', 'qg-choice', 'qg-parallel', 'qg-message', 'qg-finish'];
+const IGNORED = ['tab', 'comment', 'group'];
+const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
+const QUEST_ID_RE = /^[a-z0-9_-]{1,40}$/;
+
+/** Is this parsed JSON a Node-RED export (array of nodes, or the admin API {flows: [...]})? */
+export function isNodeRedExport(data) {
+  const list = Array.isArray(data) ? data : Array.isArray(data?.flows) ? data.flows : null;
+  return Boolean(list?.length && list.every(n => n && typeof n === 'object' && typeof n.type === 'string' && typeof n.id === 'string'));
+}
+
+/**
+ * nodeRedToQuest(exported) → {quest | null, problems: [{level, code, node?, params?}]}
+ * level "error" = the scheme cannot be converted as drawn; the quest then goes through the normal validator.
+ */
+export function nodeRedToQuest(exported) {
+  const problems = [];
+  const err = (code, node, params) => problems.push(clean({level: 'error', code, node: node && who(node), params}));
+  const warn = (code, node, params) => problems.push(clean({level: 'warning', code, node: node && who(node), params}));
+  const all = Array.isArray(exported) ? exported : Array.isArray(exported?.flows) ? exported.flows : [];
+
+  const quests = all.filter(n => n.type === 'qg-quest');
+  if (quests.length !== 1) { err(quests.length ? 'nr.many-quests' : 'nr.no-quest', undefined, {count: quests.length}); return {quest: null, problems}; }
+  const head = quests[0];
+  // The quest lives on the tab of its qg-quest block; other tabs of the export are ignored.
+  const onTab = all.filter(n => n.id !== head.id && (head.z ? n.z === head.z : !IGNORED.includes(n.type)));
+  const byNrId = new Map(onTab.map(n => [n.id, n]));
+  const blocks = [];
+  for (const n of onTab) {
+    if (IGNORED.includes(n.type) || n.type === 'junction') continue;
+    if (!QG_TYPES.includes(n.type)) { err('nr.foreign-node', n, {type: n.type}); continue; }
+    if (n.d) { warn('nr.disabled', n); continue; }
+    blocks.push(n);
+  }
+
+  // Ids: the block's own field, else derived from the Node-RED id (it has dots and may be long).
+  const idOf = new Map();
+  const used = new Set();
+  for (const n of blocks) {
+    let id = String(n.qid ?? '').trim();
+    if (id && !ID_RE.test(id)) { err('nr.bad-id', n, {id}); id = ''; }
+    if (!id) {
+      id = `n${String(n.id).replace(/[^A-Za-z0-9]/g, '').slice(0, 12)}`;
+      while (used.has(id)) id += 'x';
+    } else if (used.has(id)) err('nr.duplicate-id', n, {id});
+    used.add(id);
+    idOf.set(n.id, id);
+  }
+
+  // Where does a wire lead? Junctions pass it on; a wire to a disabled or foreign block leads nowhere.
+  const targets = (nrIds, seen = new Set()) => {
+    const out = [];
+    for (const t of nrIds || []) {
+      if (seen.has(t)) continue;
+      seen.add(t);
+      const n = byNrId.get(t);
+      if (n?.type === 'junction') out.push(...targets((n.wires || []).flat(), seen));
+      else if (idOf.has(t)) out.push(idOf.get(t));
+    }
+    return out;
+  };
+
+  const nodes = [];
+  const edges = [];
+  const parallelOf = new Map(); // task id → parallel id
+  const addOutputs = (n, kind) => {
+    const rules = Array.isArray(n.rules) ? n.rules : [];
+    let plainSeen = false;
+    (n.wires || []).forEach((wire, i) => {
+      const to = targets(wire);
+      const rule = rules[i] || {};
+      const when = kind === 'choice' ? undefined : parseJson(rule.when, n, i, err);
+      const effect = parseJson(rule.do, n, i, err);
+      if (to.length && when === undefined && kind !== 'choice') {
+        if (plainSeen) warn('nr.two-plain', n, {n: i + 1});
+        plainSeen = true;
+      } else if (to.length && plainSeen && kind !== 'choice') warn('nr.after-plain', n, {n: i + 1});
+      for (const target of to) edges.push(clean({from: idOf.get(n.id), to: target, when, do: effect}));
+    });
+  };
+
+  for (const n of blocks) {
+    const id = idOf.get(n.id);
+    if (n.type === 'qg-task') {
+      nodes.push(taskOf(n, id, err));
+      addOutputs(n, 'task');
+    } else if (n.type === 'qg-choice') {
+      const options = [];
+      (n.wires || []).forEach(w => options.push(...targets(w).filter(t => !options.includes(t))));
+      nodes.push(clean({id, type: 'choice', title: text(n.title), text: text(n.text), options, closeOthers: n.closeOthers === false ? false : undefined}));
+      addOutputs(n, 'choice');
+    } else if (n.type === 'qg-parallel') {
+      const tasks = [...new Set(targets(n.wires?.[0]))];
+      for (const t of tasks) {
+        if (parallelOf.has(t) && parallelOf.get(t) !== id) err('nr.task-in-two-parallels', n, {id: t});
+        parallelOf.set(t, id);
+      }
+      const need = String(n.need ?? 'all').trim();
+      nodes.push({id, type: 'parallel', title: text(n.title), text: text(n.text), tasks, need: need === 'all' || need === '' ? 'all' : Number(need)});
+      for (const to of targets(n.wires?.[1])) edges.push({from: id, to});
+    } else if (n.type === 'qg-message') {
+      nodes.push(clean({id, type: 'message', text: text(n.text), burn: n.burn ? true : undefined}));
+      addOutputs(n, 'message');
+    } else if (n.type === 'qg-finish') {
+      nodes.push({id, type: 'finish', text: text(n.text)});
+    }
+  }
+  // A task inside a parallel returns to it by itself: wires drawn from it would be ignored by the engine.
+  for (const e of edges) {
+    if (parallelOf.has(e.from)) warn('nr.parallel-task-wire', blocks.find(b => idOf.get(b.id) === e.from), {id: e.from});
+  }
+  const kept = edges.filter(e => !parallelOf.has(e.from));
+
+  const start = targets(head.wires?.[0])[0];
+  if (!start) err('nr.no-start', head);
+  const questId = String(head.qid ?? '').trim();
+  if (!QUEST_ID_RE.test(questId)) err('nr.quest-id', head, {id: questId});
+
+  const quest = {
+    format: FORMAT, formatVersion: FORMAT_VERSION, id: questId, title: text(head.title) || text(head.name), status: 'draft',
+    settings: clean({mode: head.mode || 'event', scoring: head.scoring || 'none', contact: text(head.contact)}),
+    vars: varsOf(head, err),
+    participants: [],
+    start: start ?? '',
+    nodes, edges: kept,
+  };
+  return {quest, problems};
+}
+
+/** Re-import keeps what is set outside Node-RED: places of tasks with the same id, and the participants. */
+export function keepPlaces(imported, existing) {
+  if (!existing || !Array.isArray(existing.nodes)) return imported;
+  const old = new Map(existing.nodes.map(n => [n.id, n]));
+  return {
+    ...imported,
+    participants: imported.participants?.length ? imported.participants : existing.participants || [],
+    nodes: imported.nodes.map(n => (n.type === 'task' && n.place === undefined && old.get(n.id)?.place ? {...n, place: old.get(n.id).place} : n)),
+  };
+}
+
+function taskOf(n, id, err) {
+  const list = [];
+  if (n.gps) list.push({kind: 'gps', confirm: text(n.confirm) || 'Я на месте'});
+  if (text(n.code)) list.push({kind: 'code', value: text(n.code)});
+  if (n.qr) list.push({kind: 'qr', value: text(n.qrValue) || newQrValue()});
+  const answers = String(n.answer ?? '').split(/[\n;]/).map(s => s.trim()).filter(Boolean);
+  if (answers.length) list.push(clean({kind: 'answer', values: answers, attempts: int(n.attempts)}));
+  const needText = String(n.need ?? 'all').trim();
+  const need = needText === 'any' || needText === 'all' || needText === '' ? (needText || 'all') : Number(needText);
+
+  const points = clean({base: num(n.points), norm: text(n.norm) || undefined, late: num(n.late), early: num(n.early), min: num(n.min)});
+  const hints = (Array.isArray(n.hints) ? n.hints : []).filter(h => text(h?.text)).map(h => clean({
+    text: text(h.text), cost: num(h.cost), when: num(h.idle) ? {idle: `${num(h.idle)}m`} : undefined,
+  }));
+  if (n.hidden && n.reserve) err('nr.hidden-reserve', n);
+  return clean({
+    id, type: 'task', title: text(n.title), text: text(n.text), revision: 1,
+    show: {mode: n.show || 'text'},
+    checks: {need, list},
+    points: Object.keys(points).length ? points : undefined,
+    hints: hints.length ? hints : undefined,
+    hidden: n.hidden ? true : undefined,
+    reserve: n.reserve ? true : undefined,
+  });
+}
+
+function varsOf(head, err) {
+  return (Array.isArray(head.vars) ? head.vars : []).filter(v => text(v?.id)).map(v => {
+    const id = text(v.id);
+    if (!ID_RE.test(id)) err('nr.var-id', head, {id});
+    return v.kind === 'counter'
+      ? {id, kind: 'counter', initial: num(v.initial) ?? 0}
+      : {id, kind: 'flag', initial: text(v.initial) || null};
+  });
+}
+
+function parseJson(value, n, i, err) {
+  if (value === undefined || value === null || String(value).trim() === '') return undefined;
+  if (typeof value === 'object') return value;
+  try {
+    const v = JSON.parse(value);
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : (err('nr.json', n, {n: i + 1}), undefined);
+  } catch {
+    err('nr.json', n, {n: i + 1});
+    return undefined;
+  }
+}
+
+const who = n => (n ? String(n.title || n.name || n.qid || `${n.type} ${n.id}`) : undefined);
+const text = v => (v === undefined || v === null ? '' : String(v).trim());
+const num = v => (v === '' || v === undefined || v === null || !Number.isFinite(Number(v)) ? undefined : Number(v));
+const int = v => (Number.isInteger(num(v)) ? num(v) : undefined);
+
+function clean(o) {
+  for (const k of Object.keys(o)) if (o[k] === undefined || o[k] === '') delete o[k];
+  return o;
+}

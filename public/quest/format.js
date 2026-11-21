@@ -251,7 +251,8 @@ function checkTask(task, quest, err, warn) {
   const p = task.place;
   const needsPlace = kinds.has('gps') || ['map-point', 'distance'].includes(task.show?.mode);
   if (needsPlace || p !== undefined) {
-    if (!isObj(p) || !SUPPORTED.place.includes(p.kind)) err('place.kind-unsupported', id, {kind: String(p?.kind)});
+    if (p === undefined || p === null) err('place.missing', id);
+    else if (!isObj(p) || !SUPPORTED.place.includes(p.kind)) err('place.kind-unsupported', id, {kind: String(p?.kind)});
     else {
       if (!num(p.lat, -90, 90) || !num(p.lon, -180, 180)) err('place.coordinates', id);
       if (!num(p.radiusM, LIMITS.radiusMin, LIMITS.radiusMax)) err('place.radius', id, {min: LIMITS.radiusMin, max: LIMITS.radiusMax});
