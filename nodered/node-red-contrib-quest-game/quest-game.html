@@ -236,6 +236,9 @@
       const showObject = () => $('#qg-object').text($('#node-input-brokerId').val()
         ? `${$('#node-input-objectName').val() || 'объект'} (${$('#node-input-brokerId').val()})` : ($('#node-input-lat').val() ? 'точка на карте' : 'не выбрано'));
       showObject();
+      $('#node-input-radiusM').attr('placeholder', '30');
+      $('#node-input-playerRadiusM').attr('placeholder', '30');
+      $('#node-input-exitBufferPct').attr('placeholder', '15');
       $('#qg-take').on('click', () => takeSelection(s => {
         $('#node-input-lat').val(s.lat);
         $('#node-input-lon').val(s.lon);

@@ -160,6 +160,9 @@ test('qg map: objects become features; a click gives a centre, a covering radius
   assert.equal(qgmap.selectionFromClick(fc.features.find(f => f.properties.id === 'way/2')).radiusM, 15);
   assert.equal(qgmap.selectionFromPoint({lat: '50.1', lon: '11.2'}).kind, 'point');
   assert.equal(qgmap.selectionFromPoint({}), null);
+  const v = qgmap.viewOf({south: 50, west: 11, north: 50.009, east: 11.014}); // ~1 km: street zoom, centre of the box
+  assert.deepEqual([v.lat, v.lon, v.zoom], [50.0045, 11.007, 16]);
+  assert.equal(qgmap.viewOf(null), null);
   const style = new Function(`return ${qgmap.styleSource()}`)(); // as web-worldmap revives it
   assert.equal(style(house).color, '#8f7c64');
   // Click handler without a popup (web-worldmap 5.9.2 popup bug): sends clickgeo through the page's websocket.

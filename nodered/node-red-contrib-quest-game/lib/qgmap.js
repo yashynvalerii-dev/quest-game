@@ -22,12 +22,19 @@ export async function listAreas() {
   client ??= createTileClient({mirrors: [...MIRRORS], cacheName: 'quest-game-node-red'});
   return (await client.fullAreas()).map(a => ({id: a.id, name: a.name || a.id}));
 }
-/** One area → GeoJSON FeatureCollection for the worldmap overlay. */
+/** One area → {geo: GeoJSON FeatureCollection for the worldmap overlay, view: where to look}. */
 export async function loadArea(id) {
   client ??= createTileClient({mirrors: [...MIRRORS], cacheName: 'quest-game-node-red'});
   const area = await client.getFullArea(id);
   if (!area) throw new Error(`Broker has no area "${id}"`);
-  return featuresOf(buildObjects(area).objects);
+  return {geo: featuresOf(buildObjects(area).objects), view: viewOf(area.bbox)};
+}
+
+/** The area's box → map centre and zoom (ways crossing the area reach far out, so not "fit to all objects"). */
+export function viewOf(b) {
+  if (!b || !Number.isFinite(b.south)) return null;
+  const spanM = Math.max(distanceM({lat: b.south, lon: b.west}, {lat: b.north, lon: b.west}), distanceM({lat: b.south, lon: b.west}, {lat: b.south, lon: b.east}));
+  return {lat: round6((b.south + b.north) / 2), lon: round6((b.west + b.east) / 2), zoom: spanM < 1500 ? 16 : spanM < 3000 ? 15 : 14};
 }
 
 const lonlat = p => [p[1], p[0]];
@@ -148,7 +155,7 @@ export function planMessages(plan) {
     ];
   });
   const names = plan.names.map((n, i) => ({name: `qg-name-${i}`, lat: n.lat, lon: n.lon, layer: LAYERS.names, icon: 'fa-tag',
-    iconColor: '#2f7a2c', label: n.name}));
+    iconColor: '#2f7a2c', label: n.name, tooltipOptions: {permanent: true, direction: 'left', offset: [-12, 0]}}));
   const labels = plan.labels.map((l, i) => ({name: `qg-label-${i}`, lat: l.lat, lon: l.lon, layer: LAYERS.labels,
     icon: 'fa-info-circle', iconColor: '#3f88c5', label: l.text}));
   return [

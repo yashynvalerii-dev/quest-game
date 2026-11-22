@@ -42,10 +42,12 @@ module.exports = function (RED) {
     node.drawObjects = async () => {
       try {
         const m = await lib;
-        const geo = await loadObjects();
-        if (!geo) return;
-        node.send({payload: {command: {map: {overlay: m.LAYERS.objects, geojson: geo, clickable: true, fit: !fitted,
+        const loaded = await loadObjects();
+        if (!loaded) return;
+        const {geo, view} = loaded;
+        node.send({payload: {command: {map: {overlay: m.LAYERS.objects, geojson: geo, clickable: true,
           opt: {style: m.styleSource(), pointToLayer: m.POINT_SOURCE, onEachFeature: m.eachFeatureSource()}}}}});
+        if (!fitted && view) node.send({payload: {command: {layer: 'OSM', ...view}}});
         fitted = true;
         status('green', `${area}: ${geo.features.length} объектов`);
       } catch (e) {

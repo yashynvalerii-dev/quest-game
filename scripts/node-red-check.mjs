@@ -16,7 +16,9 @@ const example = JSON.parse(readFileSync(new URL('../nodered/examples/demo-stone-
 const demo = demoQuest({west: 11, south: 50.97, east: 11.04, north: 50.99});
 
 const report = {at: new Date().toISOString(), checks: []};
-const check = (name, pass, detail = '') => { report.checks.push({name, pass: Boolean(pass), detail: String(detail).slice(0, 2000)}); console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${String(detail).slice(0, 300)}` : ''}`); };
+// Coordinates never go into the report (CLAUDE.md: no exact coordinates in Git): numbers with 4+ decimals are masked.
+const mask = v => String(v).replace(/-?\d{1,3}\.\d{4,}/g, '#.####');
+const check = (name, pass, detail = '') => { detail = mask(detail); report.checks.push({name, pass: Boolean(pass), detail: String(detail).slice(0, 2000)}); console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${String(detail).slice(0, 300)}` : ''}`); };
 const edgeKey = e => `${e.from}>${e.to}|${JSON.stringify(e.when ?? null)}|${JSON.stringify(e.do ?? null)}`;
 const sameAsDemo = q => {
   const a = q.edges.map(edgeKey).sort().join('\n');
