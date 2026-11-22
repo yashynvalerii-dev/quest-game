@@ -162,6 +162,16 @@ test('qg map: objects become features; a click gives a centre, a covering radius
   assert.equal(qgmap.selectionFromPoint({}), null);
   const style = new Function(`return ${qgmap.styleSource()}`)(); // as web-worldmap revives it
   assert.equal(style(house).color, '#8f7c64');
+  // Click handler without a popup (web-worldmap 5.9.2 popup bug): sends clickgeo through the page's websocket.
+  const sent = [];
+  const each = new Function('ws', `return ${qgmap.eachFeatureSource()}`)({send: x => sent.push(JSON.parse(x))});
+  const handlers = {};
+  let tip = '';
+  each(house, {bindTooltip: t => { tip = t; }, on: (ev, fn) => { handlers[ev] = fn; }, bindPopup: () => assert.fail('no popups')});
+  handlers.click();
+  assert.equal(tip, `Хранилище — ${house.properties['тип']}`);
+  assert.equal(sent[0].action, 'clickgeo');
+  assert.equal(qgmap.selectionFromClick(sent[0]).brokerId, 'way/1');
 });
 
 test('qg map: the plan draws task zones with the GPS margin, player names and labels', () => {

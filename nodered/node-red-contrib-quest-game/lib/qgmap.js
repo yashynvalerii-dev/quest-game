@@ -57,6 +57,15 @@ export function styleSource() {
   var st = t[s + ':' + f.properties['вид']] || {color: '#8d8d8d', weight: 1}; var o = {}; for (var k in st) o[k] = st[k]; return o; }`;
 }
 export const POINT_SOURCE = 'function (f, latlng) { return L.circleMarker(latlng, {radius: 4}); }';
+/**
+ * Hover = tooltip "name — type"; click = "clickgeo" to worldmap in. No popups: in web-worldmap 5.9.2 a popup on a
+ * GeoJSON overlay feature crashes its popupopen handler (no allData entry), and that exception swallows the click.
+ * `ws` is the page's websocket (a global of worldmap.js).
+ */
+export function eachFeatureSource(overlay = LAYERS.objects) {
+  return `function (f, l) { var p = f.properties || {}; l.bindTooltip((p['имя'] ? p['имя'] + ' — ' : '') + (p['тип'] || p.id || ''), {sticky: true});
+  l.on('click', function () { ws.send(JSON.stringify({action: 'clickgeo', name: ${JSON.stringify(overlay)}, type: f.type, properties: p, geometry: f.geometry})); }); }`;
+}
 
 const R = 6371008.8;
 export function distanceM(a, b) {

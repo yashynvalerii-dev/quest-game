@@ -45,7 +45,7 @@ module.exports = function (RED) {
         const geo = await loadObjects();
         if (!geo) return;
         node.send({payload: {command: {map: {overlay: m.LAYERS.objects, geojson: geo, clickable: true, fit: !fitted,
-          opt: {style: m.styleSource(), pointToLayer: m.POINT_SOURCE}}}}});
+          opt: {style: m.styleSource(), pointToLayer: m.POINT_SOURCE, onEachFeature: m.eachFeatureSource()}}}}});
         fitted = true;
         status('green', `${area}: ${geo.features.length} объектов`);
       } catch (e) {
