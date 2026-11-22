@@ -453,5 +453,83 @@
     "rules": [],
     "outputs": 0,
     "wires": []
+  },
+  {
+    "id": "a1b2c3d4e5f60002",
+    "type": "tab",
+    "label": "Карта Quest Game",
+    "disabled": false,
+    "info": ""
+  },
+  {
+    "id": "9e00000000000001",
+    "type": "comment",
+    "z": "a1b2c3d4e5f60002",
+    "name": "Карта: http://адрес-node-red/qgmap — щелчок по объекту или месту, затем в окне задания «Взять выбранное на карте»",
+    "info": "",
+    "x": 420,
+    "y": 60,
+    "wires": []
+  },
+  {
+    "id": "9e00000000000002",
+    "type": "worldmap in",
+    "z": "a1b2c3d4e5f60002",
+    "name": "события карты",
+    "path": "/qgmap",
+    "events": "connect,click,other",
+    "x": 160,
+    "y": 140,
+    "wires": [
+      [
+        "9e00000000000003"
+      ]
+    ]
+  },
+  {
+    "id": "9e00000000000003",
+    "type": "qg-map",
+    "z": "a1b2c3d4e5f60002",
+    "name": "",
+    "area": "full-erfurt-johannesplatz",
+    "x": 380,
+    "y": 140,
+    "wires": [
+      [
+        "9e00000000000004"
+      ]
+    ]
+  },
+  {
+    "id": "9e00000000000004",
+    "type": "worldmap",
+    "z": "a1b2c3d4e5f60002",
+    "name": "Карта Quest Game",
+    "lat": "",
+    "lon": "",
+    "zoom": "",
+    "layer": "OSMG",
+    "cluster": "",
+    "maxage": "",
+    "usermenu": "show",
+    "layers": "show",
+    "panit": "false",
+    "panlock": "false",
+    "zoomlock": "false",
+    "hiderightclick": "true",
+    "coords": "false",
+    "showgrid": "false",
+    "showruler": "false",
+    "allowFileDrop": "false",
+    "path": "/qgmap",
+    "overlist": "",
+    "maplist": "OSMG,OSMC,EsriS",
+    "mapname": "",
+    "mapurl": "",
+    "mapopt": "",
+    "mapwms": false,
+    "x": 600,
+    "y": 140,
+    "wires": []
   }
 ]

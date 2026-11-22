@@ -44,6 +44,8 @@ await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1')));
 await assertSucceeds(getDoc(doc(organizer, 'quests', 'q1')));
 await assertFails(getDoc(doc(stranger, 'quests', 'q1')));
 await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {settings: {scoring: 'none', contact: ''}, vars: []})));
+await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {names: [{osm: 'way/1', name: 'Хранилище'}], labels: [{lat: 1, lon: 2, text: 'вход'}]})));
+await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {names: 'oops'})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 1})));             // old formats: no
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 3})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 2, settings: 'x'})));

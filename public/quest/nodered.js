@@ -1,13 +1,14 @@
 // Node-RED → quest format v2 (owner 2026-11-21: Node-RED is the window for drawing logic; a normal Node-RED Export is
 // imported by Quest Game itself). Only the Quest Game palette (nodered/node-red-contrib-quest-game) is accepted:
 // qg-quest, qg-task, qg-choice, qg-parallel, qg-message, qg-finish; comments are ignored, junctions are followed.
-// A wire is an edge; outputs are tried top to bottom. Places are not drawn in Node-RED — they are set in the
-// constructor (owner 2026-11-21) and kept when a quest is imported again. Pure; tested (tests/nodered.test.mjs).
-import {FORMAT, FORMAT_VERSION} from './format.js';
+// A wire is an edge; outputs are tried top to bottom. Places come from Node-RED (owner 2026-11-22: picked on the
+// qg map tab): a task without a point keeps the one set in the constructor when imported again. Object names for the
+// player and map labels come from qg quest and the tasks. Pure; tested (tests/nodered.test.mjs).
+import {FORMAT, FORMAT_VERSION, DEFAULTS, LIMITS} from './format.js';
 import {newQrValue} from './edit.js';
 
 // The palette file people download (public/downloads, built by `npm pack` in nodered/node-red-contrib-quest-game).
-export const PALETTE_VERSION = '0.1.0';
+export const PALETTE_VERSION = '0.2.0';
 export const PALETTE_FILE = `/downloads/node-red-contrib-quest-game-${PALETTE_VERSION}.tgz`;
 export const EXAMPLE_FILE = '/downloads/node-red-demo-stone-forest.json';
 
@@ -75,6 +76,7 @@ export function nodeRedToQuest(exported) {
 
   const nodes = [];
   const edges = [];
+  const names = [];
   const parallelOf = new Map(); // task id → parallel id
   const addOutputs = (n, kind) => {
     const rules = Array.isArray(n.rules) ? n.rules : [];
@@ -95,7 +97,9 @@ export function nodeRedToQuest(exported) {
   for (const n of blocks) {
     const id = idOf.get(n.id);
     if (n.type === 'qg-task') {
-      nodes.push(taskOf(n, id, err));
+      const task = taskOf(n, id, err);
+      nodes.push(task);
+      if (task.place?.osm && text(n.playerName)) names.push({osm: task.place.osm, name: text(n.playerName)});
       addOutputs(n, 'task');
     } else if (n.type === 'qg-choice') {
       const options = [];
@@ -137,10 +141,20 @@ export function nodeRedToQuest(exported) {
     start: start ?? '',
     nodes, edges: kept,
   };
+  for (const n of Array.isArray(head.names) ? head.names : []) {
+    if (text(n?.brokerId) && text(n?.name)) names.push({osm: text(n.brokerId), name: text(n.name)});
+  }
+  const seenNames = new Map();
+  for (const n of names) seenNames.set(n.osm, n); // the later one (qg quest list) wins over a task's name
+  if (seenNames.size) quest.names = [...seenNames.values()];
+  const labels = (Array.isArray(head.labels) ? head.labels : [])
+    .filter(l => text(l?.text) && num(l.lat) !== undefined && num(l.lon) !== undefined)
+    .map(l => ({lat: num(l.lat), lon: num(l.lon), text: text(l.text)}));
+  if (labels.length) quest.labels = labels;
   return {quest, problems};
 }
 
-/** Re-import keeps what is set outside Node-RED: places of tasks with the same id, and the participants. */
+/** Re-import keeps what is set outside Node-RED: places of tasks without a point in the scheme, and participants. */
 export function keepPlaces(imported, existing) {
   if (!existing || !Array.isArray(existing.nodes)) return imported;
   const old = new Map(existing.nodes.map(n => [n.id, n]));
@@ -149,6 +163,40 @@ export function keepPlaces(imported, existing) {
     participants: imported.participants?.length ? imported.participants : existing.participants || [],
     nodes: imported.nodes.map(n => (n.type === 'task' && n.place === undefined && old.get(n.id)?.place ? {...n, place: old.get(n.id).place} : n)),
   };
+}
+
+/** Which points move (or appear, or vanish) when this import replaces the saved quest: [{id, title, change, m}]. */
+export function placeChanges(imported, existing) {
+  if (!existing || !Array.isArray(existing.nodes)) return [];
+  const old = new Map(existing.nodes.map(n => [n.id, n]));
+  const out = [];
+  for (const n of imported.nodes) {
+    if (n.type !== 'task') continue;
+    const a = old.get(n.id)?.place;
+    const b = n.place;
+    if (!a || !b) continue;
+    const m = Math.round(distance(a, b));
+    if (m >= 1) out.push({id: n.id, title: n.title, m});
+  }
+  return out;
+}
+
+function distance(a, b) {
+  const rad = Math.PI / 180;
+  const h = Math.sin((b.lat - a.lat) * rad / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin((b.lon - a.lon) * rad / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.sqrt(h));
+}
+
+function placeOf(n, err) {
+  const lat = num(n.lat);
+  const lon = num(n.lon);
+  if (lat === undefined && lon === undefined) return undefined;
+  if (lat === undefined || lon === undefined || Math.abs(lat) > 90 || Math.abs(lon) > 180) { err('nr.place', n); return undefined; }
+  const radiusM = num(n.radiusM) ?? DEFAULTS.radiusM;
+  const playerRadiusM = num(n.playerRadiusM) ?? DEFAULTS.playerRadiusM;
+  const exitBufferPct = num(n.exitBufferPct) ?? DEFAULTS.exitBufferPct;
+  if (radiusM < LIMITS.radiusMin || radiusM > LIMITS.radiusMax) err('nr.radius', n, {min: LIMITS.radiusMin, max: LIMITS.radiusMax});
+  return clean({kind: 'circle', lat, lon, radiusM, playerRadiusM, exitBufferPct, osm: text(n.brokerId) || undefined});
 }
 
 function taskOf(n, id, err) {
@@ -169,6 +217,7 @@ function taskOf(n, id, err) {
   return clean({
     id, type: 'task', title: text(n.title), text: text(n.text), revision: 1,
     show: {mode: n.show || 'text'},
+    place: placeOf(n, err),
     checks: {need, list},
     points: Object.keys(points).length ? points : undefined,
     hints: hints.length ? hints : undefined,

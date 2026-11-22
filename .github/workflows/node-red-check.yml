@@ -1,4 +1,4 @@
-# Quest Game palette in a real Node-RED (the owner's version 5.0.9) — the developer's sandbox cannot install it.
+# Quest Game palette in a real Node-RED (the owner's version 5.0.9, with web-worldmap 5.9.2 like the owner's) — the developer's sandbox cannot install it.
 # Runs on feature branches that touch the palette or the importer; packs the palette exactly as the owner installs it,
 # then scripts/node-red-check.mjs drives the editor. Report and screenshots go to branch ops/nodered-check (never main).
 name: Node-RED palette check
@@ -35,7 +35,7 @@ jobs:
         run: |
           mkdir -p /tmp/nr/user && cd /tmp/nr
           npm init -y > /dev/null && npm install --no-audit --no-fund node-red@5.0.9
-          cd user && npm init -y > /dev/null && npm install --no-audit --no-fund /tmp/node-red-contrib-quest-game-*.tgz
+          cd user && npm init -y > /dev/null && npm install --no-audit --no-fund node-red-contrib-web-worldmap@5.9.2 /tmp/node-red-contrib-quest-game-*.tgz
           printf 'module.exports = {uiPort: 1880, uiHost: "127.0.0.1", flowFile: "flows.json", editorTheme: {tours: false}, telemetry: {enabled: false}};\n' > settings.js
           cd /tmp/nr && (npx node-red -u /tmp/nr/user -s /tmp/nr/user/settings.js > /tmp/nr/node-red.log 2>&1 &)
           for i in $(seq 1 60); do curl -sf http://127.0.0.1:1880/settings > /dev/null && break; sleep 1; done

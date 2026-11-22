@@ -1,12 +1,114 @@
-// Quest Game palette for Node-RED. The blocks only describe a quest: Node-RED is the window for drawing its logic
-// (owner 2026-11-21). They do nothing at runtime — the scheme is exported and loaded into Quest Game, which converts
-// it to quest format v2 (public/quest/nodered.js) and checks it.
+// Quest Game palette for Node-RED. The quest blocks only describe a quest: Node-RED is the window for drawing its
+// logic (owner 2026-11-21) and its places (owner 2026-11-22). They do nothing at runtime — the scheme is exported
+// and loaded into Quest Game, which converts it to quest format v2 (public/quest/nodered.js) and checks it.
+// qg map is the one working block: between "worldmap in" and "worldmap" (node-red-contrib-web-worldmap) it shows the
+// Broker area, remembers the object or spot clicked last (the task window takes it from there) and draws the
+// quest's points, player names and labels.
 module.exports = function (RED) {
-  const types = ['qg-quest', 'qg-task', 'qg-choice', 'qg-parallel', 'qg-message', 'qg-finish'];
-  for (const type of types) {
+  for (const type of ['qg-quest', 'qg-task', 'qg-choice', 'qg-parallel', 'qg-message', 'qg-finish']) {
     RED.nodes.registerType(type, function QuestGameBlock(config) {
       RED.nodes.createNode(this, config);
-      this.status({});
     });
   }
+
+  const lib = import('./lib/qgmap.js');
+  let selection = null;
+  const maps = new Set();
+  const configs = () => {
+    const out = [];
+    RED.nodes.eachNode(n => { if (n.type === 'qg-task' || n.type === 'qg-quest') out.push(n); });
+    return out;
+  };
+
+  function QgMap(config) {
+    RED.nodes.createNode(this, config);
+    const node = this;
+    const area = String(config.area || '').trim();
+    let features = null;
+    let lastGeoAt = 0;
+    let fitted = false;
+    maps.add(node);
+
+    const status = (fill, text) => node.status({fill, shape: 'dot', text});
+    const loadObjects = async () => {
+      if (!area) { status('yellow', 'участок не задан'); return null; }
+      if (!features) {
+        status('blue', 'загрузка Broker…');
+        const m = await lib;
+        features = m.loadArea(area).catch(e => { features = null; throw e; });
+      }
+      return features;
+    };
+    node.drawObjects = async () => {
+      try {
+        const m = await lib;
+        const geo = await loadObjects();
+        if (!geo) return;
+        node.send({payload: {command: {map: {overlay: m.LAYERS.objects, geojson: geo, clickable: true, fit: !fitted,
+          opt: {style: m.styleSource(), pointToLayer: m.POINT_SOURCE}}}}});
+        fitted = true;
+        status('green', `${area}: ${geo.features.length} объектов`);
+      } catch (e) {
+        status('red', `Broker: ${e.message}`);
+        node.warn(`Broker area "${area}": ${e.message}`);
+      }
+    };
+    node.drawPlan = async plan => {
+      const m = await lib;
+      for (const msg of m.planMessages(plan || m.planFrom(configs()))) node.send(msg);
+    };
+    const highlight = async (m, p) => {
+      const geo = p ? {type: 'Feature', geometry: p.geometry, properties: {}} : {type: 'FeatureCollection', features: []};
+      node.send({payload: {command: {map: {overlay: m.LAYERS.selected, geojson: geo, clickable: false,
+        opt: {style: 'function () { return {color: "#d0021b", weight: 4, fillColor: "#ff6b5a", fillOpacity: 0.35}; }'}}}}});
+    };
+
+    node.on('input', async (msg, send, done) => {
+      try {
+        const p = msg.payload || {};
+        const m = await lib;
+        if (p.action === 'connected') {
+          fitted = false;
+          await node.drawObjects();
+          await node.drawPlan();
+        } else if (p.action === 'clickgeo' && p.name === m.LAYERS.objects) {
+          const s = m.selectionFromClick(p);
+          if (s) {
+            selection = {...s, at: Date.now()};
+            lastGeoAt = Date.now();
+            await highlight(m, p);
+            node.send({payload: {name: 'qg-selected', lat: s.lat, lon: s.lon, layer: m.LAYERS.selected, icon: 'fa-crosshairs',
+              iconColor: '#d0021b', label: s.name || s.type || s.brokerId}});
+          }
+        } else if (p.action === 'click' && Date.now() - lastGeoAt > 700) {
+          // A click on an object also reaches the map; only a click on an empty spot selects a point.
+          const s = m.selectionFromPoint(p);
+          if (s) {
+            selection = {...s, at: Date.now()};
+            await highlight(m, null);
+            node.send({payload: {name: 'qg-selected', lat: s.lat, lon: s.lon, layer: m.LAYERS.selected, icon: 'fa-crosshairs',
+              iconColor: '#d0021b', label: 'точка'}});
+          }
+        }
+        done();
+      } catch (e) { done(e); }
+    });
+    node.on('close', () => maps.delete(node));
+    setTimeout(() => { node.drawObjects().then(() => node.drawPlan()); }, 500); // after deploy
+  }
+  RED.nodes.registerType('qg-map', QgMap);
+
+  // The task / quest windows ask for the last selection and redraw the plan right after Done (no Deploy needed).
+  RED.httpAdmin.get('/qg-map/selection', RED.auth.needsPermission('flows.read'), (req, res) => res.json(selection || {}));
+  RED.httpAdmin.post('/qg-map/draw', RED.auth.needsPermission('flows.write'), async (req, res) => {
+    try {
+      const m = await lib;
+      const plan = m.planFrom(Array.isArray(req.body?.nodes) ? req.body.nodes : []);
+      for (const map of maps) await map.drawPlan(plan);
+      res.json({maps: maps.size, tasks: plan.tasks.length});
+    } catch (e) { res.status(500).json({error: e.message}); }
+  });
+  RED.httpAdmin.get('/qg-map/areas', RED.auth.needsPermission('flows.read'), async (req, res) => {
+    try { res.json(await (await lib).listAreas()); } catch (e) { res.status(502).json({error: e.message}); }
+  });
 };

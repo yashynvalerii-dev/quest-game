@@ -2,7 +2,7 @@
 export const APP = Object.freeze({
   name: 'Quest Game',
   version: '0.8.0',
-  build: 'b0009',
+  build: 'b0010',
 });
 
 export const displayVersion = `v${APP.version} ${APP.build}`;

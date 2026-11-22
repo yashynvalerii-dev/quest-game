@@ -5,7 +5,7 @@
 import {h} from './ui/h.js';
 import {t, issueText} from './i18n.js';
 import {validateQuest, FORMAT} from './quest/format.js';
-import {isNodeRedExport, nodeRedToQuest, keepPlaces, PALETTE_FILE, PALETTE_VERSION, EXAMPLE_FILE} from './quest/nodered.js';
+import {isNodeRedExport, nodeRedToQuest, keepPlaces, placeChanges, PALETTE_FILE, PALETTE_VERSION, EXAMPLE_FILE} from './quest/nodered.js';
 import {record, errorData} from './diagnostics.js';
 
 /** Text → {kind: 'quest' | 'node-red' | 'unknown' | 'broken', data, error}. */
@@ -73,7 +73,9 @@ export function openImport({cloud, onSaved}) {
     save.disabled = true;
     try {
       const existing = await cloud.loadQuest(current.id).catch(() => null);
-      if (existing && !confirm(t('imp.overwrite', existing.title || current.id))) { save.disabled = false; return; }
+      // Points of the scheme win over the saved ones; say which ones move before replacing (owner 2026-11-22).
+      const moves = placeChanges(current, existing).map(c => t('imp.moves-one', c.title || c.id, c.m)).join('\n');
+      if (existing && !confirm(t('imp.overwrite', existing.title || current.id) + (moves ? `\n\n${t('imp.moves')}\n${moves}` : ''))) { save.disabled = false; return; }
       await cloud.saveQuest({...keepPlaces(current, existing), status: 'draft'});
       dialog.close();
       onSaved?.(current.id);

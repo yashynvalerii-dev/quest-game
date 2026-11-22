@@ -93,7 +93,12 @@
             const s = $('<select>').addClass(`qg-${c.key}`).css({width: c.width}).appendTo(row);
             for (const [v, t] of c.options) $('<option>').val(v).text(t).appendTo(s);
             s.val(item[c.key] ?? c.options[0][0]);
-          } else input(row, item[c.key], c.placeholder, c.width).addClass(`qg-${c.key}`);
+          } else if (c.type === 'hidden') {
+            $('<input type="hidden">').addClass(`qg-${c.key}`).val(item[c.key] ?? '').appendTo(row);
+          } else {
+            const f = input(row, item[c.key], c.placeholder, c.width).addClass(`qg-${c.key}`);
+            if (c.readonly) f.prop('readonly', true).css({opacity: 0.75});
+          }
         }
       },
       sortable: true,
@@ -111,6 +116,22 @@
     });
     return out;
   }
+  // --- map (qg map block) ---
+  function takeSelection(done) {
+    $.getJSON('qg-map/selection').done(s => {
+      if (!s || !Number.isFinite(s.lat)) { RED.notify('На карте ничего не выбрано: щёлкните объект или место на вкладке карты.', 'warning'); return; }
+      done(s);
+    }).fail(() => RED.notify('Нет связи с блоком qg map. Он стоит на вкладке карты и выполнен Deploy?', 'error'));
+  }
+  // Redraw points, names and labels on the map right after Done — without Deploy.
+  function redrawMap() {
+    setTimeout(() => {
+      const pick = n => ({type: n.type, id: n.id, qid: n.qid, title: n.title, lat: n.lat, lon: n.lon, radiusM: n.radiusM,
+        playerRadiusM: n.playerRadiusM, hidden: n.hidden, reserve: n.reserve, playerName: n.playerName, names: n.names, labels: n.labels});
+      const nodes = RED.nodes.filterNodes({type: 'qg-task'}).concat(RED.nodes.filterNodes({type: 'qg-quest'})).filter(n => !n.d).map(pick);
+      $.ajax({url: 'qg-map/draw', method: 'POST', contentType: 'application/json', data: JSON.stringify({nodes})});
+    }, 50);
+  }
   const shortText = (t, n = 28) => (t && t.length > n ? `${t.slice(0, n - 1)}…` : t);
   const idOk = v => ID.test(v || '');
 
@@ -119,6 +140,15 @@
     {key: 'id', placeholder: 'id (trust)', width: '32%'},
     {key: 'kind', type: 'select', width: '30%', options: [['flag', 'флажок'], ['counter', 'счётчик']]},
     {key: 'initial', placeholder: 'начальное (пусто / 0)', width: '32%'},
+  ];
+  const NAME_COLS = [
+    {key: 'osmName', placeholder: 'объект на карте', width: '40%', readonly: true},
+    {key: 'name', placeholder: 'имя для игрока', width: '55%'},
+    {key: 'brokerId', type: 'hidden'}, {key: 'lat', type: 'hidden'}, {key: 'lon', type: 'hidden'},
+  ];
+  const LABEL_COLS = [
+    {key: 'text', placeholder: 'текст надписи', width: '96%'},
+    {key: 'lat', type: 'hidden'}, {key: 'lon', type: 'hidden'},
   ];
   RED.nodes.registerType('qg-quest', {
     category: 'quest game', color: C.quest, paletteLabel: 'qg quest', icon: 'font-awesome/fa-map',
@@ -130,11 +160,29 @@
       scoring: {value: 'none'},
       contact: {value: ''},
       vars: {value: []},
+      names: {value: []},
+      labels: {value: []},
     },
     inputs: 0, outputs: 1, outputLabels: ['первый шаг'],
     label: function () { return this.title || this.qid || 'qg quest'; },
-    oneditprepare: function () { simpleList('#node-input-vars-container', this.vars, VAR_COLS); },
-    oneditsave: function () { this.vars = readList('#node-input-vars-container', VAR_COLS).filter(v => v.id); },
+    oneditprepare: function () {
+      simpleList('#node-input-vars-container', this.vars, VAR_COLS);
+      simpleList('#node-input-names-container', this.names, NAME_COLS);
+      simpleList('#node-input-labels-container', this.labels, LABEL_COLS);
+      $('#qg-add-name').on('click', () => takeSelection(s => {
+        if (!s.brokerId) { RED.notify('Выбрано место, а не объект: имя даётся объекту карты.', 'warning'); return; }
+        $('#node-input-names-container').editableList('addItem', {brokerId: s.brokerId, osmName: s.name || s.type, name: s.name, lat: s.lat, lon: s.lon});
+      }));
+      $('#qg-add-label').on('click', () => takeSelection(s => {
+        $('#node-input-labels-container').editableList('addItem', {text: '', lat: s.lat, lon: s.lon});
+      }));
+    },
+    oneditsave: function () {
+      this.vars = readList('#node-input-vars-container', VAR_COLS).filter(v => v.id);
+      this.names = readList('#node-input-names-container', NAME_COLS).filter(n => n.brokerId && n.name);
+      this.labels = readList('#node-input-labels-container', LABEL_COLS).filter(l => l.text && l.lat !== '');
+      redrawMap();
+    },
   });
 
   // --- qg task --------------------------------------------------------------------------------------------------------
@@ -167,6 +215,14 @@
       hints: {value: []},
       hidden: {value: false},
       reserve: {value: false},
+      lat: {value: '', validate: v => v === '' || (Number.isFinite(Number(v)) && Math.abs(Number(v)) <= 90)},
+      lon: {value: '', validate: v => v === '' || (Number.isFinite(Number(v)) && Math.abs(Number(v)) <= 180)},
+      radiusM: {value: 30, validate: v => v === '' || (Number(v) >= 1 && Number(v) <= 1000)},
+      playerRadiusM: {value: 30, validate: v => v === '' || (Number(v) >= 0 && Number(v) <= 200)},
+      exitBufferPct: {value: 15, validate: v => v === '' || (Number(v) >= 0 && Number(v) <= 100)},
+      brokerId: {value: ''},
+      objectName: {value: ''},
+      playerName: {value: ''},
       rules: {value: [{label: 'дальше', when: '', do: ''}]},
       outputs: {value: 1},
     },
@@ -177,10 +233,27 @@
     oneditprepare: function () {
       outputsEditor(this, ['when', 'do']);
       simpleList('#node-input-hints-container', this.hints, HINT_COLS);
+      const showObject = () => $('#qg-object').text($('#node-input-brokerId').val()
+        ? `${$('#node-input-objectName').val() || 'объект'} (${$('#node-input-brokerId').val()})` : ($('#node-input-lat').val() ? 'точка на карте' : 'не выбрано'));
+      showObject();
+      $('#qg-take').on('click', () => takeSelection(s => {
+        $('#node-input-lat').val(s.lat);
+        $('#node-input-lon').val(s.lon);
+        $('#node-input-radiusM').val(s.radiusM);
+        $('#node-input-brokerId').val(s.brokerId || '');
+        $('#node-input-objectName').val(s.name || s.type || '');
+        if (!$('#node-input-playerName').val() && s.name) $('#node-input-playerName').attr('placeholder', s.name);
+        showObject();
+      }));
+      $('#qg-clear').on('click', () => {
+        $('#node-input-lat, #node-input-lon, #node-input-brokerId, #node-input-objectName').val('');
+        showObject();
+      });
     },
     oneditsave: function () {
       saveOutputs(this, ['when', 'do']);
       this.hints = readList('#node-input-hints-container', HINT_COLS).filter(h => h.text);
+      redrawMap();
     },
     oneditresize: function (size) { resizeList('#node-input-rules-container', size); },
   });
@@ -248,6 +321,23 @@
     inputs: 1, outputs: 0,
     label: function () { return this.name || this.qid || shortText(this.text) || 'qg finish'; },
   });
+
+  // --- qg map ---------------------------------------------------------------------------------------------------------
+  RED.nodes.registerType('qg-map', {
+    category: 'quest game', color: '#A6BBCF', paletteLabel: 'qg map', icon: 'font-awesome/fa-globe',
+    defaults: {name: {value: ''}, area: {value: '', required: true}},
+    inputs: 1, outputs: 1, inputLabels: 'из worldmap in', outputLabels: ['в worldmap'],
+    label: function () { return this.name || (this.area ? `карта: ${this.area}` : 'qg map'); },
+    oneditprepare: function () {
+      const field = $('#node-input-area');
+      $.getJSON('qg-map/areas').done(list => {
+        const dl = $('<datalist id="qg-areas">').appendTo(field.parent());
+        for (const a of list) $('<option>').val(a.id).text(a.name).appendTo(dl);
+        field.attr('list', 'qg-areas');
+        $('#qg-areas-note').text(`Участки Broker: ${list.map(a => a.id).join(', ') || 'нет'}`);
+      }).fail(() => $('#qg-areas-note').text('Список участков Broker не загрузился — впишите id участка.'));
+    },
+  });
 })();
 </script>
 
@@ -262,6 +352,10 @@
   <div class="form-row"><label for="node-input-contact">Контакт</label><input type="text" id="node-input-contact" placeholder="как связаться с организатором (обязательно для включения)"></div>
   <div class="form-row"><label>Флажки и счётчики</label></div>
   <div class="form-row"><ol id="node-input-vars-container"></ol></div>
+  <div class="form-row"><label>Имена для игрока</label><button type="button" id="qg-add-name" class="red-ui-button">Добавить выбранный на карте объект</button></div>
+  <div class="form-row"><ol id="node-input-names-container"></ol></div>
+  <div class="form-row"><label>Надписи</label><button type="button" id="qg-add-label" class="red-ui-button">Добавить надпись в выбранном месте</button></div>
+  <div class="form-row"><ol id="node-input-labels-container"></ol></div>
 </script>
 
 <script type="text/html" data-template-name="qg-task">
@@ -270,7 +364,17 @@
   <div class="form-row"><label for="node-input-text">Текст</label><textarea id="node-input-text" rows="3" style="width:70%"></textarea></div>
   <div class="form-row"><label for="node-input-show">По пути видно</label>
     <select id="node-input-show"><option value="map-point">точка на карте</option><option value="distance">расстояние</option><option value="text">только текст</option></select></div>
-  <div class="form-row"><b>Как засчитать</b> (точку ставят в конструкторе Quest Game)</div>
+  <div class="form-row"><b>Место</b> — щёлкните объект или место на вкладке карты, затем:</div>
+  <div class="form-row"><button type="button" id="qg-take" class="red-ui-button"><i class="fa fa-crosshairs"></i> Взять выбранное на карте</button>
+    <button type="button" id="qg-clear" class="red-ui-button">Убрать точку</button> <span id="qg-object" style="margin-left:8px"></span></div>
+  <div class="form-row"><label for="node-input-lat">Точка</label><input type="text" id="node-input-lat" placeholder="широта" style="width:30%">
+    <input type="text" id="node-input-lon" placeholder="долгота" style="width:30%"></div>
+  <div class="form-row"><label for="node-input-radiusM">Радиус, м</label><input type="text" id="node-input-radiusM" style="width:15%">
+    запас GPS, м <input type="text" id="node-input-playerRadiusM" style="width:15%">
+    выход, % <input type="text" id="node-input-exitBufferPct" style="width:12%"></div>
+  <div class="form-row"><label for="node-input-playerName">Имя для игрока</label><input type="text" id="node-input-playerName" placeholder="как игрок называет это место">
+    <input type="hidden" id="node-input-brokerId"><input type="hidden" id="node-input-objectName"></div>
+  <div class="form-row"><b>Как засчитать</b></div>
   <div class="form-row"><label for="node-input-gps">Прийти (GPS)</label><input type="checkbox" id="node-input-gps" style="width:auto">
     <input type="text" id="node-input-confirm" placeholder="текст кнопки" style="width:50%"></div>
   <div class="form-row"><label for="node-input-code">Код</label><input type="text" id="node-input-code" placeholder="пусто — без кода"></div>
@@ -316,6 +420,12 @@
   <div class="form-row qg-list-row"><ol id="node-input-rules-container"></ol></div>
 </script>
 
+<script type="text/html" data-template-name="qg-map">
+  <div class="form-row"><label for="node-input-area">Участок</label><input type="text" id="node-input-area" placeholder="id участка Broker"></div>
+  <div class="form-row"><span id="qg-areas-note" style="opacity:.8"></span></div>
+  <div class="form-row"><label for="node-input-name">Имя</label><input type="text" id="node-input-name"></div>
+</script>
+
 <script type="text/html" data-template-name="qg-finish">
   <div class="form-row"><label for="node-input-qid">id</label><input type="text" id="node-input-qid" placeholder="endGood"></div>
   <div class="form-row"><label for="node-input-text">Текст</label><textarea id="node-input-text" rows="4" style="width:70%"></textarea></div>
@@ -354,6 +464,14 @@
 </script>
 <script type="text/html" data-help-name="qg-message">
   <p>Сообщение игроку (сюжет). Выходы — как у задания: сверху вниз, без условия — «иначе».</p>
+</script>
+<script type="text/html" data-help-name="qg-map">
+  <p>Карта для сборки квеста. Ставится на отдельной вкладке между <b>worldmap in</b> и <b>worldmap</b>
+  (node-red-contrib-web-worldmap; у обоих один путь, например <code>/qgmap</code>).</p>
+  <p>Показывает полный участок Broker (все объекты), точки заданий с радиусами, имена для игрока и надписи —
+  отдельными слоями. Щелчок по объекту или по месту карты запоминается: в окне задания кнопка
+  «Взять выбранное на карте» записывает точку.</p>
+  <p>После Done в окне задания карта обновляется сама, Deploy не нужен. Карта: <code>http://адрес-node-red/qgmap</code>.</p>
 </script>
 <script type="text/html" data-help-name="qg-finish">
   <p>Концовка. Их может быть несколько; выходов нет.</p>

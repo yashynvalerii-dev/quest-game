@@ -32,7 +32,7 @@ try {
   const list = await (await fetch(`${BASE}/nodes`, {headers: {Accept: 'application/json'}})).json();
   const ours = list.filter(s => s.module === 'node-red-contrib-quest-game');
   const types = ours.flatMap(s => s.types);
-  check('palette loaded: 6 blocks', ours.length > 0 && ours.every(s => s.enabled !== false && !s.err) && types.length === 6, types.join(', ') + (ours.find(s => s.err)?.err ?? ''));
+  check('palette loaded: 7 blocks', ours.length > 0 && ours.every(s => s.enabled !== false && !s.err) && types.length === 7, types.join(', ') + (ours.find(s => s.err)?.err ?? ''));
 
   const deploy = await fetch(`${BASE}/flows`, {method: 'POST', headers: {'Content-Type': 'application/json', 'Node-RED-Deployment-Type': 'full'}, body: JSON.stringify(example)});
   check('example scheme deploys', deploy.ok, `${deploy.status} ${deploy.ok ? '' : await deploy.text()}`);
@@ -62,11 +62,11 @@ try {
     await page.waitForSelector('#dialog-form', {state: 'visible', timeout: 15000});
     await page.waitForTimeout(500);
     const fields = await page.$$eval('#dialog-form [id^="node-input-"]', els => els.length);
-    await page.screenshot({path: new URL(`edit-${n.qid}.png`, OUT).pathname});
+    await page.screenshot({path: new URL(`edit-${n.qid || n.type}.png`, OUT).pathname});
     await page.click('#node-dialog-ok');
     await page.waitForSelector('#dialog-form', {state: 'detached', timeout: 15000}).catch(() => {});
     await page.waitForTimeout(300);
-    check(`edit window ${n.type} ${n.qid}`, errors.length === before && fields > 1, `${fields} fields ${errors.slice(before).join(' | ')}`);
+    check(`edit window ${n.type} ${n.qid || n.area}`, errors.length === before && fields > 1, `${fields} fields ${errors.slice(before).join(' | ')}`);
   }
 
   // The editor's own export (what Export → Download gives) after opening every window converts unchanged.
@@ -103,6 +103,52 @@ try {
     return Object.fromEntries(Object.entries(def.defaults).map(([k, v]) => [k, v.value]));
   });
   check('new qg task defaults', fresh.gps === true && fresh.outputs === 1 && fresh.rules.length === 1, JSON.stringify(fresh));
+
+  // --- the map tab: Broker objects on web-worldmap, a click on a building, «Взять выбранное на карте» in t1 ----------
+  const mapPage = await browser.newPage({viewport: {width: 1500, height: 950}});
+  mapPage.on('pageerror', e => errors.push(`map: ${e}`));
+  await mapPage.goto(`${BASE}/qgmap/`);
+  const objectsOk = await mapPage.waitForFunction(() => window.overlays?.['Объекты Broker']?.getLayers().length > 500, null, {timeout: 90000})
+    .then(() => true, () => false);
+  const count = await mapPage.evaluate(() => window.overlays?.['Объекты Broker']?.getLayers().length ?? 0);
+  await mapPage.waitForTimeout(1500);
+  await mapPage.screenshot({path: new URL('map-objects.png', OUT).pathname});
+  check('map shows the Broker area', objectsOk, `${count} objects`);
+  // A named building, clicked the way a person does it (the layer's own click handler sends "clickgeo").
+  const picked = await mapPage.evaluate(() => {
+    const ls = window.overlays['Объекты Broker'].getLayers();
+    const l = ls.find(x => x.feature.properties['вид'] === 'здание' && x.feature.properties['имя']) || ls.find(x => x.feature.properties['вид'] === 'здание');
+    window.map.fitBounds(l.getBounds(), {maxZoom: 18});
+    l.fire('click', {latlng: l.getBounds().getCenter()});
+    return l.feature.properties;
+  }).catch(e => ({error: String(e)}));
+  await mapPage.waitForTimeout(1500);
+  const sel = await (await fetch(`${BASE}/qg-map/selection`)).json();
+  check('click on a building is the selection', sel.brokerId === picked.id && Number.isFinite(sel.lat) && sel.radiusM >= 10,
+    JSON.stringify({picked, sel}));
+
+  const t1 = example.find(n => n.qid === 't1');
+  await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), t1.id);
+  await page.waitForSelector('#dialog-form', {state: 'visible'});
+  await page.click('#qg-take');
+  await page.waitForTimeout(800);
+  const taken = await page.evaluate(() => ({lat: $('#node-input-lat').val(), lon: $('#node-input-lon').val(), r: $('#node-input-radiusM').val(), shown: $('#qg-object').text()}));
+  await page.fill('#node-input-playerName', 'Каменный круг');
+  await page.screenshot({path: new URL('edit-t1-place.png', OUT).pathname});
+  await page.click('#node-dialog-ok');
+  await page.waitForTimeout(1500);
+  check('«Взять выбранное на карте» fills the task', Number(taken.lat) === sel.lat && Number(taken.lon) === sel.lon && Number(taken.r) === sel.radiusM, JSON.stringify(taken));
+  const drawn = await mapPage.evaluate(() => window.layers?.['Точки заданий']?.getLayers().length ?? 0);
+  await mapPage.screenshot({path: new URL('map-task.png', OUT).pathname});
+  check('the task point appears on the map without Deploy', drawn >= 2, `${drawn} shapes`);
+
+  exported = await exportNow();
+  r = nodeRedToQuest(exported);
+  const place = r.quest?.nodes.find(n => n.id === 't1')?.place;
+  check('export carries the place, the Broker id and the player name', r.problems.length === 0 && place?.osm === sel.brokerId
+    && place.lat === sel.lat && place.radiusM === sel.radiusM && r.quest.names?.some(n => n.osm === sel.brokerId && n.name === 'Каменный круг'),
+    JSON.stringify({problems: r.problems, place, names: r.quest?.names}));
+  await mapPage.close();
 
   await page.locator('.red-ui-palette-category', {hasText: 'quest game'}).first().screenshot({path: new URL('palette.png', OUT).pathname}).catch(() => {});
   check('no browser errors', errors.length === 0, errors.join(' | '));
