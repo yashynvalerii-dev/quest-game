@@ -65,12 +65,12 @@ jobs:
           rm -rf reports/nodered check.log
           git config user.name "node-red-check"
           git config user.email "node-red-check@users.noreply.github.com"
-          git fetch origin ops/nodered-check || true
-          if git rev-parse --verify -q origin/ops/nodered-check >/dev/null; then git checkout -B ops/nodered-check origin/ops/nodered-check; else git checkout --orphan ops/nodered-check && git rm -rfq .; fi
+          # Only the latest report is kept: a fresh orphan commit, force-pushed (no history of old reports).
+          git checkout --orphan ops/nodered-check-new && git rm -rfq .
           rm -rf reports && mkdir -p reports/nodered && cp -r /tmp/report/. reports/nodered/
           echo "$GITHUB_REF_NAME $src status=$STATUS" > reports/nodered/SOURCE.txt
           git add reports
-          git commit -qm "node-red check: $GITHUB_REF_NAME $src (status $STATUS) [skip ci]" || exit 0
-          git push origin ops/nodered-check
+          git commit -qm "node-red check: $GITHUB_REF_NAME $src (status $STATUS) [skip ci]"
+          git push -f origin HEAD:ops/nodered-check
       - name: Result
         run: exit "$STATUS"
