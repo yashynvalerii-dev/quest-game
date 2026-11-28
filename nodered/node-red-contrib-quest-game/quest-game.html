@@ -130,7 +130,8 @@
   function redrawMap() {
     setTimeout(() => {
       const pick = n => ({type: n.type, id: n.id, z: n.z, qid: n.qid, title: n.title, lat: n.lat, lon: n.lon, radiusM: n.radiusM,
-        playerRadiusM: n.playerRadiusM, hidden: n.hidden, reserve: n.reserve, playerName: n.playerName, names: n.names, labels: n.labels});
+        playerRadiusM: n.playerRadiusM, hidden: n.hidden, reserve: n.reserve, playerName: n.playerName, names: n.names, labels: n.labels,
+        zone: n.zone, shape: n.shape});
       const nodes = RED.nodes.filterNodes({type: 'qg-task'}).concat(RED.nodes.filterNodes({type: 'qg-quest'})).filter(n => !n.d).map(pick);
       $.ajax({url: 'qg-map/draw', method: 'POST', contentType: 'application/json', data: JSON.stringify({nodes})});
     }, 50);
