@@ -111,3 +111,20 @@ test('coordinates as people paste them', () => {
 test('random quest ids fit the rules pattern', () => {
   for (let i = 0; i < 50; i += 1) assert.match(E.randomId('q-'), /^q-[a-z0-9]{10}$/);
 });
+
+test('deleting a quest: asks with the title, refuses a switched-on quest, reports a failure', async () => {
+  const {removeQuest, canDelete} = await import('../public/quest/remove.js');
+  const gone = [];
+  const cloud = {deleteQuest: async id => { gone.push(id); }};
+  const said = [];
+  const io = answer => ({ask: msg => { said.push(msg); return answer; }, tell: msg => said.push(msg)});
+  assert.equal(await removeQuest(cloud, {id: 'q1', title: 'GPS Тест', status: 'draft'}, io(true)), true);
+  assert.match(said.at(-1), /GPS Тест/);
+  assert.equal(await removeQuest(cloud, {id: 'q2', title: 'x', status: 'draft'}, io(false)), false);
+  assert.equal(await removeQuest(cloud, {id: 'q3', title: 'x', status: 'active'}, io(true)), false);
+  assert.equal(canDelete({status: 'active'}), false);
+  assert.deepEqual(gone, ['q1']);
+  const broken = {deleteQuest: async () => { throw Object.assign(new Error('x'), {code: 'permission-denied'}); }};
+  assert.equal(await removeQuest(broken, {id: 'q4', status: 'draft'}, io(true)), false);
+  assert.match(said.at(-1), /permission-denied/);
+});

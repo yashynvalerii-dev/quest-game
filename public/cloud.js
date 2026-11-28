@@ -94,7 +94,11 @@ export async function createCloud({sdk, config} = {}) {
       await sdk.setDoc(sdk.doc(db, 'quests', quest.id), {...data, ownerUid: uid, updatedAt: sdk.serverTimestamp()});
     },
 
-    deleteQuest: id => sdk.deleteDoc(sdk.doc(db, 'quests', id)),
+    // The quest and its lab report (owner 2026-11-28). The report may be missing — that is fine.
+    async deleteQuest(id) {
+      await sdk.deleteDoc(sdk.doc(db, 'quests', id));
+      await sdk.deleteDoc(sdk.doc(db, 'labRuns', id)).catch(() => {});
+    },
 
     // Lab run report (no coordinates): one document per quest, overwritten; read by the developer's cloud reader.
     async saveLabRun(questId, title, report) {

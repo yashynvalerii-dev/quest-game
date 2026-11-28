@@ -1,6 +1,6 @@
 // Quest Game palette in a REAL Node-RED (the owner's version), run by .github/workflows/node-red-check.yml — the
 // developer's sandbox cannot install Node-RED. Node-RED must already be running on 127.0.0.1:1880 with the packed
-// palette installed. Checks: the 6 blocks load; the example scheme deploys; every block's edit window opens and
+// palette installed. Checks: the 7 blocks load; the example scheme deploys; every block's edit window opens and
 // closes without errors; adding an output keeps the wires; the editor's own export converts to the demo quest.
 // Writes reports/nodered/report.json and screenshots. Exit code 1 on any failure.
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
@@ -57,19 +57,52 @@ try {
   await page.screenshot({path: new URL('workspace.png', OUT).pathname});
   check('editor shows the scheme', true);
 
-  // Every block's edit window: open, look, press Done.
-  for (const n of example.filter(x => x.type.startsWith('qg-'))) {
-    const before = errors.length;
-    await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), n.id);
+  // Every block's edit window: open, look, press Done — twice. Guard for layout changes by the scenario department
+  // (owner 2026-11-28): every property has its field in the window (or is kept by the window's code), the texts come
+  // from locales (no raw keys), and saving again changes nothing in the export.
+  const CODE_KEPT = ['name', 'qgcheck', 'rules', 'outputs', 'hints', 'vars', 'names', 'labels', 'brokerId', 'objectName'];
+  const openDone = async (id, shot) => {
+    await page.evaluate(x => RED.editor.edit(RED.nodes.node(x)), id);
     await page.waitForSelector('#dialog-form', {state: 'visible', timeout: 15000});
     await page.waitForTimeout(500);
-    const fields = await page.$$eval('#dialog-form [id^="node-input-"]', els => els.length);
-    await page.screenshot({path: new URL(`edit-${n.qid || n.type}.png`, OUT).pathname});
+    const info = await page.evaluate(([x, kept]) => {
+      const node = RED.nodes.node(x);
+      const missing = Object.keys(RED.nodes.getType(node.type).defaults).filter(k => !kept.includes(k) && !$(`#node-input-${k}`).length);
+      const text = $('#dialog-form').text();
+      return {fields: $('#dialog-form [id^="node-input-"]').length, missing, rawKeys: /\b(common|quest|task|choice|parallel|message|finish|map|check|notify)\.[a-z][a-z-]+/.test(text),
+        russian: /[А-Яа-яЁё]{3,}/.test(text)};
+    }, [id, CODE_KEPT]);
+    if (shot) await page.screenshot({path: new URL(shot, OUT).pathname});
     await page.click('#node-dialog-ok');
     await page.waitForSelector('#dialog-form', {state: 'detached', timeout: 15000}).catch(() => {});
     await page.waitForTimeout(300);
-    check(`edit window ${n.type} ${n.qid || n.area}`, errors.length === before && fields > 1, `${fields} fields ${errors.slice(before).join(' | ')}`);
+    return info;
+  };
+  const exportOf = id => page.evaluate(x => JSON.stringify(RED.nodes.convertNode(RED.nodes.node(x))), id);
+  for (const n of example.filter(x => x.type.startsWith('qg-'))) {
+    const before = errors.length;
+    const info = await openDone(n.id, `edit-${n.qid || n.type}.png`);
+    const once = await exportOf(n.id);
+    await openDone(n.id);
+    const twice = await exportOf(n.id);
+    check(`edit window ${n.type} ${n.qid || n.area}`, errors.length === before && info.fields > 1 && !info.missing.length && !info.rawKeys && info.russian && once === twice,
+      JSON.stringify({fields: info.fields, missing: info.missing, rawKeys: info.rawKeys, russian: info.russian, stable: once === twice, errors: errors.slice(before)}));
   }
+
+  // «Проверить квест»: the example has no points — every task gets the red triangle; the button lists the problems.
+  await page.waitForTimeout(1500);
+  const invalid = await page.evaluate(() => RED.nodes.filterNodes({type: 'qg-task'}).filter(n => n.valid === false).length);
+  check('red triangles: tasks without a point are marked', invalid === 8, `${invalid} of 8`);
+  const head = example.find(n => n.type === 'qg-quest');
+  await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), head.id);
+  await page.waitForSelector('#dialog-form', {state: 'visible'});
+  await page.click('#qg-check');
+  await page.waitForFunction(() => /ошибок/.test(document.querySelector('#qg-check-out')?.textContent || ''), null, {timeout: 15000}).catch(() => {});
+  const listed = await page.evaluate(() => ({text: $('#qg-check-out').text(), items: $('#qg-check-out li').length}));
+  await page.screenshot({path: new URL('check-quest.png', OUT).pathname});
+  await page.click('#node-dialog-cancel');
+  await page.waitForTimeout(300);
+  check('«Проверить квест» lists the problems', listed.items === 8 && /ошибок 8/.test(listed.text), JSON.stringify(listed).slice(0, 400));
 
   // The editor's own export (what Export → Download gives) after opening every window converts unchanged.
   const exportNow = () => page.evaluate(() => RED.nodes.createCompleteNodeSet({credentials: false}));
@@ -140,9 +173,11 @@ try {
   await page.click('#node-dialog-ok');
   await page.waitForTimeout(1500);
   check('«Взять выбранное на карте» fills the task', Number(taken.lat) === sel.lat && Number(taken.lon) === sel.lon && Number(taken.r) === sel.radiusM, JSON.stringify(taken));
-  const drawn = await mapPage.evaluate(() => window.layers?.['Точки заданий']?.getLayers().length ?? 0);
+  const drawn = await mapPage.evaluate(() => window.layers?.['Квест: Демо: Каменный лес']?.getLayers().length ?? 0);
   await mapPage.screenshot({path: new URL('map-task.png', OUT).pathname});
-  check('the task point appears on the map without Deploy', drawn >= 2, `${drawn} shapes`);
+  check('the task point appears on the quest layer without Deploy', drawn >= 3, `${drawn} shapes`);
+  const t1valid = await page.evaluate(id => RED.nodes.node(id).valid !== false, t1.id);
+  check('…and its red triangle is gone', t1valid);
 
   exported = await exportNow();
   r = nodeRedToQuest(exported);

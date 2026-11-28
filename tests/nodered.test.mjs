@@ -177,21 +177,32 @@ test('qg map: objects become features; a click gives a centre, a covering radius
   assert.equal(qgmap.selectionFromClick(sent[0]).brokerId, 'way/1');
 });
 
-test('qg map: the plan draws task zones with the GPS margin, player names and labels', () => {
+test('qg map: one layer per quest — zones with the GPS margin, player names and labels; old layers are cleared', () => {
   const plan = qgmap.planFrom([
-    {type: 'qg-task', id: 'a', title: 'Сбор', lat: '50', lon: '11', radiusM: '25', playerRadiusM: '10', playerName: 'Хранилище'},
-    {type: 'qg-task', id: 'b', title: 'без точки', lat: '', lon: ''},
-    {type: 'qg-quest', names: [{brokerId: 'way/9', name: 'Дева', lat: 50.1, lon: 11.1}], labels: [{text: 'вход', lat: 50.2, lon: 11.2}]},
+    {type: 'qg-quest', z: 'tabA', title: 'Каменный лес', names: [{brokerId: 'way/9', name: 'Дева', lat: 50.1, lon: 11.1}], labels: [{text: 'вход', lat: 50.2, lon: 11.2}]},
+    {type: 'qg-task', z: 'tabA', id: 'a', title: 'Сбор', lat: '50', lon: '11', radiusM: '25', playerRadiusM: '10', playerName: 'Хранилище'},
+    {type: 'qg-task', z: 'tabA', id: 'b', title: 'без точки', lat: '', lon: ''},
+    {type: 'qg-quest', z: 'tabB', title: 'GPS Тест №1'},
+    {type: 'qg-task', z: 'tabB', id: 'c', title: 'Точка', lat: '50.3', lon: '11.3'},
+    {type: 'qg-quest', z: 'tabC', title: 'Пустой'},
+    {type: 'qg-quest', z: 'tabD', title: 'GPS Тест №1'},
+    {type: 'qg-task', z: 'tabD', id: 'd', title: 'Ещё', lat: '50.4', lon: '11.4'},
   ]);
-  assert.equal(plan.tasks.length, 1);
-  assert.deepEqual(plan.names.map(n => n.name), ['Хранилище', 'Дева']);
-  const msgs = qgmap.planMessages(plan);
-  assert.ok(msgs[0].payload.command.clearlayer.includes(qgmap.LAYERS.tasks));
+  assert.deepEqual(plan.quests.map(q => q.layer), ['Квест: Каменный лес', 'Квест: GPS Тест №1', 'Квест: GPS Тест №1 (2)']);
+  const a = plan.quests[0];
+  assert.equal(a.tasks.length, 1);
+  assert.deepEqual(a.names.map(n => n.name), ['Дева', 'Хранилище']);
+  const msgs = qgmap.planMessages(plan, ['Квест: Старое имя']);
+  assert.deepEqual(msgs[0].payload.command.clearlayer, ['Квест: Старое имя', 'Квест: Каменный лес', 'Квест: GPS Тест №1', 'Квест: GPS Тест №1 (2)']);
   const shapes = msgs[1].payload;
-  assert.equal(shapes.find(x => x.name === 'qg-zone-0').radius, 25);
-  assert.equal(shapes.find(x => x.name === 'qg-gps-0').radius, 35);
-  assert.equal(shapes.find(x => x.name === 'qg-task-0').label, 'Сбор');
-  assert.equal(msgs.at(-1).payload[0].label, 'вход');
+  assert.ok(shapes.every(x => x.layer === 'Квест: Каменный лес'));
+  assert.equal(shapes.find(x => x.name.endsWith('-zone-0')).radius, 25);
+  assert.equal(shapes.find(x => x.name.endsWith('-gps-0')).radius, 35);
+  assert.equal(shapes.find(x => x.name.endsWith('-task-0')).label, 'Сбор');
+  assert.equal(shapes.find(x => x.name.endsWith('-label-0')).label, 'вход');
+  const names = msgs.slice(1).flatMap(m => m.payload).map(x => x.name);
+  assert.equal(new Set(names).size, names.length); // worldmap keys shapes by name
+  assert.deepEqual(qgmap.planMessages({quests: []}, []), []);
 });
 
 test('importer: a point picked in Node-RED becomes the task place; names and labels go to the quest', () => {
@@ -229,4 +240,53 @@ test('validator: names and labels must be well-formed', () => {
   assert.deepEqual(F_validate({...q, names: [{osm: 'way/1', name: 'Дева'}], labels: [{lat: 1, lon: 2, text: 'вход'}]}), []);
   assert.ok(F_validate({...q, names: [{osm: 'house', name: 'x'}]}).some(i => i.code === 'quest.names'));
   assert.ok(F_validate({...q, labels: [{lat: 200, lon: 2, text: 'x'}]}).some(i => i.code === 'quest.labels'));
+});
+
+test('«Проверить квест» in Node-RED: one result per quest tab, every error tied to its block', async () => {
+  const {checkScheme, errorsByBlock} = await import('../nodered/node-red-contrib-quest-game/lib/qgcheck.js');
+  const flow = example();
+  let r = checkScheme(flow);
+  assert.equal(r.quests.length, 1);
+  const q = r.quests[0];
+  assert.equal(q.title, 'Демо: Каменный лес');
+  assert.equal(q.errors, 8); // the example has no points: one error per task
+  const marked = errorsByBlock(r);
+  const t1 = flow.find(n => n.qid === 't1');
+  assert.match(marked[t1.id][0], /Точка задания не поставлена/);
+  assert.ok(q.problems.every(p => p.nrId && p.text && !p.text.includes('issue.')));
+
+  // With points everywhere: no errors; a second quest on another tab is checked on its own; a foreign block is named.
+  for (const n of flow) if (n.type === 'qg-task') Object.assign(n, {lat: '50.5', lon: '11.5'});
+  const tab2 = 'tab-second';
+  flow.push({id: tab2, type: 'tab', label: 'Второй'},
+    {id: 'q2', type: 'qg-quest', z: tab2, qid: 'second', title: 'Второй', wires: [['fin2']]},
+    {id: 'fin2', type: 'qg-finish', z: tab2, qid: 'end', text: 'Конец', wires: []},
+    {id: 'fn2', type: 'function', z: tab2, name: 'мой код', wires: [[]]});
+  r = checkScheme(flow);
+  assert.deepEqual(r.quests.map(x => [x.title, x.ok]), [['Демо: Каменный лес', true], ['Второй', false]]);
+  assert.ok(errorsByBlock(r).fn2[0].includes('function'));
+  assert.deepEqual(checkScheme([]).quests, []);
+});
+
+test('palette texts: every key the windows use is in locales/ru (the scenario department file); en-US is its copy', () => {
+  const base = new URL('../nodered/node-red-contrib-quest-game/', import.meta.url);
+  const html = readFileSync(new URL('quest-game.html', base), 'utf8');
+  const ru = JSON.parse(readFileSync(new URL('locales/ru/quest-game.json', base), 'utf8'));
+  const has = key => key.split('.').reduce((o, k) => (o && typeof o === 'object' ? o[k] : undefined), ru) !== undefined;
+  const used = new Set([
+    ...[...html.matchAll(/data-i18n="(?:\[placeholder\])?node-red-contrib-quest-game\/quest-game:([\w.-]+)"/g)].map(m => m[1]),
+    ...[...html.matchAll(/\bT\('([\w.-]+)'/g)].map(m => m[1]),
+    ...[...html.matchAll(/T\(i === 0 \? '([\w.-]+)' : '([\w.-]+)'\)/g)].flatMap(m => [m[1], m[2]]),
+    ...[...html.matchAll(/'(task\.place-(?:point|none))'/g)].map(m => m[1]),
+  ]);
+  assert.ok(used.size > 80, used.size);
+  for (const k of used) assert.ok(has(k), `locales/ru/quest-game.json has no "${k}"`);
+  // No Russian words left in the logic file (they belong to the scenario department's files).
+  const code = html.replace(/\/\/[^\n]*/g, '').replace(/<!--[\s\S]*?-->/g, '');
+  assert.ok(!/[А-Яа-яЁё]{3,}/.test(code), code.match(/.{0,40}[А-Яа-яЁё]{3,}.{0,20}/)?.[0]);
+  for (const f of ['quest-game.json', 'quest-game.html']) {
+    assert.equal(readFileSync(new URL(`locales/en-US/${f}`, base), 'utf8'), readFileSync(new URL(`locales/ru/${f}`, base), 'utf8'));
+  }
+  const help = readFileSync(new URL('locales/ru/quest-game.html', base), 'utf8');
+  for (const t of ['qg-quest', 'qg-task', 'qg-choice', 'qg-parallel', 'qg-message', 'qg-finish', 'qg-map']) assert.ok(help.includes(`data-help-name="${t}"`), t);
 });

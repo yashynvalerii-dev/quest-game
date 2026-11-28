@@ -12,6 +12,7 @@ module.exports = function (RED) {
   }
 
   const lib = import('./lib/qgmap.js');
+  const checker = import('./lib/qgcheck.js');
   let selection = null;
   const maps = new Set();
   const configs = () => {
@@ -50,14 +51,19 @@ module.exports = function (RED) {
         if (!fitted && view) node.send({payload: {command: {layer: 'OSM', ...view}}});
         fitted = true;
         status('green', `${area}: ${geo.features.length} объектов`);
+        node.info = {area, objects: geo.features.length, error: ''};
       } catch (e) {
         status('red', `Broker: ${e.message}`);
+        node.info = {area, objects: 0, error: e.message};
         node.warn(`Broker area "${area}": ${e.message}`);
       }
     };
+    let drawnLayers = [];
     node.drawPlan = async plan => {
       const m = await lib;
-      for (const msg of m.planMessages(plan || m.planFrom(configs()))) node.send(msg);
+      const p = plan || m.planFrom(configs());
+      for (const msg of m.planMessages(p, drawnLayers)) node.send(msg);
+      drawnLayers = p.quests.map(q => q.layer);
     };
     const highlight = async (m, p) => {
       const geo = p ? {type: 'Feature', geometry: p.geometry, properties: {}} : {type: 'FeatureCollection', features: []};
@@ -107,7 +113,15 @@ module.exports = function (RED) {
       const m = await lib;
       const plan = m.planFrom(Array.isArray(req.body?.nodes) ? req.body.nodes : []);
       for (const map of maps) await map.drawPlan(plan);
-      res.json({maps: maps.size, tasks: plan.tasks.length});
+      res.json({maps: maps.size, quests: plan.quests.map(q => ({layer: q.layer, tasks: q.tasks.length}))});
+    } catch (e) { res.status(500).json({error: e.message}); }
+  });
+  // «Проверить квест»: the editor sends its current scheme (no Deploy needed) and gets problems per block.
+  RED.httpAdmin.post('/qg/check', RED.auth.needsPermission('flows.read'), async (req, res) => {
+    try {
+      const result = (await checker).checkScheme(Array.isArray(req.body?.nodes) ? req.body.nodes : []);
+      result.maps = [...maps].map(m => m.info || {area: '', objects: 0, error: 'карта ещё не загружена'});
+      res.json(result);
     } catch (e) { res.status(500).json({error: e.message}); }
   });
   RED.httpAdmin.get('/qg-map/areas', RED.auth.needsPermission('flows.read'), async (req, res) => {

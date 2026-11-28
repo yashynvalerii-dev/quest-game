@@ -4,6 +4,7 @@
 import {t, issueText} from './i18n.js';
 import {validateQuest, RADIUS_PRESETS, DEFAULTS, LIMITS} from './quest/format.js';
 import * as E from './quest/edit.js';
+import {removeQuest, canDelete} from './quest/remove.js';
 import {record, errorData} from './diagnostics.js';
 import {createObjectLayer, OBJECTS_MIN_ZOOM} from './map/layer.js';
 import {createAreaSource} from './map/areas.js';
@@ -662,6 +663,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         h('small', {}, t('ed.quest-mode.hint'))),
       field(t('ed.contact'), h('input', {value: st.contact || '', maxlength: String(LIMITS.contact), placeholder: t('ed.contact.placeholder'),
         oninput: e => set({contact: e.target.value}, false)}), t('ed.contact.hint')),
+      h('div', {class: 'ed-field ed-danger'},
+        h('button', {type: 'button', class: 'button danger', disabled: !canDelete(quest), title: canDelete(quest) ? '' : t('del.active'),
+          onclick: async () => { if (await removeQuest(cloud, quest)) { dirty = false; location.hash = '#organizer'; } }}, t('del.quest')),
+        canDelete(quest) ? '' : h('small', {}, t('del.active'))),
     ];
   }
 
