@@ -23,7 +23,7 @@ export const RADIUS_PRESETS = Object.freeze([15, 30, 50]);
 export const LIMITS = Object.freeze({
   title: 120, text: 2000, button: 40, nodes: 200, participants: 500,
   radiusMin: 1, radiusMax: 1000, radiusGpsWarn: 10, playerRadiusMax: 200, exitBufferMax: 100,
-  checks: 6, hints: 10, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50,
+  checks: 6, hints: 10, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50, names: 500, labels: 200,
 });
 
 // Participant codes: 6 symbols without look-alikes (no 0/O, 1/I/L), owner decision 2026-11-01.
@@ -109,6 +109,12 @@ export function validateQuest(input) {
   if (!isText(quest.title, LIMITS.title)) err('quest.title');
   if (!STATUSES.includes(quest.status)) err('quest.status');
   checkSettings(quest, err, warn);
+
+  // Player names of map objects and map labels (owner 2026-11-22, drawn in Node-RED): shown on the player's map (Э3).
+  if (quest.names !== undefined && (!Array.isArray(quest.names) || quest.names.length > LIMITS.names
+    || quest.names.some(n => !isObj(n) || !/^(node|way|relation)\/\d+$/.test(String(n.osm)) || !isText(n.name, LIMITS.title)))) err('quest.names');
+  if (quest.labels !== undefined && (!Array.isArray(quest.labels) || quest.labels.length > LIMITS.labels
+    || quest.labels.some(l => !isObj(l) || !num(l.lat, -90, 90) || !num(l.lon, -180, 180) || !isText(l.text, LIMITS.title)))) err('quest.labels');
 
   // Participants
   if (!Array.isArray(quest.participants)) err('quest.participants');
@@ -251,7 +257,8 @@ function checkTask(task, quest, err, warn) {
   const p = task.place;
   const needsPlace = kinds.has('gps') || ['map-point', 'distance'].includes(task.show?.mode);
   if (needsPlace || p !== undefined) {
-    if (!isObj(p) || !SUPPORTED.place.includes(p.kind)) err('place.kind-unsupported', id, {kind: String(p?.kind)});
+    if (p === undefined || p === null) err('place.missing', id);
+    else if (!isObj(p) || !SUPPORTED.place.includes(p.kind)) err('place.kind-unsupported', id, {kind: String(p?.kind)});
     else {
       if (!num(p.lat, -90, 90) || !num(p.lon, -180, 180)) err('place.coordinates', id);
       if (!num(p.radiusM, LIMITS.radiusMin, LIMITS.radiusMax)) err('place.radius', id, {min: LIMITS.radiusMin, max: LIMITS.radiusMax});

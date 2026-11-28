@@ -406,3 +406,4 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .lab-test-list { list-style: none; margin: 6px 0 0; padding: 0; font-size: 13px; display: flex; flex-direction: column; gap: 2px; }
 .lab-test-list .is-fail { color: #ffb4a1; }
 .lab-test-list .is-pass { color: #b9f0cd; }
+.imp-links { font-size: 14px; margin: 0 0 6px; }

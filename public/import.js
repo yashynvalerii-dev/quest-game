@@ -1,16 +1,18 @@
-// «Загрузить сценарий» (owner 2026-11-21): a scenario written by the scenario department (JSON of format v2) or —
-// once the Node-RED palette exists — a Node-RED export, pasted or picked as a file, checked by the validator and saved
-// to the organizer's quests. The cloud saves drafts even with errors: the organizer fixes them (points!) later.
+// «Загрузить сценарий» (owner 2026-11-21): a quest JSON of format v2 or a Node-RED export drawn with the Quest Game
+// palette (converted by quest/nodered.js), pasted or picked as a file, checked by the validator and saved to the
+// organizer's quests. Drafts are saved even with errors: the organizer fixes them (points!) later. A quest imported
+// again keeps the places and participants set in the constructor.
 import {h} from './ui/h.js';
 import {t, issueText} from './i18n.js';
 import {validateQuest, FORMAT} from './quest/format.js';
+import {isNodeRedExport, nodeRedToQuest, keepPlaces, placeChanges, PALETTE_FILE, PALETTE_VERSION, EXAMPLE_FILE} from './quest/nodered.js';
 import {record, errorData} from './diagnostics.js';
 
 /** Text → {kind: 'quest' | 'node-red' | 'unknown' | 'broken', data, error}. */
 export function readScenario(text) {
   let data;
   try { data = JSON.parse(String(text ?? '').trim()); } catch (error) { return {kind: 'broken', error: String(error.message || error)}; }
-  if (Array.isArray(data) && data.some(n => n && typeof n === 'object' && typeof n.type === 'string' && 'id' in n)) return {kind: 'node-red', data};
+  if (isNodeRedExport(data)) return {kind: 'node-red', data};
   if (data && typeof data === 'object' && data.format === FORMAT) {
     // Hand-written files may omit a task's revision (fresh import = 1) and show (default: text only).
     if (Array.isArray(data.nodes)) for (const n of data.nodes) if (n?.type === 'task') { if (n.revision === undefined) n.revision = 1; if (n.show === undefined) n.show = {mode: 'text'}; }
@@ -35,9 +37,19 @@ export function openImport({cloud, onSaved}) {
     save.disabled = true;
     const r = readScenario(area.value);
     if (r.kind === 'broken') { out.append(h('p', {class: 'imp-bad'}, t('imp.broken', r.error))); return; }
-    if (r.kind === 'node-red') { out.append(h('p', {class: 'imp-bad'}, t('imp.node-red-soon'))); return; }
-    if (r.kind !== 'quest') { out.append(h('p', {class: 'imp-bad'}, t('imp.unknown'))); return; }
-    const q = r.data;
+    if (r.kind !== 'quest' && r.kind !== 'node-red') { out.append(h('p', {class: 'imp-bad'}, t('imp.unknown'))); return; }
+    let q = r.data;
+    if (r.kind === 'node-red') {
+      const c = nodeRedToQuest(r.data);
+      const bad = c.problems.filter(p => p.level === 'error');
+      if (c.problems.length) {
+        out.append(h('ul', {}, c.problems.map(p => h('li', {class: `lvl-${p.level}`}, p.node ? h('b', {}, `${p.node}: `) : '', issueText(p)))));
+      }
+      // Errors of the drawing itself (foreign blocks, two quests, bad ids) are fixed in Node-RED before saving.
+      if (!c.quest || bad.length) { out.append(h('p', {class: 'imp-bad'}, t('imp.fix-in-node-red', bad.length || 1))); return; }
+      q = c.quest;
+      out.append(h('p', {class: 'muted'}, t('imp.from-node-red')));
+    }
     const v = validateQuest(q);
     if (v.issues.some(i => i.code === 'quest.format-version' || i.code === 'quest.format' || i.code === 'quest.not-object' || i.code === 'quest.nodes')) {
       out.append(h('p', {class: 'imp-bad'}, issueText(v.issues[0])));
@@ -61,8 +73,10 @@ export function openImport({cloud, onSaved}) {
     save.disabled = true;
     try {
       const existing = await cloud.loadQuest(current.id).catch(() => null);
-      if (existing && !confirm(t('imp.overwrite', existing.title || current.id))) { save.disabled = false; return; }
-      await cloud.saveQuest({...current, status: 'draft'});
+      // Points of the scheme win over the saved ones; say which ones move before replacing (owner 2026-11-22).
+      const moves = placeChanges(current, existing).map(c => t('imp.moves-one', c.title || c.id, c.m)).join('\n');
+      if (existing && !confirm(t('imp.overwrite', existing.title || current.id) + (moves ? `\n\n${t('imp.moves')}\n${moves}` : ''))) { save.disabled = false; return; }
+      await cloud.saveQuest({...keepPlaces(current, existing), status: 'draft'});
       dialog.close();
       onSaved?.(current.id);
     } catch (error) {
@@ -76,6 +90,9 @@ export function openImport({cloud, onSaved}) {
   const dialog = h('dialog', {class: 'imp'},
     h('h2', {}, t('imp.title')),
     h('p', {class: 'muted'}, t('imp.lead')),
+    h('p', {class: 'imp-links'},
+      h('a', {href: PALETTE_FILE, download: ''}, t('imp.palette', PALETTE_VERSION)), ' · ',
+      h('a', {href: EXAMPLE_FILE, download: ''}, t('imp.example'))),
     file, area, out,
     h('div', {class: 'actions'}, save, h('button', {type: 'button', class: 'button', onclick: () => dialog.close()}, t('imp.close'))));
   dialog.addEventListener('close', () => dialog.remove());

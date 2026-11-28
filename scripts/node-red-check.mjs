@@ -1,0 +1,165 @@
+// Quest Game palette in a REAL Node-RED (the owner's version), run by .github/workflows/node-red-check.yml — the
+// developer's sandbox cannot install Node-RED. Node-RED must already be running on 127.0.0.1:1880 with the packed
+// palette installed. Checks: the 6 blocks load; the example scheme deploys; every block's edit window opens and
+// closes without errors; adding an output keeps the wires; the editor's own export converts to the demo quest.
+// Writes reports/nodered/report.json and screenshots. Exit code 1 on any failure.
+import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
+import {chromium} from 'playwright';
+
+const BASE = 'http://127.0.0.1:1880';
+const OUT = new URL('../reports/nodered/', import.meta.url);
+mkdirSync(OUT, {recursive: true});
+const {nodeRedToQuest, keepPlaces} = await import('../public/quest/nodered.js');
+const {validateQuest} = await import('../public/quest/format.js');
+const {demoQuest} = await import('../public/engine/demo.js');
+const example = JSON.parse(readFileSync(new URL('../nodered/examples/demo-stone-forest.json', import.meta.url), 'utf8'));
+const demo = demoQuest({west: 11, south: 50.97, east: 11.04, north: 50.99});
+
+const report = {at: new Date().toISOString(), checks: []};
+// Coordinates never go into the report (CLAUDE.md: no exact coordinates in Git): numbers with 4+ decimals are masked.
+const mask = v => String(v).replace(/-?\d{1,3}\.\d{4,}/g, '#.####');
+const check = (name, pass, detail = '') => { detail = mask(detail); report.checks.push({name, pass: Boolean(pass), detail: String(detail).slice(0, 2000)}); console.log(`${pass ? 'PASS' : 'FAIL'} ${name}${detail ? ` — ${String(detail).slice(0, 300)}` : ''}`); };
+const edgeKey = e => `${e.from}>${e.to}|${JSON.stringify(e.when ?? null)}|${JSON.stringify(e.do ?? null)}`;
+const sameAsDemo = q => {
+  const a = q.edges.map(edgeKey).sort().join('\n');
+  const b = demo.edges.map(edgeKey).sort().join('\n');
+  return a === b && q.nodes.map(n => n.id).sort().join() === demo.nodes.map(n => n.id).sort().join();
+};
+
+try {
+  const settings = await (await fetch(`${BASE}/settings`)).json();
+  report.nodeRed = settings.version;
+  check('node-red runs', Boolean(settings.version), settings.version);
+
+  const list = await (await fetch(`${BASE}/nodes`, {headers: {Accept: 'application/json'}})).json();
+  const ours = list.filter(s => s.module === 'node-red-contrib-quest-game');
+  const types = ours.flatMap(s => s.types);
+  check('palette loaded: 7 blocks', ours.length > 0 && ours.every(s => s.enabled !== false && !s.err) && types.length === 7, types.join(', ') + (ours.find(s => s.err)?.err ?? ''));
+
+  const deploy = await fetch(`${BASE}/flows`, {method: 'POST', headers: {'Content-Type': 'application/json', 'Node-RED-Deployment-Type': 'full'}, body: JSON.stringify(example)});
+  check('example scheme deploys', deploy.ok, `${deploy.status} ${deploy.ok ? '' : await deploy.text()}`);
+  const fromApi = await (await fetch(`${BASE}/flows`, {headers: {Accept: 'application/json'}})).json();
+  const apiQuest = nodeRedToQuest(fromApi);
+  check('admin API export converts without problems', apiQuest.problems.length === 0, JSON.stringify(apiQuest.problems));
+  check('…and equals the demo quest', apiQuest.quest && sameAsDemo(apiQuest.quest));
+
+  const browser = await chromium.launch();
+  const page = await browser.newPage({viewport: {width: 1500, height: 950}});
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(BASE);
+  await page.waitForFunction(() => window.RED?.nodes?.getType?.('qg-task') && RED.nodes.filterNodes({type: 'qg-quest'}).length === 1, null, {timeout: 60000});
+  await page.waitForTimeout(1500);
+  // First-start dialogs of Node-RED itself (update notifications) — not ours; close if shown.
+  const no = page.locator('button', {hasText: /do not enable/i});
+  if (await no.count()) { await no.first().click(); await page.waitForTimeout(500); }
+  await page.screenshot({path: new URL('workspace.png', OUT).pathname});
+  check('editor shows the scheme', true);
+
+  // Every block's edit window: open, look, press Done.
+  for (const n of example.filter(x => x.type.startsWith('qg-'))) {
+    const before = errors.length;
+    await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), n.id);
+    await page.waitForSelector('#dialog-form', {state: 'visible', timeout: 15000});
+    await page.waitForTimeout(500);
+    const fields = await page.$$eval('#dialog-form [id^="node-input-"]', els => els.length);
+    await page.screenshot({path: new URL(`edit-${n.qid || n.type}.png`, OUT).pathname});
+    await page.click('#node-dialog-ok');
+    await page.waitForSelector('#dialog-form', {state: 'detached', timeout: 15000}).catch(() => {});
+    await page.waitForTimeout(300);
+    check(`edit window ${n.type} ${n.qid || n.area}`, errors.length === before && fields > 1, `${fields} fields ${errors.slice(before).join(' | ')}`);
+  }
+
+  // The editor's own export (what Export → Download gives) after opening every window converts unchanged.
+  const exportNow = () => page.evaluate(() => RED.nodes.createCompleteNodeSet({credentials: false}));
+  let exported = await exportNow();
+  writeFileSync(new URL('export-after-edit.json', OUT), JSON.stringify(exported, null, 2));
+  let r = nodeRedToQuest(exported);
+  check('editor export converts without problems', r.problems.length === 0, JSON.stringify(r.problems));
+  check('…equals the demo quest', r.quest && sameAsDemo(r.quest));
+  check('…and passes the validator with places from the constructor', r.quest && validateQuest(keepPlaces(r.quest, demo)).ok,
+    r.quest ? JSON.stringify(validateQuest(keepPlaces(r.quest, demo)).issues) : '');
+
+  // Add an output to t2 through the dialog: 3 outputs, the old wires stay on outputs 1 and 2.
+  const t2 = example.find(n => n.qid === 't2');
+  await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), t2.id);
+  await page.waitForSelector('#dialog-form', {state: 'visible'});
+  await page.click('#dialog-form .red-ui-editableList-addButton >> nth=-1');
+  await page.waitForTimeout(300);
+  await page.locator('#node-input-rules-container .qg-label').last().fill('новый выход');
+  await page.screenshot({path: new URL('edit-t2-added.png', OUT).pathname});
+  await page.click('#node-dialog-ok');
+  await page.waitForTimeout(500);
+  exported = await exportNow();
+  const t2n = exported.find(n => n.id === t2.id);
+  check('adding an output keeps wires', t2n.outputs === 3 && t2n.wires.length === 3 && t2n.wires[0].length === 1 && t2n.wires[1].length === 1
+    && t2n.rules.length === 3 && t2n.rules[2].label === 'новый выход' && t2n.rules[0].when === t2.rules[0].when,
+    JSON.stringify({outputs: t2n.outputs, wires: t2n.wires, rules: t2n.rules}));
+  r = nodeRedToQuest(exported);
+  check('…still converts (an unwired output is harmless)', r.problems.length === 0 && sameAsDemo(r.quest), JSON.stringify(r.problems));
+
+  // A new block from the palette gets the defaults.
+  const fresh = await page.evaluate(() => {
+    const def = RED.nodes.getType('qg-task');
+    return Object.fromEntries(Object.entries(def.defaults).map(([k, v]) => [k, v.value]));
+  });
+  check('new qg task defaults', fresh.gps === true && fresh.outputs === 1 && fresh.rules.length === 1, JSON.stringify(fresh));
+
+  // --- the map tab: Broker objects on web-worldmap, a click on a building, «Взять выбранное на карте» in t1 ----------
+  const mapPage = await browser.newPage({viewport: {width: 1500, height: 950}});
+  mapPage.on('pageerror', e => errors.push(`map: ${e}`));
+  await mapPage.goto(`${BASE}/qgmap/`);
+  const objectsOk = await mapPage.waitForFunction(() => window.overlays?.['Объекты Broker']?.getLayers().length > 500, null, {timeout: 90000})
+    .then(() => true, () => false);
+  const count = await mapPage.evaluate(() => window.overlays?.['Объекты Broker']?.getLayers().length ?? 0);
+  await mapPage.waitForTimeout(1500);
+  await mapPage.screenshot({path: new URL('map-objects.png', OUT).pathname});
+  check('map shows the Broker area', objectsOk, `${count} objects`);
+  // A named building, clicked the way a person does it (the layer's own click handler sends "clickgeo").
+  const picked = await mapPage.evaluate(() => {
+    const ls = window.overlays['Объекты Broker'].getLayers();
+    const l = ls.find(x => x.feature.properties['вид'] === 'здание' && x.feature.properties['имя']) || ls.find(x => x.feature.properties['вид'] === 'здание');
+    window.map.fitBounds(l.getBounds(), {maxZoom: 18});
+    l.fire('click', {latlng: l.getBounds().getCenter()});
+    return l.feature.properties;
+  }).catch(e => ({error: String(e)}));
+  await mapPage.waitForTimeout(1500);
+  const sel = await (await fetch(`${BASE}/qg-map/selection`)).json();
+  check('click on a building is the selection', sel.brokerId === picked.id && Number.isFinite(sel.lat) && sel.radiusM >= 10,
+    JSON.stringify({picked, sel}));
+
+  const t1 = example.find(n => n.qid === 't1');
+  await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), t1.id);
+  await page.waitForSelector('#dialog-form', {state: 'visible'});
+  await page.click('#qg-take');
+  await page.waitForTimeout(800);
+  const taken = await page.evaluate(() => ({lat: $('#node-input-lat').val(), lon: $('#node-input-lon').val(), r: $('#node-input-radiusM').val(), shown: $('#qg-object').text()}));
+  await page.fill('#node-input-playerName', 'Каменный круг');
+  await page.screenshot({path: new URL('edit-t1-place.png', OUT).pathname});
+  await page.click('#node-dialog-ok');
+  await page.waitForTimeout(1500);
+  check('«Взять выбранное на карте» fills the task', Number(taken.lat) === sel.lat && Number(taken.lon) === sel.lon && Number(taken.r) === sel.radiusM, JSON.stringify(taken));
+  const drawn = await mapPage.evaluate(() => window.layers?.['Точки заданий']?.getLayers().length ?? 0);
+  await mapPage.screenshot({path: new URL('map-task.png', OUT).pathname});
+  check('the task point appears on the map without Deploy', drawn >= 2, `${drawn} shapes`);
+
+  exported = await exportNow();
+  r = nodeRedToQuest(exported);
+  const place = r.quest?.nodes.find(n => n.id === 't1')?.place;
+  check('export carries the place, the Broker id and the player name', r.problems.length === 0 && place?.osm === sel.brokerId
+    && place.lat === sel.lat && place.radiusM === sel.radiusM && r.quest.names?.some(n => n.osm === sel.brokerId && n.name === 'Каменный круг'),
+    JSON.stringify({problems: r.problems, place, names: r.quest?.names}));
+  await mapPage.close();
+
+  await page.locator('.red-ui-palette-category', {hasText: 'quest game'}).first().screenshot({path: new URL('palette.png', OUT).pathname}).catch(() => {});
+  check('no browser errors', errors.length === 0, errors.join(' | '));
+  await browser.close();
+} catch (error) {
+  check('run', false, error?.stack || error);
+}
+
+report.ok = report.checks.every(c => c.pass);
+writeFileSync(new URL('report.json', OUT), JSON.stringify(report, null, 2));
+console.log(report.ok ? `OK: ${report.checks.length} checks, Node-RED ${report.nodeRed}` : 'FAILED');
+process.exit(report.ok ? 0 : 1);

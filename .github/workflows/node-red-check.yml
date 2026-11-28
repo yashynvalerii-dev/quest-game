@@ -1,0 +1,76 @@
+# Quest Game palette in a real Node-RED (the owner's version 5.0.9, with web-worldmap 5.9.2 like the owner's) — the developer's sandbox cannot install it.
+# Runs on feature branches that touch the palette or the importer; packs the palette exactly as the owner installs it,
+# then scripts/node-red-check.mjs drives the editor. Report and screenshots go to branch ops/nodered-check (never main).
+name: Node-RED palette check
+on:
+  push:
+    branches: ['feature/**']
+    paths: ['nodered/**', 'public/quest/nodered.js', 'scripts/node-red-check.mjs', '.github/workflows/node-red-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: node-red-check
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The downloadable palette file matches the source
+        shell: bash
+        run: |
+          mkdir -p /tmp/fresh /tmp/a /tmp/b
+          (cd nodered/node-red-contrib-quest-game && npm pack --pack-destination /tmp/fresh)
+          f=$(ls public/downloads/node-red-contrib-quest-game-*.tgz)
+          tar -xzf /tmp/fresh/*.tgz -C /tmp/a && tar -xzf "$f" -C /tmp/b
+          diff -r /tmp/a /tmp/b || { echo "::error title=palette::public/downloads is stale — run npm pack again"; exit 1; }
+          cp "$f" /tmp/
+      - name: Node-RED 5.0.9 with the palette
+        shell: bash
+        run: |
+          mkdir -p /tmp/nr/user && cd /tmp/nr
+          npm init -y > /dev/null && npm install --no-audit --no-fund node-red@5.0.9
+          cd user && npm init -y > /dev/null && npm install --no-audit --no-fund node-red-contrib-web-worldmap@5.9.2 /tmp/node-red-contrib-quest-game-*.tgz
+          printf 'module.exports = {uiPort: 1880, uiHost: "127.0.0.1", flowFile: "flows.json", editorTheme: {tours: false}, telemetry: {enabled: false}};\n' > settings.js
+          cd /tmp/nr && (npx node-red -u /tmp/nr/user -s /tmp/nr/user/settings.js > /tmp/nr/node-red.log 2>&1 &)
+          for i in $(seq 1 60); do curl -sf http://127.0.0.1:1880/settings > /dev/null && break; sleep 1; done
+          head -40 /tmp/nr/node-red.log
+      - name: Playwright (test only, not part of the site)
+        run: |
+          npm install --no-save --no-package-lock playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Check
+        shell: bash
+        run: |
+          set +e
+          node scripts/node-red-check.mjs > check.log 2>&1; status=$?
+          set -e
+          cat check.log
+          cp /tmp/nr/node-red.log reports/nodered/node-red.log 2>/dev/null || true
+          cp check.log reports/nodered/check.log
+          if [ $status -ne 0 ]; then echo "::error title=node-red::$(grep -m3 '^FAIL' check.log | tr '\n' ' ')"; else echo "::notice title=node-red::$(tail -1 check.log)"; fi
+          echo "STATUS=$status" >> "$GITHUB_ENV"
+      - name: Publish report to ops/nodered-check
+        if: always()
+        shell: bash
+        run: |
+          src="${GITHUB_SHA::7}"
+          mkdir -p /tmp/report && cp -r reports/nodered/. /tmp/report/ 2>/dev/null || true
+          cp /tmp/node-red-contrib-quest-game-*.tgz /tmp/report/ 2>/dev/null || true
+          rm -rf reports/nodered check.log
+          git config user.name "node-red-check"
+          git config user.email "node-red-check@users.noreply.github.com"
+          # Only the latest report is kept: a fresh orphan commit, force-pushed (no history of old reports).
+          git checkout --orphan ops/nodered-check-new && git rm -rfq .
+          rm -rf reports && mkdir -p reports/nodered && cp -r /tmp/report/. reports/nodered/
+          echo "$GITHUB_REF_NAME $src status=$STATUS" > reports/nodered/SOURCE.txt
+          git add reports
+          git commit -qm "node-red check: $GITHUB_REF_NAME $src (status $STATUS) [skip ci]"
+          git push -f origin HEAD:ops/nodered-check
+      - name: Result
+        run: exit "$STATUS"
