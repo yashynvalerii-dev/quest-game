@@ -290,3 +290,38 @@ test('palette texts: every key the windows use is in locales/ru (the scenario de
   const help = readFileSync(new URL('locales/ru/quest-game.html', base), 'utf8');
   for (const t of ['qg-quest', 'qg-task', 'qg-choice', 'qg-parallel', 'qg-message', 'qg-finish', 'qg-map']) assert.ok(help.includes(`data-help-name="${t}"`), t);
 });
+
+test('Э2 contour: a clicked object carries its form; the task counts by contour unless "по кругу"; the map draws the zone', async () => {
+  const M = 1 / 111195;
+  const ring = [[11, 50], [11 + 100 * M, 50], [11 + 100 * M, 50 + 50 * M], [11, 50 + 50 * M], [11, 50]]; // GeoJSON [lon, lat]
+  const s = qgmap.selectionFromClick({properties: {id: 'way/5', 'имя': 'Дом'}, geometry: {type: 'Polygon', coordinates: [ring]}});
+  assert.equal(s.shape.type, 'area');
+  assert.deepEqual(s.shape.rings[0][0], [50, 11]);
+  assert.equal(qgmap.selectionFromClick({properties: {id: 'node/1'}, geometry: {type: 'Point', coordinates: [11, 50]}}).shape, null);
+  const street = qgmap.selectionFromClick({properties: {id: 'way/6'}, geometry: {type: 'LineString', coordinates: [[11, 50], [11.001, 50]]}});
+  assert.equal(street.shape.type, 'line');
+
+  const flow = example();
+  const t1 = flow.find(n => n.qid === 't1');
+  Object.assign(t1, {lat: String(s.lat), lon: String(s.lon), radiusM: '45', playerRadiusM: '8', brokerId: 'way/5', shape: JSON.stringify(s.shape), zone: 'contour'});
+  let q = nodeRedToQuest(flow).quest.nodes.find(n => n.id === 't1');
+  assert.equal(q.place.kind, 'object');
+  assert.deepEqual(q.place.shape, s.shape);
+  assert.equal(q.place.osm, 'way/5');
+  t1.zone = 'circle';
+  q = nodeRedToQuest(flow).quest.nodes.find(n => n.id === 't1');
+  assert.equal(q.place.kind, 'circle');
+  assert.equal(q.place.shape, undefined);
+  Object.assign(t1, {zone: 'contour', shape: '{"broken'});
+  assert.deepEqual(errors(nodeRedToQuest(flow)), ['nr.shape']);
+
+  const plan = qgmap.planFrom([{type: 'qg-quest', z: 'A', title: 'К'},
+    {type: 'qg-task', z: 'A', id: 'x', title: 'Дом', lat: s.lat, lon: s.lon, playerRadiusM: '8', zone: 'contour', shape: JSON.stringify(s.shape)},
+    {type: 'qg-task', z: 'A', id: 'y', title: 'Круг', lat: s.lat, lon: s.lon, zone: 'circle', shape: JSON.stringify(s.shape)}]);
+  const shapes = qgmap.planMessages(plan)[1].payload;
+  const zone = shapes.find(x => x.name.endsWith('-zone-0'));
+  assert.equal(zone.geojson.geometry.type, 'MultiPolygon');
+  assert.equal(zone.options.fillRule, 'nonzero');
+  assert.equal(shapes.find(x => x.name.endsWith('-gps-0')).geojson.geometry.type, 'Polygon');
+  assert.equal(shapes.find(x => x.name.endsWith('-zone-1')).radius, 30); // "по кругу" stays a circle
+});

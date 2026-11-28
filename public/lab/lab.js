@@ -13,7 +13,8 @@ import {toV2, nodeOf} from '../engine/v2.js';
 import {demoQuest} from '../engine/demo.js';
 import {enqueue, flush, receive, createClock} from '../engine/sync.js';
 import {WALK, toLocal, toLatLon, walk, obstaclesFromObjects, createGpsNoise, bearing} from '../engine/walker.js';
-import {zoneRadius} from '../engine/arrival.js';
+import {zoneRadius, byContour} from '../engine/arrival.js';
+import {zonePieces} from '../engine/shape.js';
 import {renderPlayerScreen, rank} from '../player/screen.js';
 import {buildLabReport} from './report.js';
 import {runLab} from '../engine/runner.js';
@@ -262,9 +263,18 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
       const active = Boolean(p?.state.active[n.id]);
       const done = Boolean(p?.state.done[n.id]);
       const color = done ? '#2f9e44' : active ? '#e67700' : n.hidden ? '#9c4dcc' : '#6c757d';
-      L.circle([n.place.lat, n.place.lon], {radius: n.place.radiusM || 0, color, weight: active ? 3 : 1.5, fillOpacity: active ? 0.2 : 0.06,
-        dashArray: n.hidden || n.reserve ? '4 5' : null, interactive: false}).addTo(zoneLayer);
-      L.circle([n.place.lat, n.place.lon], {radius: zoneRadius(n.place), color, weight: 1, fill: false, dashArray: '2 6', interactive: false}).addTo(zoneLayer);
+      if (byContour(n.place)) {
+        // Э2: the object's outline + the zone that counts (object + GPS margin), the same geometry as the engine.
+        const sh = n.place.shape;
+        const outline = sh.type === 'area' ? L.polygon(sh.rings, {fillOpacity: active ? 0.2 : 0.06}) : L.polyline(sh.path, {});
+        outline.setStyle({color, weight: active ? 3 : 1.5, dashArray: n.hidden || n.reserve ? '4 5' : null, interactive: false});
+        outline.addTo(zoneLayer);
+        L.polygon(zonePieces(sh, zoneRadius(n.place)), {stroke: false, fillColor: color, fillOpacity: 0.08, fillRule: 'nonzero', interactive: false}).addTo(zoneLayer);
+      } else {
+        L.circle([n.place.lat, n.place.lon], {radius: n.place.radiusM || 0, color, weight: active ? 3 : 1.5, fillOpacity: active ? 0.2 : 0.06,
+          dashArray: n.hidden || n.reserve ? '4 5' : null, interactive: false}).addTo(zoneLayer);
+        L.circle([n.place.lat, n.place.lon], {radius: zoneRadius(n.place), color, weight: 1, fill: false, dashArray: '2 6', interactive: false}).addTo(zoneLayer);
+      }
       if (map.getZoom() >= 15) {
         L.marker([n.place.lat, n.place.lon], {interactive: false, keyboard: false,
           icon: L.divIcon({className: 'lab-zone-label', html: `<span style="--c:${color}">${escapeHtml(n.title || n.id)}</span>`, iconSize: [140, 18], iconAnchor: [70, -6]})}).addTo(zoneLayer);

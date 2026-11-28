@@ -3,6 +3,8 @@
 // "at" puts the player in the middle of a task's zone.
 import {newGame, apply} from './game.js';
 import {nodeOf} from './v2.js';
+import {pointIn} from './shape.js';
+import {byContour} from './arrival.js';
 
 export const RUN_FORMAT = 'quest-game/lab-run';
 const ACTIONS = ['start', 'at', 'away', 'confirm', 'submit', 'hint', 'choose', 'give', 'wait'];
@@ -62,7 +64,9 @@ export function runLab(quest, file, {startAt = Date.UTC(2026, 0, 3, 10, 0)} = {}
       if (s.do === 'at' || s.do === 'away') {
         const place = nodeOf(quest, s.node)?.place;
         if (!Number.isFinite(place?.lat)) { results.push({n, player: id, what, pass: false, detail: 'no-place'}); return; }
-        const p = s.do === 'at' ? place : away(place);
+        // "at" an object's contour: a point surely inside it (the average of an L-shaped building may lie outside).
+        const here = byContour(place) ? pointIn(place.shape, place) : place;
+        const p = s.do === 'at' ? here : away(place);
         let notes = [];
         for (let k = 0; k < 3; k += 1) { notes = notes.concat(step(id, {type: 'gps', lat: p.lat, lon: p.lon, accuracy: 3})); t += 1000; }
         last[id] = notes;

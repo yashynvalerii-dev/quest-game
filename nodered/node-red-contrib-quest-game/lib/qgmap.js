@@ -5,6 +5,7 @@ import {buildObjects} from './map/osm.js';
 import {typeText} from './map/labels.js';
 import {styleFor} from './map/style.js';
 import {createTileClient} from './vendor/gamegis-client.js';
+import {zonePieces, simplify, isShape} from './engine/shape.js';
 
 export const LAYERS = Object.freeze({objects: 'Объекты Broker', selected: 'Выбрано', quest: 'Квест: '});
 export const MIRRORS = Object.freeze(['https://gamegis-tiles.pages.dev/', 'https://yashynvalerii-dev.github.io/gamegis-tiles/']);
@@ -109,15 +110,22 @@ export function selectionFromClick(p) {
     const far = Math.max(...pts.map(q => distanceM(centre, q)));
     radiusM = Math.min(200, Math.max(10, Math.ceil((far + 3) / 5) * 5));
   }
+  // The object's form for arrival by contour (Э2): areas — all rings (even-odd), lines — the path; points have none.
+  const ll = c => [round6(c[1]), round6(c[0])];
+  let shape = null;
+  if (g.type === 'Polygon') shape = {type: 'area', rings: g.coordinates.map(r => r.map(ll))};
+  else if (g.type === 'MultiPolygon') shape = {type: 'area', rings: g.coordinates.flatMap(poly => poly.map(r => r.map(ll)))};
+  else if (g.type === 'LineString') shape = {type: 'line', path: g.coordinates.map(ll)};
+  shape = shape && isShape(shape) ? simplify(shape) : null;
   return {kind: 'object', brokerId: String(props.id || ''), name: String(props['имя'] || ''), type: String(props['тип'] || ''),
-    lat: round6(centre.lat), lon: round6(centre.lon), radiusM};
+    lat: round6(centre.lat), lon: round6(centre.lon), radiusM, shape};
 }
 /** A click on an empty spot of the map. */
 export function selectionFromPoint(p) {
   const lat = Number(p.lat);
   const lon = Number(p.lon);
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-  return {kind: 'point', brokerId: '', name: '', type: '', lat: round6(lat), lon: round6(lon), radiusM: DEFAULT_PLACE.radiusM};
+  return {kind: 'point', brokerId: '', name: '', type: '', lat: round6(lat), lon: round6(lon), radiusM: DEFAULT_PLACE.radiusM, shape: null};
 }
 
 /**
@@ -143,7 +151,7 @@ export function planFrom(configs) {
       const q = questOf(c.z);
       q.tasks.push({id: c.id, title: c.title || c.qid || 'задание', lat: num(c.lat), lon: num(c.lon),
         radiusM: num(c.radiusM) ?? DEFAULT_PLACE.radiusM, playerRadiusM: num(c.playerRadiusM) ?? DEFAULT_PLACE.playerRadiusM,
-        hidden: Boolean(c.hidden), reserve: Boolean(c.reserve)});
+        hidden: Boolean(c.hidden), reserve: Boolean(c.reserve), shape: c.zone === 'circle' ? null : shapeOf(c.shape)});
       if (c.playerName) q.names.push({name: c.playerName, lat: num(c.lat), lon: num(c.lon)});
     }
   }
@@ -159,6 +167,14 @@ export function planFrom(configs) {
   return {quests};
 }
 
+/** The task's stored form (JSON text in the Node-RED block) → shape or null. */
+export function shapeOf(text) {
+  if (!text) return null;
+  try { const s = typeof text === 'string' ? JSON.parse(text) : text; return isShape(s) ? s : null; } catch { return null; }
+}
+
+const geoRing = r => r.map(([lat, lon]) => [lon, lat]);
+
 /**
  * The plan as web-worldmap messages: clear the layers drawn before (a renamed or deleted quest leaves nothing behind)
  * and this plan's layers, then one array of shapes per quest layer.
@@ -170,6 +186,19 @@ export function planMessages(plan, previous = []) {
     const id = String(q.key).replace(/[^A-Za-z0-9]/g, '');
     const shapes = q.tasks.flatMap((t, i) => {
       const color = t.hidden ? '#8a6cc9' : t.reserve ? '#6f6f6f' : '#d0021b';
+      if (t.shape) {
+        // By contour: the zone that counts (object + GPS margin, union by the non-zero rule) and the object's outline.
+        const outline = t.shape.type === 'area' ? {type: 'Polygon', coordinates: t.shape.rings.map(geoRing)} : {type: 'LineString', coordinates: geoRing(t.shape.path)};
+        return [
+          {name: `qg-${id}-zone-${i}`, layer: q.layer, clickable: false,
+            geojson: {type: 'Feature', properties: {}, geometry: {type: 'MultiPolygon', coordinates: zonePieces(t.shape, t.playerRadiusM).map(r => [geoRing(r)])}},
+            options: {stroke: false, fillColor: color, fillOpacity: 0.15, fillRule: 'nonzero'}},
+          {name: `qg-${id}-gps-${i}`, layer: q.layer, clickable: false,
+            geojson: {type: 'Feature', properties: {}, geometry: outline}, options: {color, weight: 3, fill: false}},
+          {name: `qg-${id}-task-${i}`, lat: t.lat, lon: t.lon, layer: q.layer, icon: 'fa-flag', iconColor: color, label: t.title,
+            draggable: false},
+        ];
+      }
       return [
         {name: `qg-${id}-zone-${i}`, lat: t.lat, lon: t.lon, radius: t.radiusM, layer: q.layer, color, fillColor: color,
           fillOpacity: 0.15, weight: 2, clickable: false, tooltip: t.title},

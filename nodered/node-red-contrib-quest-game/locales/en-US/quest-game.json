@@ -89,7 +89,10 @@
     "hint-cost": "цена",
     "hint-text": "текст подсказки",
     "hidden": "Пасхалка",
-    "reserve": "Запасное"
+    "reserve": "Запасное",
+    "zone": "Засчитывать",
+    "zone-contour": "по контуру объекта (+ запас GPS)",
+    "zone-circle": "по кругу (радиус от центра)"
   },
   "choice": {
     "palette": "qg choice",
@@ -135,6 +138,7 @@
     "errors": "__title__: ошибок __n__",
     "warnings": ", предупреждений __n__",
     "map-ok": "Карта __area__: __n__ объектов",
-    "map-error": "Карта __area__: __error__"
+    "map-error": "Карта __area__: __error__",
+    "more": "ещё __n__ — «Проверить квест» в qg quest"
   }
 }

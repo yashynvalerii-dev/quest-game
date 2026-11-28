@@ -93,6 +93,15 @@ try {
   await page.waitForTimeout(1500);
   const invalid = await page.evaluate(() => RED.nodes.filterNodes({type: 'qg-task'}).filter(n => n.valid === false).length);
   check('red triangles: tasks without a point are marked', invalid === 8, `${invalid} of 8`);
+  // The tooltip at a triangle: short lines (scenario department 28.11 — it overflowed).
+  const tip = await page.evaluate(() => {
+    const n = RED.nodes.filterNodes({type: 'qg-task'})[0];
+    return {errors: n.validationErrors || [], long: (n.validationErrors || []).some(e => String(e).length > 80)};
+  });
+  await page.hover('.red-ui-flow-node-error >> nth=0').catch(() => {});
+  await page.waitForTimeout(800);
+  await page.screenshot({path: new URL('tooltip.png', OUT).pathname});
+  check('triangle tooltip: short lines, at most 3 + "ещё N"', tip.errors.length >= 1 && tip.errors.length <= 4 && !tip.long, JSON.stringify(tip));
   const head = example.find(n => n.type === 'qg-quest');
   await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), head.id);
   await page.waitForSelector('#dialog-form', {state: 'visible'});
@@ -184,7 +193,14 @@ try {
   const place = r.quest?.nodes.find(n => n.id === 't1')?.place;
   check('export carries the place, the Broker id and the player name', r.problems.length === 0 && place?.osm === sel.brokerId
     && place.lat === sel.lat && place.radiusM === sel.radiusM && r.quest.names?.some(n => n.osm === sel.brokerId && n.name === 'Каменный круг'),
-    JSON.stringify({problems: r.problems, place, names: r.quest?.names}));
+    JSON.stringify({problems: r.problems, place: {...place, shape: place?.shape && '…'}, names: r.quest?.names}));
+  check('Э2: a building is taken by its contour', place?.kind === 'object' && place.shape?.type === 'area' && place.shape.rings[0].length >= 4,
+    JSON.stringify({kind: place?.kind, type: place?.shape?.type, points: place?.shape?.rings?.[0]?.length}));
+  const zoneDrawn = await mapPage.evaluate(() => {
+    const lay = window.layers?.['Квест: Демо: Каменный лес'];
+    return lay ? lay.getLayers().filter(l => l.getLayers && l.getLayers().length).length : 0;
+  });
+  check('Э2: the contour zone is drawn on the map', zoneDrawn >= 2, `${zoneDrawn} geojson shapes`);
   await mapPage.close();
 
   await page.locator('.red-ui-palette-category', {hasText: 'quest game'}).first().screenshot({path: new URL('palette.png', OUT).pathname}).catch(() => {});
