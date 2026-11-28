@@ -1,0 +1,115 @@
+{
+  "id": "q-htrm94wjz5",
+  "title": "Тест1",
+  "status": "draft",
+  "formatVersion": 1,
+  "updated": "2026-11-19T15:40:50",
+  "participants": 0,
+  "tasks": [
+    {
+      "n": 1,
+      "id": "t1",
+      "title": "Точка старта.",
+      "text": "Прейди на точку старта. ",
+      "textLength": 24,
+      "revision": 1,
+      "radiusM": 1,
+      "playerRadiusM": 20,
+      "exitBufferPct": 15,
+      "show": "map-point",
+      "complete": "arrive-confirm",
+      "button": "Я на месте!",
+      "point": true,
+      "fromPreviousM": null
+    },
+    {
+      "n": 2,
+      "id": "t2",
+      "title": "Велосипед",
+      "text": "Найди в радиусе 50 метров велосипедную парковку. На вело парковке велосипед розового цвета, он там один такой. Сфотографируй его название на раме. Эта фотография тебе потом пригодиться. ",
+      "textLength": 186,
+      "revision": 1,
+      "radiusM": 1,
+      "playerRadiusM": 20,
+      "exitBufferPct": 15,
+      "show": "distance",
+      "complete": "arrive-confirm",
+      "button": "Отметиться",
+      "point": true,
+      "fromPreviousM": 168
+    }
+  ],
+  "routeM": 168,
+  "finishText": "Квест пройден!",
+  "nodes": [
+    {
+      "id": "t1",
+      "type": "task",
+      "title": "Точка старта.",
+      "text": "Прейди на точку старта. ",
+      "place": {
+        "kind": "circle",
+        "radiusM": 1,
+        "playerRadiusM": 20,
+        "object": null
+      },
+      "show": "map-point",
+      "checks": [
+        {
+          "kind": "arrive-confirm",
+          "confirm": "Я на месте!"
+        }
+      ],
+      "hints": [],
+      "revision": 1
+    },
+    {
+      "id": "t2",
+      "type": "task",
+      "title": "Велосипед",
+      "text": "Найди в радиусе 50 метров велосипедную парковку. На вело парковке велосипед розового цвета, он там один такой. Сфотографируй его название на раме. Эта фотография тебе потом пригодиться. ",
+      "place": {
+        "kind": "circle",
+        "radiusM": 1,
+        "playerRadiusM": 20,
+        "object": null
+      },
+      "show": "distance",
+      "checks": [
+        {
+          "kind": "arrive-confirm",
+          "confirm": "Отметиться"
+        }
+      ],
+      "hints": [],
+      "revision": 1
+    },
+    {
+      "id": "end",
+      "type": "finish",
+      "title": "",
+      "text": "Квест пройден!",
+      "place": null,
+      "show": null,
+      "checks": [],
+      "hints": [],
+      "revision": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "t1",
+      "to": "t2"
+    },
+    {
+      "from": "t2",
+      "to": "end"
+    }
+  ],
+  "settings": null,
+  "vars": null,
+  "check": {
+    "ok": true,
+    "issues": []
+  }
+}

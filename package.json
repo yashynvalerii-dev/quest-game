@@ -1,0 +1,12 @@
+{
+  "name": "quest-game",
+  "private": true,
+  "type": "module",
+  "description": "Quest Game — multiplayer GPS urban quest platform",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  }
+}

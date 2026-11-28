@@ -1,0 +1,3 @@
+# Local screenshots and tools never belong in the repository
+/*.png
+node_modules/

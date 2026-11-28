@@ -1,0 +1,48 @@
+rules_version = '2';
+
+// Quest Game — G1 step 2.2. Only the organizer (the owner) may read and write quests; everything else is closed.
+// The organizer's e-mail is NOT in Git: it lives in the console-only document access/owner (field `email`,
+// lower case), which clients can neither read nor change (dev-hub guides/FIREBASE_CLOUD_DATA.md).
+// Players get their own narrow rules in step 3.
+// The owner publishes this file in the Firebase console (Firestore Database -> Rules); it is not auto-deployed.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function organizer() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && exists(/databases/$(database)/documents/access/owner)
+        && request.auth.token.email == get(/databases/$(database)/documents/access/owner).data.email;
+    }
+
+    // Shape only; the full meaning of a quest is checked by public/quest/format.js before it is switched on.
+    function validQuest(questId, d) {
+      return d.keys().hasOnly(['format', 'formatVersion', 'id', 'title', 'status', 'participants', 'start',
+                               'nodes', 'edges', 'ownerUid', 'updatedAt'])
+        && d.keys().hasAll(['format', 'formatVersion', 'id', 'title', 'status', 'participants', 'start',
+                            'nodes', 'edges', 'ownerUid'])
+        && d.format == 'quest-game/scenario'
+        && d.formatVersion == 1
+        && d.id == questId
+        && d.title is string && d.title.size() <= 120
+        && d.status in ['draft', 'active', 'disabled']
+        && d.participants is list && d.participants.size() <= 500
+        && d.start is string && d.start.size() <= 40
+        && d.nodes is list && d.nodes.size() >= 1 && d.nodes.size() <= 200
+        && d.edges is list && d.edges.size() <= 400
+        && d.ownerUid == request.auth.uid;
+    }
+
+    match /quests/{questId} {
+      allow get, list: if organizer();
+      allow create, update: if organizer() && questId.matches('[a-z0-9_-]{1,40}') && validQuest(questId, request.resource.data);
+      allow delete: if organizer();
+    }
+
+    // access/owner and everything not listed above: console only.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

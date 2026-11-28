@@ -1,0 +1,270 @@
+{
+  "id": "q-m4ibn36kp4",
+  "title": "Новый квест",
+  "status": "draft",
+  "formatVersion": 2,
+  "updated": "2026-11-20T14:19:25",
+  "participants": 0,
+  "tasks": [
+    {
+      "n": 1,
+      "id": "t1",
+      "title": "Старт",
+      "text": "Найдите точку старта и отметьтесь там. Введите шестизначный код с таблички. ",
+      "textLength": 76,
+      "revision": 1,
+      "radiusM": 1,
+      "playerRadiusM": 20,
+      "exitBufferPct": 15,
+      "show": "map-point",
+      "complete": null,
+      "button": null,
+      "point": true,
+      "fromPreviousM": null
+    },
+    {
+      "n": 2,
+      "id": "t2",
+      "title": "Пасхалка.",
+      "text": "Вы нашли пасхалку.",
+      "textLength": 18,
+      "revision": 1,
+      "radiusM": 1,
+      "playerRadiusM": 10,
+      "exitBufferPct": 15,
+      "show": "map-point",
+      "complete": null,
+      "button": null,
+      "point": true,
+      "fromPreviousM": 152
+    },
+    {
+      "n": 3,
+      "id": "t3",
+      "title": "Найти проводника",
+      "text": "Пройди от остановки А до остановки Б вдоль трамвайных путей по тротуару. Где-то по пути тебе попадется проводник. Он объяснит вам дорогу.",
+      "textLength": 137,
+      "revision": 1,
+      "radiusM": 1,
+      "playerRadiusM": 17,
+      "exitBufferPct": 15,
+      "show": "text",
+      "complete": null,
+      "button": null,
+      "point": true,
+      "fromPreviousM": 529
+    },
+    {
+      "n": 4,
+      "id": "t4",
+      "title": "Финиш",
+      "text": "Иди на финиш.",
+      "textLength": 13,
+      "revision": 1,
+      "radiusM": 1,
+      "playerRadiusM": 19,
+      "exitBufferPct": 15,
+      "show": "map-point",
+      "complete": null,
+      "button": null,
+      "point": true,
+      "fromPreviousM": 439
+    },
+    {
+      "n": 5,
+      "id": "t5",
+      "title": "Тайник_21",
+      "text": "Описание тайника где и что искать в данной точке.",
+      "textLength": 49,
+      "revision": 1,
+      "radiusM": 1,
+      "playerRadiusM": 14,
+      "exitBufferPct": 15,
+      "show": "map-point",
+      "complete": null,
+      "button": null,
+      "point": true,
+      "fromPreviousM": 117
+    }
+  ],
+  "routeM": 1237,
+  "finishText": "Квест пройден!",
+  "nodes": [
+    {
+      "id": "t1",
+      "type": "task",
+      "title": "Старт",
+      "text": "Найдите точку старта и отметьтесь там. Введите шестизначный код с таблички. ",
+      "place": {
+        "kind": "circle",
+        "radiusM": 1,
+        "playerRadiusM": 20,
+        "object": null
+      },
+      "show": "map-point",
+      "checks": [
+        {
+          "kind": "gps",
+          "confirm": "Ok"
+        },
+        {
+          "kind": "code",
+          "value": "123456"
+        }
+      ],
+      "need": "all",
+      "points": {
+        "base": 10
+      },
+      "hints": [
+        {
+          "text": "1****6"
+        }
+      ],
+      "revision": 1
+    },
+    {
+      "id": "t2",
+      "type": "task",
+      "title": "Пасхалка.",
+      "text": "Вы нашли пасхалку.",
+      "place": {
+        "kind": "circle",
+        "radiusM": 1,
+        "playerRadiusM": 10,
+        "object": null
+      },
+      "show": "map-point",
+      "checks": [
+        {
+          "kind": "gps",
+          "confirm": "Ok"
+        },
+        {
+          "kind": "answer",
+          "values": [
+            "123456",
+            "ответ1"
+          ],
+          "attempts": 3
+        }
+      ],
+      "need": "all",
+      "points": {
+        "base": 10
+      },
+      "hints": [],
+      "hidden": true,
+      "revision": 1
+    },
+    {
+      "id": "t3",
+      "type": "task",
+      "title": "Найти проводника",
+      "text": "Пройди от остановки А до остановки Б вдоль трамвайных путей по тротуару. Где-то по пути тебе попадется проводник. Он объяснит вам дорогу.",
+      "place": {
+        "kind": "circle",
+        "radiusM": 1,
+        "playerRadiusM": 17,
+        "object": null
+      },
+      "show": "text",
+      "checks": [
+        {
+          "kind": "gps",
+          "confirm": "Нажми когда будешь на месте!"
+        }
+      ],
+      "need": "all",
+      "points": {
+        "base": 10
+      },
+      "hints": [],
+      "revision": 1
+    },
+    {
+      "id": "t4",
+      "type": "task",
+      "title": "Финиш",
+      "text": "Иди на финиш.",
+      "place": {
+        "kind": "circle",
+        "radiusM": 1,
+        "playerRadiusM": 19,
+        "object": null
+      },
+      "show": "map-point",
+      "checks": [
+        {
+          "kind": "gps",
+          "confirm": "Я на месте!"
+        }
+      ],
+      "need": "all",
+      "points": {
+        "base": 10
+      },
+      "hints": [],
+      "revision": 1
+    },
+    {
+      "id": "t5",
+      "type": "task",
+      "title": "Тайник_21",
+      "text": "Описание тайника где и что искать в данной точке.",
+      "place": {
+        "kind": "circle",
+        "radiusM": 1,
+        "playerRadiusM": 14,
+        "object": null
+      },
+      "show": "map-point",
+      "checks": [
+        {
+          "kind": "gps",
+          "confirm": "Отметиться"
+        }
+      ],
+      "need": "all",
+      "hints": [],
+      "reserve": true,
+      "revision": 1
+    },
+    {
+      "id": "end",
+      "type": "finish",
+      "title": "",
+      "text": "Квест пройден!",
+      "place": null,
+      "show": null,
+      "checks": [],
+      "hints": [],
+      "revision": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "t1",
+      "to": "t3"
+    },
+    {
+      "from": "t3",
+      "to": "t4"
+    },
+    {
+      "from": "t4",
+      "to": "end"
+    }
+  ],
+  "settings": {
+    "contact": "[телефон]",
+    "scoring": "fixed",
+    "mode": "self"
+  },
+  "vars": [],
+  "check": {
+    "ok": null,
+    "note": "format v2: checked in the constructor/lab",
+    "issues": []
+  }
+}

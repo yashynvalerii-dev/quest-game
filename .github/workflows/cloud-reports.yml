@@ -1,0 +1,54 @@
+# Quest Game cloud reader (dev-hub guides/FIREBASE_CLOUD_DATA.md §6). Lives on branch ops/cloud-reports only.
+# The developer starts a read by changing .github/cloud-reports-request.json on this branch and pushing.
+# Read-only service account qg-reader (roles/datastore.viewer) via Workload Identity — no key files.
+name: Cloud reports (read-only)
+on:
+  push:
+    branches: [ops/cloud-reports]
+    paths: ['.github/cloud-reports-request.json']
+permissions:
+  contents: write
+  id-token: write
+concurrency:
+  group: cloud-reports
+  cancel-in-progress: false
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Reader self-test (fake Firestore)
+        run: node scripts/check-cloud-reader.mjs
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/523294955283/locations/global/workloadIdentityPools/github/providers/quest-game
+          service_account: qg-reader@quest-game-city.iam.gserviceaccount.com
+          token_format: access_token
+      - name: Read and summarise
+        shell: bash
+        env:
+          FIRESTORE_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: |
+          set +e
+          node scripts/cloud-reader.mjs > reader.log 2>&1; status=$?
+          set -e
+          cat reader.log
+          if [ $status -ne 0 ]; then
+            tail -c 2000 reader.log | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g' | sed 's/^/::error title=cloud-reader::/'
+            exit $status
+          fi
+          echo "::notice title=cloud-reader::$(tail -1 reader.log)"
+      - name: Commit summaries
+        shell: bash
+        run: |
+          git config user.name "cloud-reader"
+          git config user.email "cloud-reader@users.noreply.github.com"
+          git add reports/cloud
+          if git diff --cached --quiet; then echo "::notice title=cloud-reader::no changes"; exit 0; fi
+          git commit -m "cloud reports: quest summaries [skip ci]"
+          git push
