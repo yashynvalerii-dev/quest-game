@@ -139,7 +139,10 @@
   // Errors become the red triangle of the block (a hidden "qgcheck" property whose validator returns the text).
   window.QG_PROBLEMS = window.QG_PROBLEMS || {};
   const QG_TYPES = ['qg-quest', 'qg-task', 'qg-choice', 'qg-parallel', 'qg-message', 'qg-finish'];
-  const CHECKED = {value: '', validate: function () { const p = window.QG_PROBLEMS[this.id]; return p ? p.join(' · ') : true; }};
+  // Two parameters on purpose: Node-RED (3.x+) reads a returned text as "invalid, because…" only from a validator
+  // that declares (value, opt); a 0/1-parameter validator's text would count as "valid".
+  // eslint-disable-next-line no-unused-vars
+  const CHECKED = {value: '', validate: function (v, opt) { const p = window.QG_PROBLEMS[this.id]; return p ? p.join(' · ') : true; }};
   let checkTimer = null;
   let lastCheck = null;
   function runCheck() {
