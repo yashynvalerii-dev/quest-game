@@ -5,6 +5,7 @@ import {createCloud} from './cloud.js';
 import {record, errorData} from './diagnostics.js';
 import {createQuest} from './quest/edit.js';
 import {openImport} from './import.js';
+import {removeQuest, canDelete} from './quest/remove.js';
 
 // state: loading | signed-out | signing | checking | organizer | not-organizer | error | offline | unavailable
 export function organizerView(root, {createCloudImpl = createCloud, online = () => navigator.onLine} = {}) {
@@ -66,7 +67,14 @@ export function organizerView(root, {createCloudImpl = createCloud, online = () 
         lab.className = 'quest-lab';
         lab.href = `#lab/${q.id}`;
         lab.textContent = t('org.lab');
-        row.append(a, lab);
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'quest-del';
+        del.textContent = t('del.button');
+        del.title = canDelete(q) ? t('del.button.hint') : t('del.active');
+        del.disabled = !canDelete(q);
+        del.addEventListener('click', async () => { if (await removeQuest(cloud, q)) showQuests(); });
+        row.append(a, lab, del);
         el.list.append(row);
       }
     } catch (error) { fail('quests.list', error); }

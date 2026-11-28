@@ -407,3 +407,7 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .lab-test-list .is-fail { color: #ffb4a1; }
 .lab-test-list .is-pass { color: #b9f0cd; }
 .imp-links { font-size: 14px; margin: 0 0 6px; }
+.quest-del { border: 1px solid var(--line); border-radius: 10px; background: transparent; color: #ffb4a1; padding: 0 12px; cursor: pointer; font: inherit; }
+.quest-del:hover:not(:disabled), .quest-del:focus-visible { border-color: #ffb4a1; }
+.quest-del:disabled { opacity: 0.4; cursor: not-allowed; }
+.ed-danger { margin-top: 18px; }

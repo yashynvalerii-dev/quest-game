@@ -2,12 +2,15 @@
   Quest Game palette for Node-RED (editor side). Fields follow quest format v2 (quest-game/docs/SCENARIO_FORMAT_V2.md);
   conditions ("when") and actions ("do") are written in the same JSON as in the format. A list of outputs works like
   the standard "switch" node: rows can be added, removed and reordered, and the wires move with them.
-  Places (points on the map) are not set here: they are set in the Quest Game constructor.
+  Places are picked on the qg map tab. All texts people read live in locales/ru (the scenario department's files,
+  owner 2026-11-28); this file is logic and layout. locales/en-US is a build copy of ru until an English text exists.
 -->
 <script type="text/javascript">
 (function () {
   const ID = /^[A-Za-z0-9_-]{0,40}$/;
   const QUEST_ID = /^[a-z0-9_-]{1,40}$/;
+  const NS = 'node-red-contrib-quest-game/quest-game';
+  const T = (key, opts) => RED._(`${NS}:${key}`, opts);
   const C = {quest: '#C0DEED', task: '#FDD0A2', choice: '#E2D96E', parallel: '#D7D7A0', message: '#DEBD5C', finish: '#E9967A'};
 
   function input(container, value, placeholder, width) {
@@ -43,14 +46,14 @@
         const row = $('<div>').css({display: 'flex', 'flex-direction': 'column', gap: '4px'}).appendTo(container);
         const top = $('<div>').css({display: 'flex', gap: '6px', 'align-items': 'center'}).appendTo(row);
         $('<span class="qg-index">').text(i + 1).css({'min-width': '18px', 'font-weight': 'bold'}).appendTo(top);
-        input(top, r.label, 'подпись выхода (видно на схеме)').addClass('qg-label');
+        input(top, r.label, T('common.output-label')).addClass('qg-label');
         if (fields.includes('when')) {
           const w = $('<div>').appendTo(row);
-          $('<div>').text('условие (пусто = «иначе», должен быть последним):').css({'font-size': '12px', opacity: 0.8}).appendTo(w);
+          $('<div>').text(T('common.output-when')).css({'font-size': '12px', opacity: 0.8}).appendTo(w);
           jsonInput(w, r.when, '{"answer": "right"}').addClass('qg-when');
         }
         const d = $('<div>').appendTo(row);
-        $('<div>').text('действие при переходе (можно пусто):').css({'font-size': '12px', opacity: 0.8}).appendTo(d);
+        $('<div>').text(T('common.output-do')).css({'font-size': '12px', opacity: 0.8}).appendTo(d);
         jsonInput(d, r.do, '{"add": {"trust": 1}}').addClass('qg-do');
         const current = JSON.parse(outputCount.val() || '{}');
         current[opt.hasOwnProperty('i') ? opt.i : opt._i] = i;
@@ -119,41 +122,88 @@
   // --- map (qg map block) ---
   function takeSelection(done) {
     $.getJSON('qg-map/selection').done(s => {
-      if (!s || !Number.isFinite(s.lat)) { RED.notify('На карте ничего не выбрано: щёлкните объект или место на вкладке карты.', 'warning'); return; }
+      if (!s || !Number.isFinite(s.lat)) { RED.notify(T('notify.nothing-selected'), 'warning'); return; }
       done(s);
-    }).fail(() => RED.notify('Нет связи с блоком qg map. Он стоит на вкладке карты и выполнен Deploy?', 'error'));
+    }).fail(() => RED.notify(T('notify.no-map'), 'error'));
   }
   // Redraw points, names and labels on the map right after Done — without Deploy.
   function redrawMap() {
     setTimeout(() => {
-      const pick = n => ({type: n.type, id: n.id, qid: n.qid, title: n.title, lat: n.lat, lon: n.lon, radiusM: n.radiusM,
+      const pick = n => ({type: n.type, id: n.id, z: n.z, qid: n.qid, title: n.title, lat: n.lat, lon: n.lon, radiusM: n.radiusM,
         playerRadiusM: n.playerRadiusM, hidden: n.hidden, reserve: n.reserve, playerName: n.playerName, names: n.names, labels: n.labels});
       const nodes = RED.nodes.filterNodes({type: 'qg-task'}).concat(RED.nodes.filterNodes({type: 'qg-quest'})).filter(n => !n.d).map(pick);
       $.ajax({url: 'qg-map/draw', method: 'POST', contentType: 'application/json', data: JSON.stringify({nodes})});
     }, 50);
+  }
+  // --- «Проверить квест»: the same check as «Загрузить сценарий», on the editor's scheme, after every change ---
+  // Errors become the red triangle of the block (a hidden "qgcheck" property whose validator returns the text).
+  window.QG_PROBLEMS = window.QG_PROBLEMS || {};
+  const QG_TYPES = ['qg-quest', 'qg-task', 'qg-choice', 'qg-parallel', 'qg-message', 'qg-finish'];
+  const CHECKED = {value: '', validate: function () { const p = window.QG_PROBLEMS[this.id]; return p ? p.join(' · ') : true; }};
+  let checkTimer = null;
+  let lastCheck = null;
+  function runCheck() {
+    return $.ajax({url: 'qg/check', method: 'POST', contentType: 'application/json',
+      data: JSON.stringify({nodes: RED.nodes.createCompleteNodeSet({credentials: false})})}).then(result => {
+      lastCheck = result;
+      const next = {};
+      for (const q of result.quests || []) for (const p of q.problems) if (p.level === 'error' && p.nrId) (next[p.nrId] ||= []).push(p.text);
+      window.QG_PROBLEMS = next;
+      RED.nodes.eachNode(n => { if (QG_TYPES.includes(n.type) && RED.editor.validateNode) RED.editor.validateNode(n); });
+      RED.view.redraw(true);
+      return result;
+    });
+  }
+  function scheduleCheck() {
+    clearTimeout(checkTimer);
+    checkTimer = setTimeout(() => { runCheck().catch(() => {}); }, 400);
+  }
+  RED.events.on('flows:loaded', scheduleCheck);
+  for (const ev of ['nodes:add', 'nodes:remove', 'nodes:change', 'links:add', 'links:remove']) {
+    RED.events.on(ev, n => { if (!n || !n.type || QG_TYPES.includes(n.type) || n.type === 'junction' || ev.startsWith('links')) scheduleCheck(); });
+  }
+  function showCheck(box, result) {
+    box.empty();
+    const quests = result.quests || [];
+    if (!quests.length) { $('<p>').text(T('check.no-quest')).appendTo(box); return; }
+    for (const q of quests) {
+      $('<p>').css({'font-weight': 'bold', color: q.ok ? '#2f7a2c' : '#c0392b'})
+        .text((q.ok ? T('check.ok', {title: q.title || T('common.untitled-quest')}) : T('check.errors', {title: q.title || T('common.untitled-quest'), n: q.errors}))
+          + (q.warnings ? T('check.warnings', {n: q.warnings}) : '')).appendTo(box);
+      const ul = $('<ul>').css({'padding-left': '18px', 'max-height': '260px', overflow: 'auto'}).appendTo(box);
+      for (const p of q.problems) {
+        const li = $('<li>').css({color: p.level === 'error' ? '#c0392b' : '#a66b00', cursor: p.nrId ? 'pointer' : 'default'}).appendTo(ul);
+        li.text(`${p.where ? `${p.where}: ` : ''}${p.text}`);
+        if (p.nrId) li.on('click', () => RED.view.reveal(p.nrId));
+      }
+    }
+    for (const m of result.maps || []) {
+      $('<p>').css({opacity: 0.85}).text(m.error ? T('check.map-error', {area: m.area || '', error: m.error}) : T('check.map-ok', {area: m.area, n: m.objects})).appendTo(box);
+    }
   }
   const shortText = (t, n = 28) => (t && t.length > n ? `${t.slice(0, n - 1)}…` : t);
   const idOk = v => ID.test(v || '');
 
   // --- qg quest -------------------------------------------------------------------------------------------------------
   const VAR_COLS = [
-    {key: 'id', placeholder: 'id (trust)', width: '32%'},
-    {key: 'kind', type: 'select', width: '30%', options: [['flag', 'флажок'], ['counter', 'счётчик']]},
-    {key: 'initial', placeholder: 'начальное (пусто / 0)', width: '32%'},
+    {key: 'id', placeholder: T('quest.var-id'), width: '32%'},
+    {key: 'kind', type: 'select', width: '30%', options: [['flag', T('quest.var-flag')], ['counter', T('quest.var-counter')]]},
+    {key: 'initial', placeholder: T('quest.var-initial'), width: '32%'},
   ];
   const NAME_COLS = [
-    {key: 'osmName', placeholder: 'объект на карте', width: '40%', readonly: true},
-    {key: 'name', placeholder: 'имя для игрока', width: '55%'},
+    {key: 'osmName', placeholder: T('quest.name-object'), width: '40%', readonly: true},
+    {key: 'name', placeholder: T('quest.name-player'), width: '55%'},
     {key: 'brokerId', type: 'hidden'}, {key: 'lat', type: 'hidden'}, {key: 'lon', type: 'hidden'},
   ];
   const LABEL_COLS = [
-    {key: 'text', placeholder: 'текст надписи', width: '96%'},
+    {key: 'text', placeholder: T('quest.label-text'), width: '96%'},
     {key: 'lat', type: 'hidden'}, {key: 'lon', type: 'hidden'},
   ];
   RED.nodes.registerType('qg-quest', {
-    category: 'quest game', color: C.quest, paletteLabel: 'qg quest', icon: 'font-awesome/fa-map',
+    category: 'quest game', color: C.quest, paletteLabel: () => T('quest.palette'), icon: 'font-awesome/fa-map',
     defaults: {
       name: {value: ''},
+      qgcheck: CHECKED,
       qid: {value: '', required: true, validate: v => QUEST_ID.test(v || '')},
       title: {value: '', required: true},
       mode: {value: 'event'},
@@ -163,16 +213,20 @@
       names: {value: []},
       labels: {value: []},
     },
-    inputs: 0, outputs: 1, outputLabels: ['первый шаг'],
+    inputs: 0, outputs: 1, outputLabels: () => T('quest.first-step'),
     label: function () { return this.title || this.qid || 'qg quest'; },
     oneditprepare: function () {
       simpleList('#node-input-vars-container', this.vars, VAR_COLS);
       simpleList('#node-input-names-container', this.names, NAME_COLS);
       simpleList('#node-input-labels-container', this.labels, LABEL_COLS);
       $('#qg-add-name').on('click', () => takeSelection(s => {
-        if (!s.brokerId) { RED.notify('Выбрано место, а не объект: имя даётся объекту карты.', 'warning'); return; }
+        if (!s.brokerId) { RED.notify(T('notify.not-object'), 'warning'); return; }
         $('#node-input-names-container').editableList('addItem', {brokerId: s.brokerId, osmName: s.name || s.type, name: s.name, lat: s.lat, lon: s.lon});
       }));
+      $('#qg-check').on('click', () => {
+        $('#qg-check-out').text(T('check.running'));
+        runCheck().then(r => showCheck($('#qg-check-out'), r), () => $('#qg-check-out').text(T('check.failed')));
+      });
       $('#qg-add-label').on('click', () => takeSelection(s => {
         $('#node-input-labels-container').editableList('addItem', {text: '', lat: s.lat, lon: s.lon});
       }));
@@ -182,26 +236,28 @@
       this.names = readList('#node-input-names-container', NAME_COLS).filter(n => n.brokerId && n.name);
       this.labels = readList('#node-input-labels-container', LABEL_COLS).filter(l => l.text && l.lat !== '');
       redrawMap();
+      scheduleCheck();
     },
   });
 
   // --- qg task --------------------------------------------------------------------------------------------------------
   const HINT_COLS = [
-    {key: 'idle', placeholder: 'через мин', width: '18%'},
-    {key: 'cost', placeholder: 'цена', width: '14%'},
-    {key: 'text', placeholder: 'текст подсказки', width: '62%'},
+    {key: 'idle', placeholder: T('task.hint-idle'), width: '18%'},
+    {key: 'cost', placeholder: T('task.hint-cost'), width: '14%'},
+    {key: 'text', placeholder: T('task.hint-text'), width: '62%'},
   ];
   RED.nodes.registerType('qg-task', {
-    category: 'quest game', color: C.task, paletteLabel: 'qg task', icon: 'font-awesome/fa-map-marker',
+    category: 'quest game', color: C.task, paletteLabel: () => T('task.palette'), icon: 'font-awesome/fa-map-marker',
     defaults: {
       name: {value: ''},
+      qgcheck: CHECKED,
       qid: {value: '', validate: idOk},
       title: {value: '', required: true},
       text: {value: ''},
       show: {value: 'map-point'},
       need: {value: 'all', validate: v => /^(all|any|[1-6])$/.test(v || 'all')},
       gps: {value: true},
-      confirm: {value: 'Я на месте'},
+      confirm: {value: T('task.confirm-default')},
       code: {value: ''},
       qr: {value: false},
       qrValue: {value: ''},
@@ -223,7 +279,7 @@
       brokerId: {value: ''},
       objectName: {value: ''},
       playerName: {value: ''},
-      rules: {value: [{label: 'дальше', when: '', do: ''}]},
+      rules: {value: [{label: T('common.next'), when: '', do: ''}]},
       outputs: {value: 1},
     },
     inputs: 1, outputs: 1,
@@ -234,7 +290,8 @@
       outputsEditor(this, ['when', 'do']);
       simpleList('#node-input-hints-container', this.hints, HINT_COLS);
       const showObject = () => $('#qg-object').text($('#node-input-brokerId').val()
-        ? `${$('#node-input-objectName').val() || 'объект'} (${$('#node-input-brokerId').val()})` : ($('#node-input-lat').val() ? 'точка на карте' : 'не выбрано'));
+        ? T('task.place-object', {name: $('#node-input-objectName').val() || T('common.object'), id: $('#node-input-brokerId').val()})
+        : T($('#node-input-lat').val() ? 'task.place-point' : 'task.place-none'));
       showObject();
       $('#node-input-radiusM').attr('placeholder', '30');
       $('#node-input-playerRadiusM').attr('placeholder', '30');
@@ -257,225 +314,188 @@
       saveOutputs(this, ['when', 'do']);
       this.hints = readList('#node-input-hints-container', HINT_COLS).filter(h => h.text);
       redrawMap();
+      scheduleCheck();
     },
     oneditresize: function (size) { resizeList('#node-input-rules-container', size); },
   });
 
   // --- qg choice ------------------------------------------------------------------------------------------------------
   RED.nodes.registerType('qg-choice', {
-    category: 'quest game', color: C.choice, paletteLabel: 'qg choice', icon: 'font-awesome/fa-code-fork',
+    category: 'quest game', color: C.choice, paletteLabel: () => T('choice.palette'), icon: 'font-awesome/fa-code-fork',
     defaults: {
       name: {value: ''},
+      qgcheck: CHECKED,
       qid: {value: '', validate: idOk},
       title: {value: ''},
       text: {value: ''},
-      rules: {value: [{label: 'вариант 1', do: ''}, {label: 'вариант 2', do: ''}]},
+      rules: {value: [{label: T('choice.option-n', {n: 1}), do: ''}, {label: T('choice.option-n', {n: 2}), do: ''}]},
       outputs: {value: 2},
     },
     inputs: 1, outputs: 2,
     outputLabels: function (i) { return (this.rules[i] && this.rules[i].label) || ''; },
     label: function () { return this.title || this.qid || 'qg choice'; },
     oneditprepare: function () { outputsEditor(this, ['do']); },
-    oneditsave: function () { saveOutputs(this, ['do']); },
+    oneditsave: function () { saveOutputs(this, ['do']); scheduleCheck(); },
     oneditresize: function (size) { resizeList('#node-input-rules-container', size); },
   });
 
   // --- qg parallel ----------------------------------------------------------------------------------------------------
   RED.nodes.registerType('qg-parallel', {
-    category: 'quest game', color: C.parallel, paletteLabel: 'qg parallel', icon: 'font-awesome/fa-th-large',
+    category: 'quest game', color: C.parallel, paletteLabel: () => T('parallel.palette'), icon: 'font-awesome/fa-th-large',
     defaults: {
       name: {value: ''},
+      qgcheck: CHECKED,
       qid: {value: '', validate: idOk},
       title: {value: '', required: true},
       text: {value: ''},
       need: {value: 'all', validate: v => /^(all|[1-9][0-9]?)$/.test(v || 'all')},
     },
-    inputs: 1, outputs: 2, outputLabels: ['задания (сразу все)', 'дальше'],
+    inputs: 1, outputs: 2, outputLabels: function (i) { return T(i === 0 ? 'parallel.out-tasks' : 'parallel.out-next'); },
     label: function () { return this.title || this.qid || 'qg parallel'; },
+    oneditsave: function () { scheduleCheck(); },
   });
 
   // --- qg message -----------------------------------------------------------------------------------------------------
   RED.nodes.registerType('qg-message', {
-    category: 'quest game', color: C.message, paletteLabel: 'qg message', icon: 'font-awesome/fa-comment',
+    category: 'quest game', color: C.message, paletteLabel: () => T('message.palette'), icon: 'font-awesome/fa-comment',
     defaults: {
       name: {value: ''},
+      qgcheck: CHECKED,
       qid: {value: '', validate: idOk},
       text: {value: '', required: true},
       burn: {value: false},
-      rules: {value: [{label: 'дальше', when: '', do: ''}]},
+      rules: {value: [{label: T('common.next'), when: '', do: ''}]},
       outputs: {value: 1},
     },
     inputs: 1, outputs: 1,
     outputLabels: function (i) { return (this.rules[i] && this.rules[i].label) || ''; },
     label: function () { return this.name || this.qid || shortText(this.text) || 'qg message'; },
     oneditprepare: function () { outputsEditor(this, ['when', 'do']); },
-    oneditsave: function () { saveOutputs(this, ['when', 'do']); },
+    oneditsave: function () { saveOutputs(this, ['when', 'do']); scheduleCheck(); },
     oneditresize: function (size) { resizeList('#node-input-rules-container', size); },
   });
 
   // --- qg finish ------------------------------------------------------------------------------------------------------
   RED.nodes.registerType('qg-finish', {
-    category: 'quest game', color: C.finish, paletteLabel: 'qg finish', icon: 'font-awesome/fa-flag-checkered',
+    category: 'quest game', color: C.finish, paletteLabel: () => T('finish.palette'), icon: 'font-awesome/fa-flag-checkered',
     defaults: {
       name: {value: ''},
+      qgcheck: CHECKED,
       qid: {value: '', validate: idOk},
       text: {value: '', required: true},
     },
     inputs: 1, outputs: 0,
     label: function () { return this.name || this.qid || shortText(this.text) || 'qg finish'; },
+    oneditsave: function () { scheduleCheck(); },
   });
 
   // --- qg map ---------------------------------------------------------------------------------------------------------
   RED.nodes.registerType('qg-map', {
-    category: 'quest game', color: '#A6BBCF', paletteLabel: 'qg map', icon: 'font-awesome/fa-globe',
+    category: 'quest game', color: '#A6BBCF', paletteLabel: () => T('map.palette'), icon: 'font-awesome/fa-globe',
     defaults: {name: {value: ''}, area: {value: '', required: true}},
-    inputs: 1, outputs: 1, inputLabels: 'из worldmap in', outputLabels: ['в worldmap'],
-    label: function () { return this.name || (this.area ? `карта: ${this.area}` : 'qg map'); },
+    inputs: 1, outputs: 1, inputLabels: () => T('map.in'), outputLabels: () => T('map.out'),
+    label: function () { return this.name || (this.area ? T('map.label', {area: this.area}) : 'qg map'); },
     oneditprepare: function () {
       const field = $('#node-input-area');
       $.getJSON('qg-map/areas').done(list => {
         const dl = $('<datalist id="qg-areas">').appendTo(field.parent());
         for (const a of list) $('<option>').val(a.id).text(a.name).appendTo(dl);
         field.attr('list', 'qg-areas');
-        $('#qg-areas-note').text(`Участки Broker: ${list.map(a => a.id).join(', ') || 'нет'}`);
-      }).fail(() => $('#qg-areas-note').text('Список участков Broker не загрузился — впишите id участка.'));
+        $('#qg-areas-note').text(T('map.areas', {list: list.map(a => a.id).join(', ') || T('map.areas-none')}));
+      }).fail(() => $('#qg-areas-note').text(T('map.areas-failed')));
     },
   });
 })();
 </script>
 
-<!-- ============================================ edit dialogs ============================================ -->
+<!-- ======================== edit dialogs (texts: locales/ru/quest-game.json) ======================== -->
 <script type="text/html" data-template-name="qg-quest">
-  <div class="form-row"><label for="node-input-qid">id квеста</label><input type="text" id="node-input-qid" placeholder="johannes-plaz (строчные латинские)"></div>
-  <div class="form-row"><label for="node-input-title">Название</label><input type="text" id="node-input-title"></div>
-  <div class="form-row"><label for="node-input-mode">Режим</label>
-    <select id="node-input-mode"><option value="event">в назначенное время</option><option value="self">сам по себе (на период)</option></select></div>
-  <div class="form-row"><label for="node-input-scoring">Баллы</label>
-    <select id="node-input-scoring"><option value="none">без баллов</option><option value="fixed">баллы</option><option value="timed">баллы + время</option></select></div>
-  <div class="form-row"><label for="node-input-contact">Контакт</label><input type="text" id="node-input-contact" placeholder="как связаться с организатором (обязательно для включения)"></div>
-  <div class="form-row"><label>Флажки и счётчики</label></div>
+  <div class="form-row"><button type="button" id="qg-check" class="red-ui-button"><i class="fa fa-check-square-o"></i> <span data-i18n="node-red-contrib-quest-game/quest-game:quest.check"></span></button>
+    <span style="opacity:.8; margin-left:8px"><span data-i18n="node-red-contrib-quest-game/quest-game:quest.check-note"></span></span></div>
+  <div class="form-row" id="qg-check-out"></div>
+  <div class="form-row"><label for="node-input-qid"><span data-i18n="node-red-contrib-quest-game/quest-game:quest.qid"></span></label><input type="text" id="node-input-qid" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:quest.qid-placeholder"></div>
+  <div class="form-row"><label for="node-input-title"><span data-i18n="node-red-contrib-quest-game/quest-game:common.title"></span></label><input type="text" id="node-input-title"></div>
+  <div class="form-row"><label for="node-input-mode"><span data-i18n="node-red-contrib-quest-game/quest-game:quest.mode"></span></label><select id="node-input-mode"><option value="event" data-i18n="node-red-contrib-quest-game/quest-game:quest.mode-event"></option><option value="self" data-i18n="node-red-contrib-quest-game/quest-game:quest.mode-self"></option></select></div>
+  <div class="form-row"><label for="node-input-scoring"><span data-i18n="node-red-contrib-quest-game/quest-game:quest.scoring"></span></label><select id="node-input-scoring"><option value="none" data-i18n="node-red-contrib-quest-game/quest-game:quest.scoring-none"></option><option value="fixed" data-i18n="node-red-contrib-quest-game/quest-game:quest.scoring-fixed"></option><option value="timed" data-i18n="node-red-contrib-quest-game/quest-game:quest.scoring-timed"></option></select></div>
+  <div class="form-row"><label for="node-input-contact"><span data-i18n="node-red-contrib-quest-game/quest-game:quest.contact"></span></label><input type="text" id="node-input-contact" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:quest.contact-placeholder"></div>
+  <div class="form-row"><label><span data-i18n="node-red-contrib-quest-game/quest-game:quest.vars"></span></label></div>
   <div class="form-row"><ol id="node-input-vars-container"></ol></div>
-  <div class="form-row"><label>Имена для игрока</label><button type="button" id="qg-add-name" class="red-ui-button">Добавить выбранный на карте объект</button></div>
+  <div class="form-row"><label><span data-i18n="node-red-contrib-quest-game/quest-game:quest.names"></span></label><button type="button" id="qg-add-name" class="red-ui-button"><span data-i18n="node-red-contrib-quest-game/quest-game:quest.names-add"></span></button></div>
   <div class="form-row"><ol id="node-input-names-container"></ol></div>
-  <div class="form-row"><label>Надписи</label><button type="button" id="qg-add-label" class="red-ui-button">Добавить надпись в выбранном месте</button></div>
+  <div class="form-row"><label><span data-i18n="node-red-contrib-quest-game/quest-game:quest.labels"></span></label><button type="button" id="qg-add-label" class="red-ui-button"><span data-i18n="node-red-contrib-quest-game/quest-game:quest.labels-add"></span></button></div>
   <div class="form-row"><ol id="node-input-labels-container"></ol></div>
 </script>
 
 <script type="text/html" data-template-name="qg-task">
-  <div class="form-row"><label for="node-input-qid">id</label><input type="text" id="node-input-qid" placeholder="t1 (пусто — придумает сам)"></div>
-  <div class="form-row"><label for="node-input-title">Название</label><input type="text" id="node-input-title"></div>
-  <div class="form-row"><label for="node-input-text">Текст</label><textarea id="node-input-text" rows="3" style="width:70%"></textarea></div>
-  <div class="form-row"><label for="node-input-show">По пути видно</label>
-    <select id="node-input-show"><option value="map-point">точка на карте</option><option value="distance">расстояние</option><option value="text">только текст</option></select></div>
-  <div class="form-row"><b>Место</b> — щёлкните объект или место на вкладке карты, затем:</div>
-  <div class="form-row"><button type="button" id="qg-take" class="red-ui-button"><i class="fa fa-crosshairs"></i> Взять выбранное на карте</button>
-    <button type="button" id="qg-clear" class="red-ui-button">Убрать точку</button> <span id="qg-object" style="margin-left:8px"></span></div>
-  <div class="form-row"><label for="node-input-lat">Точка</label><input type="text" id="node-input-lat" placeholder="широта" style="width:30%">
-    <input type="text" id="node-input-lon" placeholder="долгота" style="width:30%"></div>
-  <div class="form-row"><label for="node-input-radiusM">Радиус, м</label><input type="text" id="node-input-radiusM" style="width:15%">
-    запас GPS, м <input type="text" id="node-input-playerRadiusM" style="width:15%">
-    выход, % <input type="text" id="node-input-exitBufferPct" style="width:12%"></div>
-  <div class="form-row"><label for="node-input-playerName">Имя для игрока</label><input type="text" id="node-input-playerName" placeholder="как игрок называет это место">
+  <div class="form-row"><label for="node-input-qid"><span data-i18n="node-red-contrib-quest-game/quest-game:common.id"></span></label><input type="text" id="node-input-qid" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:task.qid-placeholder"></div>
+  <div class="form-row"><label for="node-input-title"><span data-i18n="node-red-contrib-quest-game/quest-game:common.title"></span></label><input type="text" id="node-input-title"></div>
+  <div class="form-row"><label for="node-input-text"><span data-i18n="node-red-contrib-quest-game/quest-game:common.text"></span></label><textarea id="node-input-text" rows="3" style="width:70%"></textarea></div>
+  <div class="form-row"><label for="node-input-show"><span data-i18n="node-red-contrib-quest-game/quest-game:task.show"></span></label><select id="node-input-show"><option value="map-point" data-i18n="node-red-contrib-quest-game/quest-game:task.show-map-point"></option><option value="distance" data-i18n="node-red-contrib-quest-game/quest-game:task.show-distance"></option><option value="text" data-i18n="node-red-contrib-quest-game/quest-game:task.show-text"></option></select></div>
+  <div class="form-row"><b><span data-i18n="node-red-contrib-quest-game/quest-game:task.place"></span></b> <span data-i18n="node-red-contrib-quest-game/quest-game:task.place-note"></span></div>
+  <div class="form-row"><button type="button" id="qg-take" class="red-ui-button"><i class="fa fa-crosshairs"></i> <span data-i18n="node-red-contrib-quest-game/quest-game:task.take"></span></button>
+    <button type="button" id="qg-clear" class="red-ui-button"><span data-i18n="node-red-contrib-quest-game/quest-game:task.clear"></span></button> <span id="qg-object" style="margin-left:8px"></span></div>
+  <div class="form-row"><label for="node-input-lat"><span data-i18n="node-red-contrib-quest-game/quest-game:task.point"></span></label><input type="text" id="node-input-lat" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:task.lat" style="width:30%">
+    <input type="text" id="node-input-lon" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:task.lon" style="width:30%"></div>
+  <div class="form-row"><label for="node-input-radiusM"><span data-i18n="node-red-contrib-quest-game/quest-game:task.radius"></span></label><input type="text" id="node-input-radiusM" placeholder="30" style="width:15%">
+    <span data-i18n="node-red-contrib-quest-game/quest-game:task.gps-margin"></span> <input type="text" id="node-input-playerRadiusM" placeholder="30" style="width:15%">
+    <span data-i18n="node-red-contrib-quest-game/quest-game:task.exit"></span> <input type="text" id="node-input-exitBufferPct" placeholder="15" style="width:12%"></div>
+  <div class="form-row"><label for="node-input-playerName"><span data-i18n="node-red-contrib-quest-game/quest-game:task.player-name"></span></label><input type="text" id="node-input-playerName" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:task.player-name-placeholder">
     <input type="hidden" id="node-input-brokerId"><input type="hidden" id="node-input-objectName"></div>
-  <div class="form-row"><b>Как засчитать</b></div>
-  <div class="form-row"><label for="node-input-gps">Прийти (GPS)</label><input type="checkbox" id="node-input-gps" style="width:auto">
-    <input type="text" id="node-input-confirm" placeholder="текст кнопки" style="width:50%"></div>
-  <div class="form-row"><label for="node-input-code">Код</label><input type="text" id="node-input-code" placeholder="пусто — без кода"></div>
-  <div class="form-row"><label for="node-input-qr">QR</label><input type="checkbox" id="node-input-qr" style="width:auto">
-    <input type="text" id="node-input-qrValue" placeholder="текст QR (пусто — создаст Quest Game)" style="width:60%"></div>
-  <div class="form-row"><label for="node-input-answer">Ответ</label><input type="text" id="node-input-answer" placeholder="верные ответы через ; (пусто — без вопроса)"></div>
-  <div class="form-row"><label for="node-input-attempts">Попыток</label><input type="text" id="node-input-attempts" placeholder="пусто — без лимита" style="width:30%"></div>
-  <div class="form-row"><label for="node-input-need">Нужно</label><input type="text" id="node-input-need" placeholder="all / any / число" style="width:30%"></div>
-  <div class="form-row"><b>Баллы</b></div>
-  <div class="form-row"><label for="node-input-points">Баллы</label><input type="text" id="node-input-points" style="width:20%">
-    норма <input type="text" id="node-input-norm" placeholder="15m" style="width:15%">
-    за мин опоздания <input type="text" id="node-input-late" placeholder="-1" style="width:12%"></div>
-  <div class="form-row"><label for="node-input-early">за мин раньше</label><input type="text" id="node-input-early" style="width:20%">
-    минимум <input type="text" id="node-input-min" style="width:15%"></div>
-  <div class="form-row"><label>Подсказки</label><span style="opacity:.8">по порядку, последняя — ответ</span></div>
+  <div class="form-row"><b><span data-i18n="node-red-contrib-quest-game/quest-game:task.how"></span></b></div>
+  <div class="form-row"><label for="node-input-gps"><span data-i18n="node-red-contrib-quest-game/quest-game:task.gps"></span></label><input type="checkbox" id="node-input-gps" style="width:auto">
+    <input type="text" id="node-input-confirm" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:task.confirm-placeholder" style="width:50%"></div>
+  <div class="form-row"><label for="node-input-code"><span data-i18n="node-red-contrib-quest-game/quest-game:task.code"></span></label><input type="text" id="node-input-code" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:task.code-placeholder"></div>
+  <div class="form-row"><label for="node-input-qr"><span data-i18n="node-red-contrib-quest-game/quest-game:task.qr"></span></label><input type="checkbox" id="node-input-qr" style="width:auto">
+    <input type="text" id="node-input-qrValue" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:task.qr-placeholder" style="width:60%"></div>
+  <div class="form-row"><label for="node-input-answer"><span data-i18n="node-red-contrib-quest-game/quest-game:task.answer"></span></label><input type="text" id="node-input-answer" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:task.answer-placeholder"></div>
+  <div class="form-row"><label for="node-input-attempts"><span data-i18n="node-red-contrib-quest-game/quest-game:task.attempts"></span></label><input type="text" id="node-input-attempts" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:task.attempts-placeholder" style="width:30%"></div>
+  <div class="form-row"><label for="node-input-need"><span data-i18n="node-red-contrib-quest-game/quest-game:common.need"></span></label><input type="text" id="node-input-need" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:task.need-placeholder" style="width:30%"></div>
+  <div class="form-row"><b><span data-i18n="node-red-contrib-quest-game/quest-game:task.points-title"></span></b></div>
+  <div class="form-row"><label for="node-input-points"><span data-i18n="node-red-contrib-quest-game/quest-game:task.points"></span></label><input type="text" id="node-input-points" style="width:20%">
+    <span data-i18n="node-red-contrib-quest-game/quest-game:task.norm"></span> <input type="text" id="node-input-norm" placeholder="15m" style="width:15%">
+    <span data-i18n="node-red-contrib-quest-game/quest-game:task.late"></span> <input type="text" id="node-input-late" placeholder="-1" style="width:12%"></div>
+  <div class="form-row"><label for="node-input-early"><span data-i18n="node-red-contrib-quest-game/quest-game:task.early"></span></label><input type="text" id="node-input-early" style="width:20%">
+    <span data-i18n="node-red-contrib-quest-game/quest-game:task.min"></span> <input type="text" id="node-input-min" style="width:15%"></div>
+  <div class="form-row"><label><span data-i18n="node-red-contrib-quest-game/quest-game:task.hints"></span></label><span style="opacity:.8"><span data-i18n="node-red-contrib-quest-game/quest-game:task.hints-note"></span></span></div>
   <div class="form-row"><ol id="node-input-hints-container"></ol></div>
-  <div class="form-row"><label for="node-input-hidden">Пасхалка</label><input type="checkbox" id="node-input-hidden" style="width:auto">
-    &nbsp; Запасное <input type="checkbox" id="node-input-reserve" style="width:auto"></div>
-  <div class="form-row"><b>Выходы</b> — проверяются сверху вниз<input type="hidden" id="node-input-outputs"></div>
+  <div class="form-row"><label for="node-input-hidden"><span data-i18n="node-red-contrib-quest-game/quest-game:task.hidden"></span></label><input type="checkbox" id="node-input-hidden" style="width:auto">
+    &nbsp; <span data-i18n="node-red-contrib-quest-game/quest-game:task.reserve"></span> <input type="checkbox" id="node-input-reserve" style="width:auto"></div>
+  <div class="form-row"><b><span data-i18n="node-red-contrib-quest-game/quest-game:common.outputs"></span></b> <span data-i18n="node-red-contrib-quest-game/quest-game:common.outputs-note"></span><input type="hidden" id="node-input-outputs"></div>
   <div class="form-row qg-list-row"><ol id="node-input-rules-container"></ol></div>
 </script>
 
 <script type="text/html" data-template-name="qg-choice">
-  <div class="form-row"><label for="node-input-qid">id</label><input type="text" id="node-input-qid" placeholder="c1"></div>
-  <div class="form-row"><label for="node-input-title">Название</label><input type="text" id="node-input-title"></div>
-  <div class="form-row"><label for="node-input-text">Текст</label><textarea id="node-input-text" rows="3" style="width:70%"></textarea></div>
-  <div class="form-row"><b>Варианты</b> — каждый выход ведёт к своему заданию<input type="hidden" id="node-input-outputs"></div>
+  <div class="form-row"><label for="node-input-qid"><span data-i18n="node-red-contrib-quest-game/quest-game:common.id"></span></label><input type="text" id="node-input-qid" placeholder="c1"></div>
+  <div class="form-row"><label for="node-input-title"><span data-i18n="node-red-contrib-quest-game/quest-game:common.title"></span></label><input type="text" id="node-input-title"></div>
+  <div class="form-row"><label for="node-input-text"><span data-i18n="node-red-contrib-quest-game/quest-game:common.text"></span></label><textarea id="node-input-text" rows="3" style="width:70%"></textarea></div>
+  <div class="form-row"><b><span data-i18n="node-red-contrib-quest-game/quest-game:choice.options"></span></b> <span data-i18n="node-red-contrib-quest-game/quest-game:choice.options-note"></span><input type="hidden" id="node-input-outputs"></div>
   <div class="form-row qg-list-row"><ol id="node-input-rules-container"></ol></div>
 </script>
 
 <script type="text/html" data-template-name="qg-parallel">
-  <div class="form-row"><label for="node-input-qid">id</label><input type="text" id="node-input-qid" placeholder="p1"></div>
-  <div class="form-row"><label for="node-input-title">Название</label><input type="text" id="node-input-title"></div>
-  <div class="form-row"><label for="node-input-text">Текст</label><textarea id="node-input-text" rows="3" style="width:70%"></textarea></div>
-  <div class="form-row"><label for="node-input-need">Нужно</label><input type="text" id="node-input-need" placeholder="all или число" style="width:30%"></div>
+  <div class="form-row"><label for="node-input-qid"><span data-i18n="node-red-contrib-quest-game/quest-game:common.id"></span></label><input type="text" id="node-input-qid" placeholder="p1"></div>
+  <div class="form-row"><label for="node-input-title"><span data-i18n="node-red-contrib-quest-game/quest-game:common.title"></span></label><input type="text" id="node-input-title"></div>
+  <div class="form-row"><label for="node-input-text"><span data-i18n="node-red-contrib-quest-game/quest-game:common.text"></span></label><textarea id="node-input-text" rows="3" style="width:70%"></textarea></div>
+  <div class="form-row"><label for="node-input-need"><span data-i18n="node-red-contrib-quest-game/quest-game:common.need"></span></label><input type="text" id="node-input-need" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:parallel.need-placeholder" style="width:30%"></div>
 </script>
 
 <script type="text/html" data-template-name="qg-message">
-  <div class="form-row"><label for="node-input-qid">id</label><input type="text" id="node-input-qid" placeholder="m1"></div>
-  <div class="form-row"><label for="node-input-text">Текст</label><textarea id="node-input-text" rows="4" style="width:70%"></textarea></div>
-  <div class="form-row"><label for="node-input-burn">Исчезает</label><input type="checkbox" id="node-input-burn" style="width:auto"></div>
-  <div class="form-row"><b>Выходы</b> — проверяются сверху вниз<input type="hidden" id="node-input-outputs"></div>
+  <div class="form-row"><label for="node-input-qid"><span data-i18n="node-red-contrib-quest-game/quest-game:common.id"></span></label><input type="text" id="node-input-qid" placeholder="m1"></div>
+  <div class="form-row"><label for="node-input-text"><span data-i18n="node-red-contrib-quest-game/quest-game:common.text"></span></label><textarea id="node-input-text" rows="4" style="width:70%"></textarea></div>
+  <div class="form-row"><label for="node-input-burn"><span data-i18n="node-red-contrib-quest-game/quest-game:message.burn"></span></label><input type="checkbox" id="node-input-burn" style="width:auto"></div>
+  <div class="form-row"><b><span data-i18n="node-red-contrib-quest-game/quest-game:common.outputs"></span></b> <span data-i18n="node-red-contrib-quest-game/quest-game:common.outputs-note"></span><input type="hidden" id="node-input-outputs"></div>
   <div class="form-row qg-list-row"><ol id="node-input-rules-container"></ol></div>
 </script>
 
 <script type="text/html" data-template-name="qg-map">
-  <div class="form-row"><label for="node-input-area">Участок</label><input type="text" id="node-input-area" placeholder="id участка Broker"></div>
+  <div class="form-row"><label for="node-input-area"><span data-i18n="node-red-contrib-quest-game/quest-game:map.area"></span></label><input type="text" id="node-input-area" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:map.area-placeholder"></div>
   <div class="form-row"><span id="qg-areas-note" style="opacity:.8"></span></div>
-  <div class="form-row"><label for="node-input-name">Имя</label><input type="text" id="node-input-name"></div>
+  <div class="form-row"><label for="node-input-name"><span data-i18n="node-red-contrib-quest-game/quest-game:map.name"></span></label><input type="text" id="node-input-name"></div>
 </script>
 
 <script type="text/html" data-template-name="qg-finish">
-  <div class="form-row"><label for="node-input-qid">id</label><input type="text" id="node-input-qid" placeholder="endGood"></div>
-  <div class="form-row"><label for="node-input-text">Текст</label><textarea id="node-input-text" rows="4" style="width:70%"></textarea></div>
+  <div class="form-row"><label for="node-input-qid"><span data-i18n="node-red-contrib-quest-game/quest-game:common.id"></span></label><input type="text" id="node-input-qid" placeholder="endGood"></div>
+  <div class="form-row"><label for="node-input-text"><span data-i18n="node-red-contrib-quest-game/quest-game:common.text"></span></label><textarea id="node-input-text" rows="4" style="width:70%"></textarea></div>
 </script>
 
-<!-- ================================================ help ================================================ -->
-<script type="text/html" data-help-name="qg-quest">
-  <p>Начало квеста — ровно один на схему. Выход ведёт к первому шагу.</p>
-  <p><b>id квеста</b> — строчные латинские, цифры, <code>-</code>, <code>_</code>. Загрузка с тем же id заменяет квест,
-  точки на карте сохраняются.</p>
-  <p><b>Флажки и счётчики</b> — память игрока: <code>flag</code> хранит слово, <code>counter</code> — число.
-  Используются в условиях и действиях выходов.</p>
-  <p>Готовую схему: меню ☰ → Export → Download (или Copy to clipboard) → Quest Game → «Загрузить сценарий».</p>
-</script>
-<script type="text/html" data-help-name="qg-task">
-  <p>Задание. Засчитывается проверками: прийти (GPS), код, QR, ответ на вопрос. «Нужно»: <code>all</code> — все,
-  <code>any</code> — любая, число — сколько из них.</p>
-  <p><b>Выходы</b> проверяются сверху вниз, срабатывает первый подходящий. Выход без условия — «иначе», ставьте его
-  последним. Условия и действия — как в формате v2:</p>
-  <pre>{"answer": "right"}   {"answer": "wrong"}
-{"flag": "path", "is": "maiden"}
-{"counter": "trust", ">=": 3}
-{"idle": "10m"}   {"time": {"from": "10:00", "to": "18:00"}}
-{"all": [ … ]}   {"any": [ … ]}   {"not": …}</pre>
-  <pre>{"set": {"path": "maiden"}}   {"add": {"trust": 1}}   {"points": 5}</pre>
-  <p><b>Пасхалка</b> и <b>запасное</b> — задания без входящих проводов; у задания внутри «qg parallel» выходы не
-  нужны.</p>
-</script>
-<script type="text/html" data-help-name="qg-choice">
-  <p>Выбор одного из вариантов. Каждый выход — вариант, ведёт к своему шагу; у варианта может быть действие,
-  например <code>{"set": {"path": "maiden"}}</code>.</p>
-</script>
-<script type="text/html" data-help-name="qg-parallel">
-  <p>Несколько заданий сразу. <b>Выход 1</b> — подключите к нему все задания (их собственные выходы не нужны).
-  <b>Выход 2</b> — куда идти, когда выполнено «нужно»: <code>all</code> или число.</p>
-</script>
-<script type="text/html" data-help-name="qg-message">
-  <p>Сообщение игроку (сюжет). Выходы — как у задания: сверху вниз, без условия — «иначе».</p>
-</script>
-<script type="text/html" data-help-name="qg-map">
-  <p>Карта для сборки квеста. Ставится на отдельной вкладке между <b>worldmap in</b> и <b>worldmap</b>
-  (node-red-contrib-web-worldmap; у обоих один путь, например <code>/qgmap</code>).</p>
-  <p>Показывает полный участок Broker (все объекты), точки заданий с радиусами, имена для игрока и надписи —
-  отдельными слоями. Щелчок по объекту или по месту карты запоминается: в окне задания кнопка
-  «Взять выбранное на карте» записывает точку.</p>
-  <p>После Done в окне задания карта обновляется сама, Deploy не нужен. Карта: <code>http://адрес-node-red/qgmap</code>.</p>
-</script>
-<script type="text/html" data-help-name="qg-finish">
-  <p>Концовка. Их может быть несколько; выходов нет.</p>
-</script>
+<!-- help: locales/ru/quest-game.html -->

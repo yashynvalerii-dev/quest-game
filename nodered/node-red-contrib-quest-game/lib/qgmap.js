@@ -6,7 +6,7 @@ import {typeText} from './map/labels.js';
 import {styleFor} from './map/style.js';
 import {createTileClient} from './vendor/gamegis-client.js';
 
-export const LAYERS = Object.freeze({objects: 'Объекты Broker', selected: 'Выбрано', tasks: 'Точки заданий', names: 'Имена для игрока', labels: 'Надписи'});
+export const LAYERS = Object.freeze({objects: 'Объекты Broker', selected: 'Выбрано', quest: 'Квест: '});
 export const MIRRORS = Object.freeze(['https://gamegis-tiles.pages.dev/', 'https://yashynvalerii-dev.github.io/gamegis-tiles/']);
 export const DEFAULT_PLACE = Object.freeze({radiusM: 30, playerRadiusM: 30, exitBufferPct: 15}); // = quest DEFAULTS
 
@@ -120,48 +120,69 @@ export function selectionFromPoint(p) {
   return {kind: 'point', brokerId: '', name: '', type: '', lat: round6(lat), lon: round6(lon), radiusM: DEFAULT_PLACE.radiusM};
 }
 
-/** Node-RED block configs → what is drawn: task points, player names of objects, labels. */
+/**
+ * Node-RED block configs → what is drawn, one map layer per quest (owner 2026-11-28: several quests on one map, each
+ * switched on and off by itself). A task belongs to the qg quest on its tab (z); the layer holds its zones, the
+ * player names and the labels. → {quests: [{key, layer, tasks, names, labels}]}
+ */
 export function planFrom(configs) {
   const num = v => (v === '' || v === undefined || v === null || !Number.isFinite(Number(v)) ? undefined : Number(v));
-  const tasks = [];
-  const names = [];
-  const labels = [];
+  const byTab = new Map();
+  const questOf = z => {
+    if (!byTab.has(z)) byTab.set(z, {key: z || 'none', title: '', tasks: [], names: [], labels: []});
+    return byTab.get(z);
+  };
   for (const c of configs) {
+    if (c.type === 'qg-quest') {
+      const q = questOf(c.z);
+      q.title = c.title || c.qid || q.title;
+      for (const n of c.names || []) if (n.name && num(n.lat) !== undefined) q.names.push({name: n.name, lat: num(n.lat), lon: num(n.lon)});
+      for (const l of c.labels || []) if (l.text && num(l.lat) !== undefined) q.labels.push({text: l.text, lat: num(l.lat), lon: num(l.lon)});
+    }
     if (c.type === 'qg-task' && num(c.lat) !== undefined && num(c.lon) !== undefined) {
-      tasks.push({id: c.id, title: c.title || c.qid || 'задание', lat: num(c.lat), lon: num(c.lon),
+      const q = questOf(c.z);
+      q.tasks.push({id: c.id, title: c.title || c.qid || 'задание', lat: num(c.lat), lon: num(c.lon),
         radiusM: num(c.radiusM) ?? DEFAULT_PLACE.radiusM, playerRadiusM: num(c.playerRadiusM) ?? DEFAULT_PLACE.playerRadiusM,
         hidden: Boolean(c.hidden), reserve: Boolean(c.reserve)});
-      if (c.playerName) names.push({name: c.playerName, lat: num(c.lat), lon: num(c.lon)});
-    }
-    if (c.type === 'qg-quest') {
-      for (const n of c.names || []) if (n.name && num(n.lat) !== undefined) names.push({name: n.name, lat: num(n.lat), lon: num(n.lon)});
-      for (const l of c.labels || []) if (l.text && num(l.lat) !== undefined) labels.push({text: l.text, lat: num(l.lat), lon: num(l.lon)});
+      if (c.playerName) q.names.push({name: c.playerName, lat: num(c.lat), lon: num(c.lon)});
     }
   }
-  return {tasks, names, labels};
+  const used = new Set();
+  const quests = [];
+  for (const q of byTab.values()) {
+    if (!q.tasks.length && !q.names.length && !q.labels.length) continue;
+    let layer = `${LAYERS.quest}${q.title || 'без qg quest'}`;
+    for (let n = 2; used.has(layer); n += 1) layer = `${LAYERS.quest}${q.title || 'без qg quest'} (${n})`;
+    used.add(layer);
+    quests.push({key: q.key, layer, tasks: q.tasks, names: q.names, labels: q.labels});
+  }
+  return {quests};
 }
 
-/** The plan as web-worldmap messages (payload arrays per layer; layers are cleared first). */
-export function planMessages(plan) {
-  const tasks = plan.tasks.flatMap((t, i) => {
-    const color = t.hidden ? '#8a6cc9' : t.reserve ? '#6f6f6f' : '#d0021b';
-    return [
-      {name: `qg-zone-${i}`, lat: t.lat, lon: t.lon, radius: t.radiusM, layer: LAYERS.tasks, color, fillColor: color,
-        fillOpacity: 0.15, weight: 2, clickable: false, tooltip: t.title},
-      {name: `qg-gps-${i}`, lat: t.lat, lon: t.lon, radius: t.radiusM + t.playerRadiusM, layer: LAYERS.tasks, color,
-        fillOpacity: 0, weight: 1, dashArray: '4 4', clickable: false},
-      {name: `qg-task-${i}`, lat: t.lat, lon: t.lon, layer: LAYERS.tasks, icon: 'fa-flag', iconColor: color, label: t.title,
-        draggable: false},
-    ];
-  });
-  const names = plan.names.map((n, i) => ({name: `qg-name-${i}`, lat: n.lat, lon: n.lon, layer: LAYERS.names, icon: 'fa-tag',
-    iconColor: '#2f7a2c', label: n.name, tooltipOptions: {permanent: true, direction: 'left', offset: [-12, 0]}}));
-  const labels = plan.labels.map((l, i) => ({name: `qg-label-${i}`, lat: l.lat, lon: l.lon, layer: LAYERS.labels,
-    icon: 'fa-info-circle', iconColor: '#3f88c5', label: l.text}));
-  return [
-    {payload: {command: {clearlayer: [LAYERS.tasks, LAYERS.names, LAYERS.labels]}}},
-    ...(tasks.length ? [{payload: tasks}] : []),
-    ...(names.length ? [{payload: names}] : []),
-    ...(labels.length ? [{payload: labels}] : []),
-  ];
+/**
+ * The plan as web-worldmap messages: clear the layers drawn before (a renamed or deleted quest leaves nothing behind)
+ * and this plan's layers, then one array of shapes per quest layer.
+ */
+export function planMessages(plan, previous = []) {
+  const clear = [...new Set([...previous, ...plan.quests.map(q => q.layer)])];
+  const out = clear.length ? [{payload: {command: {clearlayer: clear}}}] : [];
+  for (const q of plan.quests) {
+    const id = String(q.key).replace(/[^A-Za-z0-9]/g, '');
+    const shapes = q.tasks.flatMap((t, i) => {
+      const color = t.hidden ? '#8a6cc9' : t.reserve ? '#6f6f6f' : '#d0021b';
+      return [
+        {name: `qg-${id}-zone-${i}`, lat: t.lat, lon: t.lon, radius: t.radiusM, layer: q.layer, color, fillColor: color,
+          fillOpacity: 0.15, weight: 2, clickable: false, tooltip: t.title},
+        {name: `qg-${id}-gps-${i}`, lat: t.lat, lon: t.lon, radius: t.radiusM + t.playerRadiusM, layer: q.layer, color,
+          fillOpacity: 0, weight: 1, dashArray: '4 4', clickable: false},
+        {name: `qg-${id}-task-${i}`, lat: t.lat, lon: t.lon, layer: q.layer, icon: 'fa-flag', iconColor: color, label: t.title,
+          draggable: false},
+      ];
+    }).concat(q.names.map((n, i) => ({name: `qg-${id}-name-${i}`, lat: n.lat, lon: n.lon, layer: q.layer, icon: 'fa-tag',
+      iconColor: '#2f7a2c', label: n.name, tooltipOptions: {permanent: true, direction: 'left', offset: [-12, 0]}})))
+      .concat(q.labels.map((l, i) => ({name: `qg-${id}-label-${i}`, lat: l.lat, lon: l.lon, layer: q.layer,
+        icon: 'fa-info-circle', iconColor: '#3f88c5', label: l.text})));
+    if (shapes.length) out.push({payload: shapes});
+  }
+  return out;
 }

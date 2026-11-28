@@ -8,7 +8,7 @@ import {FORMAT, FORMAT_VERSION, DEFAULTS, LIMITS} from './format.js';
 import {newQrValue} from './edit.js';
 
 // The palette file people download (public/downloads, built by `npm pack` in nodered/node-red-contrib-quest-game).
-export const PALETTE_VERSION = '0.2.0';
+export const PALETTE_VERSION = '0.3.0';
 export const PALETTE_FILE = `/downloads/node-red-contrib-quest-game-${PALETTE_VERSION}.tgz`;
 export const EXAMPLE_FILE = '/downloads/node-red-demo-stone-forest.json';
 
@@ -29,12 +29,13 @@ export function isNodeRedExport(data) {
  */
 export function nodeRedToQuest(exported) {
   const problems = [];
-  const err = (code, node, params) => problems.push(clean({level: 'error', code, node: node && who(node), params}));
-  const warn = (code, node, params) => problems.push(clean({level: 'warning', code, node: node && who(node), params}));
+  // node: the block's name for people; nrId: the Node-RED id, so the editor can mark the block itself.
+  const err = (code, node, params) => problems.push(clean({level: 'error', code, node: node && who(node), nrId: node?.id, params}));
+  const warn = (code, node, params) => problems.push(clean({level: 'warning', code, node: node && who(node), nrId: node?.id, params}));
   const all = Array.isArray(exported) ? exported : Array.isArray(exported?.flows) ? exported.flows : [];
 
   const quests = all.filter(n => n.type === 'qg-quest');
-  if (quests.length !== 1) { err(quests.length ? 'nr.many-quests' : 'nr.no-quest', undefined, {count: quests.length}); return {quest: null, problems}; }
+  if (quests.length !== 1) { err(quests.length ? 'nr.many-quests' : 'nr.no-quest', undefined, {count: quests.length}); return {quest: null, problems, ids: {}}; }
   const head = quests[0];
   // The quest lives on the tab of its qg-quest block; other tabs of the export are ignored.
   const onTab = all.filter(n => n.id !== head.id && (head.z ? n.z === head.z : !IGNORED.includes(n.type)));
@@ -151,7 +152,9 @@ export function nodeRedToQuest(exported) {
     .filter(l => text(l?.text) && num(l.lat) !== undefined && num(l.lon) !== undefined)
     .map(l => ({lat: num(l.lat), lon: num(l.lon), text: text(l.text)}));
   if (labels.length) quest.labels = labels;
-  return {quest, problems};
+  // quest node id → Node-RED block id (the validator speaks in quest ids; the editor marks blocks)
+  const ids = Object.fromEntries([...idOf].map(([nr, q]) => [q, nr]));
+  return {quest, problems, ids, headId: head.id};
 }
 
 /** Re-import keeps what is set outside Node-RED: places of tasks without a point in the scheme, and participants. */
