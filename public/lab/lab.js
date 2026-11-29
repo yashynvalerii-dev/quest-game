@@ -6,7 +6,11 @@
 import {h} from '../ui/h.js';
 import {t} from '../i18n.js';
 import {record, errorData} from '../diagnostics.js';
-import {createAreaSource} from '../map/areas.js';
+import {createAreaSource, BROKER_MIRRORS} from '../map/areas.js';
+import {openStore} from '../offline/db.js';
+import {downloadArea, packRecord, packFits, sizeText, AREA_CACHE} from '../offline/pack.js';
+import {createUpdateGuard} from '../offline/update.js';
+import {APP} from '../version.js';
 import {createObjectLayer, OBJECTS_MIN_ZOOM} from '../map/layer.js';
 import {newGame, apply, viewOf} from '../engine/game.js';
 import {toV2, nodeOf} from '../engine/v2.js';
@@ -28,7 +32,8 @@ const POS_SYNC_MS = 30000; // positions go to the organizer every 30 s (economy,
 const LOG_MAX = 400;
 const REPORT_EVERY_MS = 20000; // the run report goes to the cloud at most every 20 s (real time) while something changes
 
-export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, areaSource = createAreaSource(), storage = globalThis.localStorage} = {}) {
+export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, packs = openStore('packs'), areaSource = createAreaSource({packs}),
+  storage = globalThis.localStorage, updates = createUpdateGuard()} = {}) {
   let L = null, map = null, quest = null, origin = null, obstacles = [], objects = null;
   let players = [], selected = null, server = [], log = [], gpsMode = 'ideal', timer = null, lastGame = 0, lastPaint = 0, lastSave = 0;
   let clock = createClock();
@@ -40,6 +45,8 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
   const markers = new Map();
   let zoneLayer = null;
   let pmap = null; // the player's map in the phone (Э2 step 3)
+  // Э2 step 4: the game pack (quest + whole Broker area) the phone downloads before the game
+  let pack = {state: 'none'}, areaEntry = null, packPaint = 0;
   const ui = {};
 
   const P = () => players.find(p => p.id === selected) || players[0] || null;
@@ -121,6 +128,41 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
     if (log.length > LOG_MAX) log = log.slice(-LOG_MAX);
   }
 
+  // --- game pack (Э2 step 4) -----------------------------------------------------------------------------------
+  async function checkPack(area) {
+    if (!area) { pack = {state: 'no-area'}; return; }
+    areaEntry = await areaSource.entry?.(area.id).catch(() => null) ?? null;
+    const record = await packs.get(quest.id).catch(() => null);
+    const fits = areaEntry ? packFits(record, quest, areaEntry)
+      : Boolean(record && record.area?.id === area.id && JSON.stringify(record.quest) === JSON.stringify(quest)); // offline: trust the pack
+    if (fits) pack = {state: 'ready', size: sizeText(record.area.bytes)};
+    else pack = {state: record ? 'changed' : 'none', size: sizeText(Number(areaEntry?.bytes))};
+  }
+
+  async function downloadPack() {
+    if (pack.state === 'loading' || !areaEntry) {
+      if (!areaEntry) { pack = {...pack, state: 'error', error: t('lab.pack.no-connection')}; paint(true); }
+      return;
+    }
+    pack = {state: 'loading', done: 0, total: 0, doneText: '', totalText: ''};
+    paint(true);
+    try {
+      const cache = await globalThis.caches?.open(AREA_CACHE);
+      const r = await downloadArea(areaEntry, {mirrors: [...BROKER_MIRRORS], cache, onProgress: ({done, total}) => {
+        Object.assign(pack, {done, total, doneText: sizeText(done), totalText: sizeText(total)});
+        if (performance.now() - packPaint > 150) { packPaint = performance.now(); paint(true); }
+      }});
+      await packs.set(quest.id, packRecord(quest, areaEntry, r.bytes, APP.version));
+      pack = {state: 'ready', size: sizeText(r.bytes)};
+      journal(null, t('lab.log.pack', sizeText(r.bytes)));
+      pmap?.setObjects(objects);
+    } catch (error) {
+      record('lab.pack', errorData(error));
+      pack = {state: 'error', error: error?.code || error?.message?.slice(0, 60) || 'unknown'};
+    }
+    paint(true);
+  }
+
   // --- movement loop --------------------------------------------------------------------------------------------------
   function tick() {
     const now = clock.now();
@@ -163,6 +205,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
       }
     }
     moveMarkers();
+    updates.set(players.some(p => p.state.startedAt && !p.state.finished)); // a new app version waits for the game's end
     const real = performance.now();
     if (real - lastPaint > 500) paint();
     if (real - lastSave > 2000) { lastSave = real; save(); }
@@ -394,7 +437,8 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
     renderPlayerScreen(ui.phone, {view: viewOf(quest, p.state), diary: p.state.diary, ranking, now: clock.now(), online: p.online,
       queued: p.outbox.items?.length || 0, tab: phoneTab, onTab: tab => { phoneTab = tab; paint(true); },
       onAction: ev => dispatch(p, ev), mapHost: L ? ui.mapHost : null,
-      onMapShown: () => { if (!pmap) pmap = createPlayerMap(L, ui.mapHost, {objects, quest, storage}); pmap.resize(); }});
+      onMapShown: () => { if (!pmap) pmap = createPlayerMap(L, ui.mapHost, {objects: pack.state === 'ready' ? objects : null, quest, storage}); pmap.resize(); },
+      pack, onPack: downloadPack});
     // The phone's GPS: what the engine gets (noise in «real GPS» mode), not the true position.
     if (phoneTab === 'map' && pmap) pmap.update({view: viewOf(quest, p.state), state: p.state, dir: p.heading,
       gps: p.fix || {lat: p.pos.lat, lon: p.pos.lon, accuracy: 3}});
@@ -485,6 +529,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
       try { const built = await areaSource.load(area.id); objects = built.objects; obstacles = obstaclesFromObjects(objects, origin); }
       catch (error) { record('lab.objects', errorData(error)); }
     }
+    try { await checkPack(area); } catch (error) { record('lab.pack', errorData(error)); }
     const saved = load();
     players = []; server = []; log = []; selected = null;
     report = {dirty: true, cloud: undefined, last: 0, state: 'wait', at: null, busy: false};
@@ -511,6 +556,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
     if (quest && players.length) { save(); sendReport(); }
     map?.remove(); map = null; markers.clear(); zoneLayer = null;
     pmap?.destroy(); pmap = null;
+    updates.set(false);
   }
 
   return {open, close, get players() { return players; }, get quest() { return quest; }, flush: save};

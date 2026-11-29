@@ -58,8 +58,12 @@ function nowView(opts, kept) {
   const {view} = opts;
   const act = ev => opts.onAction?.(ev);
   if (!view.started) {
-    return h('div', {class: 'ph-card'}, h('p', {}, t('play.not-started')),
-      h('button', {type: 'button', class: 'button primary', onclick: () => act({type: 'start'})}, t('play.start')));
+    // Э2 step 4: the game pack first — the quest starts when the map is in the phone (or the quest has no map).
+    const pk = opts.pack;
+    const ready = !pk || pk.state === 'ready' || pk.state === 'no-area';
+    return h('div', {class: 'ph-now'}, pk ? packCard(pk, opts) : null,
+      h('div', {class: 'ph-card'}, h('p', {}, t('play.not-started')),
+        h('button', {type: 'button', class: 'button primary', disabled: !ready, onclick: () => act({type: 'start'})}, t('play.start'))));
   }
   if (view.finished) {
     return h('div', {class: 'ph-card ph-finish'}, h('h3', {}, t('play.finished')), h('p', {}, view.finished.text),
@@ -83,6 +87,26 @@ function nowView(opts, kept) {
   }
   if (view.eggs) out.push(h('p', {class: 'ph-eggs'}, t('play.eggs', view.eggs.found, view.eggs.total)));
   return h('div', {class: 'ph-now'}, out);
+}
+
+/** pack: {state: 'none'|'changed'|'loading'|'ready'|'error'|'no-area', size, done, total, error} */
+function packCard(pk, opts) {
+  const parts = [h('h3', {}, t('pack.title'))];
+  if (pk.state === 'ready') parts.push(h('p', {class: 'ph-pack-ok'}, t('pack.ready', pk.size)));
+  else if (pk.state === 'no-area') parts.push(h('p', {}, t('pack.no-area')));
+  else if (pk.state === 'loading') {
+    const pct = pk.total ? Math.round(100 * pk.done / pk.total) : null;
+    parts.push(h('p', {}, t('pack.loading', pk.total ? t('pack.loading-of', pk.doneText, pk.totalText) : pk.doneText || '')),
+      h('div', {class: `ph-progress${pct === null ? ' is-unknown' : ''}`, role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100',
+        'aria-valuenow': pct === null ? null : String(pct)}, h('i', {style: {width: pct === null ? '40%' : `${pct}%`}})),
+      h('small', {}, t('pack.while')));
+  } else {
+    parts.push(h('p', {}, t(pk.state === 'changed' ? 'pack.changed' : 'pack.lead')));
+    if (pk.state === 'error') parts.push(h('small', {class: 'ph-wrong'}, t('pack.error', pk.error || '')));
+    parts.push(h('button', {type: 'button', class: 'button primary', onclick: () => opts.onPack?.()},
+      pk.size ? t('pack.download-size', pk.size) : t('pack.download')));
+  }
+  return h('div', {class: 'ph-card ph-pack'}, parts);
 }
 
 function taskCard(it, act, kept, opts) {

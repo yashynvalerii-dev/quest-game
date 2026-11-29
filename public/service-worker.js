@@ -1,28 +1,46 @@
 // Quest Game service worker: network first for the app shell, cache only as an offline fallback.
 // Network-first keeps every phone on the newest build; Firebase reserved paths (/__/) always go to the network.
-const CACHE_NAME = 'quest-game-b0016';
+// During a game (Э2 step 4, public/offline/update.js) the app comes from the cache and a new version waits until
+// the game ends: the page sends {type: 'qg-game', until}; the mark lives in the 'quest-game-flags' cache.
+const CACHE_NAME = 'quest-game-b0017';
 const APP_SHELL = [
   '/', '/index.html', '/style.css', '/app.js', '/version.js', '/i18n.js', '/locales/ru.js',
   '/organizer.js', '/constructor.js', '/cloud.js', '/diagnostics.js', '/quest/format.js', '/quest/edit.js', '/quest/nodered.js', '/quest/store.js', '/quest/remove.js',
   '/map/osm.js', '/map/labels.js', '/map/style.js', '/map/layer.js', '/map/areas.js', '/map/stack.js', '/map/text.js', '/map/textlayer.js', '/locales/ru-osm.js', '/locales/ru-plan.js', '/plan.js',
   '/vendor/gamegis-client.js',
   '/engine/v2.js', '/engine/arrival.js', '/engine/shape.js', '/engine/conditions.js', '/engine/game.js', '/engine/sync.js', '/engine/demo.js', '/engine/walker.js', '/engine/runner.js',
+  '/offline/db.js', '/offline/pack.js', '/offline/update.js',
   '/ui/h.js', '/player/screen.js', '/player/map.js', '/player/mapdata.js', '/import.js', '/lab/lab.js', '/lab/report.js',
   '/manifest.json', '/icon.svg',
 ];
+
+const FLAGS = 'quest-game-flags';
+const MARK = '/__qg/game-mark';
+const markActive = (mark, now) => Boolean(mark && Number(mark.until) > now); // = public/offline/update.js
+async function gameMark() {
+  try { const r = await (await caches.open(FLAGS)).match(MARK); return r ? await r.json() : null; } catch { return null; }
+}
 
 self.addEventListener('install', event => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_NAME);
     await cache.addAll(APP_SHELL.map(url => new Request(url, {cache: 'reload'})));
-    await self.skipWaiting();
+    if (!markActive(await gameMark(), Date.now())) await self.skipWaiting(); // in a game: wait for its end
   })());
+});
+
+self.addEventListener('message', event => {
+  const msg = event.data || {};
+  if (msg.type === 'qg-game') {
+    event.waitUntil(caches.open(FLAGS).then(c => c.put(MARK, new Response(JSON.stringify({until: Number(msg.until) || 0})))));
+  } else if (msg.type === 'qg-skip-waiting') self.skipWaiting();
 });
 
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {
     for (const name of await caches.keys()) {
-      if (name.startsWith('quest-game-') && name !== CACHE_NAME) await caches.delete(name);
+      // only old app builds: the game-pack areas (quest-game-areas) and the game mark must survive an update
+      if (/^quest-game-b\d+$/.test(name) && name !== CACHE_NAME) await caches.delete(name);
     }
     await self.clients.claim();
   })());
@@ -37,6 +55,11 @@ self.addEventListener('fetch', event => {
   if (!isShell) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
+    const key = request.mode === 'navigate' ? '/index.html' : request;
+    if (markActive(await gameMark(), Date.now())) { // in a game: the version the game started with
+      const cached = await cache.match(key);
+      if (cached) return cached;
+    }
     try {
       const response = await fetch(request, {cache: 'no-store'});
       if (response.ok) cache.put(request.mode === 'navigate' ? '/index.html' : request, response.clone());
