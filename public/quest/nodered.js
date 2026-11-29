@@ -9,7 +9,7 @@ import {newQrValue} from './edit.js';
 import {isShape} from '../engine/shape.js';
 
 // The palette file people download (public/downloads, built by `npm pack` in nodered/node-red-contrib-quest-game).
-export const PALETTE_VERSION = '0.4.5';
+export const PALETTE_VERSION = '0.4.6';
 export const PALETTE_FILE = `/downloads/node-red-contrib-quest-game-${PALETTE_VERSION}.tgz`;
 export const EXAMPLE_FILE = '/downloads/node-red-demo-stone-forest.json';
 

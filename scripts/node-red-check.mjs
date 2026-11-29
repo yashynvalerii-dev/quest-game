@@ -254,6 +254,7 @@ try {
   const re = await fetch(`${BASE}/flows`, {method: 'POST', headers: {'Content-Type': 'application/json', 'Node-RED-Deployment-Type': 'full'}, body: JSON.stringify(flowsNow)});
   await mapPage.waitForTimeout(4000);
   st = await mapState();
+  console.log('stats after Deploy:', JSON.stringify(await (await fetch(`${BASE}/qg-map/stats`)).json()));
   check('after Deploy: the switched-off layer stays off, nothing left over', re.ok && st.taskLabels === 0 && !st.visible && st.checkbox === false && st.selected <= 1, JSON.stringify({deploy: re.status, ...st}));
   // A second map tab connects (it gets the full picture); the first tab keeps its switched-off layer.
   const second = await browser.newPage({viewport: {width: 900, height: 700}});

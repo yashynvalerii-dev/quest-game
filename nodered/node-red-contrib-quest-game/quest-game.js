@@ -77,9 +77,12 @@ module.exports = function (RED) {
         for (const msg of messages) send({...msg, _sessionid: session});
         return;
       }
-      const {messages, drawn} = m.planMessages(plan || m.planFrom(configs()), page.drawn);
+      const src = plan ? 'editor' : 'runtime';
+      const p = plan || m.planFrom(configs());
+      const {messages, drawn} = m.planMessages(p, page.drawn);
       for (const msg of messages) send(msg);
       page.drawn = drawn;
+      node.lastPlan = {src, at: new Date().toISOString(), quests: p.quests.map(q => `${q.layer}: ${q.tasks.length}`), configs: plan ? null : configs().length};
     };
     const highlight = async (m, click, s) => send({payload: m.selectedItems(click, s)});
 
@@ -138,7 +141,7 @@ module.exports = function (RED) {
   });
   // For checks: how much each map block has sent and received (scenario department 29.11: "a message every second").
   RED.httpAdmin.get('/qg-map/stats', RED.auth.needsPermission('flows.read'), (req, res) => {
-    res.json([...maps].map(m => ({sent: m.sent || 0, events: m.events || 0})));
+    res.json([...maps].map(m => ({sent: m.sent || 0, events: m.events || 0, lastPlan: m.lastPlan || null})));
   });
   RED.httpAdmin.get('/qg-map/areas', RED.auth.needsPermission('flows.read'), async (req, res) => {
     try { res.json(await (await lib).listAreas()); } catch (e) { res.status(502).json({error: e.message}); }
