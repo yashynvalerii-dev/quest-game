@@ -129,11 +129,11 @@
     "pmap": {
       "normal": {
         "street": 3,
-        "place": 6
+        "place": 5
       },
       "me": 1,
       "large": {
-        "street": 2,
+        "street": 3,
         "place": 4
       },
       "scale": "1.3"
