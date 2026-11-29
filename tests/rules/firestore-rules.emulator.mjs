@@ -46,6 +46,11 @@ await assertFails(getDoc(doc(stranger, 'quests', 'q1')));
 await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {settings: {scoring: 'none', contact: ''}, vars: []})));
 await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {names: [{osm: 'way/1', name: 'Хранилище'}], labels: [{lat: 1, lon: 2, text: 'вход'}]})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {names: 'oops'})));
+// the scenario script (2026-11-29): code + blocks; nested arrays are wrapped by public/quest/store.js
+await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {script: {code: "onStart(function () { say('x'); });", blocks: {blocks: {languageVersion: 0}}}})));
+await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {script: {code: 'x'.repeat(50001)}})));
+await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {script: {code: 'x', evil: true}})));
+await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {script: 'x'})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 1})));             // old formats: no
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 3})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 2, settings: 'x'})));
