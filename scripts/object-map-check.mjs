@@ -137,6 +137,7 @@ async function editorCheck(browser, base, errors) {
       const b = ws.newBlock(type);
       let c = js.blockToCode(b);
       if (Array.isArray(c)) c = `var __x = ${c[0]};\n`;
+      if (type === 'controls_flow_statements') c = `while (false) {\n${c}}\n`; // break / continue live inside a loop
       const wrapped = type.startsWith('qg_on_') ? c : `onStart(function (step) {\n${c}});\n`;
       const full = js.finish(wrapped);
       const r = inspectScript(full);
