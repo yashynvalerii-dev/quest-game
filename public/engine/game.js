@@ -291,7 +291,7 @@ export function apply(quest, prev, event) {
         a.left = a.left.filter(o => o !== event.option);
         if (!a.left.length) delete st.active[node.id];
       } else delete st.active[node.id];
-      diary('choice', node.id, nodeOf(quest, event.option)?.title || event.option, {option: event.option});
+      diary('choice', node.id, optionTitle(quest, node, event.option), {option: event.option});
       if (edge) doEffects(edge.do, node.id);
       enter(event.option);
       break;
@@ -316,6 +316,11 @@ export function apply(quest, prev, event) {
 }
 
 /** Everything the player screen needs ("Что сейчас"), derived from the state — never stored. */
+/** The button of a choice option: its own title (the Node-RED output label), else the target step's title, else its id. */
+export function optionTitle(quest, choice, option) {
+  return choice?.optionTitles?.[option] || nodeOf(quest, option)?.title || option;
+}
+
 export function viewOf(quest, st) {
   const settings = settingsOf(quest);
   const items = [];
@@ -336,7 +341,7 @@ export function viewOf(quest, st) {
       });
     } else if (a.type === 'choice') {
       items.push({id, kind: 'choice', title: node.title || '', text: node.text || '',
-        options: a.left.map(o => ({id: o, title: nodeOf(quest, o)?.title || o}))});
+        options: a.left.map(o => ({id: o, title: optionTitle(quest, node, o)}))});
     } else if (a.type === 'parallel') {
       const target = node.need === 'all' || node.need === undefined ? (node.tasks || []).length : Number(node.need);
       items.push({id, kind: 'parallel', title: node.title || '', text: node.text || '', count: a.count, target});

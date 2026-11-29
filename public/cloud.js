@@ -5,6 +5,7 @@
 //  - signInWithPopup straight from the click, SDK preloaded; redirect only when the popup is blocked;
 //  - the service worker lets /__/* through to the network.
 // No keys, tokens or e-mail addresses live in this file.
+import {toStore, fromStore} from './quest/store.js';
 
 export const PROJECT = 'quest-game-city';
 export const SDK_VERSION = '13.1.0'; // same pinned version as Radar Fox (works on Android Chrome since b0034)
@@ -83,14 +84,15 @@ export async function createCloud({sdk, config} = {}) {
       const snap = await sdk.getDocFromServer(sdk.doc(db, 'quests', id));
       if (!snap.exists()) return null;
       const {ownerUid, updatedAt, ...quest} = snap.data();
-      return quest;
+      return fromStore(quest);
     },
 
     async saveQuest(quest) {
       const uid = user()?.uid;
       if (!uid) throw cloudError('auth/not-signed-in', 'not signed in');
       // JSON round trip drops `undefined` (a task without a point yet), which Firestore refuses.
-      const data = JSON.parse(JSON.stringify(quest));
+      // Arrays inside arrays (a contour's points) are wrapped: Firestore refuses them (public/quest/store.js).
+      const data = toStore(JSON.parse(JSON.stringify(quest)));
       await sdk.setDoc(sdk.doc(db, 'quests', quest.id), {...data, ownerUid: uid, updatedAt: sdk.serverTimestamp()});
     },
 
@@ -105,7 +107,7 @@ export async function createCloud({sdk, config} = {}) {
       const uid = user()?.uid;
       if (!uid) throw cloudError('auth/not-signed-in', 'not signed in');
       await sdk.setDoc(sdk.doc(db, 'labRuns', questId), {questId, title: String(title || '').slice(0, 120),
-        report: JSON.parse(JSON.stringify(report)), ownerUid: uid, updatedAt: sdk.serverTimestamp()});
+        report: toStore(JSON.parse(JSON.stringify(report))), ownerUid: uid, updatedAt: sdk.serverTimestamp()});
     },
 
     // Organizer = the account written in the console-only document access/owner. The page cannot read that

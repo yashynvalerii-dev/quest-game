@@ -157,6 +157,8 @@ export function validateQuest(input) {
     if (node.type === 'choice') {
       if (!Array.isArray(node.options) || node.options.length < 2) err('choice.options', node.id);
       else for (const o of node.options) if (!nodes.has(o)) err('choice.unknown-option', node.id, {to: String(o)});
+      if (node.optionTitles !== undefined && (!isObj(node.optionTitles)
+        || Object.entries(node.optionTitles).some(([k, v]) => !node.options?.includes(k) || !isText(v, LIMITS.title)))) err('choice.option-titles', node.id);
     }
     if (node.type === 'parallel') {
       const list = Array.isArray(node.tasks) ? node.tasks : [];

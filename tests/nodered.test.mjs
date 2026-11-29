@@ -342,3 +342,20 @@ test('Э2 contour: a clicked object carries its form; the task counts by contour
   assert.ok(Array.isArray(its.find(x => x.name.endsWith('-0-object')).line)); // the object's solid outline
   assert.equal(its.find(x => x.name.endsWith('-1-zone')).radius, 30); // "по кругу" stays a circle
 });
+
+test('choice: the output labels are the buttons the player sees (scenario department 29.11: buttons showed f1/f2)', async () => {
+  const {viewOf, newGame, apply, optionTitle} = await import('../public/engine/game.js');
+  const flow = [
+    {id: 'q', type: 'qg-quest', z: 'tab', questId: 'logic-test-01', title: 'Риск или победа', wires: [['c']]},
+    {id: 'c', type: 'qg-choice', z: 'tab', stepId: 'c1', title: 'Выбор пути', text: 'Куда?', rules: [{label: 'вариант 1', do: ''}, {label: 'вариант 2', do: ''}], wires: [['f1'], ['f2']]},
+    {id: 'f1', type: 'qg-finish', z: 'tab', stepId: 'f1', text: 'Победа'},
+    {id: 'f2', type: 'qg-finish', z: 'tab', stepId: 'f2', text: 'Риск'},
+  ];
+  const r = nodeRedToQuest(flow);
+  const c1 = r.quest.nodes.find(n => n.type === 'choice');
+  assert.deepEqual(c1.optionTitles, {[c1.options[0]]: 'вариант 1', [c1.options[1]]: 'вариант 2'});
+  const st = apply(r.quest, newGame(r.quest, 'p1'), {type: 'start', at: 1}).state;
+  assert.deepEqual(viewOf(r.quest, st).items[0].options.map(o => o.title), ['вариант 1', 'вариант 2']);
+  assert.equal(optionTitle(r.quest, {options: ['x']}, 'x'), 'x');
+  assert.ok(validateQuest({...r.quest, nodes: r.quest.nodes.map(n => n.type === 'choice' ? {...n, optionTitles: {nope: 'x'}} : n)}).issues.some(i => i.code === 'choice.option-titles'));
+});

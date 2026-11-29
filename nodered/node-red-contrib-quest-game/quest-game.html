@@ -87,8 +87,10 @@
     $(id).editableList('height', Math.max(150, height - 20));
   }
   // Small list editor for hints and flags: `cols` = [{key, placeholder, width, type}].
+  // height 'auto': the list grows with its rows — no scroll bar inside the window's own (scenario department 29.11).
   function simpleList(id, items, cols) {
     $(id).css({'min-height': '80px'}).editableList({
+      height: 'auto',
       addItem: function (container, i, item) {
         const row = $('<div>').css({display: 'flex', gap: '6px'}).appendTo(container);
         for (const c of cols) {

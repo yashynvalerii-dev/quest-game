@@ -72,7 +72,7 @@
 ### 4.3. Остальные узлы
 | Узел | Поля |
 |---|---|
-| `choice` — выбор одного | `options`, `by: player / captain`, `closeOthers` |
+| `choice` — выбор одного | `options`, `optionTitles` (необяз.: `{шаг: надпись кнопки}`, из подписи выхода Node-RED; без неё — название шага), `by: player / captain`, `closeOthers` |
 | `parallel` — несколько сразу | `tasks`, `need: all / N`, `order: any` (для «круга») |
 | `gather` — сбор / «ждать всех» | `place`, `rule: together / visited / atLeast N`, `toleranceS` |
 | `message` — сюжет / объявление | `text`, `images`, `to: player / team / all`, `burn` (исчезающее) |
