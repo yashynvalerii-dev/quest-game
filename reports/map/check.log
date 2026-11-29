@@ -1,12 +1,6 @@
-full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 153 ms
-full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 62 ms
-texts: {"15":{},"17":{"place":1},"18":{}}
-file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:98
-  if (!texts[17].street || !texts[18].house) throw new Error(`texts: streets or house numbers missing ${JSON.stringify(texts)}`);
-                                                   ^
-
-Error: texts: streets or house numbers missing {"15":{},"17":{"place":1},"18":{}}
-    at shots (file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:98:52)
-    at async file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:141:39
-
-Node.js v24.22.3
+full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 227 ms
+full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 98 ms
+texts: {"15":{"game":1},"17":{"street":9,"place":48},"18":{"street":5,"place":13,"house":29}}
+lab: arrived true; phone: Две тропы Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков. Читающая Дева Хранилище Свитков Найдено тайн
+status: Объектов: 5 038; probes with a card: 20/20; page errors: 0
+OK full-erfurt-johannesplatz, full-forst-zinna
