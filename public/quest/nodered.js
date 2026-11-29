@@ -9,7 +9,7 @@ import {newQrValue} from './edit.js';
 import {isShape} from '../engine/shape.js';
 
 // The palette file people download (public/downloads, built by `npm pack` in nodered/node-red-contrib-quest-game).
-export const PALETTE_VERSION = '0.4.15';
+export const PALETTE_VERSION = '0.4.16';
 export const PALETTE_FILE = `/downloads/node-red-contrib-quest-game-${PALETTE_VERSION}.tgz`;
 export const EXAMPLE_FILE = '/downloads/node-red-demo-stone-forest.json';
 
@@ -249,9 +249,17 @@ function varsOf(head, err) {
   return (Array.isArray(head.vars) ? head.vars : []).filter(v => text(v?.id)).map(v => {
     const id = text(v.id);
     if (!ID_RE.test(id)) err('nr.var-id', head, {id});
-    return v.kind === 'counter'
-      ? {id, kind: 'counter', initial: num(v.initial) ?? 0}
-      : {id, kind: 'flag', initial: text(v.initial) || null};
+    // K1: number, text, bool, list besides flag and counter (docs/SCENARIO_LANGUAGE.md)
+    const raw = text(v.initial);
+    if (v.kind === 'counter' || v.kind === 'number') return {id, kind: v.kind, initial: num(v.initial) ?? 0};
+    if (v.kind === 'bool') return {id, kind: 'bool', initial: /^(true|да|1|yes)$/i.test(raw)};
+    if (v.kind === 'list') {
+      let list = [];
+      if (raw.startsWith('[')) { try { list = JSON.parse(raw); } catch { err('nr.var-initial', head, {id}); } }
+      else if (raw) list = raw.split(';').map(x => x.trim()).filter(Boolean).map(x => (Number.isFinite(Number(x)) ? Number(x) : x));
+      return {id, kind: 'list', initial: Array.isArray(list) ? list : []};
+    }
+    return {id, kind: v.kind === 'text' ? 'text' : 'flag', initial: raw || null};
   });
 }
 

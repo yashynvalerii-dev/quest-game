@@ -1,6 +1,7 @@
 // Conditions of format v2 (`when` on edges and hints). Pure; unknown conditions are false and reported by the
 // validator, never thrown at the player.
 import {durationMs, distanceM} from './v2.js';
+import {isLogic, truthy} from './logic.js';
 
 const OPS = {'>=': (a, b) => a >= b, '>': (a, b) => a > b, '<=': (a, b) => a <= b, '<': (a, b) => a < b, '=': (a, b) => a === b, '!=': (a, b) => a !== b};
 export const CONDITION_KEYS = Object.freeze(['all', 'any', 'not', 'check', 'answer', 'flag', 'counter', 'time', 'idle', 'near', 'review', 'teamSize', 'script']);
@@ -53,6 +54,8 @@ export function evaluate(cond, ctx) {
     return Boolean(ctx.pos && p && Number.isFinite(p.lat)) && distanceM(ctx.pos, p) <= Number(cond.near);
   }
   if ('teamSize' in cond) return compare(cond.teamSize || {}, Number(ctx.teamSize ?? 1));
+  // K1: anything else that is a JsonLogic formula — {"<": [{"var": "weight"}, 10]}
+  if (!CONDITION_KEYS.some(k => k in cond) && isLogic(cond)) return truthy(cond, ctx.vars);
   if ('script' in cond) {
     const fn = ctx.scripts?.[cond.script];
     try { return typeof fn === 'function' ? Boolean(fn(ctx)) : false; } catch { return false; }
