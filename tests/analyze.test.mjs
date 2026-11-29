@@ -15,6 +15,8 @@ test('robot: the demo quest — both finishes reached along its branches, nothin
   assert.deepEqual(r.finishes.never, [], JSON.stringify(r.finishes));
   assert.deepEqual(r.stuck, []);
   assert.deepEqual(r.scriptErrors, []);
+  assert.deepEqual(r.refused, [], JSON.stringify(r.refused));
+  assert.deepEqual(r.steps.never, [], JSON.stringify(r.steps.never));
   assert.ok(r.states > 5 && !r.limit, r.states);
 });
 

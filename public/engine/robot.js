@@ -63,7 +63,7 @@ export function explore(quest, {limits = ROBOT_LIMITS} = {}) {
 
   const record = (notes, path) => {
     for (const n of notes) {
-      if (n.type === 'opened' || n.type === 'completed') opened.add(n.node);
+      if ((n.type === 'opened' || n.type === 'completed' || n.type === 'message') && n.node) opened.add(n.node);
       if (n.type === 'finished') finished.add(n.node);
       if (n.type === 'script-error') {
         const k = `${n.reason}|${n.message}`;
@@ -93,6 +93,8 @@ export function explore(quest, {limits = ROBOT_LIMITS} = {}) {
       let s = st, time = t;
       const notes = [];
       for (const ev of m.events) {
+        // «need: any» — the task may be done after its first check: the rest of the move is not sent to a closed task
+        if ((ev.type === 'confirm' || ev.type === 'submit') && !s.active[ev.node]) continue;
         time += ev.type === 'tick' ? 60000 : 1000;
         const r = apply(quest, s, {...ev, at: time});
         s = r.state; notes.push(...r.notes);
