@@ -9,7 +9,7 @@ import {newQrValue} from './edit.js';
 import {isShape} from '../engine/shape.js';
 
 // The palette file people download (public/downloads, built by `npm pack` in nodered/node-red-contrib-quest-game).
-export const PALETTE_VERSION = '0.4.12';
+export const PALETTE_VERSION = '0.4.13';
 export const PALETTE_FILE = `/downloads/node-red-contrib-quest-game-${PALETTE_VERSION}.tgz`;
 export const EXAMPLE_FILE = '/downloads/node-red-demo-stone-forest.json';
 
@@ -105,8 +105,16 @@ export function nodeRedToQuest(exported) {
       addOutputs(n, 'task');
     } else if (n.type === 'qg-choice') {
       const options = [];
-      (n.wires || []).forEach(w => options.push(...targets(w).filter(t => !options.includes(t))));
-      nodes.push(clean({id, type: 'choice', title: text(n.title), text: text(n.text), options, closeOthers: n.closeOthers === false ? false : undefined}));
+      const optionTitles = {}; // the output's label is the button the player sees (scenario department 29.11)
+      (n.wires || []).forEach((w, i) => {
+        for (const t of targets(w)) {
+          if (!options.includes(t)) options.push(t);
+          const label = text(n.rules?.[i]?.label);
+          if (label && !optionTitles[t]) optionTitles[t] = label;
+        }
+      });
+      nodes.push(clean({id, type: 'choice', title: text(n.title), text: text(n.text), options,
+        optionTitles: Object.keys(optionTitles).length ? optionTitles : undefined, closeOthers: n.closeOthers === false ? false : undefined}));
       addOutputs(n, 'choice');
     } else if (n.type === 'qg-parallel') {
       const tasks = [...new Set(targets(n.wires?.[0]))];
