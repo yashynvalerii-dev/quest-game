@@ -1,7 +1,7 @@
-full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 110 ms
-full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 77 ms
+full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 122 ms
+full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 85 ms
 texts: {"15":{"game":1},"17":{"street":6,"place":17},"18":{"street":5,"place":5,"house":27}}
-phone map: {"normal":{"street":3,"place":5},"me":1,"large":{"street":2,"place":4},"scale":"1.3"}
+phone map: {"normal":{"street":3,"place":6},"me":1,"large":{"street":2,"place":4},"scale":"1.3"}
 lab: arrived true; phone: Две тропы Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков. Читающая Дева Хранилище Свитков Найдено тайн
 status: Объектов: 5 038; probes with a card: 20/20; page errors: 0
 OK full-erfurt-johannesplatz, full-forst-zinna
