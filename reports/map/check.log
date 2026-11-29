@@ -1,5 +1,5 @@
-full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 169 ms
-full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 173 ms
+full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 154 ms
+full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 77 ms
 texts: {"15":{"game":1},"17":{"street":6,"place":17},"18":{"street":5,"place":5,"house":27}}
 pack: locked before true; button «Скачать карту игры (599 КБ)»; ✓ Карта игры в телефоне (599 КБ) — можно играть без связи.
 phone map: {"normal":{"street":2,"place":6},"me":1,"large":{"street":2,"place":4},"scale":"1.3"}
