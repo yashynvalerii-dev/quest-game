@@ -171,6 +171,31 @@ try {
   check('click on a building is the selection', sel.brokerId === picked.id && Number.isFinite(sel.lat) && sel.radiusM >= 10,
     JSON.stringify({picked, sel}));
 
+  // Regression (scenario department 29.11): ten clicks in a row → only the last object and its label stay selected.
+  const clicked = await mapPage.evaluate(async () => {
+    const ls = window.overlays['Объекты Broker'].getLayers().filter(x => x.feature.properties['вид'] === 'здание').slice(0, 10);
+    for (const l of ls) { l.fire('click', {latlng: l.getBounds().getCenter()}); await new Promise(r => setTimeout(r, 400)); }
+    return ls.at(-1).feature.properties.id;
+  });
+  await mapPage.waitForTimeout(1500);
+  const onMap = await mapPage.evaluate(() => {
+    let labels = 0; let outlines = 0;
+    window.map.eachLayer(l => {
+      const p = l.feature?.properties;
+      if (!p) return;
+      if (typeof p.html === 'string' && p.html.startsWith('⌖')) labels += 1;
+      if (p.k === 'outline' && p.color === '#d0021b' && !l.feature.properties.tip) outlines += 1;
+    });
+    return {labels, outlines};
+  });
+  const last = await (await fetch(`${BASE}/qg-map/selection`)).json();
+  check('ten clicks → only the last selection on the map', onMap.labels === 1 && onMap.outlines <= 1 && last.brokerId === clicked, JSON.stringify({onMap, last: last.brokerId, clicked}));
+  // Nothing is sent while nobody touches the map (scenario department 29.11: "a message every second").
+  const s1 = await (await fetch(`${BASE}/qg-map/stats`)).json();
+  await mapPage.waitForTimeout(6000);
+  const s2 = await (await fetch(`${BASE}/qg-map/stats`)).json();
+  check('qg map is quiet when idle (6 s)', s1.length === 1 && s2[0].sent === s1[0].sent, JSON.stringify({before: s1, after: s2}));
+
   const t1 = example.find(n => n.qid === 't1');
   await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), t1.id);
   await page.waitForSelector('#dialog-form', {state: 'visible'});

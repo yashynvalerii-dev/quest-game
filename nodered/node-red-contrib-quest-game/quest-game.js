@@ -31,11 +31,23 @@ module.exports = function (RED) {
     // Layers the user switched off in the map's layer menu (worldmap in sends addlayer/dellayer when its events
     // include "layer"): every redraw keeps them off (scenario department 29.11).
     const hidden = new Set();
-    // Replace an overlay as "delete + add" — replacing in place loses its checkbox in web-worldmap 5.9.2.
-    const overlay = (name, geojson, opt, extra = {}) => {
-      node.send({payload: {command: {map: {delete: [name]}}}});
-      node.send({payload: {command: {map: {overlay: name, geojson, opt, clickable: false, visible: !hidden.has(name), ...extra}}}});
+    // Our own "hide" makes the map report dellayer too; those reports are not the user's choice and are skipped.
+    const ownHides = new Map(); // name → how many of our hides are still to be reported
+    node.sent = 0;
+    const send = msg => { node.sent += 1; node.send(msg); };
+    // Replace an overlay in web-worldmap 5.9.2: replacing in place loses its checkbox in the layer menu, and
+    // "delete" alone drops it from the menu but leaves it ON the map (scenario department 29.11: selections piled
+    // up). So: hide (really removes it from the map) → delete (menu) → add (with the visibility the user chose).
+    const removeOverlay = names => {
+      for (const n of names) if (!hidden.has(n)) ownHides.set(n, (ownHides.get(n) || 0) + 1);
+      send({payload: {command: {hidelayer: names}}});
+      send({payload: {command: {map: {delete: names}}}});
     };
+    const overlay = (name, geojson, opt, extra = {}) => {
+      removeOverlay([name]);
+      send({payload: {command: {map: {overlay: name, geojson, opt, clickable: false, visible: !hidden.has(name), ...extra}}}});
+    };
+    node.removeOverlay = removeOverlay;
     maps.add(node);
 
     const status = (fill, text) => node.status({fill, shape: 'dot', text});
@@ -55,7 +67,7 @@ module.exports = function (RED) {
         if (!loaded) return;
         const {geo, view} = loaded;
         overlay(m.LAYERS.objects, geo, {style: m.styleSource(), pointToLayer: m.POINT_SOURCE, onEachFeature: m.eachFeatureSource()}, {clickable: true});
-        if (!fitted && view) node.send({payload: {command: {layer: 'OSM', ...view}}});
+        if (!fitted && view) send({payload: {command: {layer: 'OSM', ...view}}});
         fitted = true;
         status('green', `${area}: ${geo.features.length} объектов`);
         node.info = {area, objects: geo.features.length, error: ''};
@@ -69,7 +81,10 @@ module.exports = function (RED) {
     node.drawPlan = async plan => {
       const m = await lib;
       const p = plan || m.planFrom(configs());
-      for (const msg of m.planMessages(p, drawnLayers, hidden)) node.send(msg);
+      const msgs = m.planMessages(p, drawnLayers, hidden);
+      const drop = msgs[0]?.payload?.command?.map?.delete;
+      if (drop) removeOverlay(drop);
+      for (const msg of drop ? msgs.slice(1) : msgs) send(msg);
       drawnLayers = p.quests.map(q => q.layer);
     };
     // «Выбрано»: the clicked object (or spot) and its name, one overlay.
@@ -79,7 +94,9 @@ module.exports = function (RED) {
       try {
         const p = msg.payload || {};
         const m = await lib;
-        if (p.action === 'dellayer' && p.name) hidden.add(p.name);
+        node.events = (node.events || 0) + 1;
+        if (p.action === 'dellayer' && p.name && ownHides.get(p.name)) ownHides.set(p.name, ownHides.get(p.name) - 1);
+        else if (p.action === 'dellayer' && p.name) hidden.add(p.name);
         else if (p.action === 'addlayer' && p.name) hidden.delete(p.name);
         else if (p.action === 'connected') {
           fitted = false;
@@ -125,6 +142,10 @@ module.exports = function (RED) {
       result.maps = [...maps].map(m => m.info || {area: '', objects: 0, error: 'карта ещё не загружена'});
       res.json(result);
     } catch (e) { res.status(500).json({error: e.message}); }
+  });
+  // For checks: how much each map block has sent and received (scenario department 29.11: "a message every second").
+  RED.httpAdmin.get('/qg-map/stats', RED.auth.needsPermission('flows.read'), (req, res) => {
+    res.json([...maps].map(m => ({sent: m.sent || 0, events: m.events || 0})));
   });
   RED.httpAdmin.get('/qg-map/areas', RED.auth.needsPermission('flows.read'), async (req, res) => {
     try { res.json(await (await lib).listAreas()); } catch (e) { res.status(502).json({error: e.message}); }
