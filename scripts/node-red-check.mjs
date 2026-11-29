@@ -269,6 +269,11 @@ try {
   await second.goto(`${BASE}/qgmap/`);
   await second.waitForFunction(() => window.overlays?.['Объекты Broker']?.getLayers().length > 500, null, {timeout: 90000}).catch(() => {});
   await second.waitForTimeout(1500);
+  if (await second.evaluate(() => /Схема Node-RED обновлена/.test(document.body.innerText))) { // opened right after Deploy
+    await Promise.all([second.waitForNavigation({timeout: 30000}).catch(() => {}), second.click('a[href^="./?qg="]')]);
+    await second.waitForFunction(() => window.overlays?.['Объекты Broker']?.getLayers().length > 500, null, {timeout: 90000}).catch(() => {});
+    await second.waitForTimeout(1500);
+  }
   const secondHas = await second.evaluate(name => ({inMenu: Boolean(window.overlays[name]), on: Boolean(window.layers[name]) && window.map.hasLayer(window.layers[name])}), QL);
   st = await mapState();
   check('a second map tab: the quest layer is in its menu and off too; the first tab unchanged', secondHas.inMenu && !secondHas.on && !st.visible && st.checkbox === false && st.taskLabels === 0, JSON.stringify({secondHas, ...st}));

@@ -137,7 +137,7 @@ module.exports = function (RED) {
     // After Deploy / start: the open tabs keep their layers; only changed items are sent. The objects overlay is sent
     // only when no tab has this area yet (first start or a new area).
     setTimeout(() => { node.drawObjects().then(() => node.drawPlan()); }, 500);
-    const RECONNECT_MS = 15000;
+    const RECONNECT_MS = 8000; // web-worldmap retries the socket every 2.5 s
   }
   RED.nodes.registerType('qg-map', QgMap);
 
