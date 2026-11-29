@@ -32,8 +32,10 @@ module.exports = function (RED) {
     // What the open map page already has, kept per block id at palette level (Deploy recreates the block, not the
     // palette): the Broker objects overlay (sent once per page — replacing an overlay in web-worldmap 5.9.2 detaches
     // its checkbox) and the names of quest items drawn (deleted by name when gone).
-    if (!pages.has(node.id)) pages.set(node.id, {objectsArea: null, drawn: {}});
+    // hidden: layers the user switched off (worldmap in "layer" events); everDrawn: some map tab got our picture.
+    if (!pages.has(node.id)) pages.set(node.id, {objectsArea: null, drawn: {}, hidden: new Set(), everDrawn: false});
     const page = pages.get(node.id);
+    const startedAt = Date.now();
     node.sent = 0;
     const send = msg => { node.sent += 1; node.send(msg); };
     maps.add(node);
@@ -91,11 +93,23 @@ module.exports = function (RED) {
         const p = msg.payload || {};
         const m = await lib;
         node.events = (node.events || 0) + 1;
-        if (p.action === 'connected') {
+        if (p.action === 'dellayer' && p.name) page.hidden.add(p.name);
+        else if (p.action === 'addlayer' && p.name) page.hidden.delete(p.name);
+        else if (p.action === 'connected') {
           const session = msg._sessionid || null;
-          if (!session) { page.objectsArea = null; page.drawn = {}; } // no tab id: draw for everybody
-          await node.drawObjects(session);
-          await node.drawPlan(null, session);
+          // A tab that reconnects right after Deploy (web-worldmap restarted) still has our drawings, but web-worldmap
+          // wiped its layer menu on reconnect (init: overlays = {}) — drawing again would double them, and the menu
+          // cannot be rebuilt by commands. So that tab is asked to reload; a fresh tab gets the full picture.
+          if (page.everDrawn && Date.now() - startedAt < RECONNECT_MS) {
+            send({_sessionid: session || undefined, payload: {command: {showdialog: RED._('node-red-contrib-quest-game/quest-game:map.reload')}}});
+          } else {
+            if (!session) { page.objectsArea = null; page.drawn = {}; } // no tab id: draw for everybody
+            await node.drawObjects(session);
+            await node.drawPlan(null, session);
+            const off = [...page.hidden];
+            if (off.length) send({...(session ? {_sessionid: session} : {}), payload: {command: {hidelayer: off}}});
+            page.everDrawn = true;
+          }
         } else if (p.action === 'clickgeo' && p.name === m.LAYERS.objects) {
           const s = m.selectionFromClick(p);
           if (s) {
@@ -118,6 +132,7 @@ module.exports = function (RED) {
     // After Deploy / start: the open tabs keep their layers; only changed items are sent. The objects overlay is sent
     // only when no tab has this area yet (first start or a new area).
     setTimeout(() => { node.drawObjects().then(() => node.drawPlan()); }, 500);
+    const RECONNECT_MS = 15000;
   }
   RED.nodes.registerType('qg-map', QgMap);
 

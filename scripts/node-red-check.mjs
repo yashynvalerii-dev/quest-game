@@ -255,15 +255,23 @@ try {
   await mapPage.waitForTimeout(4000);
   st = await mapState();
   console.log('stats after Deploy:', JSON.stringify(await (await fetch(`${BASE}/qg-map/stats`)).json()));
-  check('after Deploy: the switched-off layer stays off, nothing left over', re.ok && st.taskLabels === 0 && !st.visible && st.checkbox === false && st.selected <= 1, JSON.stringify({deploy: re.status, ...st}));
+  // The reconnected tab is asked to reload (web-worldmap wiped its layer menu on reconnect) — nothing drawn twice.
+  const asked = await mapPage.evaluate(() => /Схема Node-RED обновлена/.test(document.body.innerText));
+  await mapPage.screenshot({path: new URL('map-after-deploy.png', OUT).pathname});
+  check('after Deploy the map asks to reload, draws nothing twice', asked && st.taskLabels === 0 && st.selected <= 1, JSON.stringify({asked, ...st}));
+  await mapPage.reload();
+  await mapPage.waitForFunction(() => window.overlays?.['Объекты Broker']?.getLayers().length > 500, null, {timeout: 90000}).catch(() => {});
+  await mapPage.waitForTimeout(2000);
+  st = await mapState();
+  check('after Deploy and reload: the switched-off layer is still off, in the menu, nothing left over', re.ok && st.inMenu && st.taskLabels === 0 && !st.visible && st.checkbox === false && st.selected === 0, JSON.stringify({deploy: re.status, ...st}));
   // A second map tab connects (it gets the full picture); the first tab keeps its switched-off layer.
   const second = await browser.newPage({viewport: {width: 900, height: 700}});
   await second.goto(`${BASE}/qgmap/`);
   await second.waitForFunction(() => window.overlays?.['Объекты Broker']?.getLayers().length > 500, null, {timeout: 90000}).catch(() => {});
   await second.waitForTimeout(1500);
-  const secondHas = await second.evaluate(name => Boolean(window.layers[name]) && window.map.hasLayer(window.layers[name]), QL);
+  const secondHas = await second.evaluate(name => ({inMenu: Boolean(window.overlays[name]), on: Boolean(window.layers[name]) && window.map.hasLayer(window.layers[name])}), QL);
   st = await mapState();
-  check('a second map tab: it gets the quest layer, the first keeps its layer off', secondHas && !st.visible && st.checkbox === false && st.taskLabels === 0, JSON.stringify({secondHas, ...st}));
+  check('a second map tab: the quest layer is in its menu and off too; the first tab unchanged', secondHas.inMenu && !secondHas.on && !st.visible && st.checkbox === false && st.taskLabels === 0, JSON.stringify({secondHas, ...st}));
   await second.close();
   // Five more selections, then switch the layer on again: only current content, once.
   await mapPage.evaluate(async () => {
