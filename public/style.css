@@ -464,3 +464,6 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .se-problems { color: #ffb4a8; margin: 6px 0; padding-left: 18px; }
 .se-ok { color: #8fd19e; }
 .ed-pin.is-hot, .is-hot .ed-pin { filter: drop-shadow(0 0 6px #ffd43b); transform: scale(1.25); }
+.script-editor .blocklyToolboxDiv, .script-editor .blocklyToolbox { background: #eef1ec; }
+.script-editor .blocklyTreeLabel, .script-editor .blocklyToolboxCategoryLabel { color: #14231c; font: 600 14px system-ui, sans-serif; }
+.script-editor .blocklyTreeSelected .blocklyTreeLabel, .script-editor .blocklyToolboxSelected .blocklyToolboxCategoryLabel { color: #fff; }

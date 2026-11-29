@@ -198,10 +198,12 @@ export function scriptEditorView(root, {ensureCloud, leaflet, areaSource = creat
       else if (!questId) B.serialization.workspaces.load(demoBlocks(), ws);
       else if (saved?.code) ui.panel.append(h('p', {class: 'ed-note'}, t('se.code-only')));
     } catch (error) { record('editor.blocks', errorData(error)); setStatus('se.blocks-error'); }
+    let loading = true; // loading the saved blocks fires change events too: not «unsaved»
     ws.addChangeListener(e => {
       if (e.type === B.Events.SELECTED) showStepOf(e.newElementId ? ws.getBlockById(e.newElementId) : null);
-      if (!e.isUiEvent) { dirty = true; setStatus('se.unsaved'); }
+      if (!e.isUiEvent && !loading) { dirty = true; setStatus('se.unsaved'); }
     });
+    setTimeout(() => { loading = false; }, 0);
     root.dataset.ready = '1';
     check();
     startMap().catch(error => { record('editor.map', errorData(error)); ui.map.textContent = t('ed.map-error'); });
