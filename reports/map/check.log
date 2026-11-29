@@ -1,9 +1,17 @@
-full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 154 ms
-full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 77 ms
-texts: {"15":{"game":1},"17":{"street":6,"place":17},"18":{"street":5,"place":5,"house":27}}
-pack: locked before true; button «Скачать карту игры (599 КБ)»; ✓ Карта игры в телефоне (599 КБ) — можно играть без связи.
-phone map: {"normal":{"street":2,"place":6},"me":1,"large":{"street":2,"place":4},"scale":"1.3"}
-offline reload: {"sw":true,"players":"Игрок 1 Две тропы 10","objects":1,"packReady":0,"phone":"Две тропы Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков. Читающая Дева Хранилище Свитков Найдено тайн"}
-lab: arrived true; phone: Две тропы Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков. Читающая Дева Хранилище Свитков Найдено тайн
-status: Объектов: 5 038; probes with a card: 20/20; page errors: 0
-OK full-erfurt-johannesplatz, full-forst-zinna
+full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 166 ms
+full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 95 ms
+texts: {"15":{"game":1},"17":{"street":6,"place":16},"18":{"street":5,"place":5,"house":27}}
+editor: code 267 chars; blocks 54, not ES5: 1
+  controls_flow_statements: Unsyntactic break (15:0)
+file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:155
+  if (blocks.bad.length) throw new Error(`editor: blocks give code the sandbox refuses: ${blocks.bad.join(' | ')}`);
+                               ^
+
+Error: editor: blocks give code the sandbox refuses: controls_flow_statements: Unsyntactic break (15:0)
+    at editorCheck (file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:155:32)
+    at runNextTicks (node:internal/process/task_queues:65:5)
+    at process.processImmediate (node:internal/timers:541:9)
+    at async shots (file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:104:18)
+    at async file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:234:39
+
+Node.js v24.22.3
