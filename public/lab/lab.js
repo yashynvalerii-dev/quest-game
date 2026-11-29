@@ -513,6 +513,8 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       } else {
         if (!areas.length) { root.textContent = t('lab.no-area'); return; }
         quest = demoQuest(areas[0].bbox);
+        // the demo's script as edited in the block editor (#script), kept in this browser
+        try { const s = JSON.parse(storage?.getItem('qg.demo.script') || 'null'); if (s?.code !== undefined) quest.script = s; } catch {}
       }
     } catch (error) {
       record('lab.quest', errorData(error));

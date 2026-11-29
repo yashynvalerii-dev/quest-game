@@ -1,0 +1,26 @@
+// The block editor's pure parts (public/editor/blocks.js): toolbox, dropdown choices, events ↔ game API.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+
+const {toolbox, stepChoices, varChoices, EVENT_BLOCKS} = await import('../public/editor/blocks.js');
+const {SCRIPT_EVENTS} = await import('../public/engine/script.js');
+const {demoQuest} = await import('../public/engine/demo.js');
+const {hasKey} = await import('../public/i18n.js');
+
+test('every event block is a handler of the game API; every game block has its texts', () => {
+  for (const [type, ev] of Object.entries(EVENT_BLOCKS)) {
+    assert.ok(ev.api in SCRIPT_EVENTS, type);
+    assert.ok(hasKey(`blk.${type}`) && hasKey(`blk.${type}.tip`), type);
+  }
+  const game = toolbox().contents.find(c => c.name === 'Игра').contents.map(b => b.type);
+  for (const type of game) assert.ok(hasKey(`blk.${type}`) && hasKey(`blk.${type}.tip`), type);
+  assert.equal(toolbox().contents.filter(c => c.kind === 'category').length, 9);
+});
+
+test('dropdowns: steps and game variables of the quest', () => {
+  const q = demoQuest({south: 1, west: 2, north: 1.01, east: 2.01});
+  const steps = stepChoices(q);
+  assert.ok(steps.some(([label, id]) => id === 't1' && label.includes('(t1)')));
+  assert.deepEqual(varChoices(q), [['path', 'path'], ['trust', 'trust']]);
+  assert.deepEqual(stepChoices({}), []);
+});

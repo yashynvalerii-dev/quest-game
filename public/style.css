@@ -452,3 +452,15 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-progress.is-unknown > i { animation: ph-slide 1.2s ease-in-out infinite; }
 @keyframes ph-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 .ph-pack-ok { color: #2e7d4f; font-weight: 600; }
+
+/* Scenario block editor (#script) */
+.se-actions { margin-left: auto; display: flex; gap: 8px; }
+.se-body { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); height: calc(100vh - 110px); min-height: 480px; }
+.se-blocks { min-height: 0; }
+.se-side { display: grid; grid-template-rows: minmax(240px, 1fr) minmax(160px, auto); min-height: 0; border-left: 1px solid #2a3a31; }
+.se-map { min-height: 240px; }
+.se-panel { overflow: auto; padding: 10px 14px; max-height: 45vh; }
+.se-code { white-space: pre-wrap; font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; background: #0f1a14; color: #d8e6dc; padding: 10px; border-radius: 8px; }
+.se-problems { color: #ffb4a8; margin: 6px 0; padding-left: 18px; }
+.se-ok { color: #8fd19e; }
+.ed-pin.is-hot, .is-hot .ed-pin { filter: drop-shadow(0 0 6px #ffd43b); transform: scale(1.25); }

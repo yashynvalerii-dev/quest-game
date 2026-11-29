@@ -4,16 +4,19 @@ import {t, translateDom} from './i18n.js';
 import {organizerView} from './organizer.js';
 import {constructorView, loadLeaflet} from './constructor.js';
 import {labView} from './lab/lab.js';
+import {scriptEditorView} from './editor/editor.js';
 
 const screens = {
   home: document.getElementById('home'),
   organizer: document.getElementById('organizer'),
   editor: document.getElementById('editor'),
   lab: document.getElementById('lab'),
+  script: document.getElementById('script'),
 };
 let organizer = null;
 let editor = null;
 let lab = null;
+let scriptEditor = null;
 
 // #organizer — sign-in and quest list; #edit/<quest id> — the constructor (made for a computer);
 // #lab — the test lab with the demo quest, #lab/<quest id> — the lab with an organizer's quest.
@@ -21,12 +24,18 @@ function route() {
   const hash = location.hash;
   const edit = hash.match(/^#edit\/([a-z0-9_-]{1,40})$/);
   const labMatch = hash.match(/^#lab(?:\/([a-z0-9_-]{1,40}))?$/);
-  const name = edit ? 'editor' : labMatch ? 'lab' : hash === '#organizer' ? 'organizer' : 'home';
+  const scriptMatch = hash.match(/^#script(?:\/([a-z0-9_-]{1,40}))?$/); // the block editor (docs/SCENARIO_LANGUAGE.md)
+  const name = edit ? 'editor' : labMatch ? 'lab' : scriptMatch ? 'script' : hash === '#organizer' ? 'organizer' : 'home';
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
-  document.body.classList.toggle('is-editor', name === 'editor' || name === 'lab');
+  document.body.classList.toggle('is-editor', name === 'editor' || name === 'lab' || name === 'script');
   organizer ??= organizerView(screens.organizer);
   if (name !== 'editor') editor?.close();
   if (name !== 'lab') lab?.close();
+  if (name !== 'script') scriptEditor?.close();
+  if (name === 'script') {
+    scriptEditor ??= scriptEditorView(screens.script, {ensureCloud: () => organizer.ensure(), leaflet: loadLeaflet});
+    scriptEditor.open(scriptMatch[1] || null);
+  }
   if (name === 'lab') {
     lab ??= labView(screens.lab, {ensureCloud: () => organizer.ensure(), leaflet: loadLeaflet});
     // the demo lab works without sign-in; the run report reaches the developer only for the signed-in organizer

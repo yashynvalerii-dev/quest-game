@@ -5,7 +5,7 @@ name: Object map check
 on:
   push:
     branches: ['feature/**']
-    paths: ['public/map/**', 'public/constructor.js', 'public/vendor/**', 'public/lab/**', 'public/engine/**', 'public/player/**', 'scripts/object-map-*', '.github/workflows/object-map-check.yml']
+    paths: ['public/map/**', 'public/editor/**', 'public/app.js', 'public/constructor.js', 'public/vendor/**', 'public/lab/**', 'public/engine/**', 'public/player/**', 'scripts/object-map-*', '.github/workflows/object-map-check.yml']
   workflow_dispatch:
 permissions:
   contents: write
