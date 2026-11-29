@@ -148,14 +148,21 @@ async function editorCheck(browser, base, errors) {
   });
   console.log(`editor: code ${code.length} chars; blocks ${blocks.count}, not ES5: ${blocks.bad.length}`);
   for (const b of blocks.bad) console.log(`  ${b}`);
-  await page.locator('#script button', {hasText: 'Играть'}).click();
+  await page.locator('#script .ed-bar button', {hasText: 'Играть'}).click();
+  await page.waitForTimeout(3000);
+  // «Играть» = build + robot + logic check: the demo should be clean; any finding is printed (and still playable)
+  const findings = await page.locator('#script .se-findings li').allInnerTexts();
+  for (const f of findings) console.log(`  finding: ${f}`);
+  await shot('14-editor-report');
+  if (findings.length) await page.locator('#script .se-report-actions button', {hasText: 'Всё равно играть'}).click();
   await page.waitForSelector('.phone', {timeout: 60000});
   const playing = await page.evaluate(() => location.hash);
   await page.close();
   if (!/onStart\(function/.test(code) || !/onDone\("t1"/.test(code)) throw new Error(`editor: unexpected code ${code.slice(0, 200)}`);
   if (blocks.bad.length) throw new Error(`editor: blocks give code the sandbox refuses: ${blocks.bad.join(' | ')}`);
   if (playing !== '#lab') throw new Error(`editor: «Играть» went to ${playing}`);
-  return {codeChars: code.length, blocks: blocks.count, playing};
+  if (findings.some(f => f.startsWith('❌'))) throw new Error(`editor: the demo has errors: ${findings.join(' | ')}`);
+  return {codeChars: code.length, blocks: blocks.count, playing, findings};
 }
 
 // The real app at #lab: the demo quest on the real area; one virtual player walks to the first place and confirms.
