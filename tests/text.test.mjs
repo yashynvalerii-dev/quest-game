@@ -98,3 +98,11 @@ test('overlap: rotated boxes', () => {
   assert.ok(overlap({x: 0, y: 0, hw: 10, hh: 2, a: 0}, {x: 0, y: 5, hw: 10, hh: 2, a: Math.PI / 2}));
   assert.ok(!overlap({x: 0, y: 0, hw: 10, hh: 1, a: Math.PI / 4}, {x: 8, y: -8, hw: 10, hh: 1, a: Math.PI / 4}));
 });
+
+test('placeTexts: a street split into short OSM segments still gets its name when the stretch is straight', () => {
+  const path = [0, 1, 2, 3, 4, 5, 6].map(i => [50.003, 11.001 + i * 0.0003]); // 30 px segments in a row
+  const [p] = placeTexts([{key: 'way/11', kind: 'street', text: 'Johannesstraße', path}], view(17));
+  assert.ok(p && Math.abs(p.angle) < 1e-9, JSON.stringify(p));
+  const bent = [[50.003, 11.001], [50.003, 11.0013], [50.0033, 11.0013], [50.0033, 11.0016]]; // zig-zag: no stretch holds it
+  assert.deepEqual(placeTexts([{key: 'way/12', kind: 'street', text: 'Johannesstraße', path: bent}], view(17)), []);
+});

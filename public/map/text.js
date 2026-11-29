@@ -132,15 +132,25 @@ export function placeTexts(cands, view) {
     const tw = width(c.text, c.kind), th = height(c.kind);
     const tries = [];
     if (c.path) {
-      // along the line: the longest on-screen segment that holds the text (game names: the longest one anyway)
+      // along the line: the longest nearly straight on-screen stretch (several OSM segments in a row, the line
+      // bending no more than a few px off the straight text) — game names take the longest one anyway
       const px = c.path.map(toPx);
       let best = null;
-      for (let i = 1; i < px.length; i++) {
-        const [x1, y1] = px[i - 1], [x2, y2] = px[i];
-        const len = Math.hypot(x2 - x1, y2 - y1);
-        const mid = {x: (x1 + x2) / 2, y: (y1 + y2) / 2};
-        if (mid.x < 0 || mid.x > w || mid.y < 0 || mid.y > h) continue;
-        if (!best || len > best.len) best = {len, ...mid, a: upright(Math.atan2(y2 - y1, x2 - x1))};
+      for (let i = 0; i < px.length - 1; i++) {
+        for (let j = i + 1; j < px.length && j - i <= 40; j++) {
+          const [x1, y1] = px[i], [x2, y2] = px[j];
+          const len = Math.hypot(x2 - x1, y2 - y1);
+          if (!len) continue;
+          let straight = true;
+          for (let k = i + 1; k < j && straight; k++) {
+            const d = Math.abs((x2 - x1) * (y1 - px[k][1]) - (x1 - px[k][0]) * (y2 - y1)) / len;
+            straight = d <= Math.max(3, th * 0.35);
+          }
+          if (!straight) break;
+          const mid = {x: (x1 + x2) / 2, y: (y1 + y2) / 2};
+          if (mid.x < 0 || mid.x > w || mid.y < 0 || mid.y > h) continue;
+          if (!best || len > best.len) best = {len, ...mid, a: upright(Math.atan2(y2 - y1, x2 - x1))};
+        }
       }
       if (!best || (!isGame && best.len < tw + 8)) continue;
       tries.push({x: best.x, y: best.y, hw: tw / 2 + 2, hh: th / 2 + 1, a: best.a});

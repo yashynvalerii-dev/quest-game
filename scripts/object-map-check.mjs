@@ -88,6 +88,9 @@ async function shots() {
   await shot('4-objects-zoom');
   // Э2 step 2: texts on our map — at the middle zoom streets and places, close up house numbers; the game name always.
   const texts = {};
+  // the town area (named streets, house numbers, the game name), around its middle
+  await page.locator('.ed-area-list button, .ed-area-list a', {hasText: 'johannesplatz'}).first().click();
+  await page.waitForTimeout(800);
   for (const z of [15, 17, 18]) {
     await page.evaluate(z => window.__map.setZoom(z), z);
     await page.waitForTimeout(900);
