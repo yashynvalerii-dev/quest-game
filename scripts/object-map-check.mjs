@@ -86,12 +86,25 @@ async function shots() {
   await page.evaluate(() => window.__map.setZoom(window.__map.getZoom() + 2));
   await page.waitForTimeout(800);
   await shot('4-objects-zoom');
+  // Э2 step 2: texts on our map — at the middle zoom streets and places, close up house numbers; the game name always.
+  const texts = {};
+  // the town area (named streets, house numbers, the game name), around its middle
+  await page.locator('.ed-area-list button, .ed-area-list a', {hasText: 'johannesplatz'}).first().click();
+  await page.waitForTimeout(800);
+  for (const z of [15, 17, 18]) {
+    await page.evaluate(z => window.__map.setZoom(z), z);
+    await page.waitForTimeout(900);
+    texts[z] = JSON.parse(await page.locator('canvas.qg-texts').getAttribute('data-placed') || '{}');
+    await shot(`7-texts-z${z}`);
+  }
+  console.log(`texts: ${JSON.stringify(texts)}`);
+  if (!texts[17].street || !texts[18].house) throw new Error(`texts: streets or house numbers missing ${JSON.stringify(texts)}`);
   const status = await page.locator('.ed-area-status').innerText();
   const credit = await page.locator('.leaflet-control-attribution').innerText();
   const lab = await labCheck(browser, base, shot, errors);
   await browser.close();
   server.close();
-  const report = {status, credit, probes, lab, errors};
+  const report = {status, credit, probes, texts, lab, errors};
   writeFileSync(join(OUT, 'probes.json'), assertSafe(JSON.stringify(report, null, 2)) + '\n');
   console.log(`status: ${status}; probes with a card: ${probes.filter(p => p.card).length}/${probes.length}; page errors: ${errors.length}`);
   if (errors.length) throw new Error(`page errors: ${errors.join(' | ')}`);
