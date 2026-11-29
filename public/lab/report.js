@@ -21,7 +21,7 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
         walkedM: Math.round(p.stats?.walkedM || 0), teleports: p.stats?.teleports || 0, blocked: p.stats?.blocked || 0,
         started: st.startedAt ? new Date(st.startedAt).toISOString() : null,
         finished: st.finished ? {node: st.finished.node, title: title(st.finished.node), minutes: Math.round((st.finished.at - st.startedAt) / 6000) / 10} : null,
-        points: v.points, vars: st.vars,
+        points: v.points, vars: st.vars, bag: (v.bag || []).map(i => i.id),
         now: v.items.map(i => i.title || i.id),
         done: Object.entries(st.done).map(([id, d]) => ({id, title: title(id), minutes: Math.round((d.ms || 0) / 6000) / 10, points: d.points ?? null, failed: Boolean(d.failed)})),
         waiting: Object.keys(st.waiting).map(title),

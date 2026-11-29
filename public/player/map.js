@@ -102,7 +102,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
 
   function drawPlaces(view, state) {
     const list = playerPlaces(quest, view, state);
-    const sig = JSON.stringify(list.map(p => [p.id, p.status]));
+    const sig = JSON.stringify([list.map(p => [p.id, p.status]), (view?.onMap || []).map(i => i.id + i.at)]);
     if (sig === placesSig) return;
     placesSig = sig;
     zones.clearLayers();
@@ -115,7 +115,9 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
       } else L.circle([p.place.lat, p.place.lon], {...opts, radius: p.place.radiusM || 20}).addTo(zones);
     }
     // the current tasks' titles go with the game texts: always shown, never hidden behind real names
-    texts.setGame([...gameBase, ...list.filter(p => p.status === 'active' && p.title)
+    // K2: things lying at steps' places show with their emoji (always, like the scenario's own labels)
+    const things = (view?.onMap || []).map(i => ({kind: 'label', text: `${i.icon} ${i.title}`, at: [i.place.lat, i.place.lon]}));
+    texts.setGame([...gameBase, ...things, ...list.filter(p => p.status === 'active' && p.title)
       .map(p => ({kind: 'label', text: p.title, at: [p.place.lat, p.place.lon]}))]);
   }
 

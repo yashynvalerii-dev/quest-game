@@ -104,6 +104,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.logicBox = h('div', {class: 'ed-logic', hidden: true});
     ui.codeBox = h('div', {class: 'ed-codetab', hidden: true});
     ui.vars = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('vars')});
+    ui.items = h('ol', {class: 'ed-tasks ed-items'});
     ui.issues = h('div', {class: 'ed-issues'});
     ui.props = h('div', {class: 'ed-props'});
     root.append(
@@ -125,7 +126,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           ui.list,
           h('button', {type: 'button', class: 'ed-add', onclick: () => addTask()}, t('ed.add')),
           ui.finish,
-          h('p', {class: 'ed-note'}, t('ed.order-note'))),
+          h('p', {class: 'ed-note'}, t('ed.order-note')),
+          h('h2', {}, t('ed.items')),
+          ui.items,
+          h('button', {type: 'button', class: 'ed-add', onclick: () => addItem()}, t('ed.item.add'))),
         h('section', {class: 'ed-center'}, ui.hint, ui.mapBox, ui.logicBox, ui.codeBox, ui.issues),
         h('aside', {class: 'ed-right', 'aria-label': t('ed.props')}, ui.props)));
   }
@@ -224,6 +228,57 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     catch { ui.issues.append(h('pre', {class: 'se-code'}, text)); }
   }
 
+  // Items (K2): things with any properties and an emoji — universal, as Wherigo Item / RPG Maker items.
+  const ICONS = ['📦', '🗝️', '💎', '🪙', '📜', '🧭', '🔦', '🧰', '🍎', '💊', '🔋', '🪼', '🧾', '🏺', '🗺️', '⚔️', '🛡️', '🎁', '🔮', '📷'];
+  function itemWhereText(it) {
+    const w = it.start || {where: 'nowhere'};
+    if (w.where === 'step') { const n = quest.nodes.find(x => x.id === w.step); return t('ed.item.where.step-of', n?.title || w.step); }
+    return t(`ed.item.where.${w.where}`);
+  }
+  function addItem() {
+    const list = quest.items || [];
+    let n = list.length + 1; while (list.some(i => i.id === `item${n}`)) n++;
+    const it = {id: `item${n}`, title: t('ed.item.new', n), icon: '📦', props: {}, start: {where: 'nowhere'}};
+    selected = `item:${it.id}`;
+    apply({...quest, items: [...list, it]}, {props: true});
+  }
+  function itemPanel(id) {
+    const list = quest.items || [];
+    const it = list.find(i => i.id === id);
+    if (!it) return [h('p', {class: 'ed-empty'}, t('ed.select'))];
+    const up = (patch, props = false) => apply({...quest, items: list.map(i => (i.id === id ? {...i, ...patch} : i))}, {props});
+    const parse = raw => { const v = String(raw).trim(); if (v === '') return ''; if (/^(да|true)$/i.test(v)) return true; if (/^(нет|false)$/i.test(v)) return false; return Number.isFinite(Number(v)) ? Number(v) : v; };
+    const props = Object.entries(it.props || {});
+    const setProps = (entries, re = true) => up({props: Object.fromEntries(entries.filter(([k]) => k))}, re);
+    const w = it.start || {where: 'nowhere'};
+    const steps = quest.nodes.filter(n => n.type === 'task');
+    return [
+      h('h2', {}, `${it.icon || '📦'} ${it.title || it.id}`),
+      field(t('ed.item.title'), h('input', {value: it.title || '', maxlength: String(LIMITS.title), oninput: e => up({title: e.target.value})})),
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.icon')),
+        h('div', {class: 'ed-icons'}, ICONS.map(ic => h('button', {type: 'button', class: ic === it.icon ? 'is-on' : '', 'aria-label': ic, onclick: () => up({icon: ic}, true)}, ic)),
+          h('input', {value: it.icon || '', maxlength: '8', 'aria-label': t('ed.item.icon-own'), placeholder: t('ed.item.icon-own'), onchange: e => up({icon: e.target.value.trim() || '📦'}, true)})),
+        h('small', {}, t('ed.item.icon-hint'))),
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.start')),
+        choice(t('ed.item.start'), ['nowhere', 'player', 'step'].map(k => [k, t(`ed.item.where.${k}`)]), w.where,
+          v => up({start: v === 'step' ? {where: 'step', step: w.step || steps[0]?.id} : {where: v}}, true)),
+        w.where === 'step' ? h('select', {'aria-label': t('ed.item.where.step'), onchange: e => up({start: {where: 'step', step: e.target.value}}, true)},
+          steps.map(n => h('option', {value: n.id, selected: n.id === w.step}, n.title || n.id))) : null,
+        h('small', {}, t('ed.item.start-hint'))),
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.props')), h('small', {}, t('ed.item.props-hint')),
+        h('ol', {class: 'ed-vars'}, props.map(([k, v], i) => h('li', {class: 'ed-prop'},
+          h('input', {value: k, 'aria-label': t('ed.item.prop-name'), placeholder: 'weight', onchange: e => setProps(props.map((p, j) => (j === i ? [e.target.value.trim(), p[1]] : p)))}),
+          h('input', {value: v === true ? t('play.yes') : v === false ? t('play.no') : String(v), 'aria-label': t('ed.item.prop-value'),
+            onchange: e => setProps(props.map((p, j) => (j === i ? [p[0], parse(e.target.value)] : p)), false)}),
+          h('button', {type: 'button', class: 'button', 'aria-label': t('ed.item.prop-delete'), onclick: () => setProps(props.filter((_, j) => j !== i))}, '×')))),
+        h('button', {type: 'button', class: 'ed-add', onclick: () => { let n = props.length + 1; while ((it.props || {})[`prop${n}`] !== undefined) n++; setProps([...props, [`prop${n}`, 0]]); }}, t('ed.item.prop-add'))),
+      field(t('ed.item.id'), h('input', {value: it.id, readonly: true}), t('ed.item.id-hint')),
+      h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
+        selected = null; apply({...quest, items: list.filter(i => i.id !== id)}, {props: true});
+      }}, t('ed.item.delete'))),
+    ];
+  }
+
   // Variables of the quest (game memory: number, text, yes/no, list) — in the tree like any object.
   function varsPanel() {
     const vars = quest.vars || [];
@@ -306,6 +361,14 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.vars.className = `ed-finish ed-settings${selected === 'vars' ? ' is-selected' : ''}`;
     ui.vars.textContent = '';
     ui.vars.append(h('b', {}, t('ed.vars')), h('small', {}, (quest.vars || []).map(v => v.id).join(', ') || t('ed.vars.none')));
+    ui.items.textContent = '';
+    for (const it of quest.items || []) {
+      const key = `item:${it.id}`;
+      ui.items.append(h('li', {class: `ed-task${selected === key ? ' is-selected' : ''}`},
+        h('button', {type: 'button', class: 'ed-task-main', onclick: () => select(key), 'aria-current': selected === key ? 'true' : null},
+          h('span', {class: 'ed-num ed-icon'}, it.icon || '📦'),
+          h('span', {class: 'ed-task-text'}, h('b', {}, it.title || it.id), h('small', {}, itemWhereText(it))))));
+    }
     ui.finish.className = `ed-finish${selected === 'end' ? ' is-selected' : ''}`;
     ui.finish.textContent = '';
     ui.finish.append(h('b', {}, t('ed.finish')), h('small', {}, E.finishOf(quest).text || ''));
@@ -664,6 +727,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     }
     if (selected === 'settings') { ui.props.append(...settingsPanel()); return; }
     if (selected === 'vars') { ui.props.append(...varsPanel()); return; }
+    if (String(selected).startsWith('item:')) { ui.props.append(...itemPanel(selected.slice(5))); return; }
     const tk = task(selected);
     if (!tk) { ui.props.append(h('p', {class: 'ed-empty'}, t('ed.select'))); return; }
     const n = E.tasksOf(quest).indexOf(tk) + 1;
