@@ -1,6 +1,6 @@
 rules_version = '2';
 
-// Quest Game — G1 step 2.2 + lab reports (Э1) + quest format v2 (Э1б). Only the organizer (the owner) may read and write quests and lab
+// Quest Game — G1 step 2.2 + lab reports (Э1) + quest format v2 (Э1б) + scenario script (2026-11-29). Only the organizer (the owner) may read and write quests and lab
 // run reports; everything else is closed.
 // The organizer's e-mail is NOT in Git: it lives in the console-only document access/owner (field `email`,
 // lower case), which clients can neither read nor change (dev-hub guides/FIREBASE_CLOUD_DATA.md).
@@ -20,7 +20,7 @@ service cloud.firestore {
     // Shape only; the full meaning of a quest is checked by public/quest/format.js before it is switched on.
     function validQuest(questId, d) {
       return d.keys().hasOnly(['format', 'formatVersion', 'id', 'title', 'status', 'participants', 'start',
-                               'nodes', 'edges', 'ownerUid', 'updatedAt', 'settings', 'vars', 'names', 'labels'])
+                               'nodes', 'edges', 'ownerUid', 'updatedAt', 'settings', 'vars', 'names', 'labels', 'script'])
         && d.keys().hasAll(['format', 'formatVersion', 'id', 'title', 'status', 'participants', 'start',
                             'nodes', 'edges', 'ownerUid'])
         && d.format == 'quest-game/scenario'
@@ -29,6 +29,10 @@ service cloud.firestore {
         && (!('vars' in d) || (d.vars is list && d.vars.size() <= 50))
         && (!('names' in d) || (d.names is list && d.names.size() <= 500))
         && (!('labels' in d) || (d.labels is list && d.labels.size() <= 200))
+        // the scenario script: generated JavaScript (≤ 50 000 chars) + its Blockly blocks (docs/SCENARIO_LANGUAGE.md)
+        && (!('script' in d) || (d.script is map && d.script.keys().hasOnly(['code', 'blocks'])
+            && d.script.code is string && d.script.code.size() <= 50000
+            && (!('blocks' in d.script) || d.script.blocks is map)))
         && d.id == questId
         && d.title is string && d.title.size() <= 120
         && d.status in ['draft', 'active', 'disabled']
