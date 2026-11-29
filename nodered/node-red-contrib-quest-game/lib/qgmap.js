@@ -226,9 +226,11 @@ export function planMessages(plan, previous = {}) {
   for (const q of plan.quests) {
     const items = questItems(q);
     drawn[q.layer] = Object.keys(items);
-    const gone = (previous[q.layer] || []).filter(n => !items[n]);
-    if (gone.length) messages.push({payload: gone.map(name => ({name, deleted: true}))});
-    messages.push({payload: Object.values(items)});
+    // Every item drawn before is deleted first, in the same message: web-worldmap MERGES a re-sent item with its old
+    // properties (a circle's radius stayed on a new contour zone — owner 29.11: the dashed border showed only after
+    // Deploy), and deleting also clears them.
+    const before = (previous[q.layer] || []).map(name => ({name, deleted: true}));
+    messages.push({payload: [...before, ...Object.values(items)]});
   }
   const goneLayers = Object.keys(previous).filter(l => !drawn[l]);
   for (const l of goneLayers) if (previous[l].length) messages.push({payload: previous[l].map(name => ({name, deleted: true}))});
@@ -244,9 +246,8 @@ export function selectedItems(click, sel) {
   if (g?.type === 'Polygon') outline = {line: g.coordinates.map(r => r.map(ll))};
   else if (g?.type === 'MultiPolygon') outline = {line: g.coordinates.flatMap(p => p.map(r => r.map(ll)))};
   else if (g?.type === 'LineString') outline = {line: g.coordinates.map(ll)};
-  const items = [];
+  const items = [{name: 'qg-selected-outline', deleted: true}, {name: 'qg-selected-label', deleted: true}]; // no merging with the last one
   if (outline) items.push({name: 'qg-selected-outline', layer: LAYERS.selected, ...outline, color: '#d0021b', weight: 4, clickable: false});
-  else items.push({name: 'qg-selected-outline', deleted: true});
   if (sel) items.push({name: 'qg-selected-label', layer: LAYERS.selected, lat: sel.lat, lon: sel.lon, icon: 'fa-crosshairs', iconColor: '#d0021b',
     label: sel.name || sel.type || sel.brokerId || 'точка'});
   return items;

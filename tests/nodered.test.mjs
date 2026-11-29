@@ -208,15 +208,19 @@ test('qg map: one layer per quest — zones with the GPS margin, player names an
   const second = qgmap.planMessages({quests: [{...plan.quests[0], labels: []}, plan.quests[1]]}, first.drawn);
   const flat = second.messages.flatMap(m => (Array.isArray(m.payload) ? m.payload : [m.payload]));
   assert.ok(flat.some(x => x.deleted && x.name.includes('-label-0')));
+  // every item drawn before is deleted first (web-worldmap merges a re-sent item with its old properties)
+  const kept = second.messages[0].payload;
+  const firstItem = kept.findIndex(x => !x.deleted);
+  assert.ok(kept.slice(0, firstItem).some(x => x.name.endsWith('-0-zone')) && kept.slice(firstItem).some(x => x.name.endsWith('-0-zone') && !x.deleted));
   assert.ok(flat.some(x => x.deleted && first.drawn['Квест: GPS Тест №1 (2)'].includes(x.name)));
   assert.deepEqual(second.messages.at(-1).payload.command.clearlayer, ['Квест: GPS Тест №1 (2)']);
   assert.ok(!flat.some(x => x.command?.map?.delete || x.command?.hidelayer)); // never deletes or hides layers that stay
   assert.deepEqual(qgmap.planMessages({quests: []}, {}).messages, []);
   // «Выбрано»: two named items, replaced each time
   const selA = qgmap.selectedItems({geometry: {type: 'Polygon', coordinates: [[[11, 50], [11.001, 50], [11.001, 50.001], [11, 50]]]}}, {lat: 50, lon: 11, name: 'A'});
-  assert.deepEqual(selA.map(x => x.name), ['qg-selected-outline', 'qg-selected-label']);
+  assert.deepEqual(selA.map(x => [x.name, Boolean(x.deleted)]), [['qg-selected-outline', true], ['qg-selected-label', true], ['qg-selected-outline', false], ['qg-selected-label', false]]);
   const selB = qgmap.selectedItems(null, {lat: 50, lon: 11});
-  assert.equal(selB[0].deleted, true); // a spot has no outline: the old one goes
+  assert.ok(!selB.some(x => x.name === 'qg-selected-outline' && !x.deleted)); // a spot has no outline: the old one goes
 });
 
 test('importer: a point picked in Node-RED becomes the task place; names and labels go to the quest', () => {

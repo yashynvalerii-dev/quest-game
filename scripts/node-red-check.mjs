@@ -221,6 +221,23 @@ try {
     JSON.stringify({problems: r.problems, place: {...place, shape: place?.shape && '…'}, names: r.quest?.names}));
   check('Э2: a building is taken by its contour', place?.kind === 'object' && place.shape?.type === 'area' && place.shape.rings[0].length >= 4,
     JSON.stringify({kind: place?.kind, type: place?.shape?.type, points: place?.shape?.rings?.[0]?.length}));
+  // The owner's case (29.11): the task had a circle; now a building is taken → the zone is the contour (no circle
+  // radius left over), dashed border drawn — without Deploy. Then «по кругу» → a circle again, no area left over.
+  const zoneData = () => mapPage.evaluate(name => { const k = Object.keys(window.allData).find(n => window.allData[n].layer === name && n.endsWith('-zone')); const d = window.allData[k] || {}; return {area: Array.isArray(d.area), radius: d.radius ?? null, dash: d.dashArray ?? null}; }, QL);
+  const asContour = await zoneData();
+  check('circle → contour without Deploy: area zone, dashed, no radius left', asContour.area && asContour.radius === null && asContour.dash === '6 5', JSON.stringify(asContour));
+  await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), t1.id);
+  await page.waitForSelector('#dialog-form', {state: 'visible'});
+  await page.selectOption('#node-input-zone', 'circle');
+  await page.click('#node-dialog-ok');
+  await page.waitForTimeout(1500);
+  const asCircle = await zoneData();
+  check('contour → «по кругу» without Deploy: a circle, no area left', !asCircle.area && Number(asCircle.radius) > 0, JSON.stringify(asCircle));
+  await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), t1.id);
+  await page.waitForSelector('#dialog-form', {state: 'visible'});
+  await page.selectOption('#node-input-zone', 'contour');
+  await page.click('#node-dialog-ok');
+  await page.waitForTimeout(1500);
   const items = await itemsOf();
   const dashed = await mapPage.evaluate(() => document.querySelectorAll('.leaflet-overlay-pane path[stroke-dasharray="6 5"]').length);
   check('Э2: the contour is drawn — solid outline, dashed GPS border, filled zone',
