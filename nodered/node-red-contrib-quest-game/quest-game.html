@@ -130,7 +130,8 @@
   function redrawMap() {
     setTimeout(() => {
       const pick = n => ({type: n.type, id: n.id, z: n.z, qid: n.qid, title: n.title, lat: n.lat, lon: n.lon, radiusM: n.radiusM,
-        playerRadiusM: n.playerRadiusM, hidden: n.hidden, reserve: n.reserve, playerName: n.playerName, names: n.names, labels: n.labels});
+        playerRadiusM: n.playerRadiusM, hidden: n.hidden, reserve: n.reserve, playerName: n.playerName, names: n.names, labels: n.labels,
+        zone: n.zone, shape: n.shape});
       const nodes = RED.nodes.filterNodes({type: 'qg-task'}).concat(RED.nodes.filterNodes({type: 'qg-quest'})).filter(n => !n.d).map(pick);
       $.ajax({url: 'qg-map/draw', method: 'POST', contentType: 'application/json', data: JSON.stringify({nodes})});
     }, 50);
@@ -142,7 +143,16 @@
   // Two parameters on purpose: Node-RED (3.x+) reads a returned text as "invalid, because…" only from a validator
   // that declares (value, opt); a 0/1-parameter validator's text would count as "valid".
   // eslint-disable-next-line no-unused-vars
-  const CHECKED = {value: '', validate: function (v, opt) { const p = window.QG_PROBLEMS[this.id]; return p ? p.join(' · ') : true; }};
+  // The tooltip at the triangle (drawn by Node-RED, scenario department 28.11: it overflowed): one short line per error,
+  // at most three, then "ещё N"; the full texts are in «Проверить квест».
+  const short = t => { const cut = t.split(/: | — /)[0]; return (cut.length >= 10 ? cut : t).slice(0, 80); };
+  const CHECKED = {value: '', validate: function (v, opt) {
+    const p = window.QG_PROBLEMS[this.id];
+    if (!p) return true;
+    const lines = p.slice(0, 3).map(short);
+    if (p.length > 3) lines.push(T('check.more', {n: p.length - 3}));
+    return lines;
+  }};
   let checkTimer = null;
   let lastCheck = null;
   function runCheck() {
@@ -281,6 +291,8 @@
       exitBufferPct: {value: 15, validate: v => v === '' || (Number(v) >= 0 && Number(v) <= 100)},
       brokerId: {value: ''},
       objectName: {value: ''},
+      zone: {value: 'contour'},
+      shape: {value: ''},
       playerName: {value: ''},
       rules: {value: [{label: T('common.next'), when: '', do: ''}]},
       outputs: {value: 1},
@@ -295,7 +307,15 @@
       const showObject = () => $('#qg-object').text($('#node-input-brokerId').val()
         ? T('task.place-object', {name: $('#node-input-objectName').val() || T('common.object'), id: $('#node-input-brokerId').val()})
         : T($('#node-input-lat').val() ? 'task.place-point' : 'task.place-none'));
-      showObject();
+      // «по контуру / по кругу» makes sense only for an object with a form; the radius — only for a circle.
+      const showZone = () => {
+        const hasShape = Boolean($('#node-input-shape').val());
+        $('#qg-zone-row').toggle(hasShape);
+        $('#qg-radius').toggle(!hasShape || $('#node-input-zone').val() === 'circle');
+      };
+      $('#node-input-zone').on('change', showZone);
+      const showObjectAndZone = () => { showObject(); showZone(); };
+      showObjectAndZone();
       $('#node-input-radiusM').attr('placeholder', '30');
       $('#node-input-playerRadiusM').attr('placeholder', '30');
       $('#node-input-exitBufferPct').attr('placeholder', '15');
@@ -305,12 +325,14 @@
         $('#node-input-radiusM').val(s.radiusM);
         $('#node-input-brokerId').val(s.brokerId || '');
         $('#node-input-objectName').val(s.name || s.type || '');
+        $('#node-input-shape').val(s.shape ? JSON.stringify(s.shape) : '');
+        if (s.shape) $('#node-input-zone').val('contour');
         if (!$('#node-input-playerName').val() && s.name) $('#node-input-playerName').attr('placeholder', s.name);
-        showObject();
+        showObjectAndZone();
       }));
       $('#qg-clear').on('click', () => {
-        $('#node-input-lat, #node-input-lon, #node-input-brokerId, #node-input-objectName').val('');
-        showObject();
+        $('#node-input-lat, #node-input-lon, #node-input-brokerId, #node-input-objectName, #node-input-shape').val('');
+        showObjectAndZone();
       });
     },
     oneditsave: function () {
@@ -439,7 +461,9 @@
     <button type="button" id="qg-clear" class="red-ui-button"><span data-i18n="node-red-contrib-quest-game/quest-game:task.clear"></span></button> <span id="qg-object" style="margin-left:8px"></span></div>
   <div class="form-row"><label for="node-input-lat"><span data-i18n="node-red-contrib-quest-game/quest-game:task.point"></span></label><input type="text" id="node-input-lat" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:task.lat" style="width:30%">
     <input type="text" id="node-input-lon" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:task.lon" style="width:30%"></div>
-  <div class="form-row"><label for="node-input-radiusM"><span data-i18n="node-red-contrib-quest-game/quest-game:task.radius"></span></label><input type="text" id="node-input-radiusM" placeholder="30" style="width:15%">
+  <div class="form-row" id="qg-zone-row"><label for="node-input-zone"><span data-i18n="node-red-contrib-quest-game/quest-game:task.zone"></span></label><select id="node-input-zone"><option value="contour" data-i18n="node-red-contrib-quest-game/quest-game:task.zone-contour"></option><option value="circle" data-i18n="node-red-contrib-quest-game/quest-game:task.zone-circle"></option></select>
+    <input type="hidden" id="node-input-shape"></div>
+  <div class="form-row"><span id="qg-radius"><label for="node-input-radiusM"><span data-i18n="node-red-contrib-quest-game/quest-game:task.radius"></span></label><input type="text" id="node-input-radiusM" placeholder="30" style="width:15%"></span>
     <span data-i18n="node-red-contrib-quest-game/quest-game:task.gps-margin"></span> <input type="text" id="node-input-playerRadiusM" placeholder="30" style="width:15%">
     <span data-i18n="node-red-contrib-quest-game/quest-game:task.exit"></span> <input type="text" id="node-input-exitBufferPct" placeholder="15" style="width:12%"></div>
   <div class="form-row"><label for="node-input-playerName"><span data-i18n="node-red-contrib-quest-game/quest-game:task.player-name"></span></label><input type="text" id="node-input-playerName" data-i18n="[placeholder]node-red-contrib-quest-game/quest-game:task.player-name-placeholder">

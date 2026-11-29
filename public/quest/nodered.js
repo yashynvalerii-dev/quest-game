@@ -6,9 +6,10 @@
 // player and map labels come from qg quest and the tasks. Pure; tested (tests/nodered.test.mjs).
 import {FORMAT, FORMAT_VERSION, DEFAULTS, LIMITS} from './format.js';
 import {newQrValue} from './edit.js';
+import {isShape} from '../engine/shape.js';
 
 // The palette file people download (public/downloads, built by `npm pack` in nodered/node-red-contrib-quest-game).
-export const PALETTE_VERSION = '0.3.0';
+export const PALETTE_VERSION = '0.4.10';
 export const PALETTE_FILE = `/downloads/node-red-contrib-quest-game-${PALETTE_VERSION}.tgz`;
 export const EXAMPLE_FILE = '/downloads/node-red-demo-stone-forest.json';
 
@@ -199,6 +200,13 @@ function placeOf(n, err) {
   const playerRadiusM = num(n.playerRadiusM) ?? DEFAULTS.playerRadiusM;
   const exitBufferPct = num(n.exitBufferPct) ?? DEFAULTS.exitBufferPct;
   if (radiusM < LIMITS.radiusMin || radiusM > LIMITS.radiusMax) err('nr.radius', n, {min: LIMITS.radiusMin, max: LIMITS.radiusMax});
+  // Э2: a task taken from an object counts by its contour unless the block says "по кругу".
+  let shape = null;
+  if (n.zone !== 'circle' && n.shape) {
+    try { shape = typeof n.shape === 'string' ? JSON.parse(n.shape) : n.shape; } catch { shape = null; }
+    if (!isShape(shape)) { err('nr.shape', n); shape = null; }
+  }
+  if (shape) return clean({kind: 'object', lat, lon, radiusM, playerRadiusM, exitBufferPct, osm: text(n.brokerId) || undefined, shape});
   return clean({kind: 'circle', lat, lon, radiusM, playerRadiusM, exitBufferPct, osm: text(n.brokerId) || undefined});
 }
 

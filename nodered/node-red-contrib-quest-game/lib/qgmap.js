@@ -5,6 +5,7 @@ import {buildObjects} from './map/osm.js';
 import {typeText} from './map/labels.js';
 import {styleFor} from './map/style.js';
 import {createTileClient} from './vendor/gamegis-client.js';
+import {zoneOutline, simplify, isShape} from './engine/shape.js';
 
 export const LAYERS = Object.freeze({objects: 'Объекты Broker', selected: 'Выбрано', quest: 'Квест: '});
 export const MIRRORS = Object.freeze(['https://gamegis-tiles.pages.dev/', 'https://yashynvalerii-dev.github.io/gamegis-tiles/']);
@@ -109,15 +110,22 @@ export function selectionFromClick(p) {
     const far = Math.max(...pts.map(q => distanceM(centre, q)));
     radiusM = Math.min(200, Math.max(10, Math.ceil((far + 3) / 5) * 5));
   }
+  // The object's form for arrival by contour (Э2): areas — all rings (even-odd), lines — the path; points have none.
+  const ll = c => [round6(c[1]), round6(c[0])];
+  let shape = null;
+  if (g.type === 'Polygon') shape = {type: 'area', rings: g.coordinates.map(r => r.map(ll))};
+  else if (g.type === 'MultiPolygon') shape = {type: 'area', rings: g.coordinates.flatMap(poly => poly.map(r => r.map(ll)))};
+  else if (g.type === 'LineString') shape = {type: 'line', path: g.coordinates.map(ll)};
+  shape = shape && isShape(shape) ? simplify(shape) : null;
   return {kind: 'object', brokerId: String(props.id || ''), name: String(props['имя'] || ''), type: String(props['тип'] || ''),
-    lat: round6(centre.lat), lon: round6(centre.lon), radiusM};
+    lat: round6(centre.lat), lon: round6(centre.lon), radiusM, shape};
 }
 /** A click on an empty spot of the map. */
 export function selectionFromPoint(p) {
   const lat = Number(p.lat);
   const lon = Number(p.lon);
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-  return {kind: 'point', brokerId: '', name: '', type: '', lat: round6(lat), lon: round6(lon), radiusM: DEFAULT_PLACE.radiusM};
+  return {kind: 'point', brokerId: '', name: '', type: '', lat: round6(lat), lon: round6(lon), radiusM: DEFAULT_PLACE.radiusM, shape: null};
 }
 
 /**
@@ -143,7 +151,7 @@ export function planFrom(configs) {
       const q = questOf(c.z);
       q.tasks.push({id: c.id, title: c.title || c.qid || 'задание', lat: num(c.lat), lon: num(c.lon),
         radiusM: num(c.radiusM) ?? DEFAULT_PLACE.radiusM, playerRadiusM: num(c.playerRadiusM) ?? DEFAULT_PLACE.playerRadiusM,
-        hidden: Boolean(c.hidden), reserve: Boolean(c.reserve)});
+        hidden: Boolean(c.hidden), reserve: Boolean(c.reserve), shape: c.zone === 'circle' ? null : shapeOf(c.shape)});
       if (c.playerName) q.names.push({name: c.playerName, lat: num(c.lat), lon: num(c.lon)});
     }
   }
@@ -159,30 +167,88 @@ export function planFrom(configs) {
   return {quests};
 }
 
-/**
- * The plan as web-worldmap messages: clear the layers drawn before (a renamed or deleted quest leaves nothing behind)
- * and this plan's layers, then one array of shapes per quest layer.
- */
-export function planMessages(plan, previous = []) {
-  const clear = [...new Set([...previous, ...plan.quests.map(q => q.layer)])];
-  const out = clear.length ? [{payload: {command: {clearlayer: clear}}}] : [];
-  for (const q of plan.quests) {
-    const id = String(q.key).replace(/[^A-Za-z0-9]/g, '');
-    const shapes = q.tasks.flatMap((t, i) => {
-      const color = t.hidden ? '#8a6cc9' : t.reserve ? '#6f6f6f' : '#d0021b';
-      return [
-        {name: `qg-${id}-zone-${i}`, lat: t.lat, lon: t.lon, radius: t.radiusM, layer: q.layer, color, fillColor: color,
-          fillOpacity: 0.15, weight: 2, clickable: false, tooltip: t.title},
-        {name: `qg-${id}-gps-${i}`, lat: t.lat, lon: t.lon, radius: t.radiusM + t.playerRadiusM, layer: q.layer, color,
-          fillOpacity: 0, weight: 1, dashArray: '4 4', clickable: false},
-        {name: `qg-${id}-task-${i}`, lat: t.lat, lon: t.lon, layer: q.layer, icon: 'fa-flag', iconColor: color, label: t.title,
-          draggable: false},
-      ];
-    }).concat(q.names.map((n, i) => ({name: `qg-${id}-name-${i}`, lat: n.lat, lon: n.lon, layer: q.layer, icon: 'fa-tag',
-      iconColor: '#2f7a2c', label: n.name, tooltipOptions: {permanent: true, direction: 'left', offset: [-12, 0]}})))
-      .concat(q.labels.map((l, i) => ({name: `qg-${id}-label-${i}`, lat: l.lat, lon: l.lon, layer: q.layer,
-        icon: 'fa-info-circle', iconColor: '#3f88c5', label: l.text})));
-    if (shapes.length) out.push({payload: shapes});
-  }
+/** The task's stored form (JSON text in the Node-RED block) → shape or null. */
+export function shapeOf(text) {
+  if (!text) return null;
+  try { const s = typeof text === 'string' ? JSON.parse(text) : text; return isShape(s) ? s : null; } catch { return null; }
+}
+
+
+// Drawing rules (scenario department 29.11): solid line — the object or the place's radius; dashed line — the outer
+// border with the GPS margin; translucent fill — the zone that counts.
+//
+// How (palette 0.4.5, after 0.4.0–0.4.4): every quest is a web-worldmap LAYER of named items (shapes, labels), not
+// a GeoJSON overlay. The layer is created once by the page and items are replaced by name inside it, so the layer's
+// checkbox and its on/off state stay the page's own — across redraws, Deploys and several open map tabs. (Overlays
+// had to be deleted and re-added, and web-worldmap 5.9.2 leaves a deleted overlay on the map, loses its checkbox when
+// replaced in place, and re-shows a GeoJSON item's layer.) Items that are gone are deleted by name.
+
+const rings2 = rings => (rings.length === 2 ? [...rings, [rings[0][0], rings[0][0], rings[0][0]]] : rings); // 2 → web-worldmap draws a rectangle
+
+/** Items (web-worldmap messages) of one quest layer: {name → item}. */
+export function questItems(q) {
+  const id = String(q.key).replace(/[^A-Za-z0-9]/g, '');
+  const out = {};
+  const put = item => { out[item.name] = {...item, layer: q.layer}; };
+  q.tasks.forEach((t, i) => {
+    const color = t.hidden ? '#8a6cc9' : t.reserve ? '#6f6f6f' : '#d0021b';
+    const base = `qg-${id}-${i}`;
+    if (t.shape) {
+      const border = zoneOutline(t.shape, t.playerRadiusM);
+      if (border.length) {
+        put({name: `${base}-zone`, area: rings2(border), color, weight: 1.5, dashArray: '6 5', fillColor: color, fillOpacity: 0.15,
+          clickable: false, tooltip: t.title});
+      }
+      if (t.shape.type === 'area') put({name: `${base}-object`, line: t.shape.rings, color, weight: 3, clickable: false});
+      else put({name: `${base}-object`, line: t.shape.path, color, weight: 3, clickable: false});
+    } else {
+      put({name: `${base}-zone`, lat: t.lat, lon: t.lon, radius: t.radiusM, color, weight: 3, fillColor: color, fillOpacity: 0.15,
+        clickable: false, tooltip: t.title});
+      put({name: `${base}-object`, lat: t.lat, lon: t.lon, radius: t.radiusM + t.playerRadiusM, color, weight: 1.5, dashArray: '6 5',
+        fill: false, fillOpacity: 0, clickable: false});
+    }
+    put({name: `${base}-pin`, lat: t.lat, lon: t.lon, icon: 'fa-flag', iconColor: color, label: t.title, draggable: false});
+  });
+  q.names.forEach((n, i) => put({name: `qg-${id}-name-${i}`, lat: n.lat, lon: n.lon, icon: 'fa-tag', iconColor: '#2f7a2c', label: n.name,
+    tooltipOptions: {permanent: true, direction: 'left', offset: [-12, 0]}}));
+  q.labels.forEach((l, i) => put({name: `qg-${id}-label-${i}`, lat: l.lat, lon: l.lon, icon: 'fa-info-circle', iconColor: '#3f88c5', label: l.text}));
   return out;
+}
+
+/**
+ * The plan as web-worldmap messages. previous: {layer → [item names drawn before]} (kept by the runtime across
+ * Deploys). → {messages, drawn}: items of every quest (replaced by name), deletions of items that are gone, and the
+ * removal of layers of quests that are gone.
+ */
+export function planMessages(plan, previous = {}) {
+  const messages = [];
+  const drawn = {};
+  for (const q of plan.quests) {
+    const items = questItems(q);
+    drawn[q.layer] = Object.keys(items);
+    // Every item drawn before is deleted first, in the same message: web-worldmap MERGES a re-sent item with its old
+    // properties (a circle's radius stayed on a new contour zone — owner 29.11: the dashed border showed only after
+    // Deploy), and deleting also clears them.
+    const before = (previous[q.layer] || []).map(name => ({name, deleted: true}));
+    messages.push({payload: [...before, ...Object.values(items)]});
+  }
+  const goneLayers = Object.keys(previous).filter(l => !drawn[l]);
+  for (const l of goneLayers) if (previous[l].length) messages.push({payload: previous[l].map(name => ({name, deleted: true}))});
+  if (goneLayers.length) messages.push({payload: {command: {clearlayer: goneLayers}}});
+  return {messages, drawn};
+}
+
+/** «Выбрано»: the clicked object's outline (or nothing for a spot) and a label — two named items, replaced each time. */
+export function selectedItems(click, sel) {
+  const g = click?.geometry;
+  const ll = c => [c[1], c[0]];
+  let outline = null;
+  if (g?.type === 'Polygon') outline = {line: g.coordinates.map(r => r.map(ll))};
+  else if (g?.type === 'MultiPolygon') outline = {line: g.coordinates.flatMap(p => p.map(r => r.map(ll)))};
+  else if (g?.type === 'LineString') outline = {line: g.coordinates.map(ll)};
+  const items = [{name: 'qg-selected-outline', deleted: true}, {name: 'qg-selected-label', deleted: true}]; // no merging with the last one
+  if (outline) items.push({name: 'qg-selected-outline', layer: LAYERS.selected, ...outline, color: '#d0021b', weight: 4, clickable: false});
+  if (sel) items.push({name: 'qg-selected-label', layer: LAYERS.selected, lat: sel.lat, lon: sel.lon, icon: 'fa-crosshairs', iconColor: '#d0021b',
+    label: sel.name || sel.type || sel.brokerId || 'точка'});
+  return items;
 }

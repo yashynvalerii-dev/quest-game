@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const pkg = join(root, 'nodered/node-red-contrib-quest-game');
 export const SHARED = ['vendor/gamegis-client.js', 'map/osm.js', 'map/style.js', 'map/labels.js', 'i18n.js', 'locales/ru.js', 'locales/ru-osm.js',
-  'quest/format.js', 'quest/edit.js', 'quest/nodered.js'];
+  'quest/format.js', 'quest/edit.js', 'quest/nodered.js', 'engine/shape.js'];
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const f of SHARED) {

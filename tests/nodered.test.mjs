@@ -192,17 +192,35 @@ test('qg map: one layer per quest — zones with the GPS margin, player names an
   const a = plan.quests[0];
   assert.equal(a.tasks.length, 1);
   assert.deepEqual(a.names.map(n => n.name), ['Дева', 'Хранилище']);
-  const msgs = qgmap.planMessages(plan, ['Квест: Старое имя']);
-  assert.deepEqual(msgs[0].payload.command.clearlayer, ['Квест: Старое имя', 'Квест: Каменный лес', 'Квест: GPS Тест №1', 'Квест: GPS Тест №1 (2)']);
-  const shapes = msgs[1].payload;
-  assert.ok(shapes.every(x => x.layer === 'Квест: Каменный лес'));
-  assert.equal(shapes.find(x => x.name.endsWith('-zone-0')).radius, 25);
-  assert.equal(shapes.find(x => x.name.endsWith('-gps-0')).radius, 35);
-  assert.equal(shapes.find(x => x.name.endsWith('-task-0')).label, 'Сбор');
-  assert.equal(shapes.find(x => x.name.endsWith('-label-0')).label, 'вход');
-  const names = msgs.slice(1).flatMap(m => m.payload).map(x => x.name);
-  assert.equal(new Set(names).size, names.length); // worldmap keys shapes by name
-  assert.deepEqual(qgmap.planMessages({quests: []}, []), []);
+  // Items replaced by name inside stable layers; gone items deleted by name; layers of gone quests cleared.
+  const first = qgmap.planMessages(plan, {});
+  assert.deepEqual(Object.keys(first.drawn), ['Квест: Каменный лес', 'Квест: GPS Тест №1', 'Квест: GPS Тест №1 (2)']);
+  const items = first.messages[0].payload;
+  assert.ok(items.every(x => x.layer === 'Квест: Каменный лес'));
+  assert.equal(items.find(x => x.name.endsWith('-0-zone')).radius, 25);
+  assert.equal(items.find(x => x.name.endsWith('-0-object')).radius, 35);
+  assert.equal(items.find(x => x.name.endsWith('-0-object')).dashArray, '6 5');
+  assert.equal(items.find(x => x.name.endsWith('-0-pin')).label, 'Сбор');
+  assert.ok(items.some(x => x.label === 'вход') && items.some(x => x.label === 'Дева'));
+  const names = first.messages.flatMap(m => m.payload).map(x => x.name);
+  assert.equal(new Set(names).size, names.length); // worldmap keys items by name
+  // next redraw: the quest "GPS Тест №1 (2)" is gone, "Каменный лес" lost its label
+  const second = qgmap.planMessages({quests: [{...plan.quests[0], labels: []}, plan.quests[1]]}, first.drawn);
+  const flat = second.messages.flatMap(m => (Array.isArray(m.payload) ? m.payload : [m.payload]));
+  assert.ok(flat.some(x => x.deleted && x.name.includes('-label-0')));
+  // every item drawn before is deleted first (web-worldmap merges a re-sent item with its old properties)
+  const kept = second.messages[0].payload;
+  const firstItem = kept.findIndex(x => !x.deleted);
+  assert.ok(kept.slice(0, firstItem).some(x => x.name.endsWith('-0-zone')) && kept.slice(firstItem).some(x => x.name.endsWith('-0-zone') && !x.deleted));
+  assert.ok(flat.some(x => x.deleted && first.drawn['Квест: GPS Тест №1 (2)'].includes(x.name)));
+  assert.deepEqual(second.messages.at(-1).payload.command.clearlayer, ['Квест: GPS Тест №1 (2)']);
+  assert.ok(!flat.some(x => x.command?.map?.delete || x.command?.hidelayer)); // never deletes or hides layers that stay
+  assert.deepEqual(qgmap.planMessages({quests: []}, {}).messages, []);
+  // «Выбрано»: two named items, replaced each time
+  const selA = qgmap.selectedItems({geometry: {type: 'Polygon', coordinates: [[[11, 50], [11.001, 50], [11.001, 50.001], [11, 50]]]}}, {lat: 50, lon: 11, name: 'A'});
+  assert.deepEqual(selA.map(x => [x.name, Boolean(x.deleted)]), [['qg-selected-outline', true], ['qg-selected-label', true], ['qg-selected-outline', false], ['qg-selected-label', false]]);
+  const selB = qgmap.selectedItems(null, {lat: 50, lon: 11});
+  assert.ok(!selB.some(x => x.name === 'qg-selected-outline' && !x.deleted)); // a spot has no outline: the old one goes
 });
 
 test('importer: a point picked in Node-RED becomes the task place; names and labels go to the quest', () => {
@@ -289,4 +307,38 @@ test('palette texts: every key the windows use is in locales/ru (the scenario de
   }
   const help = readFileSync(new URL('locales/ru/quest-game.html', base), 'utf8');
   for (const t of ['qg-quest', 'qg-task', 'qg-choice', 'qg-parallel', 'qg-message', 'qg-finish', 'qg-map']) assert.ok(help.includes(`data-help-name="${t}"`), t);
+});
+
+test('Э2 contour: a clicked object carries its form; the task counts by contour unless "по кругу"; the map draws the zone', async () => {
+  const M = 1 / 111195;
+  const ring = [[11, 50], [11 + 100 * M, 50], [11 + 100 * M, 50 + 50 * M], [11, 50 + 50 * M], [11, 50]]; // GeoJSON [lon, lat]
+  const s = qgmap.selectionFromClick({properties: {id: 'way/5', 'имя': 'Дом'}, geometry: {type: 'Polygon', coordinates: [ring]}});
+  assert.equal(s.shape.type, 'area');
+  assert.deepEqual(s.shape.rings[0][0], [50, 11]);
+  assert.equal(qgmap.selectionFromClick({properties: {id: 'node/1'}, geometry: {type: 'Point', coordinates: [11, 50]}}).shape, null);
+  const street = qgmap.selectionFromClick({properties: {id: 'way/6'}, geometry: {type: 'LineString', coordinates: [[11, 50], [11.001, 50]]}});
+  assert.equal(street.shape.type, 'line');
+
+  const flow = example();
+  const t1 = flow.find(n => n.qid === 't1');
+  Object.assign(t1, {lat: String(s.lat), lon: String(s.lon), radiusM: '45', playerRadiusM: '8', brokerId: 'way/5', shape: JSON.stringify(s.shape), zone: 'contour'});
+  let q = nodeRedToQuest(flow).quest.nodes.find(n => n.id === 't1');
+  assert.equal(q.place.kind, 'object');
+  assert.deepEqual(q.place.shape, s.shape);
+  assert.equal(q.place.osm, 'way/5');
+  t1.zone = 'circle';
+  q = nodeRedToQuest(flow).quest.nodes.find(n => n.id === 't1');
+  assert.equal(q.place.kind, 'circle');
+  assert.equal(q.place.shape, undefined);
+  Object.assign(t1, {zone: 'contour', shape: '{"broken'});
+  assert.deepEqual(errors(nodeRedToQuest(flow)), ['nr.shape']);
+
+  const plan = qgmap.planFrom([{type: 'qg-quest', z: 'A', title: 'К'},
+    {type: 'qg-task', z: 'A', id: 'x', title: 'Дом', lat: s.lat, lon: s.lon, playerRadiusM: '8', zone: 'contour', shape: JSON.stringify(s.shape)},
+    {type: 'qg-task', z: 'A', id: 'y', title: 'Круг', lat: s.lat, lon: s.lon, zone: 'circle', shape: JSON.stringify(s.shape)}]);
+  const its = qgmap.planMessages(plan, {}).messages[0].payload;
+  const zone = its.find(x => x.name.endsWith('-0-zone'));
+  assert.ok(Array.isArray(zone.area) && zone.area.length >= 1 && zone.dashArray === '6 5' && zone.fillOpacity > 0); // dashed border + fill
+  assert.ok(Array.isArray(its.find(x => x.name.endsWith('-0-object')).line)); // the object's solid outline
+  assert.equal(its.find(x => x.name.endsWith('-1-zone')).radius, 30); // "по кругу" stays a circle
 });

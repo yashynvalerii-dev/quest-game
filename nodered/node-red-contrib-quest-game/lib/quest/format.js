@@ -11,8 +11,10 @@ export const FORMAT_VERSION = 2; // v2 approved 2026-11-19 (docs/SCENARIO_FORMAT
 export const STATUSES = Object.freeze(['draft', 'active', 'disabled']);
 export const NODE_TYPES = Object.freeze(['task', 'choice', 'parallel', 'gather', 'message', 'finish']);
 // What the engine of this version can play. The format names more; those are reported as "not supported yet".
+import {isShape, pointCount} from '../engine/shape.js';
+
 export const SUPPORTED = Object.freeze({
-  place: ['circle'],
+  place: ['circle', 'object'], // object = an object of the Broker map, counted by its contour (Э2)
   show: ['text', 'map-point', 'distance'],
   checks: ['gps', 'code', 'qr', 'answer'],
   scoring: ['none', 'fixed', 'timed'],
@@ -23,7 +25,7 @@ export const RADIUS_PRESETS = Object.freeze([15, 30, 50]);
 export const LIMITS = Object.freeze({
   title: 120, text: 2000, button: 40, nodes: 200, participants: 500,
   radiusMin: 1, radiusMax: 1000, radiusGpsWarn: 10, playerRadiusMax: 200, exitBufferMax: 100,
-  checks: 6, hints: 10, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50, names: 500, labels: 200,
+  checks: 6, hints: 10, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50, names: 500, labels: 200, shapePoints: 2000,
 });
 
 // Participant codes: 6 symbols without look-alikes (no 0/O, 1/I/L), owner decision 2026-11-01.
@@ -261,6 +263,11 @@ function checkTask(task, quest, err, warn) {
     else if (!isObj(p) || !SUPPORTED.place.includes(p.kind)) err('place.kind-unsupported', id, {kind: String(p?.kind)});
     else {
       if (!num(p.lat, -90, 90) || !num(p.lon, -180, 180)) err('place.coordinates', id);
+      if (p.kind === 'object') {
+        if (!isShape(p.shape)) err('place.shape', id);
+        else if (pointCount(p.shape) > LIMITS.shapePoints) err('place.shape-big', id, {max: LIMITS.shapePoints});
+        if (p.osm !== undefined && !/^(node|way|relation)\/\d+$/.test(String(p.osm))) err('place.osm', id);
+      }
       if (!num(p.radiusM, LIMITS.radiusMin, LIMITS.radiusMax)) err('place.radius', id, {min: LIMITS.radiusMin, max: LIMITS.radiusMax});
       else if (kinds.has('gps') && p.radiusM + (num(p.playerRadiusM, 0, LIMITS.playerRadiusMax) ? p.playerRadiusM : 0) < LIMITS.radiusGpsWarn) {
         warn('place.radius-small', id, {min: LIMITS.radiusGpsWarn});

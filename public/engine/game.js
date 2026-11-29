@@ -219,7 +219,7 @@ export function apply(quest, prev, event) {
       st.pos = {lat: event.lat, lon: event.lon, accuracy: event.accuracy, at};
       for (const [id, a] of Object.entries(st.active)) {
         const node = task(id);
-        if (!node || !checksOf(node).some(c => c.kind === 'gps') || a.checks.gps === 'ok' || node.place?.kind !== 'circle') continue;
+        if (!node || !checksOf(node).some(c => c.kind === 'gps') || a.checks.gps === 'ok' || !['circle', 'object'].includes(node.place?.kind)) continue;
         const r = arrivalStep(node.place, st.pos, at, a);
         if (r.inside && !a.inside) note({type: 'arrived', node: id});
         if (!r.inside && a.inside) note({type: 'left', node: id});

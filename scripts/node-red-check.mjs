@@ -93,6 +93,15 @@ try {
   await page.waitForTimeout(1500);
   const invalid = await page.evaluate(() => RED.nodes.filterNodes({type: 'qg-task'}).filter(n => n.valid === false).length);
   check('red triangles: tasks without a point are marked', invalid === 8, `${invalid} of 8`);
+  // The tooltip at a triangle: short lines (scenario department 28.11 — it overflowed).
+  const tip = await page.evaluate(() => {
+    const n = RED.nodes.filterNodes({type: 'qg-task'})[0];
+    return {errors: n.validationErrors || [], long: (n.validationErrors || []).some(e => String(e).length > 80)};
+  });
+  await page.hover('.red-ui-flow-node-error >> nth=0').catch(() => {});
+  await page.waitForTimeout(800);
+  await page.screenshot({path: new URL('tooltip.png', OUT).pathname});
+  check('triangle tooltip: short lines, at most 3 + "ещё N"', tip.errors.length >= 1 && tip.errors.length <= 4 && !tip.long, JSON.stringify(tip));
   const head = example.find(n => n.type === 'qg-quest');
   await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), head.id);
   await page.waitForSelector('#dialog-form', {state: 'visible'});
@@ -162,6 +171,29 @@ try {
   check('click on a building is the selection', sel.brokerId === picked.id && Number.isFinite(sel.lat) && sel.radiusM >= 10,
     JSON.stringify({picked, sel}));
 
+  // Regression (scenario department 29.11): ten clicks in a row → only the last object and its label stay selected.
+  const clicked = await mapPage.evaluate(async () => {
+    const ls = window.overlays['Объекты Broker'].getLayers().filter(x => x.feature.properties['вид'] === 'здание').slice(0, 10);
+    for (const l of ls) { l.fire('click', {latlng: l.getBounds().getCenter()}); await new Promise(r => setTimeout(r, 400)); }
+    return ls.at(-1).feature.properties.id;
+  });
+  await mapPage.waitForTimeout(1500);
+  // Counted in the page itself: every crosshair marker and every thick red outline that is drawn, wherever it came from.
+  const onMap = await mapPage.evaluate(() => ({
+    labels: document.querySelectorAll('.leaflet-marker-pane .fa-crosshairs').length,
+    outlines: document.querySelectorAll('.leaflet-overlay-pane path[stroke="#d0021b"][stroke-width="4"]').length,
+  }));
+  const last = await (await fetch(`${BASE}/qg-map/selection`)).json();
+  check('ten clicks → only the last selection on the map', onMap.labels === 1 && onMap.outlines === 1 && last.brokerId === clicked, JSON.stringify({onMap, last: last.brokerId, clicked}));
+  // back to the first building for the steps below
+  await mapPage.evaluate(id => { const l = window.overlays['Объекты Broker'].getLayers().find(x => x.feature.properties.id === id); l.fire('click', {latlng: l.getBounds().getCenter()}); }, picked.id);
+  await mapPage.waitForTimeout(1000);
+  // Nothing is sent while nobody touches the map (scenario department 29.11: "a message every second").
+  const s1 = await (await fetch(`${BASE}/qg-map/stats`)).json();
+  await mapPage.waitForTimeout(6000);
+  const s2 = await (await fetch(`${BASE}/qg-map/stats`)).json();
+  check('qg map is quiet when idle (6 s)', s1.length === 1 && s2[0].sent === s1[0].sent, JSON.stringify({before: s1, after: s2}));
+
   const t1 = example.find(n => n.qid === 't1');
   await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), t1.id);
   await page.waitForSelector('#dialog-form', {state: 'visible'});
@@ -173,7 +205,9 @@ try {
   await page.click('#node-dialog-ok');
   await page.waitForTimeout(1500);
   check('«Взять выбранное на карте» fills the task', Number(taken.lat) === sel.lat && Number(taken.lon) === sel.lon && Number(taken.r) === sel.radiusM, JSON.stringify(taken));
-  const drawn = await mapPage.evaluate(() => window.layers?.['Квест: Демо: Каменный лес']?.getLayers().length ?? 0);
+  const QL = 'Квест: Демо: Каменный лес';
+  const itemsOf = () => mapPage.evaluate(name => Object.keys(window.allData).filter(n => window.allData[n].layer === name), QL);
+  const drawn = (await itemsOf()).length;
   await mapPage.screenshot({path: new URL('map-task.png', OUT).pathname});
   check('the task point appears on the quest layer without Deploy', drawn >= 3, `${drawn} shapes`);
   const t1valid = await page.evaluate(id => RED.nodes.node(id).valid !== false, t1.id);
@@ -184,7 +218,94 @@ try {
   const place = r.quest?.nodes.find(n => n.id === 't1')?.place;
   check('export carries the place, the Broker id and the player name', r.problems.length === 0 && place?.osm === sel.brokerId
     && place.lat === sel.lat && place.radiusM === sel.radiusM && r.quest.names?.some(n => n.osm === sel.brokerId && n.name === 'Каменный круг'),
-    JSON.stringify({problems: r.problems, place, names: r.quest?.names}));
+    JSON.stringify({problems: r.problems, place: {...place, shape: place?.shape && '…'}, names: r.quest?.names}));
+  check('Э2: a building is taken by its contour', place?.kind === 'object' && place.shape?.type === 'area' && place.shape.rings[0].length >= 4,
+    JSON.stringify({kind: place?.kind, type: place?.shape?.type, points: place?.shape?.rings?.[0]?.length}));
+  // The owner's case (29.11): the task had a circle; now a building is taken → the zone is the contour (no circle
+  // radius left over), dashed border drawn — without Deploy. Then «по кругу» → a circle again, no area left over.
+  const zoneData = () => mapPage.evaluate(name => { const k = Object.keys(window.allData).find(n => window.allData[n].layer === name && n.endsWith('-zone')); const d = window.allData[k] || {}; return {area: Array.isArray(d.area), radius: d.radius ?? null, dash: d.dashArray ?? null}; }, QL);
+  const asContour = await zoneData();
+  check('circle → contour without Deploy: area zone, dashed, no radius left', asContour.area && asContour.radius === null && asContour.dash === '6 5', JSON.stringify(asContour));
+  await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), t1.id);
+  await page.waitForSelector('#dialog-form', {state: 'visible'});
+  await page.selectOption('#node-input-zone', 'circle');
+  await page.click('#node-dialog-ok');
+  await page.waitForTimeout(1500);
+  const asCircle = await zoneData();
+  check('contour → «по кругу» without Deploy: a circle, no area left', !asCircle.area && Number(asCircle.radius) > 0, JSON.stringify(asCircle));
+  await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), t1.id);
+  await page.waitForSelector('#dialog-form', {state: 'visible'});
+  await page.selectOption('#node-input-zone', 'contour');
+  await page.click('#node-dialog-ok');
+  await page.waitForTimeout(1500);
+  const items = await itemsOf();
+  const dashed = await mapPage.evaluate(() => document.querySelectorAll('.leaflet-overlay-pane path[stroke-dasharray="6 5"]').length);
+  check('Э2: the contour is drawn — solid outline, dashed GPS border, filled zone',
+    ['-zone', '-object', '-pin'].every(k => items.some(n => n.endsWith(k))) && dashed >= 1, JSON.stringify({items, dashed}));
+
+  // Switched-off layers stay off after a redraw (scenario department 29.11).
+  await mapPage.evaluate(name => window.map.removeLayer(window.layers[name]), QL); // as the layer menu does it
+  await mapPage.waitForTimeout(800);
+  await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), t1.id);
+  await page.waitForSelector('#dialog-form', {state: 'visible'});
+  await page.fill('#node-input-playerRadiusM', '12');
+  await page.click('#node-dialog-ok');
+  await page.waitForTimeout(1500);
+  const stillOff = await mapPage.evaluate(name => Boolean(window.layers[name]) && !window.map.hasLayer(window.layers[name]), QL);
+  check('a switched-off quest layer stays off after a redraw', stillOff);
+  // What is really drawn in the page (scenario department 29.11), counted in the DOM — duplicates and orphans included:
+  // labels of the task, crosshair markers of the selection, the layer's checkbox state.
+  const TITLE = 'Сбор у Каменного леса';
+  const mapState = () => mapPage.evaluate(([name, title]) => ({
+    taskLabels: [...document.querySelectorAll('.leaflet-tooltip')].filter(e => e.textContent.trim() === title).length,
+    selected: document.querySelectorAll('.leaflet-marker-pane .fa-crosshairs').length,
+    inMenu: Boolean(window.overlays[name]),
+    visible: Boolean(window.layers[name]) && window.map.hasLayer(window.layers[name]),
+    checkbox: [...document.querySelectorAll('.leaflet-control-layers-overlays label')].find(l => l.textContent.trim() === name)?.querySelector('input')?.checked ?? null,
+  }), [QL, TITLE]);
+  let st = await mapState();
+  check('a switched-off layer shows nothing of it on the map', st.taskLabels === 0 && st.inMenu && !st.visible && st.checkbox === false, JSON.stringify(st));
+
+  // Deploy again with the map open (the owner's case): the switched-off layer stays off, nothing doubles.
+  const flowsNow = await exportNow();
+  const re = await fetch(`${BASE}/flows`, {method: 'POST', headers: {'Content-Type': 'application/json', 'Node-RED-Deployment-Type': 'full'}, body: JSON.stringify(flowsNow)});
+  await mapPage.waitForTimeout(4000);
+  st = await mapState();
+  console.log('stats after Deploy:', JSON.stringify(await (await fetch(`${BASE}/qg-map/stats`)).json()));
+  // The reconnected tab is asked to reload (web-worldmap wiped its layer menu on reconnect) — nothing drawn twice.
+  const asked = await mapPage.evaluate(() => /Схема Node-RED обновлена/.test(document.body.innerText));
+  await mapPage.screenshot({path: new URL('map-after-deploy.png', OUT).pathname});
+  check('after Deploy the map asks to reload, draws nothing twice', asked && st.taskLabels === 0 && st.selected <= 1, JSON.stringify({asked, ...st}));
+  await Promise.all([mapPage.waitForNavigation({timeout: 30000}).catch(() => {}), mapPage.click('a[href^="./?qg="]')]); // the dialog's link
+  await mapPage.waitForFunction(() => window.overlays?.['Объекты Broker']?.getLayers().length > 500, null, {timeout: 90000}).catch(() => {});
+  await mapPage.waitForTimeout(2000);
+  st = await mapState();
+  check('after Deploy and reload: the switched-off layer is still off, in the menu, nothing left over', re.ok && st.inMenu && st.taskLabels === 0 && !st.visible && st.checkbox === false && st.selected === 0, JSON.stringify({deploy: re.status, ...st}));
+  // A second map tab connects (it gets the full picture); the first tab keeps its switched-off layer.
+  const second = await browser.newPage({viewport: {width: 900, height: 700}});
+  await second.goto(`${BASE}/qgmap/`);
+  await second.waitForFunction(() => window.overlays?.['Объекты Broker']?.getLayers().length > 500, null, {timeout: 90000}).catch(() => {});
+  await second.waitForTimeout(1500);
+  if (await second.evaluate(() => /Схема Node-RED обновлена/.test(document.body.innerText))) { // opened right after Deploy
+    await Promise.all([second.waitForNavigation({timeout: 30000}).catch(() => {}), second.click('a[href^="./?qg="]')]);
+    await second.waitForFunction(() => window.overlays?.['Объекты Broker']?.getLayers().length > 500, null, {timeout: 90000}).catch(() => {});
+    await second.waitForTimeout(1500);
+  }
+  const secondHas = await second.evaluate(name => ({inMenu: Boolean(window.overlays[name]), on: Boolean(window.layers[name]) && window.map.hasLayer(window.layers[name])}), QL);
+  st = await mapState();
+  check('a second map tab: the quest layer is in its menu and off too; the first tab unchanged', secondHas.inMenu && !secondHas.on && !st.visible && st.checkbox === false && st.taskLabels === 0, JSON.stringify({secondHas, ...st}));
+  await second.close();
+  // Five more selections, then switch the layer on again: only current content, once.
+  await mapPage.evaluate(async () => {
+    const ls = window.overlays['Объекты Broker'].getLayers().filter(x => x.feature.properties['вид'] === 'здание').slice(10, 15);
+    for (const l of ls) { l.fire('click', {latlng: l.getBounds().getCenter()}); await new Promise(r => setTimeout(r, 400)); }
+  });
+  await mapPage.evaluate(name => window.map.addLayer(window.layers[name]), QL);
+  await mapPage.waitForTimeout(1500);
+  st = await mapState();
+  check('switched on again: current content once, one selection', st.visible && st.checkbox === true && st.taskLabels === 1 && st.selected === 1, JSON.stringify(st));
+  await mapPage.waitForTimeout(500);
+  await mapPage.screenshot({path: new URL('map-task-margin12.png', OUT).pathname});
   await mapPage.close();
 
   await page.locator('.red-ui-palette-category', {hasText: 'quest game'}).first().screenshot({path: new URL('palette.png', OUT).pathname}).catch(() => {});

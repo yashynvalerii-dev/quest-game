@@ -5,6 +5,8 @@ import {t, issueText} from './i18n.js';
 import {validateQuest, RADIUS_PRESETS, DEFAULTS, LIMITS} from './quest/format.js';
 import * as E from './quest/edit.js';
 import {removeQuest, canDelete} from './quest/remove.js';
+import {byContour, zoneRadius} from './engine/arrival.js';
+import {zonePieces, zoneOutline} from './engine/shape.js';
 import {record, errorData} from './diagnostics.js';
 import {createObjectLayer, OBJECTS_MIN_ZOOM} from './map/layer.js';
 import {createAreaSource} from './map/areas.js';
@@ -236,8 +238,17 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const at = [tk.place.lat, tk.place.lon];
       line.push(at);
       const isSel = tk.id === selected;
-      add(L.circle(at, {pane, renderer, radius: tk.place.radiusM + tk.place.playerRadiusM, color: '#9a6a0e', weight: 1.5, dashArray: '4 6', fill: false, interactive: false}));
-      add(L.circle(at, {pane, renderer, radius: tk.place.radiusM, color: '#c98a12', weight: isSel ? 3 : 2, fillColor: '#f2b544', fillOpacity: isSel ? 0.3 : 0.18, interactive: false}));
+      if (byContour(tk.place)) {
+        const sh = tk.place.shape;
+        add(L.polygon(zonePieces(sh, zoneRadius(tk.place)), {pane, renderer, stroke: false, fillColor: '#f2b544', fillOpacity: 0.12, fillRule: 'nonzero', interactive: false}));
+        add(L.polyline(zoneOutline(sh, zoneRadius(tk.place)), {pane, renderer, color: '#9a6a0e', weight: 1.5, dashArray: '4 6', interactive: false}));
+        add(sh.type === 'area'
+          ? L.polygon(sh.rings, {pane, renderer, color: '#c98a12', weight: isSel ? 3 : 2, fillColor: '#f2b544', fillOpacity: isSel ? 0.3 : 0.18, interactive: false})
+          : L.polyline(sh.path, {pane, renderer, color: '#c98a12', weight: isSel ? 4 : 3, interactive: false}));
+      } else {
+        add(L.circle(at, {pane, renderer, radius: tk.place.radiusM + tk.place.playerRadiusM, color: '#9a6a0e', weight: 1.5, dashArray: '4 6', fill: false, interactive: false}));
+        add(L.circle(at, {pane, renderer, radius: tk.place.radiusM, color: '#c98a12', weight: isSel ? 3 : 2, fillColor: '#f2b544', fillOpacity: isSel ? 0.3 : 0.18, interactive: false}));
+      }
       const marker = add(L.marker(at, {
         pane, draggable: true, keyboard: true, title: tk.title || t('ed.untitled'), alt: `${i + 1}`,
         icon: L.divIcon({className: '', html: `<span class="ed-pin${isSel ? ' is-selected' : ''}"><b>${i + 1}</b></span>`, iconSize: [34, 34], iconAnchor: [17, 34]}),
@@ -246,7 +257,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       marker.on('dragend', () => {
         const ll = marker.getLatLng();
         selected = tk.id;
-        apply(E.updateTask(quest, tk.id, {place: {lat: E.round(ll.lat), lon: E.round(ll.lng)}}), {props: true});
+        // A moved contour task is a circle at the new point now (its object stayed where it was).
+        apply(E.updateTask(quest, tk.id, {place: {lat: E.round(ll.lat), lon: E.round(ll.lng), kind: 'circle', shape: undefined}}), {props: true});
       });
     });
     if (line.length > 1) {
@@ -677,7 +689,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const pt = E.parseCoordinates(e.target.value);
       if (!pt) { msg.textContent = t('ed.f.coords-bad'); msg.dataset.bad = '1'; return; }
       fitted = false;
-      upProps({place: pt});
+      upProps({place: {...pt, kind: 'circle', shape: undefined}});
       if (map) map.setView([pt.lat, pt.lon], Math.max(map.getZoom(), 16));
     }});
     return h('label', {class: 'ed-field'}, h('span', {}, t('ed.f.coords')), input, msg);
