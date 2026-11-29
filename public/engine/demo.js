@@ -5,6 +5,13 @@ import {FORMAT, FORMAT_VERSION_V2} from './v2.js';
 export const DEMO_ID = 'demo-stone-forest';
 
 export function demoQuest(bbox) {
+  const q = demoQuestRaw(bbox);
+  // every task carries its revision, as the validator wants (the robot and the build check the demo too)
+  q.nodes = q.nodes.map(n => (n.type === 'task' && n.revision === undefined ? {...n, revision: 1} : n));
+  return q;
+}
+
+function demoQuestRaw(bbox) {
   const at = (fy, fx, radiusM = 25) => ({
     kind: 'circle', radiusM, playerRadiusM: 15, exitBufferPct: 15,
     lat: +(bbox.south + (bbox.north - bbox.south) * fy).toFixed(6), lon: +(bbox.west + (bbox.east - bbox.west) * fx).toFixed(6),
