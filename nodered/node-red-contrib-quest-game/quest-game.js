@@ -29,29 +29,13 @@ module.exports = function (RED) {
     const area = String(config.area || '').trim();
     let features = null;
     let lastGeoAt = 0;
-    let fitted = false;
-    // Layers the user switched off in the map's layer menu (worldmap in sends addlayer/dellayer when its events
-    // include "layer"): every redraw keeps them off (scenario department 29.11), also after Deploy.
-    if (!pages.has(node.id)) pages.set(node.id, {hidden: new Set(), ownHideAt: new Map(), drawnLayers: []});
+    // What the open map page already has, kept per block id at palette level (Deploy recreates the block, not the
+    // palette): the Broker objects overlay (sent once per page — replacing an overlay in web-worldmap 5.9.2 detaches
+    // its checkbox) and the names of quest items drawn (deleted by name when gone).
+    if (!pages.has(node.id)) pages.set(node.id, {objectsArea: null, drawn: {}});
     const page = pages.get(node.id);
-    const hidden = page.hidden;
-    // Our own "hide" makes every open map tab report dellayer: reports within 2 s after it are not the user's choice.
-    const OWN_MS = 2000;
     node.sent = 0;
     const send = msg => { node.sent += 1; node.send(msg); };
-    // Replace an overlay in web-worldmap 5.9.2: replacing in place loses its checkbox in the layer menu, and
-    // "delete" alone drops it from the menu but leaves it ON the map (scenario department 29.11: selections piled
-    // up). So: hide (really removes it from the map) → delete (menu) → add (with the visibility the user chose).
-    const removeOverlay = names => {
-      for (const n of names) page.ownHideAt.set(n, Date.now());
-      send({payload: {command: {hidelayer: names}}});
-      send({payload: {command: {map: {delete: names}}}});
-    };
-    const overlay = (name, geojson, opt, extra = {}) => {
-      removeOverlay([name]);
-      send({payload: {command: {map: {overlay: name, geojson, opt, clickable: false, visible: !hidden.has(name), ...extra}}}});
-    };
-    node.removeOverlay = removeOverlay;
     maps.add(node);
 
     const status = (fill, text) => node.status({fill, shape: 'dot', text});
@@ -64,15 +48,20 @@ module.exports = function (RED) {
       }
       return features;
     };
-    node.drawObjects = async () => {
+    /** session: a freshly connected tab gets everything, only it (web-worldmap: msg._sessionid); else only what changed. */
+    node.drawObjects = async (session = null) => {
       try {
         const m = await lib;
         const loaded = await loadObjects();
         if (!loaded) return;
         const {geo, view} = loaded;
-        overlay(m.LAYERS.objects, geo, {style: m.styleSource(), pointToLayer: m.POINT_SOURCE, onEachFeature: m.eachFeatureSource()}, {clickable: true});
-        if (!fitted && view) send({payload: {command: {layer: 'OSM', ...view}}});
-        fitted = true;
+        if (session || page.objectsArea !== area) {
+          const to = session ? {_sessionid: session} : {};
+          send({...to, payload: {command: {map: {overlay: m.LAYERS.objects, geojson: geo, clickable: true,
+            opt: {style: m.styleSource(), pointToLayer: m.POINT_SOURCE, onEachFeature: m.eachFeatureSource()}}}}});
+          if (view) send({...to, payload: {command: {layer: 'OSM', ...view}}});
+          if (!session) page.objectsArea = area;
+        }
         status('green', `${area}: ${geo.features.length} объектов`);
         node.info = {area, objects: geo.features.length, error: ''};
       } catch (e) {
@@ -81,32 +70,29 @@ module.exports = function (RED) {
         node.warn(`Broker area "${area}": ${e.message}`);
       }
     };
-
-    node.drawPlan = async plan => {
+    node.drawPlan = async (plan, session = null) => {
       const m = await lib;
-      const p = plan || m.planFrom(configs());
-      const msgs = m.planMessages(p, page.drawnLayers, hidden);
-      const drop = msgs[0]?.payload?.command?.map?.delete;
-      if (drop) removeOverlay(drop);
-      for (const msg of drop ? msgs.slice(1) : msgs) send(msg);
-      page.drawnLayers = p.quests.map(q => q.layer);
+      if (session) { // a new tab: all current items, to it only; the other tabs keep theirs
+        const {messages} = m.planMessages(plan || m.planFrom(configs()), {});
+        for (const msg of messages) send({...msg, _sessionid: session});
+        return;
+      }
+      const {messages, drawn} = m.planMessages(plan || m.planFrom(configs()), page.drawn);
+      for (const msg of messages) send(msg);
+      page.drawn = drawn;
     };
-    // «Выбрано»: the clicked object (or spot) and its name, one overlay.
-    const highlight = async (m, p, s) => overlay(m.LAYERS.selected, m.selectedGeo(p, s), m.SELECTED_OPT);
+    const highlight = async (m, click, s) => send({payload: m.selectedItems(click, s)});
 
-    node.on('input', async (msg, send, done) => {
+    node.on('input', async (msg, send_, done) => {
       try {
         const p = msg.payload || {};
         const m = await lib;
         node.events = (node.events || 0) + 1;
-        const ours = p.name && Date.now() - (page.ownHideAt.get(p.name) || 0) < OWN_MS;
-        if (p.action === 'dellayer' && p.name && !ours) hidden.add(p.name);
-        else if (p.action === 'addlayer' && p.name && !ours) hidden.delete(p.name);
-        else if (p.action === 'connected') {
-
-          fitted = false;
-          await node.drawObjects();
-          await node.drawPlan();
+        if (p.action === 'connected') {
+          const session = msg._sessionid || null;
+          if (!session) { page.objectsArea = null; page.drawn = {}; } // no tab id: draw for everybody
+          await node.drawObjects(session);
+          await node.drawPlan(null, session);
         } else if (p.action === 'clickgeo' && p.name === m.LAYERS.objects) {
           const s = m.selectionFromClick(p);
           if (s) {
@@ -126,7 +112,9 @@ module.exports = function (RED) {
       } catch (e) { done(e); }
     });
     node.on('close', () => maps.delete(node));
-    setTimeout(() => { node.drawObjects().then(() => node.drawPlan()); }, 500); // after deploy
+    // After Deploy / start: the open tabs keep their layers; only changed items are sent. The objects overlay is sent
+    // only when no tab has this area yet (first start or a new area).
+    setTimeout(() => { node.drawObjects().then(() => node.drawPlan()); }, 500);
   }
   RED.nodes.registerType('qg-map', QgMap);
 

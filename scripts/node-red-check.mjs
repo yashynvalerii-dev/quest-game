@@ -178,18 +178,13 @@ try {
     return ls.at(-1).feature.properties.id;
   });
   await mapPage.waitForTimeout(1500);
-  const onMap = await mapPage.evaluate(() => {
-    let labels = 0; let outlines = 0;
-    window.map.eachLayer(l => {
-      const p = l.feature?.properties;
-      if (!p) return;
-      if (typeof p.html === 'string' && p.html.startsWith('⌖')) labels += 1;
-      if (p.k === 'outline' && p.color === '#d0021b' && !l.feature.properties.tip) outlines += 1;
-    });
-    return {labels, outlines};
-  });
+  // Counted in the page itself: every crosshair marker and every thick red outline that is drawn, wherever it came from.
+  const onMap = await mapPage.evaluate(() => ({
+    labels: document.querySelectorAll('.leaflet-marker-pane .fa-crosshairs').length,
+    outlines: document.querySelectorAll('.leaflet-overlay-pane path[stroke="#d0021b"][stroke-width="4"]').length,
+  }));
   const last = await (await fetch(`${BASE}/qg-map/selection`)).json();
-  check('ten clicks → only the last selection on the map', onMap.labels === 1 && onMap.outlines <= 1 && last.brokerId === clicked, JSON.stringify({onMap, last: last.brokerId, clicked}));
+  check('ten clicks → only the last selection on the map', onMap.labels === 1 && onMap.outlines === 1 && last.brokerId === clicked, JSON.stringify({onMap, last: last.brokerId, clicked}));
   // back to the first building for the steps below
   await mapPage.evaluate(id => { const l = window.overlays['Объекты Broker'].getLayers().find(x => x.feature.properties.id === id); l.fire('click', {latlng: l.getBounds().getCenter()}); }, picked.id);
   await mapPage.waitForTimeout(1000);
@@ -211,8 +206,8 @@ try {
   await page.waitForTimeout(1500);
   check('«Взять выбранное на карте» fills the task', Number(taken.lat) === sel.lat && Number(taken.lon) === sel.lon && Number(taken.r) === sel.radiusM, JSON.stringify(taken));
   const QL = 'Квест: Демо: Каменный лес';
-  const kindsOn = () => mapPage.evaluate(name => (window.overlays?.[name]?.getLayers() || []).map(l => l.feature?.properties?.k), QL);
-  const drawn = (await kindsOn()).length;
+  const itemsOf = () => mapPage.evaluate(name => Object.keys(window.allData).filter(n => window.allData[n].layer === name), QL);
+  const drawn = (await itemsOf()).length;
   await mapPage.screenshot({path: new URL('map-task.png', OUT).pathname});
   check('the task point appears on the quest layer without Deploy', drawn >= 3, `${drawn} shapes`);
   const t1valid = await page.evaluate(id => RED.nodes.node(id).valid !== false, t1.id);
@@ -226,56 +221,58 @@ try {
     JSON.stringify({problems: r.problems, place: {...place, shape: place?.shape && '…'}, names: r.quest?.names}));
   check('Э2: a building is taken by its contour', place?.kind === 'object' && place.shape?.type === 'area' && place.shape.rings[0].length >= 4,
     JSON.stringify({kind: place?.kind, type: place?.shape?.type, points: place?.shape?.rings?.[0]?.length}));
-  const kinds = await kindsOn();
-  check('Э2: the contour is drawn — solid outline, dashed GPS border, filled zone', ['fill', 'outline', 'dash'].every(k => kinds.includes(k)), kinds.join(','));
+  const items = await itemsOf();
+  const dashed = await mapPage.evaluate(() => document.querySelectorAll('.leaflet-overlay-pane path[stroke-dasharray="6 5"]').length);
+  check('Э2: the contour is drawn — solid outline, dashed GPS border, filled zone',
+    ['-zone', '-object', '-pin'].every(k => items.some(n => n.endsWith(k))) && dashed >= 1, JSON.stringify({items, dashed}));
 
   // Switched-off layers stay off after a redraw (scenario department 29.11).
-  await mapPage.evaluate(name => window.map.removeLayer(window.overlays[name]), QL); // as the layer menu does it
+  await mapPage.evaluate(name => window.map.removeLayer(window.layers[name]), QL); // as the layer menu does it
   await mapPage.waitForTimeout(800);
   await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), t1.id);
   await page.waitForSelector('#dialog-form', {state: 'visible'});
   await page.fill('#node-input-playerRadiusM', '12');
   await page.click('#node-dialog-ok');
   await page.waitForTimeout(1500);
-  const stillOff = await mapPage.evaluate(name => Boolean(window.overlays[name]) && !window.map.hasLayer(window.overlays[name]), QL);
+  const stillOff = await mapPage.evaluate(name => Boolean(window.layers[name]) && !window.map.hasLayer(window.layers[name]), QL);
   check('a switched-off quest layer stays off after a redraw', stillOff);
-  // What is really on the page's map (scenario department 29.11): features of the quest layer, and orphans —
-  // GeoJSON groups on the map that no menu entry points to.
-  const mapState = () => mapPage.evaluate(name => {
-    const groups = Object.values(window.overlays);
-    let quest = 0; let orphans = 0; let selected = 0;
-    window.map.eachLayer(l => {
-      if (l instanceof L.GeoJSON && !groups.includes(l) && !Object.values(window.layers).includes(l)) {
-        let mine = false;
-        l.eachLayer(x => { if (x.feature?.properties?.q || x.feature?.properties?.html || x.feature?.properties?.k) mine = true; });
-        if (mine) orphans += 1;
-      }
-      const p = l.feature?.properties;
-      if (p?.q === name) quest += 1;
-      if (typeof p?.html === 'string' && p.html.startsWith('⌖')) selected += 1;
-    });
-    return {quest, orphans, selected, inMenu: Boolean(window.overlays[name]), visible: Boolean(window.overlays[name]) && window.map.hasLayer(window.overlays[name])};
-  }, QL);
+  // What is really drawn in the page (scenario department 29.11), counted in the DOM — duplicates and orphans included:
+  // labels of the task, crosshair markers of the selection, the layer's checkbox state.
+  const TITLE = 'Сбор у Каменного леса';
+  const mapState = () => mapPage.evaluate(([name, title]) => ({
+    taskLabels: [...document.querySelectorAll('.leaflet-tooltip')].filter(e => e.textContent.trim() === title).length,
+    selected: document.querySelectorAll('.leaflet-marker-pane .fa-crosshairs').length,
+    inMenu: Boolean(window.overlays[name]),
+    visible: Boolean(window.layers[name]) && window.map.hasLayer(window.layers[name]),
+    checkbox: [...document.querySelectorAll('.leaflet-control-layers-overlays label')].find(l => l.textContent.trim() === name)?.querySelector('input')?.checked ?? null,
+  }), [QL, TITLE]);
   let st = await mapState();
-  check('a switched-off layer shows nothing of it on the map', st.quest === 0 && st.inMenu && !st.visible && st.orphans === 0, JSON.stringify(st));
+  check('a switched-off layer shows nothing of it on the map', st.taskLabels === 0 && st.inMenu && !st.visible && st.checkbox === false, JSON.stringify(st));
 
   // Deploy again with the map open (the owner's case): the switched-off layer stays off, nothing doubles.
   const flowsNow = await exportNow();
   const re = await fetch(`${BASE}/flows`, {method: 'POST', headers: {'Content-Type': 'application/json', 'Node-RED-Deployment-Type': 'full'}, body: JSON.stringify(flowsNow)});
   await mapPage.waitForTimeout(4000);
   st = await mapState();
-  check('after Deploy: the switched-off layer stays off, no orphans', re.ok && st.quest === 0 && !st.visible && st.orphans === 0, JSON.stringify({deploy: re.status, ...st}));
+  check('after Deploy: the switched-off layer stays off, nothing left over', re.ok && st.taskLabels === 0 && !st.visible && st.checkbox === false && st.selected <= 1, JSON.stringify({deploy: re.status, ...st}));
+  // A second map tab connects (it gets the full picture); the first tab keeps its switched-off layer.
+  const second = await browser.newPage({viewport: {width: 900, height: 700}});
+  await second.goto(`${BASE}/qgmap/`);
+  await second.waitForFunction(() => window.overlays?.['Объекты Broker']?.getLayers().length > 500, null, {timeout: 90000}).catch(() => {});
+  await second.waitForTimeout(1500);
+  const secondHas = await second.evaluate(name => Boolean(window.layers[name]) && window.map.hasLayer(window.layers[name]), QL);
+  st = await mapState();
+  check('a second map tab: it gets the quest layer, the first keeps its layer off', secondHas && !st.visible && st.checkbox === false && st.taskLabels === 0, JSON.stringify({secondHas, ...st}));
+  await second.close();
   // Five more selections, then switch the layer on again: only current content, once.
   await mapPage.evaluate(async () => {
     const ls = window.overlays['Объекты Broker'].getLayers().filter(x => x.feature.properties['вид'] === 'здание').slice(10, 15);
     for (const l of ls) { l.fire('click', {latlng: l.getBounds().getCenter()}); await new Promise(r => setTimeout(r, 400)); }
   });
-  await mapPage.evaluate(name => window.map.addLayer(window.overlays[name]), QL);
+  await mapPage.evaluate(name => window.map.addLayer(window.layers[name]), QL);
   await mapPage.waitForTimeout(1500);
   st = await mapState();
-  const pins = await mapPage.evaluate(name => { let n = 0; window.map.eachLayer(l => { if (l.feature?.properties?.q === name && l.feature.properties.k === 'pin') n += 1; }); return n; }, QL);
-  check('switched on again: current content once, one selection, no orphans', st.visible && pins === 1 && st.selected === 1 && st.orphans === 0, JSON.stringify({pins, ...st}));
-  await mapPage.evaluate(name => window.map.addLayer(window.overlays[name]), QL);
+  check('switched on again: current content once, one selection', st.visible && st.checkbox === true && st.taskLabels === 1 && st.selected === 1, JSON.stringify(st));
   await mapPage.waitForTimeout(500);
   await mapPage.screenshot({path: new URL('map-task-margin12.png', OUT).pathname});
   await mapPage.close();
