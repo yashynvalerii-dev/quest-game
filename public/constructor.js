@@ -13,6 +13,11 @@ import {createAreaSource} from './map/areas.js';
 import {titleText, typeText, detailsText} from './map/labels.js';
 import {realTexts, gameTexts} from './map/text.js';
 import {createTextLayer} from './map/textlayer.js';
+import {loadBlockly, BLOCKLY} from './editor/editor.js';
+import {mountLogic} from './editor/logic.js';
+import {buildReport, reportMarkdown} from './editor/analyze.js';
+import {renderReport} from './editor/report-view.js';
+import {displayVersion} from './version.js';
 import {sizeText} from './map/osm.js';
 import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
 
@@ -77,6 +82,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   let areaState = 'idle';   // idle | loading | ready | none | error
   let areaError = '';
   let picked = null;        // {o, latlng}: object whose card is open
+  // The studio (owner «да» 2026-11-29): tabs «Карта / Логика / Код JS», one «▶ Играть», the «Проблемы» panel.
+  let tab = 'map';
+  let logic = null;         // the Blockly tab (public/editor/logic.js), made on first opening
+  let report = null;        // the last build report shown in «Проблемы» (null → the validator's issues)
 
   const ui = {};
 
@@ -92,6 +101,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.settings = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('settings')});
     ui.hint = h('div', {class: 'ed-hint'});
     ui.mapBox = h('div', {class: 'ed-map', 'aria-label': t('ed.map')});
+    ui.logicBox = h('div', {class: 'ed-logic', hidden: true});
+    ui.codeBox = h('div', {class: 'ed-codetab', hidden: true});
+    ui.vars = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('vars')});
     ui.issues = h('div', {class: 'ed-issues'});
     ui.props = h('div', {class: 'ed-props'});
     root.append(
@@ -100,18 +112,21 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         ui.title,
         h('span', {class: 'ed-status'}, t('status.draft')),
         ui.save,
-        h('a', {class: 'button', href: `#script/${quest.id}`}, t('se.open')),
+        ui.tabs = h('div', {class: 'ed-tabs', role: 'tablist', 'aria-label': t('ed.tabs')},
+          ['map', 'logic', 'code'].map(k => h('button', {type: 'button', role: 'tab', 'data-tab': k, onclick: () => setTab(k)}, t(`ed.tab.${k}`)))),
+        h('button', {type: 'button', class: 'button primary', onclick: () => play()}, t('ed.play')),
         h('div', {class: 'ed-mode', role: 'group', 'aria-label': t('ed.mode')}, ui.modeSimple, ui.modeAdv)),
       h('div', {class: 'ed-narrow'}, t('ed.narrow')),
       h('div', {class: 'ed-body'},
         h('nav', {class: 'ed-left', 'aria-label': t('ed.tasks')},
           ui.settings,
+          ui.vars,
           h('h2', {}, t('ed.tasks')),
           ui.list,
           h('button', {type: 'button', class: 'ed-add', onclick: () => addTask()}, t('ed.add')),
           ui.finish,
           h('p', {class: 'ed-note'}, t('ed.order-note'))),
-        h('section', {class: 'ed-center'}, ui.hint, ui.mapBox, ui.issues),
+        h('section', {class: 'ed-center'}, ui.hint, ui.mapBox, ui.logicBox, ui.codeBox, ui.issues),
         h('aside', {class: 'ed-right', 'aria-label': t('ed.props')}, ui.props)));
   }
 
@@ -119,15 +134,17 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   function apply(next, {props = false} = {}) {
     quest = next;
     dirty = true;
+    report = null;
     renderList(); renderMap(); renderIssues(); renderHint();
     if (props) renderProps();
     scheduleSave();
   }
 
-  function select(id) {
+  function select(id, {fromBlocks = false} = {}) {
     selected = id;
     if (picked) { picked = null; objects?.select(null); }
     renderList(); renderMap(); renderProps(); renderHint();
+    if (!fromBlocks && tab === 'logic' && logic && task(id)) logic.showStep(id);
   }
 
   function setMode(next) {
@@ -145,6 +162,86 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
 
   const task = id => quest.nodes.find(n => n.id === id && n.type === 'task');
   const hasPoint = tk => Number.isFinite(tk?.place?.lat) && Number.isFinite(tk?.place?.lon);
+
+  // --- studio: tabs, logic, play ------------------------------------------------------------------------------------
+  async function setTab(next) {
+    tab = next;
+    for (const b of ui.tabs.querySelectorAll('[data-tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+    ui.mapBox.hidden = tab !== 'map'; ui.hint.hidden = tab !== 'map';
+    ui.logicBox.hidden = tab !== 'logic'; ui.codeBox.hidden = tab !== 'code';
+    if (tab === 'map') setTimeout(() => map?.invalidateSize(), 0);
+    if (tab === 'logic') {
+      try { await ensureLogic(); logic?.resize(); if (task(selected)) logic?.showStep(selected); }
+      catch (error) { record('studio.blockly', errorData(error)); ui.logicBox.textContent = t('se.load-error', error?.code || 'unknown'); }
+    }
+    if (tab === 'code') {
+      ui.codeBox.textContent = '';
+      ui.codeBox.append(h('p', {class: 'ed-note'}, t('se.code-note')), h('pre', {class: 'se-code'}, currentCode() || t('se.code-empty')));
+    }
+  }
+  async function ensureLogic() {
+    if (logic) return logic;
+    const lib = await loadBlockly();
+    if (logic || !ui.logicBox.isConnected) return logic;
+    ui.logicBox.textContent = '';
+    logic = mountLogic(ui.logicBox, {...lib, media: `${BLOCKLY}media/`, getQuest: () => quest,
+      onChange: script => apply({...quest, script}),
+      onSelectStep: id => { if (task(id)) select(id, {fromBlocks: true}); }});
+    if (quest.script?.code && !quest.script?.blocks) ui.issues.prepend(h('p', {class: 'ed-note'}, t('se.code-only')));
+    return logic;
+  }
+  const currentCode = () => (logic ? logic.code() : quest.script?.code || '');
+
+  // «▶ Играть» = build + robot + logic check (owner «да» 2026-11-29): clean → save and the lab; else the report.
+  async function play() {
+    if (quest.script?.blocks && !logic) { try { await ensureLogic(); } catch {} } // the blocks' own checks need the workspace
+    report = buildReport(quest, currentCode(), {extra: logic ? logic.findings() : [], robot: true});
+    renderIssues();
+    if (report.findings.length) { ui.issues.scrollIntoView?.({block: 'nearest'}); return; }
+    showSave('clean');
+    await goPlay();
+  }
+  async function goPlay() {
+    dirty = true;
+    await saveNow();
+    location.hash = `#lab/${quest.id}`;
+  }
+  async function copyReport() {
+    const text = reportMarkdown(report, {quest, code: currentCode(), version: displayVersion, t});
+    try { await navigator.clipboard.writeText(text); showSave('copied'); }
+    catch { ui.issues.append(h('pre', {class: 'se-code'}, text)); }
+  }
+
+  // Variables of the quest (game memory: number, text, yes/no, list) — in the tree like any object.
+  function varsPanel() {
+    const vars = quest.vars || [];
+    const setVars = (list, props = true) => apply({...quest, vars: list}, {props});
+    const parse = (kind, raw) => {
+      const v = String(raw ?? '').trim();
+      if (kind === 'number' || kind === 'counter') return v === '' ? 0 : Number(v);
+      if (kind === 'bool') return /^(true|да|1|yes)$/i.test(v);
+      if (kind === 'list') { if (!v) return []; if (v.startsWith('[')) { try { return JSON.parse(v); } catch { return []; } } return v.split(';').map(x => x.trim()).filter(Boolean); }
+      return v || null;
+    };
+    const show = v => (v.kind === 'list' ? (v.initial || []).join('; ') : v.initial ?? '');
+    return [
+      h('h2', {}, t('ed.vars')),
+      h('p', {class: 'ed-note'}, t('ed.vars.hint')),
+      h('ol', {class: 'ed-vars'}, vars.map((v, i) => h('li', {},
+        h('input', {value: v.id, 'aria-label': t('ed.var.id'), placeholder: 'money', maxlength: '40',
+          onchange: e => setVars(vars.map((x, j) => (j === i ? {...x, id: e.target.value.trim()} : x)))}),
+        h('select', {'aria-label': t('ed.var.kind'), onchange: e => setVars(vars.map((x, j) => (j === i ? {...x, kind: e.target.value, initial: parse(e.target.value, '')} : x)))},
+          ['number', 'text', 'bool', 'list', 'flag', 'counter'].map(k => h('option', {value: k, selected: v.kind === k}, t(`ed.var.kind.${k}`)))),
+        h('input', {value: String(show(v)), 'aria-label': t('ed.var.initial'), placeholder: t('ed.var.initial'),
+          onchange: e => setVars(vars.map((x, j) => (j === i ? {...x, initial: parse(x.kind, e.target.value)} : x)), false)}),
+        h('button', {type: 'button', class: 'button', 'aria-label': t('ed.var.delete'), title: t('ed.var.delete'),
+          onclick: () => setVars(vars.filter((_, j) => j !== i))}, '×')))),
+      h('button', {type: 'button', class: 'ed-add', onclick: () => {
+        let n = vars.length + 1; while (vars.some(v => v.id === `var${n}`)) n++;
+        setVars([...vars, {id: `var${n}`, kind: 'number', initial: 0}]);
+      }}, t('ed.var.add')),
+    ];
+  }
 
   // --- saving ----------------------------------------------------------------------------------------------------
   function scheduleSave() {
@@ -194,6 +291,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.settings.className = `ed-finish ed-settings${selected === 'settings' ? ' is-selected' : ''}`;
     ui.settings.textContent = '';
     ui.settings.append(h('b', {}, t('ed.settings')), h('small', {}, `${t(`ed.scoring.${st.scoring || 'none'}`)} · ${st.contact ? t('ed.contact-set') : t('ed.contact-missing')}`));
+    ui.vars.className = `ed-finish ed-settings${selected === 'vars' ? ' is-selected' : ''}`;
+    ui.vars.textContent = '';
+    ui.vars.append(h('b', {}, t('ed.vars')), h('small', {}, (quest.vars || []).map(v => v.id).join(', ') || t('ed.vars.none')));
     ui.finish.className = `ed-finish${selected === 'end' ? ' is-selected' : ''}`;
     ui.finish.textContent = '';
     ui.finish.append(h('b', {}, t('ed.finish')), h('small', {}, E.finishOf(quest).text || ''));
@@ -506,6 +606,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
 
   // --- center bottom: validation ---------------------------------------------------------------------------------
   function renderIssues() {
+    if (report) { // the last «▶ Играть»: until the next edit
+      renderReport(ui.issues, report, {onCopy: copyReport, onPlayAnyway: () => goPlay(), onStep: id => select(id)});
+      return;
+    }
     const r = validateQuest(quest);
     const errors = r.issues.filter(i => i.level === 'error');
     const warnings = r.issues.filter(i => i.level === 'warning');
@@ -547,6 +651,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       return;
     }
     if (selected === 'settings') { ui.props.append(...settingsPanel()); return; }
+    if (selected === 'vars') { ui.props.append(...varsPanel()); return; }
     const tk = task(selected);
     if (!tk) { ui.props.append(h('p', {class: 'ed-empty'}, t('ed.select'))); return; }
     const n = E.tasksOf(quest).indexOf(tk) + 1;
@@ -717,7 +822,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   }
 
   // --- open / close ----------------------------------------------------------------------------------------------
-  async function open(id) {
+  async function open(id, {tab: startTab = 'map'} = {}) {
+    logic?.dispose(); logic = null; report = null; tab = 'map';
     root.textContent = t('ed.loading');
     cloud = await ensureCloud();
     if (!cloud) { location.hash = '#organizer'; return; }
@@ -750,11 +856,13 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     renderList(); renderIssues(); renderHint(); renderProps();
     showSave('saved');
     await startMap();
+    setTab(startTab);
   }
 
   // Leaving the screen: write what is pending.
   function close() {
     if (dirty) saveNow();
+    logic?.dispose(); logic = null;
     map?.remove();
     map = null;
     objects = null; texts = null;

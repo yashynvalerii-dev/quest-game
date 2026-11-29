@@ -471,3 +471,13 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .se-findings .is-error { color: #ffb4a8; }
 .se-findings .is-warning { color: #ffd98a; }
 .se-report-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 8px; }
+
+/* Quest studio: tabs Map / Logic / Code (owner «да» 2026-11-29) */
+.ed-tabs { display: flex; gap: 2px; background: #0f1a14; border-radius: 10px; padding: 3px; }
+.ed-tabs button { border: 0; background: none; color: var(--muted); font: inherit; font-weight: 600; padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+.ed-tabs button[aria-selected="true"] { background: var(--accent); color: var(--accent-text); }
+.ed-logic { flex: 1; min-height: 420px; height: calc(100vh - 300px); }
+.ed-codetab { flex: 1; overflow: auto; padding: 10px 14px; }
+.ed-vars { list-style: none; padding: 0; display: grid; gap: 6px; }
+.ed-vars li { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 6px; }
+.ed-vars input, .ed-vars select { min-width: 0; }
