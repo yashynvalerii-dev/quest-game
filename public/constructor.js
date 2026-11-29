@@ -11,6 +11,8 @@ import {record, errorData} from './diagnostics.js';
 import {createObjectLayer, OBJECTS_MIN_ZOOM} from './map/layer.js';
 import {createAreaSource} from './map/areas.js';
 import {titleText, typeText, detailsText} from './map/labels.js';
+import {realTexts, gameTexts} from './map/text.js';
+import {createTextLayer} from './map/textlayer.js';
 import {sizeText} from './map/osm.js';
 import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
 
@@ -69,6 +71,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   // Object map (owner decisions 2026-11-19): the organizer sees the truth; every object of the area is clickable.
   let osmTiles = null;
   let objects = null;       // object layer (public/map/layer.js)
+  let texts = null;         // names and labels on the map (public/map/textlayer.js)
   let world = null;         // {byKey, relations, count} of all loaded areas
   let areas = [];           // Broker full-map areas [{id, name, bbox}]
   let areaState = 'idle';   // idle | loading | ready | none | error
@@ -265,6 +268,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const {name: pane, renderer} = paneOf('route');
       add(L.polyline(line, {pane, renderer, color: '#14231c', weight: 2.5, dashArray: '8 8', interactive: false}));
     }
+    texts?.setGame(gameTexts(quest, world?.byKey));
     if (!fitted && line.length) {
       fitted = true;
       map.fitBounds(L.latLngBounds(line).pad(0.3), {maxZoom: 17});
@@ -285,6 +289,11 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     });
     objects = createObjectLayer(L, map, {onHover: showHover, onPick: pickObject});
+    // Task pins (34×34, standing on their point): real names keep clear of them, game names where they can.
+    texts = createTextLayer(L, map, {obstacles: () => E.tasksOf(quest).filter(hasPoint).map(tk => {
+      const p = map.latLngToContainerPoint([tk.place.lat, tk.place.lon]);
+      return {x: p.x, y: p.y - 17, hw: 17, hh: 17, a: 0};
+    })});
     addLayerControl();
     map.on('click', onMapClick);
     map.on('zoomend', () => { renderHint(); renderAreaStatus(); });
@@ -327,7 +336,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       if (e.id === 'base') {
         if (e.visible && !map.hasLayer(osmTiles)) osmTiles.addTo(map);
         if (!e.visible && map.hasLayer(osmTiles)) osmTiles.remove();
-      } else if (e.id === 'objects') objects.setVisible(e.visible);
+      } else if (e.id === 'objects') { objects.setVisible(e.visible); texts.setShowReal(e.visible); }
       else pane.style.display = e.visible ? '' : 'none';
     }
     const base = stack.find(e => e.id === 'base');
@@ -429,6 +438,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       }
       world = {byKey: all, relations, count: all.size};
       objects.setObjects([...all.values()]);
+      texts.setReal(realTexts([...all.values()]));
+      texts.setGame(gameTexts(quest, all));
       areaState = 'ready';
       // A fresh quest has no points yet: start where the objects are.
       if (!E.tasksOf(quest).some(hasPoint)) { fitted = true; fitArea(areas[0]); }
@@ -730,7 +741,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       return;
     }
     selected = E.tasksOf(quest)[0]?.id ?? null;
-    fitted = false; map = null; dirty = false; picked = null; objects = null; ui.layerList = null; ui.areaStatus = null; ui.hover = null;
+    fitted = false; map = null; dirty = false; picked = null; objects = null; texts = null; ui.layerList = null; ui.areaStatus = null; ui.hover = null;
     stack = loadStack(quest.id) || []; drawn = [];
     for (const k of Object.keys(panes)) delete panes[k];
     build();
@@ -745,7 +756,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     if (dirty) saveNow();
     map?.remove();
     map = null;
-    objects = null;
+    objects = null; texts = null;
   }
 
   return {open, close, get quest() { return quest; }, flush: saveNow};
