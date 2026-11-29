@@ -123,13 +123,13 @@
     "players": "Игрок 1\nДве тропы\n10",
     "pmap": {
       "normal": {
-        "street": 3,
-        "place": 5
+        "street": 2,
+        "place": 6
       },
       "me": 1,
       "large": {
-        "street": 3,
-        "place": 2
+        "street": 2,
+        "place": 4
       },
       "scale": "1.3"
     },
