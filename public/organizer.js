@@ -6,6 +6,7 @@ import {record, errorData} from './diagnostics.js';
 import {createQuest} from './quest/edit.js';
 import {openImport} from './import.js';
 import {removeQuest, canDelete} from './quest/remove.js';
+import {renderPlan} from './plan.js';
 
 // state: loading | signed-out | signing | checking | organizer | not-organizer | error | offline | unavailable
 export function organizerView(root, {createCloudImpl = createCloud, online = () => navigator.onLine} = {}) {
@@ -18,6 +19,8 @@ export function organizerView(root, {createCloudImpl = createCloud, online = () 
     create: root.querySelector('[data-org="create"]'),
     import: root.querySelector('[data-org="import"]'),
   };
+  const planList = root.querySelector('[data-org="plan"]');
+  if (planList) renderPlan(planList);
   let cloud = null;
   let loading = null;
   let state = 'loading';

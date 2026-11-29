@@ -37,6 +37,12 @@ export default Object.freeze({
   'org.quests.tasks': 'заданий: {0}',
   'org.quests.new-title': 'Новый квест',
   'org.quests.pc': 'Конструктор удобнее всего на компьютере.',
+  'plan.title': 'План работ',
+  'plan.lead': 'Что уже сделано и что дальше. Обновляется с каждым выпуском.',
+  'plan.done': 'готово',
+  'plan.now': 'сейчас',
+  'plan.next': 'впереди',
+  'plan.idea': 'идея',
 
   'status.draft': 'Черновик',
   'status.active': 'Включён',
