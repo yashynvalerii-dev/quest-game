@@ -100,6 +100,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         ui.title,
         h('span', {class: 'ed-status'}, t('status.draft')),
         ui.save,
+        h('a', {class: 'button', href: `#script/${quest.id}`}, t('se.open')),
         h('div', {class: 'ed-mode', role: 'group', 'aria-label': t('ed.mode')}, ui.modeSimple, ui.modeAdv)),
       h('div', {class: 'ed-narrow'}, t('ed.narrow')),
       h('div', {class: 'ed-body'},

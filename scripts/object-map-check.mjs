@@ -101,13 +101,61 @@ async function shots() {
   if (!texts[17].street || !texts[18].house) throw new Error(`texts: streets or house numbers missing ${JSON.stringify(texts)}`);
   const status = await page.locator('.ed-area-status').innerText();
   const credit = await page.locator('.leaflet-control-attribution').innerText();
+  const editor = await editorCheck(browser, base, errors);
   const lab = await labCheck(browser, base, shot, errors);
   await browser.close();
   server.close();
-  const report = {status, credit, probes, texts, lab, errors};
+  const report = {status, credit, probes, texts, editor, lab, errors};
   writeFileSync(join(OUT, 'probes.json'), assertSafe(JSON.stringify(report, null, 2)) + '\n');
   console.log(`status: ${status}; probes with a card: ${probes.filter(p => p.card).length}/${probes.length}; page errors: ${errors.length}`);
   if (errors.length) throw new Error(`page errors: ${errors.join(' | ')}`);
+}
+
+// The block editor (#script, demo quest): Blockly from its CDN, the game blocks, «Показать код JS», every toolbox block
+// gives ES5 code the sandbox accepts, «Играть» → the lab plays the edited script.
+async function editorCheck(browser, base, errors) {
+  const page = await browser.newPage({viewport: {width: 1440, height: 900}, deviceScaleFactor: 1});
+  page.on('pageerror', e => errors.push(`editor: ${e}`));
+  const shot = name => page.screenshot({path: join(OUT, `${name}.png`)});
+  await page.goto(`${base}/#script`);
+  await page.waitForSelector('#script[data-ready="1"]', {timeout: 60000});
+  await page.waitForTimeout(3000);
+  await shot('12-editor');
+  await page.locator('#script button', {hasText: 'Показать код JS'}).click();
+  const code = await page.locator('#script .se-code').innerText();
+  await shot('13-editor-code');
+  // every block of the toolbox → JavaScript → the sandbox's parser
+  const blocks = await page.evaluate(async () => {
+    const {inspectScript} = await import('/engine/script.js');
+    const {toolbox} = await import('/editor/blocks.js');
+    const js = window.javascript.javascriptGenerator;
+    const types = toolbox().contents.flatMap(c => c.contents || []).map(b => b.type).filter(Boolean);
+    const bad = [];
+    for (const type of types) {
+      const ws = new Blockly.Workspace();
+      js.init(ws);
+      const b = ws.newBlock(type);
+      let c = js.blockToCode(b);
+      if (Array.isArray(c)) c = `var __x = ${c[0]};\n`;
+      if (type === 'controls_flow_statements') c = `while (false) {\n${c}}\n`; // break / continue live inside a loop
+      const wrapped = type.startsWith('qg_on_') ? c : `onStart(function (step) {\n${c}});\n`;
+      const full = js.finish(wrapped);
+      const r = inspectScript(full);
+      if (!r.ok) bad.push(`${type}: ${r.error.message}`);
+      ws.dispose();
+    }
+    return {count: types.length, bad};
+  });
+  console.log(`editor: code ${code.length} chars; blocks ${blocks.count}, not ES5: ${blocks.bad.length}`);
+  for (const b of blocks.bad) console.log(`  ${b}`);
+  await page.locator('#script button', {hasText: 'Играть'}).click();
+  await page.waitForSelector('.phone', {timeout: 60000});
+  const playing = await page.evaluate(() => location.hash);
+  await page.close();
+  if (!/onStart\(function/.test(code) || !/onDone\("t1"/.test(code)) throw new Error(`editor: unexpected code ${code.slice(0, 200)}`);
+  if (blocks.bad.length) throw new Error(`editor: blocks give code the sandbox refuses: ${blocks.bad.join(' | ')}`);
+  if (playing !== '#lab') throw new Error(`editor: «Играть» went to ${playing}`);
+  return {codeChars: code.length, blocks: blocks.count, playing};
 }
 
 // The real app at #lab: the demo quest on the real area; one virtual player walks to the first place and confirms.
