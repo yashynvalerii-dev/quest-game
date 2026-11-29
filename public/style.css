@@ -445,3 +445,10 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .pmap-size button.is-on { background: #c98a12; border-color: #c98a12; color: #fff; }
 .pmap-me { position: relative; border-radius: 50%; background: #1c7ed6; border: 3px solid #fff; box-shadow: 0 0 0 1px #1c7ed6, 0 2px 6px rgba(0,0,0,.35); box-sizing: border-box; }
 .pmap-me > i { position: absolute; left: 50%; top: -9px; margin-left: -5px; border: 5px solid transparent; border-bottom: 8px solid #1c7ed6; border-top: 0; }
+
+/* Game pack before the game (Э2 step 4) */
+.ph-progress { height: 10px; border-radius: 5px; background: #e3e7e1; overflow: hidden; margin: 6px 0; }
+.ph-progress > i { display: block; height: 100%; background: #c98a12; border-radius: 5px; transition: width .2s; }
+.ph-progress.is-unknown > i { animation: ph-slide 1.2s ease-in-out infinite; }
+@keyframes ph-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+.ph-pack-ok { color: #2e7d4f; font-weight: 600; }

@@ -141,6 +141,14 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
         }
       }
     },
+    /** Our map arrived (the game pack is downloaded). */
+    setObjects(list) {
+      layer.setObjects(list || []);
+      for (const o of list || []) byKey.set(o.key, o);
+      texts.setReal(list ? realTexts(list) : []);
+      gameBase = gameTexts(quest, byKey); placesSig = '';
+      apply();
+    },
     /** The quest was edited (names, labels). */
     setQuest(q) { quest = q; gameBase = gameTexts(quest, byKey); placesSig = ''; },
     /** After the host was shown or resized. */

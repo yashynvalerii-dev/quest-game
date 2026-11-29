@@ -118,7 +118,18 @@ async function labCheck(browser, base, shotOf, errors) {
   await page.waitForSelector('.phone', {timeout: 60000});
   await page.waitForTimeout(2500);
   const shot = name => page.screenshot({path: join(OUT, `${name}.png`)});
-  await page.locator('.phone').getByText('Начать квест').click();
+  // Э2 step 4: the game pack first — size, progress, «в телефоне»; only then the quest starts.
+  const startBtn = page.locator('.phone button', {hasText: 'Начать квест'});
+  const lockedBefore = await startBtn.isDisabled();
+  const packBtn = page.locator('.phone .ph-pack button');
+  const packLabel = (await packBtn.innerText().catch(() => '')).trim();
+  await packBtn.click();
+  await page.locator('.phone .ph-pack-ok').waitFor({timeout: 60000});
+  const packReady = (await page.locator('.phone .ph-pack-ok').innerText()).trim();
+  await shot('10-pack-ready');
+  console.log(`pack: locked before ${lockedBefore}; button «${packLabel}»; ${packReady}`);
+  if (!lockedBefore || !/МБ|КБ/.test(packReady)) throw new Error(`pack: ${lockedBefore} ${packReady}`);
+  await startBtn.click();
   const label = page.locator('.lab-zone-label', {hasText: 'Сбор у Каменного'}).first();
   await label.waitFor({timeout: 10000});
   const b = await label.boundingBox();
@@ -151,10 +162,25 @@ async function labCheck(browser, base, shotOf, errors) {
   console.log(`phone map: ${JSON.stringify(pmap)}`);
   if (!pmap.me || pmap.scale !== '1.3') throw new Error(`phone map: ${JSON.stringify(pmap)}`);
   const players = await page.locator('.lab-players').innerText();
+  // Without a connection: reload → the app from the service worker, the area from the pack, the game where it was.
+  await page.waitForTimeout(2500); // the lab saves its state every 2 s
+  const sw = await page.evaluate(async () => Boolean(await navigator.serviceWorker?.getRegistration()));
+  await page.context().setOffline(true);
+  await page.reload();
+  await page.waitForSelector('.phone', {timeout: 30000});
+  await page.waitForTimeout(3000);
+  const offline = {sw, players: (await page.locator('.lab-players').innerText()).replace(/\s+/g, ' ').slice(0, 80),
+    objects: await page.locator('.leaflet-overlay-pane canvas, .lab-map canvas').count(), packReady: await page.locator('.phone .ph-pack-ok').count()};
+  await page.locator('.phone .ph-tabs button', {hasText: 'Сейчас'}).click().catch(() => {});
+  offline.phone = (await page.locator('.phone .ph-body').innerText()).replace(/\s+/g, ' ').slice(0, 120);
+  await shot('11-offline-reload');
+  await page.context().setOffline(false);
+  console.log(`offline reload: ${JSON.stringify(offline)}`);
+  if (!/Две тропы|Читающ|Хранилищ/.test(offline.phone)) throw new Error(`offline reload lost the game: ${JSON.stringify(offline)}`);
   await page.close();
   console.log(`lab: arrived ${here}; phone: ${phone.replace(/\s+/g, ' ').slice(0, 120)}`);
   if (!here) throw new Error('lab: the virtual player never arrived at the first place');
-  return {arrived: here, phone, players, pmap};
+  return {arrived: here, phone, players, pmap, offline};
 }
 
 const result = await stats();
