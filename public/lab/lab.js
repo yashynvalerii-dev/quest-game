@@ -16,6 +16,7 @@ import {WALK, toLocal, toLatLon, walk, obstaclesFromObjects, createGpsNoise, bea
 import {zoneRadius, byContour} from '../engine/arrival.js';
 import {zonePieces, zoneOutline} from '../engine/shape.js';
 import {renderPlayerScreen, rank} from '../player/screen.js';
+import {createPlayerMap} from '../player/map.js';
 import {buildLabReport} from './report.js';
 import {runLab} from '../engine/runner.js';
 
@@ -38,6 +39,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
   const noises = new Map();
   const markers = new Map();
   let zoneLayer = null;
+  let pmap = null; // the player's map in the phone (Э2 step 3)
   const ui = {};
 
   const P = () => players.find(p => p.id === selected) || players[0] || null;
@@ -290,6 +292,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
     ui.players = h('ol', {class: 'lab-players'});
     ui.controls = h('div', {class: 'lab-controls'});
     ui.phone = h('div', {class: 'phone'});
+    ui.mapHost = h('div', {class: 'ph-map'});
     ui.side = h('div', {class: 'lab-side'});
     ui.time = h('div', {class: 'lab-time'});
     root.append(
@@ -390,7 +393,11 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
     }));
     renderPlayerScreen(ui.phone, {view: viewOf(quest, p.state), diary: p.state.diary, ranking, now: clock.now(), online: p.online,
       queued: p.outbox.items?.length || 0, tab: phoneTab, onTab: tab => { phoneTab = tab; paint(true); },
-      onAction: ev => dispatch(p, ev)});
+      onAction: ev => dispatch(p, ev), mapHost: L ? ui.mapHost : null,
+      onMapShown: () => { if (!pmap) pmap = createPlayerMap(L, ui.mapHost, {objects, quest, storage}); pmap.resize(); }});
+    // The phone's GPS: what the engine gets (noise in «real GPS» mode), not the true position.
+    if (phoneTab === 'map' && pmap) pmap.update({view: viewOf(quest, p.state), state: p.state, dir: p.heading,
+      gps: p.fix || {lat: p.pos.lat, lon: p.pos.lon, accuracy: 3}});
   }
 
   function paintSide() {
@@ -503,6 +510,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
     clearInterval(timer); timer = null;
     if (quest && players.length) { save(); sendReport(); }
     map?.remove(); map = null; markers.clear(); zoneLayer = null;
+    pmap?.destroy(); pmap = null;
   }
 
   return {open, close, get players() { return players; }, get quest() { return quest; }, flush: save};

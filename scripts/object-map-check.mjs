@@ -133,11 +133,28 @@ async function labCheck(browser, base, shotOf, errors) {
   await page.locator('.lab-controls button', {hasText: 'GPS:'}).click();
   await page.waitForTimeout(3000);
   await shot('6-lab-choice');
+  // Э2 step 3: the player's map in the phone — our map, texts, layers menu, size.
+  await page.locator('.phone .ph-tabs button', {hasText: 'Карта'}).click();
+  await page.waitForTimeout(2000);
+  const pmap = {};
+  pmap.normal = JSON.parse(await page.locator('.phone canvas.qg-texts').getAttribute('data-placed') || '{}');
+  pmap.me = await page.locator('.phone .pmap-me').count();
+  await shot('8-phone-map');
+  await page.locator('.phone .pmap-btn', {hasText: 'Слои'}).click();
+  await page.locator('.phone .pmap-size button', {hasText: 'А+'}).click();
+  await page.locator('.phone .pmap-row', {hasText: 'Подложка OSM'}).locator('input').uncheck();
+  await page.waitForTimeout(1200);
+  pmap.large = JSON.parse(await page.locator('.phone canvas.qg-texts').getAttribute('data-placed') || '{}');
+  pmap.scale = await page.locator('.phone .pmap').evaluate(e => e.style.getPropertyValue('--pm-scale'));
+  await shot('9-phone-map-large');
+  await page.locator('.phone .pmap-btn', {hasText: 'Слои'}).click();
+  console.log(`phone map: ${JSON.stringify(pmap)}`);
+  if (!pmap.me || pmap.scale !== '1.3') throw new Error(`phone map: ${JSON.stringify(pmap)}`);
   const players = await page.locator('.lab-players').innerText();
   await page.close();
   console.log(`lab: arrived ${here}; phone: ${phone.replace(/\s+/g, ' ').slice(0, 120)}`);
   if (!here) throw new Error('lab: the virtual player never arrived at the first place');
-  return {arrived: here, phone, players};
+  return {arrived: here, phone, players, pmap};
 }
 
 const result = await stats();

@@ -13,7 +13,9 @@ const fmtTime = ms => {
 const roundDistance = d => (d < 100 ? Math.round(d / 5) * 5 : Math.round(d / 10) * 10);
 
 /**
- * opts: {view, diary, ranking, now, online, queued, onAction(event), tab, onTab(tab)}
+ * opts: {view, diary, ranking, now, online, queued, onAction(event), tab, onTab(tab), mapHost?, onMapShown?()}
+ * mapHost — the player's map (public/player/map.js) lives in it; given → a «Карта» tab. The map is never rebuilt:
+ * while the tab stays open only the status line and the tabs are redrawn (a drag on the map is not interrupted).
  * Re-rendering keeps what the player is typing (inputs carry data-key).
  */
 export function renderPlayerScreen(root, opts) {
@@ -26,20 +28,28 @@ export function renderPlayerScreen(root, opts) {
   // The lab redraws the phone twice a second: keep the scroll position of the same tab (else it jumps to the top).
   const prevBody = root.querySelector('.ph-body');
   const scroll = prevBody && prevBody.dataset.tab === (opts.tab || 'now') ? prevBody.scrollTop : 0;
-  root.textContent = '';
   const {view, tab = 'now'} = opts;
-  const tabs = h('nav', {class: 'ph-tabs', role: 'tablist'},
-    ['now', 'diary', 'rating'].map(k => h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k),
+  const names = opts.mapHost ? ['now', 'map', 'diary', 'rating'] : ['now', 'diary', 'rating'];
+  const tabs = h('nav', {class: 'ph-tabs', role: 'tablist', style: {gridTemplateColumns: `repeat(${names.length}, 1fr)`}},
+    names.map(k => h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k),
       class: tab === k ? 'is-on' : '', onclick: () => opts.onTab?.(k)}, t(`play.tab.${k}`))));
   const status = h('div', {class: 'ph-status'},
     h('span', {}, view.startedAt ? t('play.time', fmtTime(opts.now - view.startedAt)) : ''),
     view.points !== null ? h('b', {}, t('play.points', view.points)) : null,
     h('span', {class: opts.online ? 'ph-online' : 'ph-offline'}, opts.online ? t('play.online') : t('play.offline', opts.queued || 0)));
-  const body = h('div', {class: 'ph-body', 'data-tab': tab});
-  if (tab === 'diary') body.append(diaryView(opts.diary || []));
+  if (tab === 'map' && opts.mapHost && prevBody?.dataset.tab === 'map' && prevBody.contains(opts.mapHost)) {
+    root.querySelector('.ph-status')?.replaceWith(status);
+    root.querySelector('.ph-tabs')?.replaceWith(tabs);
+    return;
+  }
+  root.textContent = '';
+  const body = h('div', {class: `ph-body${tab === 'map' ? ' is-map' : ''}`, 'data-tab': tab});
+  if (tab === 'map' && opts.mapHost) body.append(opts.mapHost);
+  else if (tab === 'diary') body.append(diaryView(opts.diary || []));
   else if (tab === 'rating') body.append(ratingView(opts.ranking || []));
   else body.append(nowView(opts, kept));
   root.append(status, body, tabs);
+  if (tab === 'map') opts.onMapShown?.();
   if (scroll) body.scrollTop = scroll;
   if (focusKey) root.querySelector(`input[data-key="${CSS.escape(focusKey)}"]`)?.focus();
 }
@@ -69,17 +79,20 @@ function nowView(opts, kept) {
           onclick: () => act({type: 'choose', node: it.id, option: o.id})}, o.title)))));
       continue;
     }
-    out.push(taskCard(it, act, kept));
+    out.push(taskCard(it, act, kept, opts));
   }
   if (view.eggs) out.push(h('p', {class: 'ph-eggs'}, t('play.eggs', view.eggs.found, view.eggs.total)));
   return h('div', {class: 'ph-now'}, out);
 }
 
-function taskCard(it, act, kept) {
+function taskCard(it, act, kept, opts) {
   const parts = [h('h3', {}, it.title || t('play.task')), h('p', {}, it.text)];
   // What the player sees on the way is the organizer's choice per task (text / map point / distance) — the distance
   // is shown only in the "distance" mode, and only once.
-  if (it.show === 'map-point') parts.push(h('p', {class: 'ph-hint-line'}, t('play.on-map')));
+  if (it.show === 'map-point') {
+    parts.push(opts.mapHost ? h('button', {type: 'button', class: 'linklike ph-hint-line', onclick: () => opts.onTab?.('map')}, t('play.on-map'))
+      : h('p', {class: 'ph-hint-line'}, t('play.on-map')));
+  }
   const many = it.checks.length > 1;
   if (many) parts.push(h('small', {class: 'ph-need'}, it.need >= it.checks.length ? t('play.need-all') : t('play.need-n', it.need, it.checks.length)));
   for (const c of it.checks) {
