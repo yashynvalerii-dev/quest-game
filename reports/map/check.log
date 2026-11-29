@@ -1,12 +1,7 @@
-full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 188 ms
-full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 102 ms
+full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 148 ms
+full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 74 ms
 texts: {"15":{"game":1},"17":{"street":6,"place":16},"18":{"street":5,"place":5,"house":27}}
 editor: code 267 chars; blocks 54, not ES5: 0
-  finding: ⚠️ Шаг «m1» ни разу не открылся.
-  finding: ⚠️ Движок отказал (no-such-check) на шаге «t3». Путь: старт → задание t1: верно → выбор c1 → t3 → задание t3: верно.
-  finding: ⚠️ Движок отказал (no-such-check) на шаге «t3». Путь: старт → задание t1: верно → выбор c1 → t3 → задание t3: неверно → задание t3: верно.
-  finding: ⚠️ Движок отказал (no-such-check) на шаге «t3». Путь: старт → задание t1: верно → выбор c1 → t3 → задание t3: неверно → задание egg: верно → задание t3: верно.
-  finding: ⚠️ Движок отказал (no-such-check) на шаге «t3». Путь: старт → задание t1: верно → выбор c1 → t3 → задание egg: верно → задание t3: верно.
 pack: locked before true; button «Скачать карту игры (599 КБ)»; ✓ Карта игры в телефоне (599 КБ) — можно играть без связи.
 phone map: {"normal":{"street":3,"place":6},"me":1,"large":{"street":2,"place":4},"scale":"1.3"}
 offline reload: {"sw":true,"players":"Игрок 1 Две тропы 10","objects":1,"packReady":0,"phone":"Две тропы Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков. Читающая Дева Хранилище Свитков Найдено тайн"}
