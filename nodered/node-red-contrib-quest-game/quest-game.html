@@ -249,7 +249,8 @@
   // --- qg quest -------------------------------------------------------------------------------------------------------
   const VAR_COLS = [
     {key: 'id', placeholder: T('quest.var-id'), width: '32%'},
-    {key: 'kind', type: 'select', width: '30%', options: [['flag', T('quest.var-flag')], ['counter', T('quest.var-counter')]]},
+    {key: 'kind', type: 'select', width: '30%', options: [['number', T('quest.var-number')], ['text', T('quest.var-text')],
+      ['bool', T('quest.var-bool')], ['list', T('quest.var-list')], ['flag', T('quest.var-flag')], ['counter', T('quest.var-counter')]]},
     {key: 'initial', placeholder: T('quest.var-initial'), width: '32%'},
   ];
   const NAME_COLS = [

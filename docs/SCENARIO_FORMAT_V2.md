@@ -19,7 +19,8 @@
 Квест
 ├── format: "quest-game/scenario", formatVersion: 2, id, title, status (draft / active / off)
 ├── settings   — настройки (раздел 3), у каждой — значение по умолчанию; preset — готовый набор
-├── vars       — флажки и счётчики: id, kind (flag / counter), initial, scope (player / team / game)
+├── vars       — переменные: id, kind (number / text / bool / list; прежние flag = text, counter = number), initial, scope
+│                (с К1, docs/SCENARIO_LANGUAGE.md: условия и значения действий — формулы JsonLogic)
 ├── start      — узел старта; для «круга» — список входов
 ├── nodes      — task · choice · parallel · gather · message · finish
 ├── edges      — стрелки {from, to, when?, do?}

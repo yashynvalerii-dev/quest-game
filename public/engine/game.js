@@ -8,6 +8,7 @@
 // waiting · refused.
 import {arrivalStep} from './arrival.js';
 import {evaluate} from './conditions.js';
+import {calc} from './logic.js';
 import {settingsOf, normalizeAnswer, nodeOf, edgesFrom, durationMs} from './v2.js';
 
 export const STATE_VERSION = 1;
@@ -20,9 +21,12 @@ export function newGame(quest, player = 'p1') {
   };
 }
 
+/** Empty value of each variable kind (K1: number, text, bool, list; flag = text, counter = number). */
+export const VAR_EMPTY = Object.freeze({counter: 0, number: 0, flag: null, text: null, bool: false, list: []});
+
 function initialVars(quest) {
   const vars = {};
-  for (const v of quest.vars || []) vars[v.id] = v.initial ?? (v.kind === 'counter' ? 0 : null);
+  for (const v of quest.vars || []) vars[v.id] = structuredClone(v.initial ?? VAR_EMPTY[v.kind] ?? null);
   return vars;
 }
 
@@ -104,8 +108,9 @@ export function apply(quest, prev, event) {
 
   function doEffects(effects, from) {
     if (!effects) return;
-    for (const [k, v] of Object.entries(effects.set || {})) st.vars[k] = v;
-    for (const [k, v] of Object.entries(effects.add || {})) st.vars[k] = Number(st.vars[k] ?? 0) + Number(v);
+    // K1: a value may be a formula ({"+": [{"var": "money"}, 300]}); each one sees the variables as they are now
+    for (const [k, v] of Object.entries(effects.set || {})) st.vars[k] = calc(v, st.vars);
+    for (const [k, v] of Object.entries(effects.add || {})) st.vars[k] = Number(st.vars[k] ?? 0) + (Number(calc(v, st.vars)) || 0);
     if (Number.isFinite(effects.points) && settings.scoring !== 'none') {
       st.points += effects.points;
       diary('points', from, '', {points: effects.points});

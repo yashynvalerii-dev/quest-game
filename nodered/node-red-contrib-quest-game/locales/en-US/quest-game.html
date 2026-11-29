@@ -22,8 +22,8 @@
   <dl class="message-properties"><dt>Что это</dt><dd>Считаются ли баллы.</dd><dt>Значения</dt><dd>без баллов; баллы; баллы + время</dd><dt>По умолчанию</dt><dd>без баллов</dd><dt>Влияет на игру</dt><dd>«баллы + время» включает норму, опоздание и «раньше» у заданий; рейтинг — по баллам, при равенстве — по времени</dd><dt>Пример</dt><dd>соревнование команд — баллы + время</dd></dl>
   <h4 data-qg-field="contact">Контакт</h4>
   <dl class="message-properties"><dt>Что это</dt><dd>Как игрок свяжется с организатором.</dd><dt>Значения</dt><dd>телефон, мессенджер, ссылка</dd><dt>По умолчанию</dt><dd>пусто</dd><dt>Влияет на игру</dt><dd>без контакта квест нельзя включить</dd><dt>Пример</dt><dd><code>Telegram @organizer</code></dd></dl>
-  <h4 data-qg-field="vars">Флажки и счётчики</h4>
-  <dl class="message-properties"><dt>Что это</dt><dd>Память игрока для условий и действий выходов.</dd><dt>Значения</dt><dd>флажок — слово (например, путь <code>maiden</code>), счётчик — число; начальное значение — пусто или 0</dd><dt>По умолчанию</dt><dd>нет</dd><dt>Влияет на игру</dt><dd>выходы проверяют их (<code>{"counter": "trust", ">=": 3}</code>) и меняют (<code>{"add": {"trust": 1}}</code>)</dd><dt>Пример</dt><dd><code>trust</code> — счётчик доверия, <code>path</code> — выбранный путь</dd></dl>
+  <h4 data-qg-field="vars">Переменные</h4>
+  <dl class="message-properties"><dt>Что это</dt><dd>Память игрока для условий и действий.</dd><dt>Значения</dt><dd>тип: число, текст, да/нет, список (флажок = текст, счётчик = число — прежние); начальное — пусто (0, пусто, нет, пустой список), число, текст, <code>да</code>, список <code>[1, 2]</code> или <code>a; b</code></dd><dt>По умолчанию</dt><dd>нет</dd><dt>Влияет на игру</dt><dd>деньги, здоровье, вес рюкзака — просто переменные: формулы выходов читают их (<code>{"var": "money"}</code>) и меняют (<code>{"set": {"money": {"+": [{"var": "money"}, 300]}}}</code>)</dd><dt>Пример</dt><dd><code>money</code> — число 0; <code>keys</code> — список</dd></dl>
   <h4 data-qg-field="names">Имена для игрока</h4>
   <dl class="message-properties"><dt>Что это</dt><dd>Игровые названия объектов карты.</dd><dt>Значения</dt><dd>объект выбирается щелчком на вкладке карты → «Добавить выбранный на карте объект»; имя — любой текст</dd><dt>По умолчанию</dt><dd>нет</dd><dt>Влияет на игру</dt><dd>на карте игрока и в конструкторе имя показывается всегда, крупно, вместо настоящего названия объекта</dd><dt>Пример</dt><dd>школа → «Башня мудрецов»</dd></dl>
   <h4 data-qg-field="labels">Надписи</h4>
@@ -45,6 +45,17 @@
   <pre>{"set": {"path": "maiden"}}   {"add": {"trust": 1}}   {"points": 5}</pre>
   <p><b>Пасхалка</b> и <b>запасное</b> — задания без входящих проводов; у задания внутри «qg parallel» выходы не
   нужны.</p>
+  <h3>Формулы (JsonLogic)</h3>
+  <p>Условие выхода и значения в действии могут быть формулой — открытый стандарт <a href="https://jsonlogic.com" target="_blank">JsonLogic</a>.
+  Переменная — <code>{"var": "money"}</code>; операции: <code>+ - * / % min max</code>, <code>== != &lt; &lt;= &gt; &gt;=</code>,
+  <code>and or !</code>, <code>if</code>, <code>in cat substr</code>, списки — <code>map filter reduce all some none merge</code>.</p>
+  <pre>{"&gt;=": [{"var": "money"}, 300]}
+{"and": [{"var": "has_key"}, {"&lt;": [{"var": "weight"}, 10]}]}
+{"set": {"money": {"-": [{"var": "money"}, 300]}}}
+{"add": {"weight": 0.5}}
+{"set": {"total": {"reduce": [{"var": "prices"}, {"+": [{"var": "current"}, {"var": "accumulator"}]}, 0]}}}</pre>
+  <p>Прежние условия (<code>{"flag": …}</code>, <code>{"counter": …}</code>, <code>all / any / not</code>) работают как раньше.
+  Внутри формулы списочная проверка «все элементы» пишется <code>{"all": [список, проверка]}</code>.</p>
   <h3>Поля</h3>
   <h4 data-qg-field="qid">id</h4>
   <dl class="message-properties"><dt>Что это</dt><dd>Постоянное имя задания.</dd><dt>Значения</dt><dd>латиница, цифры, <code>-</code>, <code>_</code>, до 40 знаков</dd><dt>По умолчанию</dt><dd>пусто — придумается из id блока Node-RED</dd><dt>Влияет на игру</dt><dd>по id связываются переходы, а при повторной загрузке квеста сохраняются точки и коды</dd><dt>Пример</dt><dd><code>t1</code>, <code>stone-circle</code></dd></dl>
@@ -129,6 +140,17 @@
 </script>
 <script type="text/html" data-help-name="qg-message">
   <p>Сообщение игроку (сюжет). Выходы — как у задания: сверху вниз, без условия — «иначе».</p>
+  <h3>Формулы (JsonLogic)</h3>
+  <p>Условие выхода и значения в действии могут быть формулой — открытый стандарт <a href="https://jsonlogic.com" target="_blank">JsonLogic</a>.
+  Переменная — <code>{"var": "money"}</code>; операции: <code>+ - * / % min max</code>, <code>== != &lt; &lt;= &gt; &gt;=</code>,
+  <code>and or !</code>, <code>if</code>, <code>in cat substr</code>, списки — <code>map filter reduce all some none merge</code>.</p>
+  <pre>{"&gt;=": [{"var": "money"}, 300]}
+{"and": [{"var": "has_key"}, {"&lt;": [{"var": "weight"}, 10]}]}
+{"set": {"money": {"-": [{"var": "money"}, 300]}}}
+{"add": {"weight": 0.5}}
+{"set": {"total": {"reduce": [{"var": "prices"}, {"+": [{"var": "current"}, {"var": "accumulator"}]}, 0]}}}</pre>
+  <p>Прежние условия (<code>{"flag": …}</code>, <code>{"counter": …}</code>, <code>all / any / not</code>) работают как раньше.
+  Внутри формулы списочная проверка «все элементы» пишется <code>{"all": [список, проверка]}</code>.</p>
   <h3>Поля</h3>
   <h4 data-qg-field="qid">id</h4>
   <dl class="message-properties"><dt>Что это</dt><dd>Постоянное имя сообщения.</dd><dt>Значения</dt><dd>латиница, цифры, <code>-</code>, <code>_</code>, до 40 знаков</dd><dt>По умолчанию</dt><dd>пусто — придумается из id блока Node-RED</dd><dt>Влияет на игру</dt><dd>по id связываются переходы, а при повторной загрузке квеста сохраняются точки и коды</dd><dt>Пример</dt><dd><code>t1</code>, <code>stone-circle</code></dd></dl>

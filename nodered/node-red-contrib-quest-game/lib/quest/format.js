@@ -11,6 +11,7 @@ export const FORMAT_VERSION = 2; // v2 approved 2026-11-19 (docs/SCENARIO_FORMAT
 export const STATUSES = Object.freeze(['draft', 'active', 'disabled']);
 export const NODE_TYPES = Object.freeze(['task', 'choice', 'parallel', 'gather', 'message', 'finish']);
 // What the engine of this version can play. The format names more; those are reported as "not supported yet".
+import {isLogic, checkLogic} from '../engine/logic.js';
 import {isShape, pointCount} from '../engine/shape.js';
 
 export const SUPPORTED = Object.freeze({
@@ -135,7 +136,9 @@ export function validateQuest(input) {
   const vars = new Set();
   if (quest.vars !== undefined && !Array.isArray(quest.vars)) err('quest.vars');
   for (const v of Array.isArray(quest.vars) ? quest.vars : []) {
-    if (!isObj(v) || typeof v.id !== 'string' || !ID_RE.test(v.id) || !['flag', 'counter'].includes(v.kind)) { err('var.bad', undefined, {id: String(v?.id ?? '')}); continue; }
+    // K1 (docs/SCENARIO_LANGUAGE.md): number, text, bool, list; flag (= text) and counter (= number) stay
+    if (!isObj(v) || typeof v.id !== 'string' || !ID_RE.test(v.id) || !VAR_KINDS.includes(v.kind)) { err('var.bad', undefined, {id: String(v?.id ?? '')}); continue; }
+    if (v.initial !== undefined && v.initial !== null && !initialFits(v)) err('var.initial', undefined, {id: v.id});
     vars.add(v.id);
   }
 
@@ -187,6 +190,7 @@ export function validateQuest(input) {
     for (const key of Object.keys(edge.do?.set || {}).concat(Object.keys(edge.do?.add || {}))) {
       if (!vars.has(key)) err('var.unknown', edge.from, {id: key});
     }
+    for (const v of Object.values(edge.do?.set || {}).concat(Object.values(edge.do?.add || {}))) logicIssues(v, edge.from, vars, err);
     out.get(edge.from).push(edge.to);
   }
   // The graph the player can walk: choices lead to their options, a parallel to its tasks, its tasks back to it.
@@ -217,9 +221,24 @@ function checkSettings(quest, err, warn) {
   if (!isText(s.contact ?? '', LIMITS.contact)) (quest.status === 'active' ? err : warn)('settings.contact-missing');
 }
 
+const VAR_KINDS = ['flag', 'counter', 'number', 'text', 'bool', 'list'];
+function initialFits(v) {
+  const x = v.initial;
+  if (v.kind === 'counter' || v.kind === 'number') return Number.isFinite(x);
+  if (v.kind === 'flag' || v.kind === 'text') return typeof x === 'string' && x.length <= 200;
+  if (v.kind === 'bool') return typeof x === 'boolean';
+  return Array.isArray(x) && x.length <= 200 && JSON.stringify(x).length <= 4000;
+}
+/** A JsonLogic formula (K1): known operations, declared variables. */
+function logicIssues(v, from, vars, err) {
+  if (!isLogic(v)) return;
+  for (const p of checkLogic(v, vars)) err(p.code === 'var.unknown' ? 'var.unknown' : 'edge.formula-bad', from, {id: String(p.id ?? ''), op: String(p.op ?? '')});
+}
+
 function checkCondition(cond, from, vars, err, depth = 0) {
   if (!isObj(cond) || depth > 10) { err('edge.condition-bad', from); return; }
   const key = Object.keys(cond).find(k => CONDITION_KEYS.includes(k));
+  if (!key && isLogic(cond)) { logicIssues(cond, from, vars, err); return; } // K1: a JsonLogic formula
   if (!key) { err('edge.condition-bad', from); return; }
   if (!PLAYABLE_CONDITIONS.includes(key)) { err('edge.condition-unsupported', from, {kind: key}); return; }
   if (key === 'all' || key === 'any') {
