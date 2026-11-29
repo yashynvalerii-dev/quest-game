@@ -304,6 +304,8 @@ export default Object.freeze({
   'lab.log.skip': 'время: +5 минут',
   'lab.log.restored': 'лаборатория восстановлена после перезагрузки страницы',
   'lab.log.quest-changed': 'квест изменился с прошлого раза — кто уже прошёл, не увидит новых заданий: «Сбросить игрока»',
+  'lab.note.script-error': 'Ошибка сценария: {message} ({reason})',
+  'issue.quest.script': 'Сценарий-скрипт: код — текст до 50 000 знаков.',
   'lab.note.opened': 'открыто: {title}',
   'lab.note.arrived': 'на месте: {title}',
   'lab.note.left': 'ушёл с места: {title}',
