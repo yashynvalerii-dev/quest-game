@@ -213,6 +213,7 @@ export function questGeo(q) {
   }
   for (const n of q.names) features.push(pt(n.lat, n.lon, {k: 'name', color: '#2f7a2c', html: `🏷 ${esc(n.name)}`}));
   for (const l of q.labels) features.push(pt(l.lat, l.lon, {k: 'label', color: '#3f88c5', html: `ℹ ${esc(l.text)}`}));
+  for (const f of features) f.properties.q = q.layer; // which quest layer — checks count what is really on the map
   return {type: 'FeatureCollection', features};
 }
 

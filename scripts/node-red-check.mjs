@@ -239,6 +239,42 @@ try {
   await page.waitForTimeout(1500);
   const stillOff = await mapPage.evaluate(name => Boolean(window.overlays[name]) && !window.map.hasLayer(window.overlays[name]), QL);
   check('a switched-off quest layer stays off after a redraw', stillOff);
+  // What is really on the page's map (scenario department 29.11): features of the quest layer, and orphans —
+  // GeoJSON groups on the map that no menu entry points to.
+  const mapState = () => mapPage.evaluate(name => {
+    const groups = Object.values(window.overlays);
+    let quest = 0; let orphans = 0; let selected = 0;
+    window.map.eachLayer(l => {
+      if (l instanceof L.GeoJSON && !groups.includes(l) && !Object.values(window.layers).includes(l)) {
+        let mine = false;
+        l.eachLayer(x => { if (x.feature?.properties?.q || x.feature?.properties?.html || x.feature?.properties?.k) mine = true; });
+        if (mine) orphans += 1;
+      }
+      const p = l.feature?.properties;
+      if (p?.q === name) quest += 1;
+      if (typeof p?.html === 'string' && p.html.startsWith('⌖')) selected += 1;
+    });
+    return {quest, orphans, selected, inMenu: Boolean(window.overlays[name]), visible: Boolean(window.overlays[name]) && window.map.hasLayer(window.overlays[name])};
+  }, QL);
+  let st = await mapState();
+  check('a switched-off layer shows nothing of it on the map', st.quest === 0 && st.inMenu && !st.visible && st.orphans === 0, JSON.stringify(st));
+
+  // Deploy again with the map open (the owner's case): the switched-off layer stays off, nothing doubles.
+  const flowsNow = await exportNow();
+  const re = await fetch(`${BASE}/flows`, {method: 'POST', headers: {'Content-Type': 'application/json', 'Node-RED-Deployment-Type': 'full'}, body: JSON.stringify(flowsNow)});
+  await mapPage.waitForTimeout(4000);
+  st = await mapState();
+  check('after Deploy: the switched-off layer stays off, no orphans', re.ok && st.quest === 0 && !st.visible && st.orphans === 0, JSON.stringify({deploy: re.status, ...st}));
+  // Five more selections, then switch the layer on again: only current content, once.
+  await mapPage.evaluate(async () => {
+    const ls = window.overlays['Объекты Broker'].getLayers().filter(x => x.feature.properties['вид'] === 'здание').slice(10, 15);
+    for (const l of ls) { l.fire('click', {latlng: l.getBounds().getCenter()}); await new Promise(r => setTimeout(r, 400)); }
+  });
+  await mapPage.evaluate(name => window.map.addLayer(window.overlays[name]), QL);
+  await mapPage.waitForTimeout(1500);
+  st = await mapState();
+  const pins = await mapPage.evaluate(name => { let n = 0; window.map.eachLayer(l => { if (l.feature?.properties?.q === name && l.feature.properties.k === 'pin') n += 1; }); return n; }, QL);
+  check('switched on again: current content once, one selection, no orphans', st.visible && pins === 1 && st.selected === 1 && st.orphans === 0, JSON.stringify({pins, ...st}));
   await mapPage.evaluate(name => window.map.addLayer(window.overlays[name]), QL);
   await mapPage.waitForTimeout(500);
   await mapPage.screenshot({path: new URL('map-task-margin12.png', OUT).pathname});
