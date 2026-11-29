@@ -99,13 +99,32 @@ async function shots() {
   }
   console.log(`texts: ${JSON.stringify(texts)}`);
   if (!texts[17].street || !texts[18].house) throw new Error(`texts: streets or house numbers missing ${JSON.stringify(texts)}`);
+  // The studio (owner «да» 2026-11-29): «Переменные» in the tree, tab «Логика» (Blockly), «Код JS», «▶ Играть» → report.
+  const studio = {};
+  await page.locator('.ed-left button', {hasText: 'Переменные'}).click();
+  await page.locator('.ed-props button', {hasText: '+ Переменная'}).click();
+  studio.vars = await page.locator('.ed-vars li').count();
+  await page.locator('.ed-tabs button', {hasText: 'Логика'}).click();
+  await page.waitForSelector('.ed-logic .blocklySvg', {timeout: 60000});
+  await page.waitForTimeout(1000);
+  studio.toolbox = await page.locator('.ed-logic .blocklyToolboxCategory, .ed-logic .blocklyTreeRow').count();
+  await shot('15-studio-logic');
+  await page.locator('.ed-tabs button', {hasText: 'Код JS'}).click();
+  studio.codeTab = await page.locator('.ed-codetab pre').count();
+  await page.locator('.ed-bar button', {hasText: 'Играть'}).click();
+  await page.waitForTimeout(2000);
+  studio.report = (await page.locator('.ed-issues').innerText()).replace(/\s+/g, ' ').slice(0, 160);
+  await shot('16-studio-report');
+  await page.locator('.ed-tabs button', {hasText: 'Карта'}).click();
+  console.log(`studio: ${JSON.stringify(studio)}`);
+  if (studio.vars !== 1 || !studio.toolbox || !studio.codeTab || !/Отчёт сборки/.test(studio.report)) throw new Error(`studio: ${JSON.stringify(studio)}`);
   const status = await page.locator('.ed-area-status').innerText();
   const credit = await page.locator('.leaflet-control-attribution').innerText();
   const editor = await editorCheck(browser, base, errors);
   const lab = await labCheck(browser, base, shot, errors);
   await browser.close();
   server.close();
-  const report = {status, credit, probes, texts, editor, lab, errors};
+  const report = {status, credit, probes, texts, studio, editor, lab, errors};
   writeFileSync(join(OUT, 'probes.json'), assertSafe(JSON.stringify(report, null, 2)) + '\n');
   console.log(`status: ${status}; probes with a card: ${probes.filter(p => p.card).length}/${probes.length}; page errors: ${errors.length}`);
   if (errors.length) throw new Error(`page errors: ${errors.join(' | ')}`);

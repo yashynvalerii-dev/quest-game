@@ -22,9 +22,11 @@ let scriptEditor = null;
 // #lab — the test lab with the demo quest, #lab/<quest id> — the lab with an organizer's quest.
 function route() {
   const hash = location.hash;
-  const edit = hash.match(/^#edit\/([a-z0-9_-]{1,40})$/);
+  const edit = hash.match(/^#edit\/([a-z0-9_-]{1,40})(?:\/(logic|code))?$/);
   const labMatch = hash.match(/^#lab(?:\/([a-z0-9_-]{1,40}))?$/);
   const scriptMatch = hash.match(/^#script(?:\/([a-z0-9_-]{1,40}))?$/); // the block editor (docs/SCENARIO_LANGUAGE.md)
+  // a quest's blocks live in the studio now (#edit/<id>/logic); #script stays the demo editor without sign-in
+  if (scriptMatch?.[1]) { location.replace(`#edit/${scriptMatch[1]}/logic`); return; }
   const name = edit ? 'editor' : labMatch ? 'lab' : scriptMatch ? 'script' : hash === '#organizer' ? 'organizer' : 'home';
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
   document.body.classList.toggle('is-editor', name === 'editor' || name === 'lab' || name === 'script');
@@ -44,7 +46,7 @@ function route() {
   if (name === 'organizer') organizer.open();
   if (name === 'editor') {
     editor ??= constructorView(screens.editor, {ensureCloud: () => organizer.ensure()});
-    editor.open(edit[1]);
+    editor.open(edit[1], {tab: edit[2] || 'map'});
   }
 }
 
