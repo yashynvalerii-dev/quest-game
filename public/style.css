@@ -423,3 +423,25 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .plan-step.is-now .plan-mark { background: var(--accent); border-color: var(--accent); color: #14231c; }
 .plan-step.is-now strong { color: var(--accent); }
 .plan-step.is-idea { opacity: .7; }
+
+/* The player's map in the phone (Э2 step 3); --pm-scale — the player's size setting */
+.ph-body.is-map { padding: 0; overflow: hidden; }
+.ph-map, .pmap { position: relative; flex: 1; display: flex; min-height: 0; }
+.pmap-map { flex: 1; min-height: 0; background: #f2efe9; }
+.pmap-tools { position: absolute; top: 8px; right: 8px; z-index: 800; display: flex; gap: 6px; }
+.pmap-btn { min-height: calc(36px * var(--pm-scale, 1)); padding: 0 calc(12px * var(--pm-scale, 1)); font-size: calc(14px * var(--pm-scale, 1));
+  border: 1px solid #c9cfc8; border-radius: 10px; background: #fff; color: #14231c; font-weight: 600; cursor: pointer;
+  box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.pmap-panel { position: absolute; top: calc(50px * var(--pm-scale, 1)); right: 8px; left: 8px; z-index: 800; background: #fff; color: #14231c;
+  border-radius: 12px; padding: 10px; box-shadow: 0 4px 16px rgba(0,0,0,.25); display: grid; gap: 8px; font-size: calc(14px * var(--pm-scale, 1)); }
+.pmap-row { display: flex; gap: 8px; align-items: flex-start; }
+.pmap-row input { width: calc(20px * var(--pm-scale, 1)); height: calc(20px * var(--pm-scale, 1)); margin: 0; flex: none; }
+.pmap-row small { display: block; color: #5b6b62; }
+.pmap-row.is-fixed { color: #5b6b62; }
+.pmap-size { display: flex; gap: 6px; align-items: center; }
+.pmap-size span { margin-right: auto; }
+.pmap-size button { min-width: calc(40px * var(--pm-scale, 1)); min-height: calc(36px * var(--pm-scale, 1)); border: 1px solid #c9cfc8; border-radius: 8px;
+  background: #fff; color: #14231c; font: inherit; font-weight: 700; cursor: pointer; }
+.pmap-size button.is-on { background: #c98a12; border-color: #c98a12; color: #fff; }
+.pmap-me { position: relative; border-radius: 50%; background: #1c7ed6; border: 3px solid #fff; box-shadow: 0 0 0 1px #1c7ed6, 0 2px 6px rgba(0,0,0,.35); box-sizing: border-box; }
+.pmap-me > i { position: absolute; left: 50%; top: -9px; margin-left: -5px; border: 5px solid transparent; border-bottom: 8px solid #1c7ed6; border-top: 0; }
