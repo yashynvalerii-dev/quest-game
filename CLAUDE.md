@@ -27,8 +27,10 @@ Node-RED prototype log: `docs/NODE_RED_EXPERIMENT.md`.
   `public/locales/` (never in code), version in `public/version.js` (bump with the service worker cache name).
   Map: Leaflet + OpenStreetMap tiles. Firebase SDK straight from Google's CDN.
 - Tests: `npm test` (Node >= 22, `tests/*.test.mjs`); every feature gets its tests.
-- Release: branch `feature/…` → pull request → CI tests → 7-day preview link → owner checks on the phone →
-  **owner says «да» in chat for that PR** → merge → `Quest Game live` publishes `quest-game-city.web.app`.
+- Release (owner decision 2026-11-29, design and test stage — test quests have no value): branch `feature/…` →
+  pull request → all CI checks green → Claude merges at once → `Quest Game live` publishes `quest-game-city.web.app` →
+  the owner tests there; fixes go in the next release. No preview wait, no per-PR «да».
+  Still ask the owner first: new `firestore.rules`; and once real players appear — then preview + «да» per PR return.
 - **Never push `public/`, `firebase.json`, `.firebaserc` or workflows straight to `main`** — that publishes live.
   Documents may go to `main` directly. Secret `FIREBASE_SERVICE_ACCOUNT_QUEST_GAME_CITY` is never read or copied.
 - `firestore.rules` is not auto-deployed: the owner pastes it in the console (Firestore → Rules) when it changes.
