@@ -81,6 +81,53 @@
       node.rules.push(r);
     });
   }
+  // «?» next to every setting (scenario department 29.11 — a permanent requirement for every block): hover ~700 ms →
+  // a short tip (locales: help.<type>.<field>, else help.common.<field>); click → the block's help in the side panel,
+  // scrolled to that field's section (data-qg-field in locales/ru/quest-game.html). The edit window stays open, so
+  // nothing typed is lost. Fields: every visible node-input-* of the window; lists by their container.
+  const HELP_ALIAS = {lat: 'point', lon: 'point', 'rules-container': 'rules', 'hints-container': 'hints',
+    'vars-container': 'vars', 'names-container': 'names', 'labels-container': 'labels'};
+  const helpField = id => HELP_ALIAS[id] || id;
+  function helpTip(type, field) {
+    const own = `help.${type}.${field}`;
+    const text = RED._(`${NS}:${own}`);
+    return text && text !== own && !text.endsWith(own) ? text : T(`help.common.${field}`);
+  }
+  function addHelp(type) {
+    const last = new Map(); // field → the last element of that field (lat and lon share one «?», after lon)
+    $('#dialog-form [id^="node-input-"]').each(function () {
+      if (this.type === 'hidden' || this.id === 'node-input-name' && type !== 'qg-map') return;
+      last.set(helpField(this.id.slice('node-input-'.length)), this);
+    });
+    for (const [field, el] of last) {
+      const icon = $('<a href="#" class="qg-help" tabindex="-1" role="button"><i class="fa fa-question-circle"></i></a>')
+        .attr('data-qg-help', field).attr('aria-label', helpTip(type, field))
+        .css({marginLeft: '6px', opacity: 0.7, fontSize: '15px', verticalAlign: 'middle', color: 'var(--red-ui-text-color-link, #0070c0)'});
+      if (/-container$/.test(el.id)) $(el).closest('.form-row').prev('.form-row').append(icon);
+      else {
+        const anchor = $(el).next('.red-ui-typedInput-container, .red-ui-checkbox').length ? $(el).next() : $(el);
+        anchor.after(icon);
+      }
+      RED.popover.create({target: icon, trigger: 'hover', size: 'small', direction: 'bottom', delay: {show: 700, hide: 50},
+        content: () => $('<div>').css({maxWidth: '320px'}).text(helpTip(type, field))});
+      icon.on('click', e => {
+        e.preventDefault();
+        RED.sidebar.help.show(type);
+        setTimeout(() => {
+          const target = $(`[data-qg-field="${field}"]`).filter(':visible').first();
+          if (!target.length) return;
+          target[0].scrollIntoView({block: 'start', behavior: 'smooth'});
+          target.css({background: 'var(--red-ui-node-selected-color, #ff7f0e)', transition: 'background 1.5s'});
+          setTimeout(() => target.css({background: ''}), 1200);
+        }, 200);
+      });
+    }
+  }
+  function register(type, def) {
+    const prepare = def.oneditprepare;
+    def.oneditprepare = function () { if (prepare) prepare.call(this); addHelp(type); };
+    RED.nodes.registerType(type, def);
+  }
   function resizeList(id, size) {
     let height = size.height;
     $('#dialog-form>div:not(.qg-list-row)').each(function () { height -= $(this).outerHeight(true); });
@@ -214,7 +261,7 @@
     {key: 'text', placeholder: T('quest.label-text'), width: '96%'},
     {key: 'lat', type: 'hidden'}, {key: 'lon', type: 'hidden'},
   ];
-  RED.nodes.registerType('qg-quest', {
+  register('qg-quest', {
     category: 'quest game', color: C.quest, paletteLabel: () => T('quest.palette'), icon: 'font-awesome/fa-map',
     defaults: {
       name: {value: ''},
@@ -261,7 +308,7 @@
     {key: 'cost', placeholder: T('task.hint-cost'), width: '14%'},
     {key: 'text', placeholder: T('task.hint-text'), width: '62%'},
   ];
-  RED.nodes.registerType('qg-task', {
+  register('qg-task', {
     category: 'quest game', color: C.task, paletteLabel: () => T('task.palette'), icon: 'font-awesome/fa-map-marker',
     defaults: {
       name: {value: ''},
@@ -347,7 +394,7 @@
   });
 
   // --- qg choice ------------------------------------------------------------------------------------------------------
-  RED.nodes.registerType('qg-choice', {
+  register('qg-choice', {
     category: 'quest game', color: C.choice, paletteLabel: () => T('choice.palette'), icon: 'font-awesome/fa-code-fork',
     defaults: {
       name: {value: ''},
@@ -367,7 +414,7 @@
   });
 
   // --- qg parallel ----------------------------------------------------------------------------------------------------
-  RED.nodes.registerType('qg-parallel', {
+  register('qg-parallel', {
     category: 'quest game', color: C.parallel, paletteLabel: () => T('parallel.palette'), icon: 'font-awesome/fa-th-large',
     defaults: {
       name: {value: ''},
@@ -383,7 +430,7 @@
   });
 
   // --- qg message -----------------------------------------------------------------------------------------------------
-  RED.nodes.registerType('qg-message', {
+  register('qg-message', {
     category: 'quest game', color: C.message, paletteLabel: () => T('message.palette'), icon: 'font-awesome/fa-comment',
     defaults: {
       name: {value: ''},
@@ -403,7 +450,7 @@
   });
 
   // --- qg finish ------------------------------------------------------------------------------------------------------
-  RED.nodes.registerType('qg-finish', {
+  register('qg-finish', {
     category: 'quest game', color: C.finish, paletteLabel: () => T('finish.palette'), icon: 'font-awesome/fa-flag-checkered',
     defaults: {
       name: {value: ''},
@@ -417,7 +464,7 @@
   });
 
   // --- qg map ---------------------------------------------------------------------------------------------------------
-  RED.nodes.registerType('qg-map', {
+  register('qg-map', {
     category: 'quest game', color: '#A6BBCF', paletteLabel: () => T('map.palette'), icon: 'font-awesome/fa-globe',
     defaults: {name: {value: ''}, area: {value: '', required: true}},
     inputs: 1, outputs: 1, inputLabels: () => T('map.in'), outputLabels: () => T('map.out'),

@@ -148,6 +148,26 @@ try {
   });
   check('new qg task defaults', fresh.gps === true && fresh.outputs === 1 && fresh.rules.length === 1, JSON.stringify(fresh));
 
+  // «?» help (scenario department 29.11): an icon at every setting; hover ~700 ms → a short tip; click → the block's
+  // help in the side panel at that field — the window stays open and keeps what was typed.
+  await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), t2.id);
+  await page.waitForSelector('#dialog-form', {state: 'visible'});
+  await page.fill('#node-input-title', 'typed, not saved');
+  const icons = await page.locator('#dialog-form .qg-help').count();
+  await page.locator('#dialog-form .qg-help[data-qg-help="playerRadiusM"]').hover();
+  await page.waitForTimeout(300);
+  const early = await page.locator('.red-ui-popover:visible').count();
+  await page.waitForTimeout(900);
+  const tipText = (await page.locator('.red-ui-popover:visible').last().innerText().catch(() => '')).trim();
+  await page.locator('#dialog-form .qg-help[data-qg-help="playerRadiusM"]').click();
+  await page.waitForTimeout(800);
+  const helpShown = await page.locator('[data-qg-field="playerRadiusM"]:visible').count();
+  const kept = await page.inputValue('#node-input-title');
+  check('«?» help: icons at every setting, tip after a pause, click opens the field help, the window keeps its input',
+    icons >= 25 && early === 0 && /GPS/.test(tipText) && helpShown === 1 && kept === 'typed, not saved', JSON.stringify({icons, early, tipText, helpShown, kept}));
+  await page.click('#node-dialog-cancel');
+  await page.waitForTimeout(300);
+
   // --- the map tab: Broker objects on web-worldmap, a click on a building, «Взять выбранное на карте» in t1 ----------
   const mapPage = await browser.newPage({viewport: {width: 1500, height: 950}});
   mapPage.on('pageerror', e => errors.push(`map: ${e}`));
