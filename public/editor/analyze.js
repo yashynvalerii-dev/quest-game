@@ -32,6 +32,8 @@ export function logicFindings(quest, code) {
   const declared = new Set((quest.vars || []).map(v => v.id));
   const usedInQuest = new Set(JSON.stringify(quest.edges || []).match(/"(?:var|flag|counter)":"([^"]+)"/g)?.map(s => s.split(':"')[1].slice(0, -1)) || []);
   const sets = new Map(), gets = new Set();
+  const items = new Map((quest.items || []).map(i => [i.id, i]));
+  const propsSet = new Set();
   const handlers = [];
   walk(ast, n => {
     const name = callName(n);
@@ -55,6 +57,16 @@ export function logicFindings(quest, code) {
       return;
     }
     const a0 = lit(n.arguments[0]);
+    const ITEM_CALLS = ['give', 'take', 'place', 'has', 'whereIs', 'prop', 'setProp', 'onGet', 'onLose'];
+    if (ITEM_CALLS.includes(name) && typeof a0 === 'string') {
+      const item = items.get(a0);
+      if (!item) add('error', 'an.no-item', {item: a0});
+      const pn = lit(n.arguments[1]);
+      if (item && (name === 'prop') && typeof pn === 'string' && !(pn in (item.props || {})) && !propsSet.has(`${a0}.${pn}`)) add('warning', 'an.no-prop', {item: a0, prop: pn});
+      if (name === 'setProp' && typeof pn === 'string') propsSet.add(`${a0}.${pn}`);
+      if (name === 'place' && typeof pn === 'string' && !nodes.has(pn)) add('error', 'an.open-no-step', {step: pn});
+      if (name === 'onGet' || name === 'onLose') { handlers.push(`${name}|${a0}|${code.slice(n.arguments[1]?.start ?? 0, n.arguments[1]?.end ?? 0)}`); return; }
+    }
     if (EVENTS.includes(name) && typeof a0 === 'string') {
       const step = nodes.get(a0);
       handlers.push(`${name}|${a0}|${code.slice(n.arguments[1]?.start ?? 0, n.arguments[1]?.end ?? 0)}`);

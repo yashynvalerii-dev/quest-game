@@ -18,7 +18,7 @@ export function newGame(quest, player = 'p1') {
   return {
     v: STATE_VERSION, questId: quest.id, player, startedAt: null, finished: null,
     active: {}, done: {}, waiting: {}, closed: [], vars: initialVars(quest), points: 0,
-    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0,
+    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest),
   };
 }
 
@@ -33,6 +33,16 @@ function seededRandom(st) {
 
 /** Empty value of each variable kind (K1: number, text, bool, list; flag = text, counter = number). */
 export const VAR_EMPTY = Object.freeze({counter: 0, number: 0, flag: null, text: null, bool: false, list: []});
+
+// Items (K2): where each one is and its properties now (properties may change in the game).
+function initialItems(quest) {
+  const out = {};
+  for (const it of quest.items || []) {
+    const w = it.start || {where: 'nowhere'};
+    out[it.id] = {at: w.where === 'step' ? `step:${w.step}` : w.where, props: structuredClone(it.props || {})};
+  }
+  return out;
+}
 
 function initialVars(quest) {
   const vars = {};
@@ -350,9 +360,33 @@ export function apply(quest, prev, event) {
         st.points += Number(n); diary('points', null, '', {points: Number(n)});
       },
       open: step => { if (st.finished) return; if (!nodeOf(quest, String(step))) throw new Error(`no step ${step}`); enter(String(step)); },
+      // K2 items: where a thing is — the backpack ('player'), a step's place, or nowhere
+      give: item => moveItem(item, 'player'),
+      take: item => moveItem(item, 'nowhere'),
+      place: (item, step) => { if (!nodeOf(quest, String(step))) throw new Error(`no step ${step}`); moveItem(item, `step:${step}`); },
+      has: item => itemOf(item).at === 'player',
+      whereIs: item => itemOf(item).at,
+      backpack: () => Object.entries(st.items || {}).filter(([, v]) => v.at === 'player').map(([k]) => k),
+      prop: (item, name) => itemOf(item).props[String(name)] ?? null,
+      setProp: (item, name, value) => { itemOf(item).props[String(name)] = value ?? null; },
       random: () => seededRandom(st),
       now: () => at,
     };
+    function itemOf(item) {
+      st.items ??= {};
+      const v = st.items[String(item)];
+      if (!v) throw new Error(`no item ${item}`);
+      return v;
+    }
+    function moveItem(item, to) {
+      const v = itemOf(item);
+      if (v.at === to) return;
+      const was = v.at;
+      v.at = to;
+      const title = (quest.items || []).find(i => i.id === String(item))?.title || String(item);
+      if (to === 'player') { diary('item', null, title, {item: String(item), got: true}); note({type: 'item-got', node: String(item)}); }
+      if (was === 'player') { diary('item', null, title, {item: String(item), got: false}); note({type: 'item-lost', node: String(item)}); }
+    }
     const r = runScript(quest.script.code, api, triggers, {more: fresh});
     if (r.error) note({type: 'script-error', reason: r.error.code, message: r.error.message});
   }
@@ -362,6 +396,11 @@ export function apply(quest, prev, event) {
 /** The button of a choice option: its own title (the Node-RED output label), else the target step's title, else its id. */
 export function optionTitle(quest, choice, option) {
   return choice?.optionTitles?.[option] || nodeOf(quest, option)?.title || option;
+}
+
+function itemsWhere(quest, st, test) {
+  return (quest.items || []).filter(it => test(st.items?.[it.id]?.at ?? 'nowhere'))
+    .map(it => ({id: it.id, title: it.title, icon: it.icon || '📦', props: st.items[it.id].props, at: st.items[it.id].at}));
 }
 
 export function viewOf(quest, st) {
@@ -396,5 +435,8 @@ export function viewOf(quest, st) {
     items, points: settings.scoring === 'none' ? null : st.points, startedAt: st.startedAt,
     eggs: hidden.length ? {found: hidden.filter(n => st.done[n.id]).length, total: hidden.length} : null,
     waiting: Object.keys(st.waiting).length > 0 && !items.length,
+    // K2: the backpack and the things lying at steps' places (for the phone's «Рюкзак» tab and map)
+    bag: itemsWhere(quest, st, at => at === 'player'),
+    onMap: itemsWhere(quest, st, at => at.startsWith('step:')).map(i => ({...i, place: nodeOf(quest, i.at.slice(5))?.place})).filter(i => Number.isFinite(i.place?.lat)),
   };
 }

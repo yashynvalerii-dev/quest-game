@@ -1,0 +1,76 @@
+// K2 — items, where they are, the backpack (docs/SCENARIO_LANGUAGE.md): format, engine, API, analysis.
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+
+const {newGame, apply, viewOf} = await import('../public/engine/game.js');
+const {demoQuest} = await import('../public/engine/demo.js');
+const {validateQuest} = await import('../public/quest/format.js');
+const {logicFindings} = await import('../public/editor/analyze.js');
+const {explore} = await import('../public/engine/robot.js');
+
+const T0 = Date.UTC(2026, 10, 29, 10, 0);
+function pirate(code) {
+  const q = demoQuest({south: 10, west: 20, north: 10.01, east: 20.015});
+  q.items = [
+    {id: 'key', title: 'Ключ', icon: '🗝️', props: {weight: 0.1}, start: {where: 'step', step: 't1'}},
+    {id: 'chest', title: 'Сундук', icon: '🧰', props: {open: false, gold: 100}, start: {where: 'nowhere'}},
+    {id: 'map', title: 'Карта-обрывок', icon: '🗺️', start: {where: 'player'}},
+  ];
+  q.vars = [...q.vars, {id: 'gold', kind: 'number', initial: 0}];
+  q.script = {code};
+  return q;
+}
+
+test('items: start places, the backpack and things on the map in the view', () => {
+  const q = pirate('');
+  assert.deepEqual(validateQuest(q).issues.filter(i => i.code.startsWith('item') || i.code === 'quest.items'), []);
+  const st = newGame(q, 'p1');
+  assert.deepEqual(Object.fromEntries(Object.entries(st.items).map(([k, v]) => [k, v.at])), {key: 'step:t1', chest: 'nowhere', map: 'player'});
+  const v = viewOf(q, st);
+  assert.deepEqual(v.bag.map(i => i.id), ['map']);
+  assert.deepEqual(v.onMap.map(i => [i.id, Number.isFinite(i.place.lat)]), [['key', true]]);
+});
+
+test('script: give / take / place / has / prop / setProp / backpack; onGet and onLose fire; the diary tells the player', () => {
+  const q = pirate([
+    "onDone('t1', function () { give('key'); place('chest', 't2'); });",
+    "onGet('key', function (item) { set('gold', prop('chest', 'gold')); say('Ключ подошёл? ' + has('key') + ' / ' + backpack().length); });",
+    "onLose('map', function () { say('Карта потеряна'); });",
+    "onStart(function () { take('map'); setProp('chest', 'open', true); });",
+  ].join('\n'));
+  let st = apply(q, newGame(q, 'p1'), {type: 'start', at: T0}).state;
+  assert.equal(st.items.map.at, 'nowhere');
+  assert.equal(st.items.chest.props.open, true);
+  assert.ok(st.diary.some(d => d.kind === 'item' && d.got === false && d.text === 'Карта-обрывок'));
+  assert.ok(st.diary.some(d => d.text === 'Карта потеряна'));
+  const place = q.nodes.find(n => n.id === 't1').place;
+  for (let i = 0; i < 4; i++) st = apply(q, st, {type: 'gps', lat: place.lat, lon: place.lon, accuracy: 3, at: T0 + 1000 * (i + 1)}).state;
+  st = apply(q, st, {type: 'confirm', node: 't1', at: T0 + 6000}).state;
+  assert.equal(st.items.key.at, 'player');
+  assert.equal(st.items.chest.at, 'step:t2');
+  assert.equal(st.vars.gold, 100);
+  assert.ok(st.diary.some(d => d.text === 'Ключ подошёл? true / 1'));
+  assert.deepEqual(viewOf(q, st).bag.map(i => i.id), ['key']);
+  // an unknown item is a script error, the game goes on
+  const bad = pirate("onStart(function () { give('ghost'); });");
+  const r = apply(bad, newGame(bad, 'p1'), {type: 'start', at: T0});
+  assert.ok(r.notes.some(n => n.type === 'script-error' && /ghost/.test(n.message)));
+});
+
+test('validator and logic check: unknown items, missing properties, bad start places', () => {
+  const q = pirate("onStart(function () { give('ghost'); var w = prop('key', 'colour'); setProp('chest', 'lock', 1); var l = prop('chest', 'lock'); place('key', 'nowhere-step'); });");
+  const c = logicFindings(q, q.script.code).map(f => f.code);
+  assert.ok(c.includes('an.no-item') && c.includes('an.no-prop') && c.includes('an.open-no-step'), c.join());
+  assert.equal(c.filter(x => x === 'an.no-prop').length, 1); // lock is set by the script first
+  const v = pirate('');
+  v.items.push({id: 'key', title: 'Дубль'}, {id: 'bad id', title: 'x'}, {id: 'p', title: 'P', start: {where: 'step', step: 'zzz'}}, {id: 'q', title: 'Q', props: {'bad key': 1}});
+  const codes = validateQuest(v).issues.map(i => i.code);
+  assert.ok(codes.includes('item.id') && codes.includes('item.start') && codes.includes('item.props'), codes.join());
+});
+
+test('the robot plays a quest with items and finds no errors', () => {
+  const q = pirate("onDone('t1', function () { give('key'); }); onGet('key', function () { add('gold', 10); });");
+  const r = explore(q);
+  assert.deepEqual(r.scriptErrors, []);
+  assert.deepEqual(r.finishes.never, []);
+});

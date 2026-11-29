@@ -29,7 +29,7 @@ export function renderPlayerScreen(root, opts) {
   const prevBody = root.querySelector('.ph-body');
   const scroll = prevBody && prevBody.dataset.tab === (opts.tab || 'now') ? prevBody.scrollTop : 0;
   const {view, tab = 'now'} = opts;
-  const names = opts.mapHost ? ['now', 'map', 'diary', 'rating'] : ['now', 'diary', 'rating'];
+  const names = [...(opts.mapHost ? ['now', 'map'] : ['now']), ...(view.bag ? ['bag'] : []), 'diary', 'rating'];
   const tabs = h('nav', {class: 'ph-tabs', role: 'tablist', style: {gridTemplateColumns: `repeat(${names.length}, 1fr)`}},
     names.map(k => h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k),
       class: tab === k ? 'is-on' : '', onclick: () => opts.onTab?.(k)}, t(`play.tab.${k}`))));
@@ -45,6 +45,7 @@ export function renderPlayerScreen(root, opts) {
   root.textContent = '';
   const body = h('div', {class: `ph-body${tab === 'map' ? ' is-map' : ''}`, 'data-tab': tab});
   if (tab === 'map' && opts.mapHost) body.append(opts.mapHost);
+  else if (tab === 'bag') body.append(bagView(view.bag || []));
   else if (tab === 'diary') body.append(diaryView(opts.diary || []));
   else if (tab === 'rating') body.append(ratingView(opts.ranking || []));
   else body.append(nowView(opts, kept));
@@ -146,13 +147,23 @@ function taskCard(it, act, kept, opts) {
   return h('div', {class: `ph-card${it.inside ? ' is-here' : ''}${it.hidden ? ' is-egg' : ''}`}, parts);
 }
 
+/** K2: the backpack — the things the player carries, with their properties. */
+function bagView(bag) {
+  if (!bag.length) return h('p', {class: 'ph-empty'}, t('play.bag.empty'));
+  return h('ul', {class: 'ph-bag'}, bag.map(it => h('li', {},
+    h('span', {class: 'ph-bag-icon', 'aria-hidden': 'true'}, it.icon),
+    h('span', {}, h('b', {}, it.title),
+      Object.keys(it.props || {}).length ? h('small', {}, Object.entries(it.props).map(([k, v]) => `${k}: ${v === true ? t('play.yes') : v === false ? t('play.no') : v}`).join(' · ')) : null))));
+}
+
 function diaryView(diary) {
   if (!diary.length) return h('p', {class: 'ph-empty'}, t('play.diary.empty'));
   return h('ol', {class: 'ph-diary'}, diary.filter(d => d.text || d.points).map(d =>
     h('li', {class: `d-${d.kind}`},
       h('small', {}, new Date(d.at).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'}), ' · ', t(`play.diary.${d.kind}`)),
       d.title ? h('b', {}, d.title) : null,
-      d.kind === 'points' ? h('span', {}, t('play.points-delta', d.points > 0 ? `+${d.points}` : d.points)) : h('span', {}, d.text))));
+      d.kind === 'points' ? h('span', {}, t('play.points-delta', d.points > 0 ? `+${d.points}` : d.points))
+        : d.kind === 'item' ? h('span', {}, t(d.got ? 'play.item.got' : 'play.item.lost', d.text)) : h('span', {}, d.text))));
 }
 
 function ratingView(ranking) {

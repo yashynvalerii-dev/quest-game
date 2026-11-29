@@ -12,10 +12,12 @@ export const EVENT_BLOCKS = Object.freeze({
   qg_on_done: {api: 'onDone', step: true},
   qg_on_wrong: {api: 'onWrong', step: true},
   qg_on_finish: {api: 'onFinish', step: false},
+  qg_on_get: {api: 'onGet', item: true},   // K2
+  qg_on_lose: {api: 'onLose', item: true},
 });
 
 const ANY = '*';
-const COLOR = {event: 30, action: 160, data: 290};
+const COLOR = {event: 30, action: 160, data: 290, item: 45};
 
 /**
  * Register the game blocks and their JavaScript. ctx: {steps() → [[label, id]…], vars() → [[label, id]…]}
@@ -28,6 +30,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
     return out.length ? out : [[t('blk.no-steps'), '']];
   };
   const varOptions = () => (ctx.vars().length ? ctx.vars() : [[t('blk.no-vars'), '']]);
+  const itemOptions = () => (ctx.items?.().length ? ctx.items() : [[t('blk.no-items'), '']]);
   const quote = s => JSON.stringify(String(s ?? ''));
   const body = (block, name = 'DO') => js.statementToCode(block, name);
 
@@ -36,14 +39,15 @@ export function defineGameBlocks(Blockly, js, ctx) {
       init() {
         this.appendDummyInput().appendField(t(`blk.${type}`));
         if (ev.step) this.appendDummyInput().appendField(new Blockly.FieldDropdown(stepOptions(true)), 'STEP');
+        if (ev.item) this.appendDummyInput().appendField(new Blockly.FieldDropdown(itemOptions), 'ITEM');
         this.appendStatementInput('DO').appendField(t('blk.do'));
         this.setColour(COLOR.event);
         this.setTooltip(t(`blk.${type}.tip`));
       },
     };
     js.forBlock[type] = block => {
-      const step = ev.step ? block.getFieldValue('STEP') : null;
-      const head = ev.step && step && step !== ANY ? `${ev.api}(${quote(step)}, function (step) {\n` : `${ev.api}(function (step) {\n`;
+      const step = ev.step ? block.getFieldValue('STEP') : ev.item ? block.getFieldValue('ITEM') : null;
+      const head = (ev.step || ev.item) && step && step !== ANY ? `${ev.api}(${quote(step)}, function (step) {\n` : `${ev.api}(function (step) {\n`;
       return `${head}${body(block)}});\n`;
     };
   }
@@ -82,6 +86,27 @@ export function defineGameBlocks(Blockly, js, ctx) {
     b => [`get(${quote(b.getFieldValue('VAR'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_random', b => b.appendDummyInput().appendField(t('blk.qg_random')), 'Number', () => ['random()', js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_step', b => b.appendDummyInput().appendField(t('blk.qg_step')), 'String', () => ['step', js.ORDER_ATOMIC ?? 0]);
+
+  // K2 — items: one block = one API command (give, take, place, has, prop, setProp, backpack)
+  const itemField = b => new Blockly.FieldDropdown(itemOptions);
+  const paint = type => { const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.item); }; };
+  action('qg_give', b => b.appendDummyInput().appendField(t('blk.qg_give')).appendField(itemField(b), 'ITEM'),
+    b => `give(${quote(b.getFieldValue('ITEM'))});\n`);
+  action('qg_take', b => b.appendDummyInput().appendField(t('blk.qg_take')).appendField(itemField(b), 'ITEM'),
+    b => `take(${quote(b.getFieldValue('ITEM'))});\n`);
+  action('qg_place', b => b.appendDummyInput().appendField(t('blk.qg_place')).appendField(itemField(b), 'ITEM')
+    .appendField(t('blk.qg_place.at')).appendField(new Blockly.FieldDropdown(stepOptions(false)), 'STEP'),
+  b => `place(${quote(b.getFieldValue('ITEM'))}, ${quote(b.getFieldValue('STEP'))});\n`);
+  action('qg_set_prop', b => b.appendValueInput('VALUE').appendField(t('blk.qg_set_prop')).appendField(new Blockly.FieldTextInput('weight'), 'PROP')
+    .appendField(t('blk.of-item')).appendField(itemField(b), 'ITEM').appendField('='),
+  b => `setProp(${quote(b.getFieldValue('ITEM'))}, ${quote(b.getFieldValue('PROP'))}, ${value(b, 'VALUE', 'null')});\n`);
+  reporter('qg_has', b => b.appendDummyInput().appendField(t('blk.qg_has')).appendField(itemField(b), 'ITEM'), 'Boolean',
+    b => [`has(${quote(b.getFieldValue('ITEM'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  reporter('qg_prop', b => b.appendDummyInput().appendField(t('blk.qg_prop')).appendField(new Blockly.FieldTextInput('weight'), 'PROP')
+    .appendField(t('blk.of-item')).appendField(itemField(b), 'ITEM'), null,
+  b => [`prop(${quote(b.getFieldValue('ITEM'))}, ${quote(b.getFieldValue('PROP'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  reporter('qg_backpack', b => b.appendDummyInput().appendField(t('blk.qg_backpack')), 'Array', () => ['backpack()', js.ORDER_FUNCTION_CALL ?? 2]);
+  for (const type of ['qg_give', 'qg_take', 'qg_place', 'qg_set_prop', 'qg_has', 'qg_prop', 'qg_backpack', 'qg_on_get', 'qg_on_lose']) paint(type);
 }
 
 /** The toolbox: game blocks first, then Blockly's standard categories. */
@@ -99,6 +124,10 @@ export function toolbox() {
       {kind: 'block', type: 'qg_add', inputs: {N: shadowNum(1)}},
       block('qg_get'), block('qg_random'), block('qg_step'),
     ]},
+    {kind: 'category', name: t('blk.cat.items'), colour: String(COLOR.item), contents: [
+      block('qg_give'), block('qg_take'), block('qg_place'), {kind: 'block', type: 'qg_set_prop', inputs: {VALUE: shadowNum(0)}},
+      block('qg_has'), block('qg_prop'), block('qg_backpack'), block('qg_on_get'), block('qg_on_lose'),
+    ]},
     {kind: 'sep'},
     {kind: 'category', name: t('blk.cat.logic'), categorystyle: 'logic_category', contents: ['controls_if', 'logic_compare', 'logic_operation', 'logic_negate', 'logic_boolean', 'logic_null', 'logic_ternary'].map(block)},
     {kind: 'category', name: t('blk.cat.loops'), categorystyle: 'loop_category', contents: ['controls_repeat_ext', 'controls_whileUntil', 'controls_for', 'controls_forEach', 'controls_flow_statements'].map(block)},
@@ -113,6 +142,9 @@ export function toolbox() {
 /** Steps of a quest for the dropdowns: [[«№ · title», id]…] */
 export function stepChoices(quest) {
   return (quest?.nodes || []).filter(n => n.type !== 'gather').map(n => [`${n.title || n.text?.slice(0, 30) || n.id} (${n.id})`, n.id]);
+}
+export function itemChoices(quest) {
+  return (quest?.items || []).map(it => [`${it.icon || '📦'} ${it.title || it.id}`, it.id]);
 }
 export function varChoices(quest) {
   return (quest?.vars || []).map(v => [v.id, v.id]);

@@ -26,7 +26,7 @@ export const RADIUS_PRESETS = Object.freeze([15, 30, 50]);
 export const LIMITS = Object.freeze({
   title: 120, text: 2000, button: 40, nodes: 200, participants: 500,
   radiusMin: 1, radiusMax: 1000, radiusGpsWarn: 10, playerRadiusMax: 200, exitBufferMax: 100,
-  checks: 6, hints: 10, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50, names: 500, labels: 200, shapePoints: 2000,
+  checks: 6, hints: 10, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50, names: 500, labels: 200, shapePoints: 2000, items: 200, itemProps: 30,
 });
 
 // Participant codes: 6 symbols without look-alikes (no 0/O, 1/I/L), owner decision 2026-11-01.
@@ -122,6 +122,7 @@ export function validateQuest(input) {
     || quest.names.some(n => !isObj(n) || !/^(node|way|relation)\/\d+$/.test(String(n.osm)) || !isText(n.name, LIMITS.title)))) err('quest.names');
   if (quest.labels !== undefined && (!Array.isArray(quest.labels) || quest.labels.length > LIMITS.labels
     || quest.labels.some(l => !isObj(l) || !num(l.lat, -90, 90) || !num(l.lon, -180, 180) || !isText(l.text, LIMITS.title)))) err('quest.labels');
+  checkItems(quest, err);
 
   // Participants
   if (!Array.isArray(quest.participants)) err('quest.participants');
@@ -349,6 +350,29 @@ function walk(from, next) {
 function clean(issue) {
   for (const key of Object.keys(issue)) if (issue[key] === undefined) delete issue[key];
   return issue;
+}
+
+// Items (K2, docs/SCENARIO_LANGUAGE.md): a thing with any properties and an emoji — universal, as Wherigo Item /
+// RPG Maker items; where it is: nowhere, the player's backpack or a step's place on the map.
+export const ITEM_WHERE = ['nowhere', 'player', 'step'];
+function checkItems(quest, err) {
+  if (quest.items === undefined) return;
+  if (!Array.isArray(quest.items) || quest.items.length > LIMITS.items) { err('quest.items'); return; }
+  const steps = new Set((quest.nodes || []).map(n => n?.id));
+  const seen = new Set();
+  for (const it of quest.items) {
+    const id = String(it?.id ?? '');
+    if (!isObj(it) || !ID_RE.test(id) || seen.has(id)) { err('item.id', undefined, {id}); continue; }
+    seen.add(id);
+    if (!isText(it.title, LIMITS.title)) err('item.title', undefined, {id});
+    if (it.icon !== undefined && (typeof it.icon !== 'string' || it.icon.length > 16)) err('item.icon', undefined, {id});
+    const props = it.props ?? {};
+    if (!isObj(props) || Object.keys(props).length > LIMITS.itemProps
+      || Object.entries(props).some(([k, v]) => !ID_RE.test(k) || !(typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && v.length <= 200)))) err('item.props', undefined, {id});
+    const w = it.start ?? {where: 'nowhere'};
+    if (!isObj(w) || !ITEM_WHERE.includes(w.where) || (w.where === 'step' && !steps.has(w.step))) err('item.start', undefined, {id});
+    if (it.media !== undefined && !isObj(it.media)) err('item.props', undefined, {id}); // reserved for pictures (paid plan)
+  }
 }
 
 function result(issues) {

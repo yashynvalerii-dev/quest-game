@@ -104,6 +104,9 @@ async function shots() {
   await page.locator('.ed-left button', {hasText: 'Переменные'}).click();
   await page.locator('.ed-props button', {hasText: '+ Переменная'}).click();
   studio.vars = await page.locator('.ed-vars li').count();
+  await page.locator('.ed-left button', {hasText: '+ Предмет'}).click();
+  await page.locator('.ed-icons button', {hasText: '🗝️'}).click();
+  studio.items = await page.locator('.ed-items li').count();
   await page.locator('.ed-tabs button', {hasText: 'Логика'}).click();
   await page.waitForSelector('.ed-logic .blocklySvg', {timeout: 60000});
   await page.waitForTimeout(1000);
@@ -117,7 +120,7 @@ async function shots() {
   await shot('16-studio-report');
   await page.locator('.ed-tabs button', {hasText: 'Карта'}).click();
   console.log(`studio: ${JSON.stringify(studio)}`);
-  if (studio.vars !== 1 || !studio.toolbox || !studio.codeTab || !/Отчёт сборки/.test(studio.report)) throw new Error(`studio: ${JSON.stringify(studio)}`);
+  if (studio.vars !== 1 || studio.items !== 1 || !studio.toolbox || !studio.codeTab || !/Отчёт сборки/.test(studio.report)) throw new Error(`studio: ${JSON.stringify(studio)}`);
   const status = await page.locator('.ed-area-status').innerText();
   const credit = await page.locator('.leaflet-control-attribution').innerText();
   const editor = await editorCheck(browser, base, errors);

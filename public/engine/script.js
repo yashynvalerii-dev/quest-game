@@ -19,10 +19,13 @@ export const SCRIPT_EVENTS = Object.freeze({
   onDone: 'completed',     // a task is done
   onWrong: 'wrong',        // a wrong answer or code
   onFinish: 'finished',    // a finish step reached
+  onGet: 'item-got',       // K2: an item came into the backpack (the «step» is the item id)
+  onLose: 'item-lost',     // …and left it
 });
 
 /** Actions the API offers inside handlers (see makeApi in game.js). */
-export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points', 'open', 'random', 'now']);
+export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points', 'open', 'random', 'now',
+  'give', 'take', 'place', 'has', 'whereIs', 'backpack', 'prop', 'setProp']);
 
 const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'onStart' || name === 'onFinish'
   ? `function ${name}(f) { __qgOn('${type}', null, f); }`
