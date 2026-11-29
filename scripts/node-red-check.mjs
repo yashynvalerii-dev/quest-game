@@ -259,7 +259,7 @@ try {
   const asked = await mapPage.evaluate(() => /Схема Node-RED обновлена/.test(document.body.innerText));
   await mapPage.screenshot({path: new URL('map-after-deploy.png', OUT).pathname});
   check('after Deploy the map asks to reload, draws nothing twice', asked && st.taskLabels === 0 && st.selected <= 1, JSON.stringify({asked, ...st}));
-  await mapPage.reload();
+  await Promise.all([mapPage.waitForNavigation({timeout: 30000}).catch(() => {}), mapPage.click('a[href^="./?qg="]')]); // the dialog's link
   await mapPage.waitForFunction(() => window.overlays?.['Объекты Broker']?.getLayers().length > 500, null, {timeout: 90000}).catch(() => {});
   await mapPage.waitForTimeout(2000);
   st = await mapState();

@@ -33,7 +33,8 @@ module.exports = function (RED) {
     // palette): the Broker objects overlay (sent once per page — replacing an overlay in web-worldmap 5.9.2 detaches
     // its checkbox) and the names of quest items drawn (deleted by name when gone).
     // hidden: layers the user switched off (worldmap in "layer" events); everDrawn: some map tab got our picture.
-    if (!pages.has(node.id)) pages.set(node.id, {objectsArea: null, drawn: {}, hidden: new Set(), everDrawn: false});
+    // tokens: one-time marks in the reload link — a page opened by it is fresh, not a reconnect.
+    if (!pages.has(node.id)) pages.set(node.id, {objectsArea: null, drawn: {}, hidden: new Set(), everDrawn: false, tokens: new Set()});
     const page = pages.get(node.id);
     const startedAt = Date.now();
     node.sent = 0;
@@ -100,8 +101,12 @@ module.exports = function (RED) {
           // A tab that reconnects right after Deploy (web-worldmap restarted) still has our drawings, but web-worldmap
           // wiped its layer menu on reconnect (init: overlays = {}) — drawing again would double them, and the menu
           // cannot be rebuilt by commands. So that tab is asked to reload; a fresh tab gets the full picture.
-          if (page.everDrawn && Date.now() - startedAt < RECONNECT_MS) {
-            send({_sessionid: session || undefined, payload: {command: {showdialog: RED._('node-red-contrib-quest-game/quest-game:map.reload')}}});
+          const token = p.parameters?.qg;
+          const fresh = token && page.tokens.delete(token);
+          if (!fresh && page.everDrawn && Date.now() - startedAt < RECONNECT_MS) {
+            const t = Math.random().toString(36).slice(2, 10);
+            page.tokens.add(t);
+            send({...(session ? {_sessionid: session} : {}), payload: {command: {showdialog: RED._('node-red-contrib-quest-game/quest-game:map.reload', {token: t})}}});
           } else {
             if (!session) { page.objectsArea = null; page.drawn = {}; } // no tab id: draw for everybody
             await node.drawObjects(session);
