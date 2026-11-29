@@ -359,3 +359,27 @@ test('choice: the output labels are the buttons the player sees (scenario depart
   assert.equal(optionTitle(r.quest, {options: ['x']}, 'x'), 'x');
   assert.ok(validateQuest({...r.quest, nodes: r.quest.nodes.map(n => n.type === 'choice' ? {...n, optionTitles: {nope: 'x'}} : n)}).issues.some(i => i.code === 'choice.option-titles'));
 });
+
+test('«?» help: every setting of every window has a short tip and a section in the block help (scenario department 29.11)', () => {
+  const base = new URL('../nodered/node-red-contrib-quest-game/', import.meta.url);
+  const html = readFileSync(new URL('quest-game.html', base), 'utf8');
+  const ru = JSON.parse(readFileSync(new URL('locales/ru/quest-game.json', base), 'utf8'));
+  const help = readFileSync(new URL('locales/ru/quest-game.html', base), 'utf8');
+  const alias = {lat: 'point', lon: 'point', 'rules-container': 'rules', 'hints-container': 'hints', 'vars-container': 'vars', 'names-container': 'names', 'labels-container': 'labels'};
+  let total = 0;
+  for (const m of html.matchAll(/<script type="text\/html" data-template-name="([\w-]+)">([\s\S]*?)<\/script>/g)) {
+    const [, type, body] = m;
+    const fields = new Set([...body.matchAll(/<(?:input|select|textarea|ol)\b([^>]*)>/g)]
+      .filter(x => !/type="hidden"/.test(x[1]))
+      .map(x => x[1].match(/id="node-input-([\w-]+)"/)?.[1]).filter(Boolean)
+      .filter(id => id !== 'name' || type === 'qg-map')
+      .map(id => alias[id] || id));
+    const section = help.slice(help.indexOf(`data-help-name="${type}"`), help.indexOf('</script>', help.indexOf(`data-help-name="${type}"`)));
+    for (const f of fields) {
+      total++;
+      assert.ok(ru.help?.[type]?.[f] || ru.help?.common?.[f], `no tip help.${type}.${f}`);
+      assert.ok(section.includes(`data-qg-field="${f}"`), `no help section for ${type} ${f}`);
+    }
+  }
+  assert.ok(total >= 45, total);
+});
