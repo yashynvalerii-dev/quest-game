@@ -1,0 +1,38 @@
+# Debug tracker (owner «да» 2026-11-29): every 10 minutes reads the lab run documents (read-only service account
+# qg-reader via Workload Identity, no key files) and opens GitHub Issues for «▶ Играть» reports with findings and
+# script errors met in the lab. Writes nothing to Firestore or Git; texts are scrubbed of addresses and coordinates.
+name: Debug tracker
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+  push: # a change of the tracker itself runs it once
+    branches: ['feature/**']
+    paths: ['scripts/debug-tracker.mjs', 'scripts/tracker-lib.mjs', '.github/workflows/debug-tracker.yml']
+permissions:
+  contents: read
+  id-token: write
+  issues: write
+concurrency:
+  group: debug-tracker
+  cancel-in-progress: false
+jobs:
+  track:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/523294955283/locations/global/workloadIdentityPools/github/providers/quest-game
+          service_account: qg-reader@quest-game-city.iam.gserviceaccount.com
+          token_format: access_token
+      - name: Lab reports → issues
+        env:
+          FIRESTORE_TOKEN: ${{ steps.auth.outputs.access_token }}
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/debug-tracker.mjs

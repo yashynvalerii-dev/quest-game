@@ -197,6 +197,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     if (quest.script?.blocks && !logic) { try { await ensureLogic(); } catch {} } // the blocks' own checks need the workspace
     report = buildReport(quest, currentCode(), {extra: logic ? logic.findings() : [], robot: true});
     renderIssues();
+    sendBuild(report);
     if (report.findings.length) { ui.issues.scrollIntoView?.({block: 'nearest'}); return; }
     showSave('clean');
     await goPlay();
@@ -205,6 +206,17 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     dirty = true;
     await saveNow();
     location.hash = `#lab/${quest.id}`;
+  }
+  // The tracker (owner «да» 2026-11-29): the report goes to the lab run document now and stays with the lab's own
+  // reports (sessionStorage) — the reader turns findings into GitHub Issues within ~10 minutes.
+  function sendBuild(r) {
+    const build = {at: r.at, version: displayVersion, ok: r.ok,
+      findings: r.findings.map(f => ({level: f.level, kind: f.kind, code: f.code, text: t(f.code, f.params)})),
+      robot: r.robot ? {states: r.robot.states, reached: r.robot.finishes.reached, never: r.robot.finishes.never, limit: r.robot.limit} : null,
+      markdown: reportMarkdown(r, {quest, code: currentCode(), version: displayVersion, t})};
+    try { sessionStorage.setItem(`qg.build.${quest.id}`, JSON.stringify(build)); } catch {}
+    cloud?.saveLabRun?.(quest.id, quest.title, {v: 1, at: r.at, questId: quest.id, title: quest.title || '', build})
+      .catch(error => record('studio.report', errorData(error)));
   }
   async function copyReport() {
     const text = reportMarkdown(report, {quest, code: currentCode(), version: displayVersion, t});

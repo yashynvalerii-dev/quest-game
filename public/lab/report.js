@@ -6,12 +6,13 @@ import {nodeOf} from '../engine/v2.js';
 export const REPORT_VERSION = 1;
 const JOURNAL_MAX = 200;
 
-export function buildLabReport({quest, players, log, gpsMode, speed, now, tests = null}) {
+export function buildLabReport({quest, players, log, gpsMode, speed, now, tests = null, build = null}) {
   const title = id => { const n = nodeOf(quest, id); return n?.title || (n?.type === 'finish' ? n.text : '') || id; };
   const names = new Map(players.map(p => [p.id, p.name]));
   return {
     v: REPORT_VERSION, at: new Date(now).toISOString(), questId: quest.id, title: quest.title || '',
     rev: quest.nodes.map(n => `${n.id}:${n.revision ?? 1}`).join(','), gpsMode, speed, tests,
+    build, // the last «▶ Играть» of this quest in this tab (debug tracker)
     players: players.map(p => {
       const st = p.state;
       const v = viewOf(quest, st);
