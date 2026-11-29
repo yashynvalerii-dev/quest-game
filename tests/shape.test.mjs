@@ -127,3 +127,17 @@ test('a quest with a contour task: the validator accepts it, the lab test file w
     {do: 'start'}, {do: 'at', node: 't1'}, {do: 'confirm', node: 't1'}, {expect: {finished: 'end'}}]});
   assert.ok(run.ok, JSON.stringify(run.results.filter(r => !r.pass)));
 });
+
+test('the dashed border of the zone lies where the engine stops counting (margin ± one grid step)', () => {
+  for (const shape of [{type: 'area', rings: [sq(0, 0, 100, 50)]}, {type: 'line', path: [[0, 0], [0, 200 * M], [100 * M, 200 * M]]}]) {
+    const rings = S.zoneOutline(shape, 20);
+    assert.ok(rings.length >= 1);
+    for (const r of rings) {
+      for (const [lat, lon] of r) {
+        const dd = S.shapeDistanceM(shape, {lat, lon});
+        assert.ok(Math.abs(dd - 20) < 2.5, `${shape.type}: ${dd.toFixed(2)}`);
+      }
+    }
+  }
+  assert.deepEqual(S.zoneOutline(null, 5), []);
+});

@@ -14,7 +14,7 @@ import {demoQuest} from '../engine/demo.js';
 import {enqueue, flush, receive, createClock} from '../engine/sync.js';
 import {WALK, toLocal, toLatLon, walk, obstaclesFromObjects, createGpsNoise, bearing} from '../engine/walker.js';
 import {zoneRadius, byContour} from '../engine/arrival.js';
-import {zonePieces} from '../engine/shape.js';
+import {zonePieces, zoneOutline} from '../engine/shape.js';
 import {renderPlayerScreen, rank} from '../player/screen.js';
 import {buildLabReport} from './report.js';
 import {runLab} from '../engine/runner.js';
@@ -270,6 +270,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, are
         outline.setStyle({color, weight: active ? 3 : 1.5, dashArray: n.hidden || n.reserve ? '4 5' : null, interactive: false});
         outline.addTo(zoneLayer);
         L.polygon(zonePieces(sh, zoneRadius(n.place)), {stroke: false, fillColor: color, fillOpacity: 0.08, fillRule: 'nonzero', interactive: false}).addTo(zoneLayer);
+        L.polyline(zoneOutline(sh, zoneRadius(n.place)), {color, weight: 1, dashArray: '2 6', interactive: false}).addTo(zoneLayer);
       } else {
         L.circle([n.place.lat, n.place.lon], {radius: n.place.radiusM || 0, color, weight: active ? 3 : 1.5, fillOpacity: active ? 0.2 : 0.06,
           dashArray: n.hidden || n.reserve ? '4 5' : null, interactive: false}).addTo(zoneLayer);

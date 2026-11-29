@@ -192,16 +192,23 @@ test('qg map: one layer per quest — zones with the GPS margin, player names an
   const a = plan.quests[0];
   assert.equal(a.tasks.length, 1);
   assert.deepEqual(a.names.map(n => n.name), ['Дева', 'Хранилище']);
-  const msgs = qgmap.planMessages(plan, ['Квест: Старое имя']);
-  assert.deepEqual(msgs[0].payload.command.clearlayer, ['Квест: Старое имя', 'Квест: Каменный лес', 'Квест: GPS Тест №1', 'Квест: GPS Тест №1 (2)']);
-  const shapes = msgs[1].payload;
-  assert.ok(shapes.every(x => x.layer === 'Квест: Каменный лес'));
-  assert.equal(shapes.find(x => x.name.endsWith('-zone-0')).radius, 25);
-  assert.equal(shapes.find(x => x.name.endsWith('-gps-0')).radius, 35);
-  assert.equal(shapes.find(x => x.name.endsWith('-task-0')).label, 'Сбор');
-  assert.equal(shapes.find(x => x.name.endsWith('-label-0')).label, 'вход');
-  const names = msgs.slice(1).flatMap(m => m.payload).map(x => x.name);
-  assert.equal(new Set(names).size, names.length); // worldmap keys shapes by name
+  const msgs = qgmap.planMessages(plan, ['Квест: Старое имя'], new Set(['Квест: GPS Тест №1']));
+  assert.deepEqual(msgs[0].payload.command.map.delete, ['Квест: Старое имя', 'Квест: Каменный лес', 'Квест: GPS Тест №1', 'Квест: GPS Тест №1 (2)']);
+  const layers = msgs.slice(1).map(m => m.payload.command.map);
+  assert.deepEqual(layers.map(l => [l.overlay, l.visible]), [['Квест: Каменный лес', true], ['Квест: GPS Тест №1', false], ['Квест: GPS Тест №1 (2)', true]]);
+  const f = layers[0].geojson.features;
+  assert.equal(f.find(x => x.properties.k === 'circle').properties.r, 25);
+  assert.equal(f.find(x => x.properties.k === 'ring').properties.r, 35);
+  assert.match(f.find(x => x.properties.k === 'pin').properties.html, /Сбор/);
+  assert.match(f.find(x => x.properties.k === 'label').properties.html, /вход/);
+  assert.match(f.find(x => x.properties.k === 'name').properties.html, /Дева/);
+  const esc = qgmap.questGeo({tasks: [], names: [{name: '<b>x</b>', lat: 1, lon: 1}], labels: []}).features[0].properties.html;
+  assert.ok(!esc.includes('<b>x'));
+  // The drawing functions revive in the page (web-worldmap: new Function) and follow the drawing rules.
+  const style = new Function(`return ${layers[0].opt.style}`)();
+  assert.equal(style({properties: {k: 'dash', color: '#d0021b'}}).dashArray, '6 5');
+  assert.equal(style({properties: {k: 'fill'}}).fillRule, 'nonzero');
+  assert.equal(style({properties: {k: 'outline'}}).fill, false);
   assert.deepEqual(qgmap.planMessages({quests: []}, []), []);
 });
 
@@ -318,10 +325,10 @@ test('Э2 contour: a clicked object carries its form; the task counts by contour
   const plan = qgmap.planFrom([{type: 'qg-quest', z: 'A', title: 'К'},
     {type: 'qg-task', z: 'A', id: 'x', title: 'Дом', lat: s.lat, lon: s.lon, playerRadiusM: '8', zone: 'contour', shape: JSON.stringify(s.shape)},
     {type: 'qg-task', z: 'A', id: 'y', title: 'Круг', lat: s.lat, lon: s.lon, zone: 'circle', shape: JSON.stringify(s.shape)}]);
-  const shapes = qgmap.planMessages(plan)[1].payload;
-  const zone = shapes.find(x => x.name.endsWith('-zone-0'));
-  assert.equal(zone.geojson.geometry.type, 'MultiPolygon');
-  assert.equal(zone.options.fillRule, 'nonzero');
-  assert.equal(shapes.find(x => x.name.endsWith('-gps-0')).geojson.geometry.type, 'Polygon');
-  assert.equal(shapes.find(x => x.name.endsWith('-zone-1')).radius, 30); // "по кругу" stays a circle
+  const geo = qgmap.planMessages(plan)[1].payload.command.map.geojson.features;
+  const kinds = geo.map(x => x.properties.k);
+  assert.deepEqual(kinds.filter(k => ['fill', 'outline', 'dash'].includes(k)), ['fill', 'outline', 'dash']); // the contour task
+  assert.equal(geo.find(x => x.properties.k === 'fill').geometry.type, 'MultiPolygon');
+  assert.equal(geo.find(x => x.properties.k === 'dash').geometry.type, 'MultiLineString');
+  assert.equal(geo.find(x => x.properties.k === 'circle').properties.r, 30); // "по кругу" stays a circle
 });

@@ -182,7 +182,9 @@ try {
   await page.click('#node-dialog-ok');
   await page.waitForTimeout(1500);
   check('«Взять выбранное на карте» fills the task', Number(taken.lat) === sel.lat && Number(taken.lon) === sel.lon && Number(taken.r) === sel.radiusM, JSON.stringify(taken));
-  const drawn = await mapPage.evaluate(() => window.layers?.['Квест: Демо: Каменный лес']?.getLayers().length ?? 0);
+  const QL = 'Квест: Демо: Каменный лес';
+  const kindsOn = () => mapPage.evaluate(name => (window.overlays?.[name]?.getLayers() || []).map(l => l.feature?.properties?.k), QL);
+  const drawn = (await kindsOn()).length;
   await mapPage.screenshot({path: new URL('map-task.png', OUT).pathname});
   check('the task point appears on the quest layer without Deploy', drawn >= 3, `${drawn} shapes`);
   const t1valid = await page.evaluate(id => RED.nodes.node(id).valid !== false, t1.id);
@@ -196,11 +198,22 @@ try {
     JSON.stringify({problems: r.problems, place: {...place, shape: place?.shape && '…'}, names: r.quest?.names}));
   check('Э2: a building is taken by its contour', place?.kind === 'object' && place.shape?.type === 'area' && place.shape.rings[0].length >= 4,
     JSON.stringify({kind: place?.kind, type: place?.shape?.type, points: place?.shape?.rings?.[0]?.length}));
-  const zoneDrawn = await mapPage.evaluate(() => {
-    const lay = window.layers?.['Квест: Демо: Каменный лес'];
-    return lay ? lay.getLayers().filter(l => l.getLayers && l.getLayers().length).length : 0;
-  });
-  check('Э2: the contour zone is drawn on the map', zoneDrawn >= 2, `${zoneDrawn} geojson shapes`);
+  const kinds = await kindsOn();
+  check('Э2: the contour is drawn — solid outline, dashed GPS border, filled zone', ['fill', 'outline', 'dash'].every(k => kinds.includes(k)), kinds.join(','));
+
+  // Switched-off layers stay off after a redraw (scenario department 29.11).
+  await mapPage.evaluate(name => window.map.removeLayer(window.overlays[name]), QL); // as the layer menu does it
+  await mapPage.waitForTimeout(800);
+  await page.evaluate(id => RED.editor.edit(RED.nodes.node(id)), t1.id);
+  await page.waitForSelector('#dialog-form', {state: 'visible'});
+  await page.fill('#node-input-playerRadiusM', '12');
+  await page.click('#node-dialog-ok');
+  await page.waitForTimeout(1500);
+  const stillOff = await mapPage.evaluate(name => Boolean(window.overlays[name]) && !window.map.hasLayer(window.overlays[name]), QL);
+  check('a switched-off quest layer stays off after a redraw', stillOff);
+  await mapPage.evaluate(name => window.map.addLayer(window.overlays[name]), QL);
+  await mapPage.waitForTimeout(500);
+  await mapPage.screenshot({path: new URL('map-task-margin12.png', OUT).pathname});
   await mapPage.close();
 
   await page.locator('.red-ui-palette-category', {hasText: 'quest game'}).first().screenshot({path: new URL('palette.png', OUT).pathname}).catch(() => {});

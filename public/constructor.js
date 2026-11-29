@@ -6,7 +6,7 @@ import {validateQuest, RADIUS_PRESETS, DEFAULTS, LIMITS} from './quest/format.js
 import * as E from './quest/edit.js';
 import {removeQuest, canDelete} from './quest/remove.js';
 import {byContour, zoneRadius} from './engine/arrival.js';
-import {zonePieces} from './engine/shape.js';
+import {zonePieces, zoneOutline} from './engine/shape.js';
 import {record, errorData} from './diagnostics.js';
 import {createObjectLayer, OBJECTS_MIN_ZOOM} from './map/layer.js';
 import {createAreaSource} from './map/areas.js';
@@ -241,6 +241,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       if (byContour(tk.place)) {
         const sh = tk.place.shape;
         add(L.polygon(zonePieces(sh, zoneRadius(tk.place)), {pane, renderer, stroke: false, fillColor: '#f2b544', fillOpacity: 0.12, fillRule: 'nonzero', interactive: false}));
+        add(L.polyline(zoneOutline(sh, zoneRadius(tk.place)), {pane, renderer, color: '#9a6a0e', weight: 1.5, dashArray: '4 6', interactive: false}));
         add(sh.type === 'area'
           ? L.polygon(sh.rings, {pane, renderer, color: '#c98a12', weight: isSel ? 3 : 2, fillColor: '#f2b544', fillOpacity: isSel ? 0.3 : 0.18, interactive: false})
           : L.polyline(sh.path, {pane, renderer, color: '#c98a12', weight: isSel ? 4 : 3, interactive: false}));

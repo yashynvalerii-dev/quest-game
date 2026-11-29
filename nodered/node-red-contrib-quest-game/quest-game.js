@@ -28,6 +28,14 @@ module.exports = function (RED) {
     let features = null;
     let lastGeoAt = 0;
     let fitted = false;
+    // Layers the user switched off in the map's layer menu (worldmap in sends addlayer/dellayer when its events
+    // include "layer"): every redraw keeps them off (scenario department 29.11).
+    const hidden = new Set();
+    // Replace an overlay as "delete + add" — replacing in place loses its checkbox in web-worldmap 5.9.2.
+    const overlay = (name, geojson, opt, extra = {}) => {
+      node.send({payload: {command: {map: {delete: [name]}}}});
+      node.send({payload: {command: {map: {overlay: name, geojson, opt, clickable: false, visible: !hidden.has(name), ...extra}}}});
+    };
     maps.add(node);
 
     const status = (fill, text) => node.status({fill, shape: 'dot', text});
@@ -46,8 +54,7 @@ module.exports = function (RED) {
         const loaded = await loadObjects();
         if (!loaded) return;
         const {geo, view} = loaded;
-        node.send({payload: {command: {map: {overlay: m.LAYERS.objects, geojson: geo, clickable: true,
-          opt: {style: m.styleSource(), pointToLayer: m.POINT_SOURCE, onEachFeature: m.eachFeatureSource()}}}}});
+        overlay(m.LAYERS.objects, geo, {style: m.styleSource(), pointToLayer: m.POINT_SOURCE, onEachFeature: m.eachFeatureSource()}, {clickable: true});
         if (!fitted && view) node.send({payload: {command: {layer: 'OSM', ...view}}});
         fitted = true;
         status('green', `${area}: ${geo.features.length} объектов`);
@@ -62,20 +69,19 @@ module.exports = function (RED) {
     node.drawPlan = async plan => {
       const m = await lib;
       const p = plan || m.planFrom(configs());
-      for (const msg of m.planMessages(p, drawnLayers)) node.send(msg);
+      for (const msg of m.planMessages(p, drawnLayers, hidden)) node.send(msg);
       drawnLayers = p.quests.map(q => q.layer);
     };
-    const highlight = async (m, p) => {
-      const geo = p ? {type: 'Feature', geometry: p.geometry, properties: {}} : {type: 'FeatureCollection', features: []};
-      node.send({payload: {command: {map: {overlay: m.LAYERS.selected, geojson: geo, clickable: false,
-        opt: {style: 'function () { return {color: "#d0021b", weight: 4, fillColor: "#ff6b5a", fillOpacity: 0.35}; }'}}}}});
-    };
+    // «Выбрано»: the clicked object (or spot) and its name, one overlay.
+    const highlight = async (m, p, s) => overlay(m.LAYERS.selected, m.selectedGeo(p, s), m.SELECTED_OPT);
 
     node.on('input', async (msg, send, done) => {
       try {
         const p = msg.payload || {};
         const m = await lib;
-        if (p.action === 'connected') {
+        if (p.action === 'dellayer' && p.name) hidden.add(p.name);
+        else if (p.action === 'addlayer' && p.name) hidden.delete(p.name);
+        else if (p.action === 'connected') {
           fitted = false;
           await node.drawObjects();
           await node.drawPlan();
@@ -84,18 +90,14 @@ module.exports = function (RED) {
           if (s) {
             selection = {...s, at: Date.now()};
             lastGeoAt = Date.now();
-            await highlight(m, p);
-            node.send({payload: {name: 'qg-selected', lat: s.lat, lon: s.lon, layer: m.LAYERS.selected, icon: 'fa-crosshairs',
-              iconColor: '#d0021b', label: s.name || s.type || s.brokerId}});
+            await highlight(m, p, s);
           }
         } else if (p.action === 'click' && Date.now() - lastGeoAt > 700) {
           // A click on an object also reaches the map; only a click on an empty spot selects a point.
           const s = m.selectionFromPoint(p);
           if (s) {
             selection = {...s, at: Date.now()};
-            await highlight(m, null);
-            node.send({payload: {name: 'qg-selected', lat: s.lat, lon: s.lon, layer: m.LAYERS.selected, icon: 'fa-crosshairs',
-              iconColor: '#d0021b', label: 'точка'}});
+            await highlight(m, null, s);
           }
         }
         done();

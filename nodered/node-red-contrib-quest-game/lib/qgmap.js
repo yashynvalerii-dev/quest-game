@@ -5,7 +5,7 @@ import {buildObjects} from './map/osm.js';
 import {typeText} from './map/labels.js';
 import {styleFor} from './map/style.js';
 import {createTileClient} from './vendor/gamegis-client.js';
-import {zonePieces, simplify, isShape} from './engine/shape.js';
+import {zonePieces, zoneOutline, simplify, isShape} from './engine/shape.js';
 
 export const LAYERS = Object.freeze({objects: 'Объекты Broker', selected: 'Выбрано', quest: 'Квест: '});
 export const MIRRORS = Object.freeze(['https://gamegis-tiles.pages.dev/', 'https://yashynvalerii-dev.github.io/gamegis-tiles/']);
@@ -174,44 +174,69 @@ export function shapeOf(text) {
 }
 
 const geoRing = r => r.map(([lat, lon]) => [lon, lat]);
+const esc = t => String(t).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+
+// One GeoJSON overlay per quest. Drawing rules (scenario department 29.11): solid line — the object or the place's
+// radius; dashed line — the outer border with the GPS margin; translucent fill — the zone that counts.
+const STYLE = `function (f) { var p = f.properties || {}, c = p.color || '#d0021b';
+  if (p.k === 'fill') return {stroke: false, fillColor: c, fillOpacity: 0.15, fillRule: 'nonzero'};
+  if (p.k === 'outline') return {color: c, weight: 3, fill: false};
+  if (p.k === 'dash' || p.k === 'ring') return {color: c, weight: 1.5, dashArray: '6 5', fill: false};
+  if (p.k === 'circle') return {color: c, weight: 3, fillColor: c, fillOpacity: 0.15};
+  return {}; }`;
+const POINT = `function (f, ll) { var p = f.properties || {};
+  if (p.k === 'circle' || p.k === 'ring') return L.circle(ll, {radius: p.r});
+  return L.marker(ll, {interactive: false, keyboard: false, icon: L.divIcon({className: '', iconSize: null,
+    html: '<span style="position:absolute; white-space:nowrap; transform:' + (p.k === 'name' ? 'translate(-100%,-50%) translateX(-6px)' : 'translate(4px,-50%)') +
+      '; font:600 13px sans-serif; color:#222; background:rgba(255,255,255,.88); padding:1px 5px; border-radius:4px; border:1px solid ' + (p.color || '#888') + '">' + p.html + '</span>'})}); }`;
+const EACH = `function (f, l) { var p = f.properties || {}; if (p.tip) l.bindTooltip(p.tip, {sticky: true}); }`;
+
+const pt = (lat, lon, props) => ({type: 'Feature', geometry: {type: 'Point', coordinates: [lon, lat]}, properties: props});
+
+/** A quest's layer as one GeoJSON FeatureCollection. */
+export function questGeo(q) {
+  const features = [];
+  for (const t of q.tasks) {
+    const color = t.hidden ? '#8a6cc9' : t.reserve ? '#6f6f6f' : '#d0021b';
+    if (t.shape) {
+      features.push({type: 'Feature', properties: {k: 'fill', color, tip: t.title},
+        geometry: {type: 'MultiPolygon', coordinates: zonePieces(t.shape, t.playerRadiusM).map(r => [geoRing(r)])}});
+      features.push({type: 'Feature', properties: {k: 'outline', color},
+        geometry: t.shape.type === 'area' ? {type: 'MultiLineString', coordinates: t.shape.rings.map(geoRing)} : {type: 'LineString', coordinates: geoRing(t.shape.path)}});
+      const border = zoneOutline(t.shape, t.playerRadiusM);
+      if (border.length) features.push({type: 'Feature', properties: {k: 'dash', color}, geometry: {type: 'MultiLineString', coordinates: border.map(geoRing)}});
+    } else {
+      features.push(pt(t.lat, t.lon, {k: 'circle', r: t.radiusM, color, tip: t.title}));
+      features.push(pt(t.lat, t.lon, {k: 'ring', r: t.radiusM + t.playerRadiusM, color}));
+    }
+    features.push(pt(t.lat, t.lon, {k: 'pin', color, html: `<b style="color:${color}">⚑</b> ${esc(t.title)}`}));
+  }
+  for (const n of q.names) features.push(pt(n.lat, n.lon, {k: 'name', color: '#2f7a2c', html: `🏷 ${esc(n.name)}`}));
+  for (const l of q.labels) features.push(pt(l.lat, l.lon, {k: 'label', color: '#3f88c5', html: `ℹ ${esc(l.text)}`}));
+  return {type: 'FeatureCollection', features};
+}
 
 /**
- * The plan as web-worldmap messages: clear the layers drawn before (a renamed or deleted quest leaves nothing behind)
- * and this plan's layers, then one array of shapes per quest layer.
+ * The plan as web-worldmap commands. Each quest layer is deleted and added again (replacing an overlay in place
+ * loses its checkbox in web-worldmap 5.9.2), with the visibility the user chose (scenario department 29.11: switched
+ * off layers stayed off only until the next redraw). Layers of quests that are gone are deleted.
  */
-export function planMessages(plan, previous = []) {
-  const clear = [...new Set([...previous, ...plan.quests.map(q => q.layer)])];
-  const out = clear.length ? [{payload: {command: {clearlayer: clear}}}] : [];
+export function planMessages(plan, previous = [], hidden = new Set()) {
+  const now = plan.quests.map(q => q.layer);
+  const drop = [...new Set([...previous, ...now])];
+  const out = drop.length ? [{payload: {command: {map: {delete: drop}}}}] : [];
   for (const q of plan.quests) {
-    const id = String(q.key).replace(/[^A-Za-z0-9]/g, '');
-    const shapes = q.tasks.flatMap((t, i) => {
-      const color = t.hidden ? '#8a6cc9' : t.reserve ? '#6f6f6f' : '#d0021b';
-      if (t.shape) {
-        // By contour: the zone that counts (object + GPS margin, union by the non-zero rule) and the object's outline.
-        const outline = t.shape.type === 'area' ? {type: 'Polygon', coordinates: t.shape.rings.map(geoRing)} : {type: 'LineString', coordinates: geoRing(t.shape.path)};
-        return [
-          {name: `qg-${id}-zone-${i}`, layer: q.layer, clickable: false,
-            geojson: {type: 'Feature', properties: {}, geometry: {type: 'MultiPolygon', coordinates: zonePieces(t.shape, t.playerRadiusM).map(r => [geoRing(r)])}},
-            options: {stroke: false, fillColor: color, fillOpacity: 0.15, fillRule: 'nonzero'}},
-          {name: `qg-${id}-gps-${i}`, layer: q.layer, clickable: false,
-            geojson: {type: 'Feature', properties: {}, geometry: outline}, options: {color, weight: 3, fill: false}},
-          {name: `qg-${id}-task-${i}`, lat: t.lat, lon: t.lon, layer: q.layer, icon: 'fa-flag', iconColor: color, label: t.title,
-            draggable: false},
-        ];
-      }
-      return [
-        {name: `qg-${id}-zone-${i}`, lat: t.lat, lon: t.lon, radius: t.radiusM, layer: q.layer, color, fillColor: color,
-          fillOpacity: 0.15, weight: 2, clickable: false, tooltip: t.title},
-        {name: `qg-${id}-gps-${i}`, lat: t.lat, lon: t.lon, radius: t.radiusM + t.playerRadiusM, layer: q.layer, color,
-          fillOpacity: 0, weight: 1, dashArray: '4 4', clickable: false},
-        {name: `qg-${id}-task-${i}`, lat: t.lat, lon: t.lon, layer: q.layer, icon: 'fa-flag', iconColor: color, label: t.title,
-          draggable: false},
-      ];
-    }).concat(q.names.map((n, i) => ({name: `qg-${id}-name-${i}`, lat: n.lat, lon: n.lon, layer: q.layer, icon: 'fa-tag',
-      iconColor: '#2f7a2c', label: n.name, tooltipOptions: {permanent: true, direction: 'left', offset: [-12, 0]}})))
-      .concat(q.labels.map((l, i) => ({name: `qg-${id}-label-${i}`, lat: l.lat, lon: l.lon, layer: q.layer,
-        icon: 'fa-info-circle', iconColor: '#3f88c5', label: l.text})));
-    if (shapes.length) out.push({payload: shapes});
+    out.push({payload: {command: {map: {overlay: q.layer, geojson: questGeo(q), clickable: false, visible: !hidden.has(q.layer),
+      opt: {style: STYLE, pointToLayer: POINT, onEachFeature: EACH}}}}});
   }
   return out;
 }
+
+/** «Выбрано»: the object's outline (or nothing for a spot) and a label at the chosen point. */
+export function selectedGeo(click, sel) {
+  const features = [];
+  if (click?.geometry) features.push({type: 'Feature', geometry: click.geometry, properties: {k: 'outline', color: '#d0021b'}});
+  if (sel) features.push(pt(sel.lat, sel.lon, {k: 'label', color: '#d0021b', html: `⌖ ${esc(sel.name || sel.type || sel.brokerId || 'точка')}`}));
+  return {type: 'FeatureCollection', features};
+}
+export const SELECTED_OPT = {style: STYLE, pointToLayer: POINT, onEachFeature: EACH};
