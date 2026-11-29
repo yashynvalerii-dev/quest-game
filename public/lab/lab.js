@@ -118,7 +118,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   function noteToLog(p, n) {
     if (n.type === 'refused' && ['not-inside', 'finished'].includes(n.reason)) return;
     const title = n.node ? (nodeOf(quest, n.node)?.title || n.node) : '';
-    journal(p, t(`lab.note.${n.type}`, {title, points: n.points ?? '', reason: n.reason ?? '', kind: n.kind ?? '', attempts: n.attempts ?? '', cost: n.cost ?? ''}), n.type);
+    journal(p, t(`lab.note.${n.type}`, {title, points: n.points ?? '', reason: n.reason ?? '', kind: n.kind ?? '', attempts: n.attempts ?? '', cost: n.cost ?? '', message: n.message ?? ''}), n.type);
   }
 
   function journal(p, text, kind = 'info') {

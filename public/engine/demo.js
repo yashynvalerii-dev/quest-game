@@ -56,5 +56,14 @@ export function demoQuest(bbox) {
       {from: 'm1', to: 'endGood', when: {counter: 'trust', '>=': 1}},
       {from: 'm1', to: 'endBad'},
     ],
+    // The scenario script (docs/SCENARIO_LANGUAGE.md): the same game API the block editor will write.
+    script: {code: [
+      "onStart(function () {",
+      "  say('Лес шепчет: стражи следят за каждым шагом. Будьте вежливы — доверие решит, откроется ли лес.');",
+      "});",
+      "onDone('t1', function () {",
+      "  if (random() < 0.5) say('Под одним из камней — старая монета. Стражи это заметили.');",
+      "});",
+    ].join('\n')},
   };
 }

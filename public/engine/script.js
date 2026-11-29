@@ -1,0 +1,107 @@
+// The scenario script: JavaScript that talks to the game through the game API (docs/SCENARIO_LANGUAGE.md),
+// written as Blockly blocks or as code — run in the JS-Interpreter sandbox (public/vendor/js-interpreter.js):
+// no access to the phone, the network or the page; a step limit stops endless loops.
+//
+// Memory lives in the game, not in the script: every run starts a fresh sandbox, the top level only registers
+// handlers (onStart, onDone…), and handlers keep what they need in game variables (get / set). So a reload in the
+// middle of a game continues exactly — nothing of the script has to be saved. JavaScript ES5 (var, function).
+// Pure as far as the engine is concerned; tests: tests/script.test.mjs.
+import Interpreter from '../vendor/js-interpreter.js';
+
+export const SCRIPT_LIMITS = Object.freeze({code: 50000, steps: 200000, runs: 50});
+
+/** Events a handler can listen to: API name → engine note type (the note's node is the step id). */
+export const SCRIPT_EVENTS = Object.freeze({
+  onStart: 'start',        // the player started the quest
+  onOpen: 'opened',        // a step opened
+  onArrive: 'arrived',     // the player is at a step's place
+  onLeave: 'left',         // …and left it
+  onDone: 'completed',     // a task is done
+  onWrong: 'wrong',        // a wrong answer or code
+  onFinish: 'finished',    // a finish step reached
+});
+
+/** Actions the API offers inside handlers (see makeApi in game.js). */
+export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points', 'open', 'random', 'now']);
+
+const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'onStart' || name === 'onFinish'
+  ? `function ${name}(f) { __qgOn('${type}', null, f); }`
+  : `function ${name}(step, f) { if (typeof step === 'function') { f = step; step = null; } __qgOn('${type}', step, f); }`)).join('\n')
+  + '\nvar __qgHandlers = [];\nfunction __qgOn(type, step, f) { __qgHandlers.push(f); __qgMeta(type, step === null ? null : String(step)); }\n';
+
+function sandbox(code, init) {
+  return new Interpreter(`${PRELUDE}\n${code}`, init);
+}
+
+function runLimited(interp, budget) {
+  let steps = 0;
+  while (interp.step()) { if (++steps > budget.left) throw Object.assign(new Error('too long'), {code: 'script/too-long'}); }
+  budget.left -= steps;
+}
+
+const metaCache = new Map(); // code → {handlers: [{type, step}], error}
+
+/** Syntax and registration check, no game needed: → {ok, handlers: [{type, step}], error?: {code, message, line?}} */
+export function inspectScript(code) {
+  if (typeof code !== 'string' || !code.trim()) return {ok: true, handlers: []};
+  if (metaCache.has(code)) return metaCache.get(code);
+  const handlers = [];
+  let out;
+  try {
+    if (code.length > SCRIPT_LIMITS.code) throw Object.assign(new Error('too big'), {code: 'script/too-big'});
+    const interp = sandbox(code, (it, global) => {
+      it.setProperty(global, '__qgMeta', it.createNativeFunction((type, step) => { handlers.push({type, step: step ?? null}); }));
+      for (const name of SCRIPT_ACTIONS) {
+        it.setProperty(global, name, it.createNativeFunction(() => { it.throwException(it.ERROR, `${name}() works only inside onStart, onDone…`); }));
+      }
+    });
+    runLimited(interp, {left: SCRIPT_LIMITS.steps});
+    out = {ok: true, handlers};
+  } catch (e) {
+    out = {ok: false, handlers, error: {code: e.code || (e instanceof SyntaxError ? 'script/syntax' : 'script/error'), message: String(e.message || e).slice(0, 200),
+      line: e.loc?.line}};
+  }
+  if (metaCache.size > 50) metaCache.clear();
+  metaCache.set(code, out);
+  return out;
+}
+
+/**
+ * Run the handlers for these triggers ([{type, step}]) — e.g. after the engine's notes.
+ * api: {get, set, add, say, points, open, random, now} — native functions acting on the game state.
+ * onTriggers(cb): handlers may cause new triggers (open → opened); the engine feeds them back through `more()`.
+ * → {runs, error?}
+ */
+export function runScript(code, api, triggers, {more = () => []} = {}) {
+  const meta = inspectScript(code);
+  if (!meta.ok || !meta.handlers.length) return {runs: 0, error: meta.ok ? null : meta.error};
+  const matches = t => meta.handlers.map((h, i) => ({h, i})).filter(({h}) => h.type === t.type && (h.step === null || h.step === t.step));
+  const queue = [...triggers];
+  if (!queue.some(t => matches(t).length)) return {runs: 0}; // nothing listens: no sandbox at all (most GPS ticks)
+  const interp = sandbox(code, (it, global) => {
+    it.setProperty(global, '__qgMeta', it.createNativeFunction(() => {}));
+    for (const name of SCRIPT_ACTIONS) {
+      it.setProperty(global, name, it.createNativeFunction((...args) => {
+        try { return it.nativeToPseudo(api[name](...args.map(a => it.pseudoToNative(a)))); }
+        catch (e) { it.throwException(it.ERROR, String(e?.message || e)); }
+      }));
+    }
+  });
+  const budget = {left: SCRIPT_LIMITS.steps};
+  let runs = 0;
+  try {
+    runLimited(interp, budget); // the top level: registers the handlers again
+    while (queue.length) {
+      const t = queue.shift();
+      for (const {i} of matches(t)) {
+        if (++runs > SCRIPT_LIMITS.runs) throw Object.assign(new Error('too many handler runs'), {code: 'script/too-many'});
+        interp.appendCode(`__qgHandlers[${i}](${JSON.stringify(t.step)});`);
+        runLimited(interp, budget);
+        queue.push(...more());
+      }
+    }
+    return {runs};
+  } catch (e) {
+    return {runs, error: {code: e.code || 'script/error', message: String(e.message || e).slice(0, 200)}};
+  }
+}

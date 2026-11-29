@@ -9,6 +9,7 @@
 import {arrivalStep} from './arrival.js';
 import {evaluate} from './conditions.js';
 import {calc} from './logic.js';
+import {runScript, SCRIPT_EVENTS} from './script.js';
 import {settingsOf, normalizeAnswer, nodeOf, edgesFrom, durationMs} from './v2.js';
 
 export const STATE_VERSION = 1;
@@ -17,8 +18,17 @@ export function newGame(quest, player = 'p1') {
   return {
     v: STATE_VERSION, questId: quest.id, player, startedAt: null, finished: null,
     active: {}, done: {}, waiting: {}, closed: [], vars: initialVars(quest), points: 0,
-    pos: null, diary: [], seq: 0, lastAt: null,
+    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0,
   };
+}
+
+// random() of a script: repeatable for the same game (the lab and the cloud replay the same events → the same luck).
+function seedOf(text) { let h = 2166136261; for (const c of String(text)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; }
+function seededRandom(st) {
+  st.seed ??= 1; st.rand = (st.rand ?? 0) + 1;
+  let t = (st.seed + Math.imul(st.rand, 0x9E3779B9)) >>> 0;
+  t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
 
 /** Empty value of each variable kind (K1: number, text, bool, list; flag = text, counter = number). */
@@ -316,8 +326,36 @@ export function apply(quest, prev, event) {
   }
 
   if (!st.finished) { retryWaiting(); autoHints(); }
+  if (quest.script?.code) scriptStep();
   st.seq += 1;
   return {state: st, notes};
+
+  // --- the scenario script (docs/SCENARIO_LANGUAGE.md): handlers for what just happened ---------------------------
+  function scriptStep() {
+    const TYPES = new Set(Object.values(SCRIPT_EVENTS));
+    let seen = 0;
+    const fresh = () => {
+      const out = [];
+      for (; seen < notes.length; seen++) if (TYPES.has(notes[seen].type)) out.push({type: notes[seen].type, step: notes[seen].node ?? null});
+      return out;
+    };
+    const triggers = [...(event?.type === 'start' && st.startedAt === at ? [{type: 'start', step: null}] : []), ...fresh()];
+    const api = {
+      get: name => st.vars[String(name)] ?? null,
+      set: (name, value) => { st.vars[String(name)] = value ?? null; },
+      add: (name, n) => { st.vars[String(name)] = Number(st.vars[String(name)] ?? 0) + (Number(n) || 0); },
+      say: text => { diary('message', null, String(text ?? '')); note({type: 'message', node: null}); },
+      points: n => {
+        if (!Number.isFinite(Number(n)) || settings.scoring === 'none') return;
+        st.points += Number(n); diary('points', null, '', {points: Number(n)});
+      },
+      open: step => { if (st.finished) return; if (!nodeOf(quest, String(step))) throw new Error(`no step ${step}`); enter(String(step)); },
+      random: () => seededRandom(st),
+      now: () => at,
+    };
+    const r = runScript(quest.script.code, api, triggers, {more: fresh});
+    if (r.error) note({type: 'script-error', reason: r.error.code, message: r.error.message});
+  }
 }
 
 /** Everything the player screen needs ("Что сейчас"), derived from the state — never stored. */
