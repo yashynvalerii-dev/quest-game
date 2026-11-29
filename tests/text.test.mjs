@@ -106,3 +106,12 @@ test('placeTexts: a street split into short OSM segments still gets its name whe
   const bent = [[50.003, 11.001], [50.003, 11.0013], [50.0033, 11.0013], [50.0033, 11.0016]]; // zig-zag: no stretch holds it
   assert.deepEqual(placeTexts([{key: 'way/12', kind: 'street', text: 'Johannesstraße', path: bent}], view(17)), []);
 });
+
+test('placeTexts: a row of places with one name — once nearby; a real name cut by the map edge — not drawn', () => {
+  const stop = (k, lon) => ({key: k, kind: 'place', text: 'Eislebener Straße', at: [50.003, lon], size: 0});
+  assert.equal(placeTexts([stop('n1', 11.002), stop('n2', 11.0026), stop('n3', 11.007)], view(18)).length, 2);
+  const [edge] = placeTexts([{key: 'n4', kind: 'place', text: 'Johannesplatzkäfer', at: [50.003, 11.0001]}], view(18));
+  assert.ok(edge.x - 18 * 3.5 >= 0, 'moved inside, to the right of its spot'); // drawn whole
+  assert.deepEqual(placeTexts([{key: 'n5', kind: 'place', text: 'X'.repeat(130), at: [50.003, 11.004]}], view(18)), []); // wider than the map
+  assert.equal(placeTexts([{kind: 'label', text: 'Johannesplatzkäfer', at: [50.003, 11.0001]}], view(18)).length, 1);
+});

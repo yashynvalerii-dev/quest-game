@@ -9,7 +9,7 @@ export const TEXT_ZOOM = Object.freeze({game: 0, street: 16, place: 16, house: 1
 
 // Placement order: earlier wins a spot. Game labels, game names, then streets (orientation), places, house numbers.
 const RANK = {label: 0, game: 1, street: 2, place: 3, house: 4};
-const STREET_REPEAT_PX = 320; // the same street name again only this far away
+const REPEAT_PX = {street: 320, place: 220}; // the same name again only this far away (streets, a row of tram stops)
 
 const RAD = Math.PI / 180;
 
@@ -123,9 +123,11 @@ export function placeTexts(cands, view) {
     .map(({c}) => c);
   const taken = [...obstacles];
   const placed = [];
-  const streets = new Map(); // street name → placed centres
+  const seenText = new Map(); // kind + name → placed centres
   const margin = 40;
   const onScreen = b => b.x + b.hw > -margin && b.x - b.hw < w + margin && b.y + b.hh > -margin && b.y - b.hh < h + margin;
+  // a real name is drawn whole or not at all (no "hannesplatz" cut by the map edge)
+  const whole = b => corners(b).every(([x, y]) => x >= 0 && x <= w && y >= 0 && y <= h);
 
   for (const c of list) {
     const isGame = c.kind === 'game' || c.kind === 'label';
@@ -161,17 +163,15 @@ export function placeTexts(cands, view) {
       tries.push(box(0, 0), box(0, th + 4), box(0, -th - 4), box(tw / 2 + 10, 0), box(-tw / 2 - 10, 0));
     }
     if (!onScreen(tries[0])) continue;
-    if (c.kind === 'street') {
-      const seen = streets.get(c.text) || [];
-      if (seen.some(p => Math.hypot(p.x - tries[0].x, p.y - tries[0].y) < STREET_REPEAT_PX)) continue;
-    }
+    const tag = `${c.kind}\u0000${c.text}`;
+    if (REPEAT_PX[c.kind] && (seenText.get(tag) || []).some(p => Math.hypot(p.x - tries[0].x, p.y - tries[0].y) < REPEAT_PX[c.kind])) continue;
     // Game texts never collide with real names (those come later) and keep clear of each other where they can.
-    const free = b => !taken.some(t => (isGame ? t.game : true) && overlap(b, t));
+    const free = b => (isGame || whole(b)) && !taken.some(t => (isGame ? t.game : true) && overlap(b, t));
     const spot = tries.find(free) || (isGame ? tries[0] : null);
     if (!spot) continue;
     taken.push({...spot, game: isGame});
     placed.push({text: c.text, kind: c.kind, x: spot.x, y: spot.y, angle: spot.a});
-    if (c.kind === 'street') streets.set(c.text, [...(streets.get(c.text) || []), spot]);
+    seenText.set(tag, [...(seenText.get(tag) || []), spot]);
   }
   return placed;
 }
