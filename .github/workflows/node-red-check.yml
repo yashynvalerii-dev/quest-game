@@ -30,6 +30,19 @@ jobs:
           tar -xzf /tmp/fresh/*.tgz -C /tmp/a && tar -xzf "$f" -C /tmp/b
           diff -r /tmp/a /tmp/b || { echo "::error title=palette::public/downloads is stale — run npm pack again"; exit 1; }
           cp "$f" /tmp/
+      - name: A changed palette has a new version (owner 2026-11-29 — Node-RED will not reinstall the same version)
+        shell: bash
+        run: |
+          git fetch -q origin ops/nodered-check || exit 0
+          prev=$(git ls-tree --name-only -r origin/ops/nodered-check reports/nodered | grep -E 'node-red-contrib-quest-game-.*\.tgz$' | head -1)
+          [ -n "$prev" ] || exit 0
+          mkdir -p /tmp/prev /tmp/now && git show "origin/ops/nodered-check:$prev" > /tmp/prev.tgz
+          tar -xzf /tmp/prev.tgz -C /tmp/prev && tar -xzf /tmp/node-red-contrib-quest-game-*.tgz -C /tmp/now
+          pv=$(node -p "require('/tmp/prev/package/package.json').version"); nv=$(node -p "require('/tmp/now/package/package.json').version")
+          if [ "$pv" = "$nv" ] && ! diff -rq /tmp/prev /tmp/now > /dev/null; then
+            echo "::error title=palette version::the palette changed but its version is still $nv — raise it (Node-RED says 'Module already loaded')"; exit 1
+          fi
+          echo "previous build $pv, this build $nv"
       - name: Node-RED 5.0.9 with the palette
         shell: bash
         run: |
