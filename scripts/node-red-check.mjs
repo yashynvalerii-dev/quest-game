@@ -190,6 +190,9 @@ try {
   });
   const last = await (await fetch(`${BASE}/qg-map/selection`)).json();
   check('ten clicks → only the last selection on the map', onMap.labels === 1 && onMap.outlines <= 1 && last.brokerId === clicked, JSON.stringify({onMap, last: last.brokerId, clicked}));
+  // back to the first building for the steps below
+  await mapPage.evaluate(id => { const l = window.overlays['Объекты Broker'].getLayers().find(x => x.feature.properties.id === id); l.fire('click', {latlng: l.getBounds().getCenter()}); }, picked.id);
+  await mapPage.waitForTimeout(1000);
   // Nothing is sent while nobody touches the map (scenario department 29.11: "a message every second").
   const s1 = await (await fetch(`${BASE}/qg-map/stats`)).json();
   await mapPage.waitForTimeout(6000);

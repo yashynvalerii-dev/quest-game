@@ -33,19 +33,21 @@ module.exports = function (RED) {
     const hidden = new Set();
     // Our own "hide" makes the map report dellayer too; those reports are not the user's choice and are skipped.
     const ownHides = new Map(); // name → how many of our hides are still to be reported
+    const shown = new Set();    // overlays that are on the page's map now (only those report a hide)
     node.sent = 0;
     const send = msg => { node.sent += 1; node.send(msg); };
     // Replace an overlay in web-worldmap 5.9.2: replacing in place loses its checkbox in the layer menu, and
     // "delete" alone drops it from the menu but leaves it ON the map (scenario department 29.11: selections piled
     // up). So: hide (really removes it from the map) → delete (menu) → add (with the visibility the user chose).
     const removeOverlay = names => {
-      for (const n of names) if (!hidden.has(n)) ownHides.set(n, (ownHides.get(n) || 0) + 1);
+      for (const n of names) if (shown.has(n)) { ownHides.set(n, (ownHides.get(n) || 0) + 1); shown.delete(n); }
       send({payload: {command: {hidelayer: names}}});
       send({payload: {command: {map: {delete: names}}}});
     };
     const overlay = (name, geojson, opt, extra = {}) => {
       removeOverlay([name]);
       send({payload: {command: {map: {overlay: name, geojson, opt, clickable: false, visible: !hidden.has(name), ...extra}}}});
+      if (!hidden.has(name)) shown.add(name);
     };
     node.removeOverlay = removeOverlay;
     maps.add(node);
@@ -84,7 +86,11 @@ module.exports = function (RED) {
       const msgs = m.planMessages(p, drawnLayers, hidden);
       const drop = msgs[0]?.payload?.command?.map?.delete;
       if (drop) removeOverlay(drop);
-      for (const msg of drop ? msgs.slice(1) : msgs) send(msg);
+      for (const msg of drop ? msgs.slice(1) : msgs) {
+        send(msg);
+        const o = msg.payload?.command?.map;
+        if (o?.overlay && o.visible !== false) shown.add(o.overlay);
+      }
       drawnLayers = p.quests.map(q => q.layer);
     };
     // «Выбрано»: the clicked object (or spot) and its name, one overlay.
@@ -96,9 +102,11 @@ module.exports = function (RED) {
         const m = await lib;
         node.events = (node.events || 0) + 1;
         if (p.action === 'dellayer' && p.name && ownHides.get(p.name)) ownHides.set(p.name, ownHides.get(p.name) - 1);
-        else if (p.action === 'dellayer' && p.name) hidden.add(p.name);
-        else if (p.action === 'addlayer' && p.name) hidden.delete(p.name);
+        else if (p.action === 'dellayer' && p.name) { hidden.add(p.name); shown.delete(p.name); }
+        else if (p.action === 'addlayer' && p.name) { hidden.delete(p.name); shown.add(p.name); }
         else if (p.action === 'connected') {
+          shown.clear(); // a fresh page has none of our overlays yet
+          ownHides.clear();
           fitted = false;
           await node.drawObjects();
           await node.drawPlan();
