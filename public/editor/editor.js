@@ -9,8 +9,9 @@ import {createAreaSource} from '../map/areas.js';
 import {createObjectLayer} from '../map/layer.js';
 import {demoQuest} from '../engine/demo.js';
 import {toV2} from '../engine/v2.js';
-import {inspectScript} from '../engine/script.js';
 import {defineGameBlocks, toolbox, stepChoices, varChoices, EVENT_BLOCKS} from './blocks.js';
+import {buildReport, reportMarkdown} from './analyze.js';
+import {displayVersion} from '../version.js';
 
 // Blockly from the same CDN as Leaflet, an exact version (the editor is for a computer with a connection; the phone
 // runs only the generated code, which needs no Blockly).
@@ -48,7 +49,7 @@ function demoBlocks() {
 
 export function scriptEditorView(root, {ensureCloud, leaflet, areaSource = createAreaSource(), storage = globalThis.localStorage, blockly = loadBlockly} = {}) {
   let B = null, js = null, ws = null, L = null, map = null, quest = null, questId = null, cloud = null;
-  let pins = new Map(), dirty = false, saving = false;
+  let pins = new Map(), dirty = false, saving = false, lastReport = null;
   const ui = {};
 
   const code = () => (ws && js ? js.workspaceToCode(ws) : '');
@@ -65,32 +66,57 @@ export function scriptEditorView(root, {ensureCloud, leaflet, areaSource = creat
         h('a', {class: 'ed-back', href: questId ? `#edit/${questId}` : '#organizer'}, t(questId ? 'se.back' : 'ed.back')),
         h('b', {class: 'lab-title'}, t('se.title', quest.title || '')),
         ui.status,
-        h('div', {class: 'se-actions'}, btn('se.check', check), btn('se.code', showCode), btn('se.save', () => save()), btn('se.play', play, 'button primary'))),
+        h('div', {class: 'se-actions'}, btn('se.check', () => check(false)), btn('se.code', showCode), btn('se.save', () => save()), btn('se.play', play, 'button primary'))),
       h('div', {class: 'se-body'}, ui.blocks, h('div', {class: 'se-side'}, ui.map, ui.panel)));
   }
 
   function setStatus(key, ...args) { ui.status.textContent = key ? t(key, ...args) : ''; }
 
   // --- checks and code ------------------------------------------------------------------------------------------
-  function problems() {
+  // What only the editor sees: blocks outside events, empty dropdowns.
+  function blockFindings() {
     const out = [];
-    const r = inspectScript(code());
-    if (!r.ok) out.push(t('se.error', r.error.message));
-    // A block outside an event never runs (the top level only registers handlers).
     const loose = ws.getTopBlocks(false).filter(b => !EVENT_BLOCKS[b.type] && !/^procedures_def/.test(b.type) && !b.isShadow());
-    if (loose.length) out.push(t('se.loose', loose.length));
+    if (loose.length) out.push({level: 'warning', kind: 'logic', code: 'an.loose', params: {n: loose.length}});
     for (const b of ws.getAllBlocks(false)) {
-      if (b.getField('STEP') && !b.getFieldValue('STEP')) out.push(t('se.no-step'));
-      if (b.getField('VAR') && !b.getFieldValue('VAR')) out.push(t('se.no-var'));
+      const block = t(`blk.${b.type}`);
+      if (b.getField('STEP') && !b.getFieldValue('STEP')) out.push({level: 'error', kind: 'build', code: 'an.block-no-step', params: {block}});
+      if (b.getField('VAR') && !b.getFieldValue('VAR')) out.push({level: 'error', kind: 'build', code: 'an.block-no-var', params: {block}});
     }
-    return [...new Set(out)];
+    return out;
   }
-  function check() {
-    const list = problems();
+  // «Проверить» — the build without the robot; «Играть» — with the robot (owner «да» 2026-11-29).
+  function check(robot = false) {
+    const report = buildReport(quest, code(), {extra: blockFindings(), robot});
+    lastReport = report;
+    showReport(report);
+    return report;
+  }
+  function showReport(report) {
     ui.panel.textContent = '';
-    ui.panel.append(h('h3', {}, t('se.check')),
-      list.length ? h('ul', {class: 'se-problems'}, list.map(p => h('li', {}, p))) : h('p', {class: 'se-ok'}, t('se.ok', inspectScript(code()).handlers.length)));
-    return list;
+    const errors = report.findings.filter(f => f.level === 'error').length;
+    ui.panel.append(h('h3', {}, t('an.title')), h('p', {class: errors ? 'se-problems' : 'se-ok'}, t('an.summary', {errors, warnings: report.findings.length - errors})));
+    if (report.robot) {
+      const total = report.robot.finishes.reached.length + report.robot.finishes.never.length;
+      ui.panel.append(h('p', {class: 'ed-note'}, t('an.robot', {states: report.robot.states, reached: report.robot.finishes.reached.length, total})));
+    }
+    for (const kind of ['build', 'run', 'logic']) {
+      const list = report.findings.filter(f => f.kind === kind);
+      if (!list.length) continue;
+      ui.panel.append(h('h4', {}, t(`an.kind.${kind}`)), h('ul', {class: 'se-findings'}, list.map(f =>
+        h('li', {class: f.level === 'error' ? 'is-error' : 'is-warning'}, `${f.level === 'error' ? '❌' : '⚠️'} ${t(f.code, f.params)}`))));
+    }
+    const buttons = h('div', {class: 'se-report-actions'});
+    if (report.findings.length) buttons.append(h('button', {type: 'button', class: 'button', onclick: copyReport}, t('an.copy')));
+    if (report.robot && !report.findings.some(f => f.level === 'error' && f.kind === 'build')) {
+      buttons.append(h('button', {type: 'button', class: 'button primary', onclick: () => goPlay()}, t('an.play-anyway')));
+    } else if (report.robot) buttons.append(h('p', {class: 'se-problems'}, t('an.blocked')));
+    ui.panel.append(buttons);
+  }
+  async function copyReport() {
+    const text = reportMarkdown(lastReport, {quest, code: code(), version: displayVersion, t});
+    try { await navigator.clipboard.writeText(text); setStatus('an.copied'); }
+    catch { setStatus('an.copy-failed'); ui.panel.append(h('pre', {class: 'se-code'}, text)); }
   }
   function showCode() {
     ui.panel.textContent = '';
@@ -118,7 +144,14 @@ export function scriptEditorView(root, {ensureCloud, leaflet, areaSource = creat
       return false;
     } finally { saving = false; }
   }
+  // «▶ Играть» = build + robot + logic check → report; clean → the lab at once, otherwise the report stays on screen.
   async function play() {
+    const report = check(true);
+    if (report.findings.length) return;
+    setStatus('an.clean');
+    await goPlay();
+  }
+  async function goPlay() {
     if (await save()) location.hash = questId ? `#lab/${questId}` : '#lab';
   }
 

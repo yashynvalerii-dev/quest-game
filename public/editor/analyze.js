@@ -1,0 +1,126 @@
+// «Сборка» of a scenario (owner «да» 2026-11-29): does the script start, is the quest well-formed, and does it make
+// sense as a game — actions that cannot work or mean nothing («бессмысленные действия»). Pure: reads the generated
+// JavaScript with the sandbox's own parser (acorn) and the quest. Plus the robot player (public/engine/robot.js).
+// Texts: public/locales/ru.js 'an.*'. Tests: tests/analyze.test.mjs.
+import '../vendor/js-interpreter.js'; // puts the acorn parser on globalThis
+import {inspectScript, SCRIPT_EVENTS} from '../engine/script.js';
+import {validateQuest} from '../quest/format.js';
+import {explore} from '../engine/robot.js';
+
+const EVENTS = Object.keys(SCRIPT_EVENTS);
+const checksOf = node => (Array.isArray(node?.checks?.list) ? node.checks.list : []);
+
+function walk(node, fn, parent = null) {
+  if (!node || typeof node.type !== 'string') return;
+  fn(node, parent);
+  for (const key of Object.keys(node)) {
+    const v = node[key];
+    if (Array.isArray(v)) v.forEach(x => x && typeof x.type === 'string' && walk(x, fn, node));
+    else if (v && typeof v.type === 'string') walk(v, fn, node);
+  }
+}
+const lit = n => (n?.type === 'Literal' ? n.value : undefined);
+const callName = n => (n?.type === 'CallExpression' && n.callee.type === 'Identifier' ? n.callee.name : null);
+
+/** Logic findings of the script: [{level, kind: 'logic'|'build', code, params}] */
+export function logicFindings(quest, code) {
+  const out = [];
+  const add = (level, codeKey, params = {}) => out.push({level, kind: 'logic', code: codeKey, params});
+  let ast;
+  try { ast = globalThis.acorn.parse(code, {ecmaVersion: 5}); } catch { return out; } // syntax — reported by the build
+  const nodes = new Map((quest.nodes || []).map(n => [n.id, n]));
+  const declared = new Set((quest.vars || []).map(v => v.id));
+  const usedInQuest = new Set(JSON.stringify(quest.edges || []).match(/"(?:var|flag|counter)":"([^"]+)"/g)?.map(s => s.split(':"')[1].slice(0, -1)) || []);
+  const sets = new Map(), gets = new Set();
+  const handlers = [];
+  walk(ast, n => {
+    const name = callName(n);
+    if (!name) {
+      // a condition that is always the same
+      if ((n.type === 'IfStatement' || n.type === 'WhileStatement' || n.type === 'ConditionalExpression') && n.test) {
+        const t = n.test;
+        if (t.type === 'Literal' && n.type !== 'WhileStatement') add('warning', 'an.const-condition', {value: String(t.value)});
+        if (t.type === 'BinaryExpression' && t.left.type === 'Literal' && t.right.type === 'Literal') add('warning', 'an.const-condition', {value: `${t.left.raw} ${t.operator} ${t.right.raw}`});
+        if (t.type === 'BinaryExpression' && callName(t.left) === 'random' && t.right.type === 'Literal') {
+          const v = Number(t.right.value);
+          if ((['<', '<='].includes(t.operator) && v <= 0) || (['>', '>='].includes(t.operator) && v >= 1)) add('warning', 'an.random-never', {op: t.operator, value: v});
+          if ((['<'].includes(t.operator) && v > 1) || (['>', '>='].includes(t.operator) && v < 0)) add('warning', 'an.random-always', {op: t.operator, value: v});
+        }
+      }
+      if (n.type === 'WhileStatement' && n.test.type === 'Literal' && n.test.value) {
+        let hasBreak = false;
+        walk(n.body, x => { if (x.type === 'BreakStatement' || x.type === 'ReturnStatement') hasBreak = true; });
+        if (!hasBreak) add('error', 'an.endless-loop');
+      }
+      return;
+    }
+    const a0 = lit(n.arguments[0]);
+    if (EVENTS.includes(name) && typeof a0 === 'string') {
+      const step = nodes.get(a0);
+      handlers.push(`${name}|${a0}|${code.slice(n.arguments[1]?.start ?? 0, n.arguments[1]?.end ?? 0)}`);
+      if (!step) { add('error', 'an.no-step', {event: name, step: a0}); return; }
+      if ((name === 'onArrive' || name === 'onLeave') && !Number.isFinite(step.place?.lat)) add('warning', 'an.arrive-no-place', {event: name, step: a0});
+      if (name === 'onWrong' && !checksOf(step).some(c => c.kind !== 'gps')) add('warning', 'an.wrong-no-question', {step: a0});
+      if (name === 'onDone' && step.type !== 'task') add('warning', 'an.done-not-task', {step: a0, type: step.type});
+    } else if (EVENTS.includes(name)) {
+      handlers.push(`${name}|*|${code.slice(n.arguments[0]?.start ?? 0, n.arguments[0]?.end ?? 0)}`);
+    }
+    if (name === 'open' && typeof a0 === 'string' && !nodes.has(a0)) add('error', 'an.open-no-step', {step: a0});
+    if (name === 'say' && (a0 === '' || (n.arguments.length === 0))) add('warning', 'an.say-empty');
+    if (name === 'points' && (quest.settings?.scoring ?? 'none') === 'none') add('warning', 'an.points-off');
+    if ((name === 'set' || name === 'add') && typeof a0 === 'string') sets.set(a0, (sets.get(a0) || 0) + 1);
+    if (name === 'get' && typeof a0 === 'string') gets.add(a0);
+  });
+  for (const v of sets.keys()) if (!gets.has(v) && !usedInQuest.has(v)) add('warning', 'an.var-never-read', {name: v});
+  for (const v of gets) if (!sets.has(v) && !declared.has(v)) add('error', 'an.var-never-set', {name: v});
+  const dup = handlers.filter((h, i) => handlers.indexOf(h) !== i);
+  for (const d of new Set(dup)) add('warning', 'an.duplicate-handler', {event: d.split('|')[0], step: d.split('|')[1]});
+  return out;
+}
+
+/**
+ * The whole build: → {ok (no errors), findings: [{level, kind, code, params}], robot, at}
+ * extra — findings from the editor itself (blocks outside events, empty dropdowns).
+ */
+export function buildReport(quest, code, {extra = [], robot = true} = {}) {
+  const findings = [...extra];
+  const ins = inspectScript(code);
+  if (!ins.ok) findings.push({level: 'error', kind: 'build', code: 'an.script', params: {message: ins.error.message, line: ins.error.line ?? ''}});
+  const q = {...quest, script: {code}};
+  for (const i of validateQuest(q).issues) {
+    if (i.code === 'settings.contact-missing' || i.code === 'participants.none') continue; // switching on, not playing
+    findings.push({level: i.level, kind: 'build', code: `issue.${i.code}`, params: {...(i.params || {}), node: i.node ?? ''}});
+  }
+  if (ins.ok) findings.push(...logicFindings(q, code));
+  let run = null;
+  if (robot && ins.ok && !findings.some(f => f.level === 'error' && f.kind === 'build')) {
+    run = explore(q);
+    for (const e of run.scriptErrors) findings.push({level: 'error', kind: 'run', code: 'an.run-error', params: {message: e.message, path: e.path.join(' → ')}});
+    for (const s of run.stuck) findings.push({level: 'error', kind: 'run', code: 'an.stuck', params: {path: s.path.join(' → ')}});
+    for (const f of run.finishes.never) findings.push({level: 'warning', kind: 'run', code: 'an.finish-never', params: {step: f}});
+    for (const s of run.steps.never) findings.push({level: 'warning', kind: 'run', code: 'an.step-never', params: {step: s}});
+    for (const r of run.refused) findings.push({level: 'warning', kind: 'run', code: 'an.refused', params: {reason: r.reason, step: r.node ?? '', path: r.path.join(' → ')}});
+    if (run.limit) findings.push({level: 'warning', kind: 'run', code: 'an.limit', params: {states: run.states}});
+  }
+  return {ok: !findings.some(f => f.level === 'error'), findings, robot: run, at: new Date().toISOString()};
+}
+
+/** The report as Markdown — for the scenarist (copy button now; GitHub Issues later). t: the i18n function. */
+export function reportMarkdown(report, {quest, code, version, t}) {
+  const errors = report.findings.filter(f => f.level === 'error').length;
+  const warnings = report.findings.length - errors;
+  const lines = [`## ${t('an.title')}: ${quest.title || quest.id} (${quest.id})`, '',
+    `${report.at} · ${version} · ${t('an.summary', {errors, warnings})}`];
+  if (report.robot) {
+    const total = report.robot.finishes.reached.length + report.robot.finishes.never.length;
+    lines.push(t('an.robot', {states: report.robot.states, reached: report.robot.finishes.reached.length, total}));
+  }
+  for (const kind of ['build', 'run', 'logic']) {
+    const list = report.findings.filter(f => f.kind === kind);
+    if (!list.length) continue;
+    lines.push('', `### ${t(`an.kind.${kind}`)}`);
+    for (const f of list) lines.push(`- ${f.level === 'error' ? '❌' : '⚠️'} ${t(f.code, f.params)}`);
+  }
+  lines.push('', '```js', code || '', '```');
+  return lines.join('\n');
+}

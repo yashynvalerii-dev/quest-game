@@ -1,0 +1,114 @@
+// The robot player (owner «да» 2026-11-29: «Играть» = build + robot + logic check → report). It plays the quest on the
+// real engine along every branch: comes to the places, answers right and wrong, tries every option of a choice,
+// waits when the game waits. It collects script errors during play, stuck games, steps and finishes nobody reaches,
+// endless paths. Pure and deterministic; tests: tests/robot.test.mjs.
+import {newGame, apply, viewOf} from './game.js';
+import {nodeOf} from './v2.js';
+import {pointIn} from './shape.js';
+import {byContour} from './arrival.js';
+
+export const ROBOT_LIMITS = Object.freeze({states: 600, depth: 80, waits: 30});
+const T0 = Date.UTC(2026, 0, 3, 10, 0); // a Saturday morning in Erfurt
+const WRONG = 'робот-неверно';
+
+const checksOf = node => (Array.isArray(node?.checks?.list) ? node.checks.list : Array.isArray(node?.checks) ? node.checks : []);
+
+/** Moves the robot can make now: [{label, events: [ev…]}]. Every move is tried on its own copy of the game. */
+function movesOf(quest, st) {
+  const view = viewOf(quest, st);
+  const moves = [];
+  const ids = new Set([...view.items.map(i => i.id), ...Object.keys(st.active)]); // eggs are active but not shown
+  for (const id of ids) {
+    const node = nodeOf(quest, id);
+    if (!node) continue;
+    if (node.type === 'choice') {
+      for (const o of st.active[id]?.left || node.options || []) moves.push({label: `выбор ${id} → ${o}`, events: [{type: 'choose', node: id, option: o}]});
+      continue;
+    }
+    if (node.type !== 'task') continue;
+    const checks = checksOf(node);
+    const here = Number.isFinite(node.place?.lat) ? (byContour(node.place) ? pointIn(node.place.shape, node.place) : node.place) : null;
+    const at = here ? [1, 2, 3, 4].map(() => ({type: 'gps', lat: here.lat, lon: here.lon, accuracy: 3})) : [];
+    const right = [];
+    for (const c of checks) {
+      if (c.kind === 'gps') right.push({type: 'confirm', node: id});
+      else right.push({type: 'submit', node: id, kind: c.kind, value: c.kind === 'answer' ? (c.values || [])[0] ?? '' : c.value ?? ''});
+    }
+    moves.push({label: `задание ${id}: верно`, events: [...at, ...right]});
+    const asked = checks.filter(c => c.kind !== 'gps');
+    // wrong answers: until the attempts run out (then the «wrong» exit), or once when attempts are unlimited
+    const maxWrong = Math.max(1, ...asked.map(c => Number(c.attempts) || 0));
+    if (asked.length && (st.active[id]?.attempts ?? 0) < maxWrong) moves.push({label: `задание ${id}: неверно`, events: [...at, ...asked.map(c => ({type: 'submit', node: id, kind: c.kind, value: WRONG}))]});
+  }
+  if (!moves.length && Object.keys(st.waiting).length) moves.push({label: 'ждать 10 мин', events: Array.from({length: 10}, () => ({type: 'tick', minutes: 1}))});
+  return moves;
+}
+
+// What makes two games the same for the robot (not the clock): open steps with their progress, done, waiting, memory.
+const sig = st => JSON.stringify([
+  Object.keys(st.active).sort().map(id => { const a = st.active[id]; return [id, a.attempts ?? 0, a.checks ?? null, a.answer ?? null, a.count ?? null, a.left ?? null]; }),
+  Object.keys(st.done).sort(), Object.keys(st.waiting).sort(), st.vars, st.finished?.node ?? null, st.closed]);
+
+/**
+ * explore(quest) → {paths, finishes: {reached: [id], never: [id]}, steps: {opened: [id], never: [id]},
+ *   stuck: [{path}], scriptErrors: [{message, reason, path}], refused: [{reason, node, path}], limit: bool, states}
+ */
+export function explore(quest, {limits = ROBOT_LIMITS} = {}) {
+  const opened = new Set();
+  const finished = new Set();
+  const stuck = [], scriptErrors = [], refused = [];
+  const seen = new Set();
+  let states = 0, limit = false;
+  const keyErr = new Set();
+
+  const record = (notes, path) => {
+    for (const n of notes) {
+      if (n.type === 'opened' || n.type === 'completed') opened.add(n.node);
+      if (n.type === 'finished') finished.add(n.node);
+      if (n.type === 'script-error') {
+        const k = `${n.reason}|${n.message}`;
+        if (!keyErr.has(k)) { keyErr.add(k); scriptErrors.push({reason: n.reason, message: n.message, path: [...path]}); }
+      }
+      if (n.type === 'refused' && !['not-inside', 'finished', 'started'].includes(n.reason)) {
+        refused.push({reason: n.reason, node: n.node ?? null, path: [...path]});
+      }
+    }
+  };
+
+  const start = apply(quest, newGame(quest, 'robot'), {type: 'start', at: T0});
+  record(start.notes, ['старт']);
+  const stack = [{st: start.state, path: ['старт'], t: T0, waits: 0}];
+  while (stack.length) {
+    const {st, path, t, waits} = stack.pop();
+    if (st.finished) continue;
+    const key = sig(st);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    if (++states > limits.states) { limit = true; break; }
+    if (path.length > limits.depth) { limit = true; continue; }
+    const moves = movesOf(quest, st);
+    if (!moves.length) { stuck.push({path}); continue; }
+    for (const m of moves.reverse()) {
+      if (m.label.startsWith('ждать') && waits >= limits.waits) { stuck.push({path: [...path, 'ждёт без конца']}); continue; }
+      let s = st, time = t;
+      const notes = [];
+      for (const ev of m.events) {
+        time += ev.type === 'tick' ? 60000 : 1000;
+        const r = apply(quest, s, {...ev, at: time});
+        s = r.state; notes.push(...r.notes);
+      }
+      const p = [...path, m.label];
+      record(notes, p);
+      stack.push({st: s, path: p, t: time, waits: waits + (m.label.startsWith('ждать') ? 1 : 0)});
+    }
+  }
+  const all = quest.nodes || [];
+  const finishes = all.filter(n => n.type === 'finish').map(n => n.id);
+  // a reserve task is given by the organizer — the robot does not count it as «never reached»
+  const steps = all.filter(n => n.type !== 'finish' && !n.reserve).map(n => n.id);
+  return {
+    finishes: {reached: finishes.filter(f => finished.has(f)), never: finishes.filter(f => !finished.has(f))},
+    steps: {opened: steps.filter(s => opened.has(s)), never: steps.filter(s => !opened.has(s))},
+    stuck: stuck.slice(0, 10), scriptErrors: scriptErrors.slice(0, 20), refused: refused.slice(0, 20), limit, states,
+  };
+}
