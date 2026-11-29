@@ -212,6 +212,9 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     if (report.dirty && real - report.last > REPORT_EVERY_MS) sendReport();
   }
 
+  // the last «▶ Играть» report of this quest in this tab (the studio keeps it in sessionStorage) — for the tracker
+  const lastBuild = () => { try { return JSON.parse(sessionStorage.getItem(`qg.build.${quest.id}`) || 'null'); } catch { return null; } };
+
   // The run report for the developer (no coordinates): needs the organizer's sign-in; otherwise the lab just works.
   async function sendReport(force = false) {
     if (report.busy || (!report.dirty && !force) || !quest) return;
@@ -221,7 +224,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       if (report.cloud === undefined) { try { report.cloud = (await getCloud?.()) || null; } catch { report.cloud = null; } }
       if (!report.cloud?.saveLabRun) { report.state = 'off'; return; }
       report.dirty = false;
-      await report.cloud.saveLabRun(quest.id, quest.title, buildLabReport({quest, players, log, gpsMode, speed: clock.speed, now: clock.now(), tests: lastTest}));
+      await report.cloud.saveLabRun(quest.id, quest.title, buildLabReport({quest, players, log, gpsMode, speed: clock.speed, now: clock.now(), tests: lastTest, build: lastBuild()}));
       report.state = 'ok';
       report.at = Date.now();
     } catch (error) {
