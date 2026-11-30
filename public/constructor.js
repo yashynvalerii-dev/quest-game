@@ -6,6 +6,7 @@ import {validateQuest, RADIUS_PRESETS, DEFAULTS, LIMITS} from './quest/format.js
 import * as E from './quest/edit.js';
 import {removeQuest, canDelete} from './quest/remove.js';
 import {byContour, zoneRadius} from './engine/arrival.js';
+import {contourPlace, circlePlace} from './editor/place.js';
 import {zonePieces, zoneOutline} from './engine/shape.js';
 import {record, errorData} from './diagnostics.js';
 import {createObjectLayer, OBJECTS_MIN_ZOOM} from './map/layer.js';
@@ -669,13 +670,32 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         tags.length ? h('dl', {}, tags.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])) : h('p', {}, t('ed.obj.no-tags'))),
       h('p', {class: 'ed-obj-id'}, t('ed.obj.id'), ' ', h('code', {}, o.key), ' · ',
         h('a', {href: `https://www.openstreetmap.org/${o.type}/${o.id}`, target: '_blank', rel: 'noopener'}, t('ed.obj.open-osm'))),
-      h('div', {class: 'actions'},
-        h('button', {type: 'button', class: 'button primary', onclick: () => {
-          const point = {lat: E.round(latlng.lat), lon: E.round(latlng.lng)};
-          picked = null; objects.select(null);
-          addTask(point);
-        }}, t('ed.obj.task-here')),
-        h('button', {type: 'button', class: 'button', onclick: () => { picked = null; objects.select(null); renderProps(); }}, t('ed.obj.close'))),
+      h('div', {class: 'actions'}, ...objectActions(o, latlng)),
+    ].filter(Boolean);
+  }
+
+  // «По контуру» (Э2 in the studio): a task from an object counts by its form; points of the map stay circles.
+  function objectActions(o, latlng) {
+    const contour = contourPlace(o, latlng);
+    const point = {lat: E.round(latlng.lat), lon: E.round(latlng.lng)};
+    const done = () => { picked = null; objects.select(null); };
+    const tk = task(selected);
+    const n = tk ? E.tasksOf(quest).indexOf(tk) + 1 : 0;
+    return [
+      contour ? h('button', {type: 'button', class: 'button primary', onclick: () => {
+        done();
+        const r = E.addTask(quest, point);
+        selected = r.id;
+        apply(E.updateTask(r.quest, r.id, {place: contour}), {props: true});
+      }}, t('ed.obj.task-contour')) : null,
+      h('button', {type: 'button', class: contour ? 'button' : 'button primary', onclick: () => { done(); addTask(point); }},
+        t(contour ? 'ed.obj.task-circle' : 'ed.obj.task-here')),
+      contour && tk && hasPoint(tk) ? h('button', {type: 'button', class: 'button', onclick: () => {
+        done();
+        apply(E.updateTask(quest, tk.id, {place: contour}), {props: true});
+      }}, t('ed.obj.task-n-contour', n)) : null,
+      contour ? null : h('small', {}, t('ed.obj.no-contour')),
+      h('button', {type: 'button', class: 'button', onclick: () => { done(); renderProps(); }}, t('ed.obj.close')),
     ].filter(Boolean);
   }
 
@@ -746,7 +766,11 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         head.textContent = heading(e.target.value);
       }})),
       field(t('ed.f.text'), h('textarea', {rows: 4, maxlength: String(LIMITS.text), value: tk.text, oninput: e => up({text: e.target.value})})),
-      h('div', {class: 'ed-field'}, h('span', {}, t('ed.f.radius')),
+      byContour(p) ? h('div', {class: 'ed-field ed-contour'}, h('span', {}, t('ed.f.zone')),
+        h('p', {}, t(p.shape.type === 'area' ? 'ed.f.zone-area' : 'ed.f.zone-line', p.osm || '')),
+        h('button', {type: 'button', class: 'button', onclick: () => upProps({place: circlePlace(p)})}, t('ed.f.zone-to-circle')),
+        h('small', {}, t('ed.f.zone-hint'))) : null,
+      byContour(p) ? null : h('div', {class: 'ed-field'}, h('span', {}, t('ed.f.radius')),
         choice(t('ed.f.radius'), [...RADIUS_PRESETS.map(r => [r, `${r} ${t('unit.m')}`]), ['custom', t('ed.f.custom')]],
           custom ? 'custom' : p.radiusM,
           v => upProps({place: {radiusM: v === 'custom' ? (custom ? p.radiusM : 20) : v}})),

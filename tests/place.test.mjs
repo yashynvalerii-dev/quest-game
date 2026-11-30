@@ -1,0 +1,46 @@
+// «По контуру» in the studio: a task place from a Broker map object (public/editor/place.js).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {objectShape, contourPlace, circlePlace} from '../public/editor/place.js';
+import {validateQuest} from '../public/quest/format.js';
+import {createQuest, addTask, updateTask} from '../public/quest/edit.js';
+import {byContour, zoneDistance} from '../public/engine/arrival.js';
+
+const ring = [[50, 10], [50, 10.001], [50.001, 10.001], [50.001, 10], [50, 10]];
+const building = {key: 'way/1', shape: 'area', latlngs: ring};
+const park = {key: 'relation/2', shape: 'area', latlngs: [ring, [[50.0003, 10.0003], [50.0003, 10.0006], [50.0006, 10.0006], [50.0003, 10.0003]]]};
+const street = {key: 'way/3', shape: 'line', latlngs: [[50, 10], [50, 10.002], [50.001, 10.003]]};
+const bench = {key: 'node/4', shape: 'point', latlngs: [50, 10]};
+
+test('areas, multipolygons and lines get a form; points do not', () => {
+  assert.deepEqual(objectShape(building), {type: 'area', rings: [ring]});
+  assert.equal(objectShape(park).rings.length, 2);
+  assert.deepEqual(objectShape(street), {type: 'line', path: street.latlngs});
+  assert.equal(objectShape(bench), null);
+  assert.equal(contourPlace(bench, {lat: 50, lng: 10}), null);
+});
+
+test('a huge outline is thinned to the format limit', () => {
+  const big = Array.from({length: 5000}, (_, i) => [50 + Math.sin(i / 800) / 1000, 10 + Math.cos(i / 800) / 1000]);
+  big.push(big[0]);
+  const rings = Array.from({length: 8}, () => big);
+  const sh = objectShape({key: 'relation/9', shape: 'area', latlngs: rings});
+  assert.ok(sh.rings.reduce((s, r) => s + r.length, 0) <= 2000);
+});
+
+test('a contour task is valid, counts by the form, and goes back to a circle', () => {
+  let q = createQuest('k', 'q-k');
+  const r = addTask(q, {lat: 50.0005, lon: 10.0005});
+  q = updateTask(r.quest, r.id, {title: 'Дом', text: 'Найди дом', place: contourPlace(building, {lat: 50.0005, lng: 10.0005})});
+  const tk = q.nodes.find(n => n.id === r.id);
+  assert.equal(tk.place.kind, 'object');
+  assert.equal(tk.place.osm, 'way/1');
+  assert.ok(byContour(tk.place));
+  assert.equal(zoneDistance(tk.place, {lat: 50.0009, lon: 10.0009}), 0); // inside the building, far from the marker
+  assert.ok(!validateQuest(q).issues.some(i => i.level === 'error' && i.node === r.id), JSON.stringify(validateQuest(q).issues));
+  q = updateTask(q, r.id, {place: circlePlace(tk.place)});
+  const back = q.nodes.find(n => n.id === r.id).place;
+  assert.equal(back.kind, 'circle');
+  assert.equal(back.shape, undefined);
+  assert.equal(back.lat, 50.0005);
+});
