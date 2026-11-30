@@ -1,12 +1,12 @@
-full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 155 ms
-full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 73 ms
-geraaue-0_55km2: 5819 elements → drawn 5762, in cards 57, lost 0; named 1724; 132 ms
-texts: {"15":{"game":1},"17":{"street":6,"place":16},"18":{"street":5,"place":5,"house":27}}
-studio: {"vars":1,"items":1,"toolbox":14,"library":1,"codeTab":1,"report":"Отчёт сборки: Ошибок: 1, предупреждений: 0. Сборка ❌ Добавьте хотя бы одно задание. Скопировать для сценариста","fullscreen":1,"zones":2,"zoneCard":"◎ Зона 2 Название Где засчитывается По нарисованной форме: игрок внутри или у края (с запасом на GPS). Сделать кругом За"}
-area panel: Площадь ≈ 0,07 км², в телефоне ≈ 118 КБ. Красный пунктир на карте — что Broker соберёт на самом деле (прямоугольник, края округлены наружу). Будет собран автоматически за несколько минут. Пересекается с уже готовыми участками — можно заказать новый, заменить с
+full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 250 ms
+full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 134 ms
+geraaue-0_55km2: 5819 elements → drawn 5762, in cards 57, lost 0; named 1724; 281 ms
+texts: {"15":{"game":1},"17":{"street":6,"place":16},"18":{"street":3,"place":4,"house":27}}
+studio: {"vars":1,"items":1,"help":6,"helpLink":"#help/items","toolbox":14,"library":1,"codeTab":1,"report":"Отчёт сборки: Ошибок: 4, предупреждений: 0. Сборка ❌ t1 · Укажите название задания. ❌ t1 · Напишите текст задания для игрока. ❌ t2 · Укажите название задания. ❌","fullscreen":1,"zones":2,"zoneCard":"◎ Зона 2 Название ? Где засчитывается ? По нарисованной форме: игрок внутри или у края (с запасом на GPS). Сделать круго"}
+area panel: Площадь ≈ 0,05 км², в телефоне ≈ 94 КБ. Красный пунктир на карте — что Broker соберёт на самом деле (прямоугольник, края округлены наружу). Будет собран автоматически за несколько минут. Пересекается с уже готовыми участками — можно заказать новый, заменить ст
 editor: code 267 chars; blocks 92, not ES5: 0
 pack: locked before true; button «Скачать карту игры (599 КБ)»; ✓ Карта игры в телефоне (599 КБ) — можно играть без связи.
-phone map: {"normal":{"street":3,"place":5},"me":1,"large":{"street":3,"place":2},"scale":"1.3"}
+phone map: {"normal":{"street":3,"place":6},"me":1,"large":{"street":3,"place":4},"scale":"1.3"}
 offline reload: {"sw":true,"players":"Игрок 1 Две тропы 10","objects":1,"packReady":0,"phone":"Две тропы Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков. Читающая Дева Хранилище Свитков Найдено тайн"}
 lab: arrived true; phone: Две тропы Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков. Читающая Дева Хранилище Свитков Найдено тайн
 status: Объектов: 10 030; probes with a card: 20/20; page errors: 0
