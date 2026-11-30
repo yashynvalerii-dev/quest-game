@@ -107,6 +107,10 @@ async function shots() {
   await page.locator('.ed-left button', {hasText: '+ Предмет'}).click();
   await page.locator('.ed-icons button', {hasText: '🗝️'}).click();
   studio.items = await page.locator('.ed-items li').count();
+  // «Справочник»: the item panel has «?» next to its fields, a short tip on hover, a link to #help/<topic>
+  studio.help = await page.locator('.ed-props .help-q').count();
+  studio.helpLink = await page.locator('.ed-props .help-q').first().getAttribute('href');
+  if (studio.help < 3 || !/^#help\/[a-z-]+$/.test(studio.helpLink || '')) throw new Error(`studio help: ${JSON.stringify(studio)}`);
   await page.locator('.ed-tabs button', {hasText: 'Логика'}).click();
   await page.waitForSelector('.ed-logic .blocklySvg', {timeout: 60000});
   await page.waitForTimeout(1000);

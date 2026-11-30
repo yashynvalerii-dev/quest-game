@@ -3,6 +3,7 @@ import {displayVersion} from './version.js';
 import {t, translateDom} from './i18n.js';
 import {organizerView} from './organizer.js';
 import {constructorView, loadLeaflet} from './constructor.js';
+import {helpView} from './help.js';
 import {labView} from './lab/lab.js';
 import {scriptEditorView} from './editor/editor.js';
 
@@ -10,6 +11,7 @@ const screens = {
   home: document.getElementById('home'),
   organizer: document.getElementById('organizer'),
   editor: document.getElementById('editor'),
+  help: document.getElementById('help'),
   lab: document.getElementById('lab'),
   script: document.getElementById('script'),
 };
@@ -17,6 +19,7 @@ let organizer = null;
 let editor = null;
 let lab = null;
 let scriptEditor = null;
+let help = null;
 
 // #organizer — sign-in and quest list; #edit/<quest id> — the constructor (made for a computer);
 // #lab — the test lab with the demo quest, #lab/<quest id> — the lab with an organizer's quest.
@@ -27,7 +30,8 @@ function route() {
   const scriptMatch = hash.match(/^#script(?:\/([a-z0-9_-]{1,40}))?$/); // the block editor (docs/SCENARIO_LANGUAGE.md)
   // a quest's blocks live in the studio now (#edit/<id>/logic); #script stays the demo editor without sign-in
   if (scriptMatch?.[1]) { location.replace(`#edit/${scriptMatch[1]}/logic`); return; }
-  const name = edit ? 'editor' : labMatch ? 'lab' : scriptMatch ? 'script' : hash === '#organizer' ? 'organizer' : 'home';
+  const helpMatch = hash.match(/^#help(?:\/([a-z0-9-]{1,40}))?$/); // «Справочник» (public/help.js)
+  const name = edit ? 'editor' : labMatch ? 'lab' : scriptMatch ? 'script' : helpMatch ? 'help' : hash === '#organizer' ? 'organizer' : 'home';
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
   document.body.classList.toggle('is-editor', name === 'editor' || name === 'lab' || name === 'script');
   organizer ??= organizerView(screens.organizer);
@@ -44,6 +48,7 @@ function route() {
     lab.open(labMatch[1] || null);
   }
   if (name === 'organizer') organizer.open();
+  if (name === 'help') { help ??= helpView(screens.help); help.show(helpMatch[1] || null); }
   if (name === 'editor') {
     editor ??= constructorView(screens.editor, {ensureCloud: () => organizer.ensure()});
     editor.open(edit[1], {tab: edit[2] || 'map'});

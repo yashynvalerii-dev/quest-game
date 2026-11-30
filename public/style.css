@@ -520,3 +520,26 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .lib-dialog input, .lib-dialog select, .lib-dialog textarea { font: inherit; padding: 6px 8px; border: 1px solid #c9d1c6; border-radius: 8px; }
 .lib-toast { position: absolute; z-index: 81; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: 80%; padding: 10px 14px;
   background: #14231c; color: #fff; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }
+
+/* «Справочник»: «?» next to a field (a tip on hover / focus) and the help page */
+.help-q { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 4px; border-radius: 50%; position: relative;
+  background: #e8efe6; color: #2b5d3a; font: 700 12px/1 system-ui, sans-serif; text-decoration: none; vertical-align: middle; cursor: help; }
+.help-q:hover, .help-q:focus-visible { background: #f2b544; color: #14231c; outline: none; }
+.help-q::after { content: attr(data-tip); position: absolute; z-index: 90; left: 50%; top: calc(100% + 6px); transform: translateX(-50%);
+  width: max-content; max-width: 260px; padding: 8px 10px; border-radius: 8px; background: #14231c; color: #fff; font: 400 13px/1.35 system-ui, sans-serif;
+  text-align: left; white-space: normal; box-shadow: 0 6px 18px rgba(0,0,0,.3); opacity: 0; pointer-events: none; transition: opacity .12s; }
+.help-q:hover::after, .help-q:focus-visible::after { opacity: 1; }
+.ed-right .help-q::after { left: auto; right: -8px; transform: none; }
+.ed-help-link { color: inherit; text-decoration: none; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,.25); white-space: nowrap; }
+.ed-help-link:hover { background: rgba(255,255,255,.1); }
+.help { max-width: 880px; margin: 0 auto; padding: 16px; }
+.help-head { display: grid; gap: 8px; }
+.help-head input { font: inherit; padding: 8px 10px; border-radius: 8px; border: 1px solid #c9d1c6; }
+.help-lead { color: #b9c7bc; }
+.help-topic { padding: 12px 14px; margin: 10px 0; border-radius: 10px; background: #fff; color: #14231c; border: 1px solid #e3e7e1; scroll-margin-top: 12px; }
+.help-topic p { color: #2f3d33; }
+.help-topic.is-on { border: 2px solid #f2b544; box-shadow: 0 0 0 4px rgba(242,181,68,.2); }
+.help-topic h3 { margin: 0 0 4px; }
+.help-short { font-weight: 600; }
+.help-example { background: #f5f8f3; border-radius: 8px; padding: 8px 10px; }
+.help-anchor { color: #9aa59d; text-decoration: none; font-weight: 400; }
