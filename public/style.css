@@ -510,3 +510,13 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ed-toast { position: fixed; right: 16px; bottom: 16px; z-index: 2000; max-width: 360px; padding: 12px 14px; border-radius: 10px;
   background: #14231c; color: #fff; border: 2px solid #f2b544; box-shadow: 0 6px 20px rgba(0,0,0,.35); display: flex; gap: 10px; align-items: start; }
 .ed-toast .linklike { color: #f2b544; font-size: 18px; line-height: 1; }
+
+/* K5 library: the dialog and messages over the blocks */
+.ed-logic, .se-blocks { position: relative; }
+.lib-dialog { position: absolute; z-index: 80; top: 16px; right: 16px; width: min(360px, calc(100% - 32px)); display: grid; gap: 8px;
+  padding: 14px; background: #fff; color: #14231c; border: 2px solid #f2b544; border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.3); }
+.lib-dialog h3 { margin: 0; }
+.lib-dialog label { display: grid; gap: 4px; font-size: 14px; }
+.lib-dialog input, .lib-dialog select, .lib-dialog textarea { font: inherit; padding: 6px 8px; border: 1px solid #c9d1c6; border-radius: 8px; }
+.lib-toast { position: absolute; z-index: 81; left: 50%; bottom: 16px; transform: translateX(-50%); max-width: 80%; padding: 10px 14px;
+  background: #14231c; color: #fff; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.3); }

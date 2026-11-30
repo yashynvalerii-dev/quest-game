@@ -111,6 +111,12 @@ async function shots() {
   await page.waitForSelector('.ed-logic .blocklySvg', {timeout: 60000});
   await page.waitForTimeout(1000);
   studio.toolbox = await page.locator('.ed-logic .blocklyToolboxCategory, .ed-logic .blocklyTreeRow').count();
+  // K5: the «Библиотека» category opens its flyout with «Загрузить рецепт из файла»
+  await page.locator('.ed-logic .blocklyToolboxCategory, .ed-logic .blocklyTreeRow', {hasText: 'Библиотека'}).first().click();
+  await page.waitForTimeout(500);
+  studio.library = await page.locator('.ed-logic .blocklyFlyoutButton', {hasText: 'Загрузить рецепт из файла'}).count();
+  if (!studio.library) throw new Error('studio: the library category has no file button');
+  await page.locator('.ed-logic .blocklyToolboxCategory, .ed-logic .blocklyTreeRow', {hasText: 'Библиотека'}).first().click();
   await shot('15-studio-logic');
   await page.locator('.ed-tabs button', {hasText: 'Код JS'}).click();
   studio.codeTab = await page.locator('.ed-codetab pre').count();

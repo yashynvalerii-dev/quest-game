@@ -102,6 +102,21 @@ export async function createCloud({sdk, config} = {}) {
       await sdk.deleteDoc(sdk.doc(db, 'labRuns', id)).catch(() => {});
     },
 
+    // K5 library of recipes (owner 2026-11-30): shared by all the organizer's quests; a quest keeps its own copy.
+    async listRecipes() {
+      const snap = await sdk.getDocs(sdk.collection(db, 'library'));
+      return snap.docs.map(d => { const {ownerUid, updatedAt, ...r} = d.data(); return fromStore(r); });
+    },
+    async saveRecipe(recipe) {
+      const uid = user()?.uid;
+      if (!uid) throw cloudError('auth/not-signed-in', 'not signed in');
+      const data = toStore(JSON.parse(JSON.stringify(recipe)));
+      await sdk.setDoc(sdk.doc(db, 'library', recipe.id), {...data, ownerUid: uid, updatedAt: sdk.serverTimestamp()});
+    },
+    async deleteRecipe(id) {
+      await sdk.deleteDoc(sdk.doc(db, 'library', id));
+    },
+
     // Lab run report (no coordinates): one document per quest, overwritten; read by the developer's cloud reader.
     async saveLabRun(questId, title, report) {
       const uid = user()?.uid;
