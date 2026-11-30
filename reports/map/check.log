@@ -1,10 +1,10 @@
-full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 144 ms
-full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 70 ms
+full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 116 ms
+full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 69 ms
 texts: {"15":{"game":1},"17":{"street":6,"place":16},"18":{"street":5,"place":5,"house":27}}
-studio: {"vars":1,"items":1,"toolbox":11,"codeTab":1,"report":"Отчёт сборки: Ошибок: 6, предупреждений: 0. Сборка ❌ t1 · Укажите название задания. ❌ t1 · Напишите текст задания для игрока. ❌ t2 · Укажите название задания. ❌"}
-editor: code 267 chars; blocks 72, not ES5: 0
+studio: {"vars":1,"items":1,"toolbox":12,"codeTab":1,"report":"Отчёт сборки: Ошибок: 1, предупреждений: 0. Сборка ❌ Добавьте хотя бы одно задание. Скопировать для сценариста"}
+editor: code 267 chars; blocks 83, not ES5: 0
 pack: locked before true; button «Скачать карту игры (599 КБ)»; ✓ Карта игры в телефоне (599 КБ) — можно играть без связи.
-phone map: {"normal":{"street":2,"place":6},"me":1,"large":{"street":2,"place":4},"scale":"1.3"}
+phone map: {"normal":{"street":3,"place":6},"me":1,"large":{"street":2,"place":4},"scale":"1.3"}
 offline reload: {"sw":true,"players":"Игрок 1 Две тропы 10","objects":1,"packReady":0,"phone":"Две тропы Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков. Читающая Дева Хранилище Свитков Найдено тайн"}
 lab: arrived true; phone: Две тропы Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков. Читающая Дева Хранилище Свитков Найдено тайн
 status: Объектов: 5 038; probes with a card: 20/20; page errors: 0
