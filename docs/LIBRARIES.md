@@ -13,13 +13,14 @@
 | json-logic-js 2.0.5 | MIT | формулы К1 — `public/vendor/json-logic.js` |
 | JS-Interpreter (+ acorn) | Apache 2.0 | песочница сценария — `public/vendor/js-interpreter.js` |
 | Blockly 12.5.1 | Apache 2.0 | редактор блоков (CDN unpkg) |
+| Leaflet-Geoman free 2.17.0 | MIT | рисование и правка зон в среде (CDN unpkg, русский интерфейс) — К3.2 |
 | Node-RED + web-worldmap | Apache 2.0 | прежний редактор схем (заморожен) |
 | Понятия Wherigo, GDevelop, MakeCode, RPG Maker, Radar Fox | — | модель сущностей, события, «Играть», защита от дрожания GPS |
 
 ## В плане (решения владельца 2026-11-30)
 | Что | Лицензия | Зачем | Этап |
 |---|---|---|---|
-| Leaflet-Geoman (бесплатная) | MIT | рисование геозон и надписей, правка, вырезание, поворот, привязка | К3 |
+| Leaflet-Geoman — надписи, вырезание, поворот | MIT | остальные инструменты Geoman | К3.2 |
 | Leaflet.TextPath | MIT | игровые надписи вдоль изогнутых линий, стрелки маршрута, подписи границ | К3 |
 | Turf.js | MIT | площади, пересечения, буферы, «точка внутри», объединение фигур | К3 + участки |
 | Leaflet.PolylineDecorator | MIT | стрелки и узоры вдоль линий | К3 |
