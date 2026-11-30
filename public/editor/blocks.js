@@ -87,26 +87,28 @@ export function defineGameBlocks(Blockly, js, ctx) {
   reporter('qg_random', b => b.appendDummyInput().appendField(t('blk.qg_random')), 'Number', () => ['random()', js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_step', b => b.appendDummyInput().appendField(t('blk.qg_step')), 'String', () => ['step', js.ORDER_ATOMIC ?? 0]);
 
-  // K2 — items: one block = one API command (give, take, place, has, prop, setProp, backpack)
-  const itemField = b => new Blockly.FieldDropdown(itemOptions);
+  // K2 — items: one block = one API command (give, take, place, has, prop, setProp, backpack). The item is a VALUE
+  // (a shadow «предмет [▼]» by default), so any item fits in: one from the list, the loop's «элемент» over the
+  // backpack, a variable (scenario department 30.11: «pass the chosen item to other blocks»).
   const paint = type => { const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.item); }; };
-  action('qg_give', b => b.appendDummyInput().appendField(t('blk.qg_give')).appendField(itemField(b), 'ITEM'),
-    b => `give(${quote(b.getFieldValue('ITEM'))});\n`);
-  action('qg_take', b => b.appendDummyInput().appendField(t('blk.qg_take')).appendField(itemField(b), 'ITEM'),
-    b => `take(${quote(b.getFieldValue('ITEM'))});\n`);
-  action('qg_place', b => b.appendDummyInput().appendField(t('blk.qg_place')).appendField(itemField(b), 'ITEM')
-    .appendField(t('blk.qg_place.at')).appendField(new Blockly.FieldDropdown(stepOptions(false)), 'STEP'),
-  b => `place(${quote(b.getFieldValue('ITEM'))}, ${quote(b.getFieldValue('STEP'))});\n`);
-  action('qg_set_prop', b => b.appendValueInput('VALUE').appendField(t('blk.qg_set_prop')).appendField(new Blockly.FieldTextInput('weight'), 'PROP')
-    .appendField(t('blk.of-item')).appendField(itemField(b), 'ITEM').appendField('='),
-  b => `setProp(${quote(b.getFieldValue('ITEM'))}, ${quote(b.getFieldValue('PROP'))}, ${value(b, 'VALUE', 'null')});\n`);
-  reporter('qg_has', b => b.appendDummyInput().appendField(t('blk.qg_has')).appendField(itemField(b), 'ITEM'), 'Boolean',
-    b => [`has(${quote(b.getFieldValue('ITEM'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
-  reporter('qg_prop', b => b.appendDummyInput().appendField(t('blk.qg_prop')).appendField(new Blockly.FieldTextInput('weight'), 'PROP')
-    .appendField(t('blk.of-item')).appendField(itemField(b), 'ITEM'), null,
-  b => [`prop(${quote(b.getFieldValue('ITEM'))}, ${quote(b.getFieldValue('PROP'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  const item = b => value(b, 'ITEM', "''");
+  reporter('qg_item', b => b.appendDummyInput().appendField(new Blockly.FieldDropdown(itemOptions), 'ITEM'), 'String',
+    b => [quote(b.getFieldValue('ITEM')), js.ORDER_ATOMIC ?? 0]);
+  action('qg_give', b => b.appendValueInput('ITEM').appendField(t('blk.qg_give')), b => `give(${item(b)});\n`);
+  action('qg_take', b => b.appendValueInput('ITEM').appendField(t('blk.qg_take')), b => `take(${item(b)});\n`);
+  action('qg_place', b => { b.appendValueInput('ITEM').appendField(t('blk.qg_place'));
+    b.appendDummyInput().appendField(t('blk.qg_place.at')).appendField(new Blockly.FieldDropdown(stepOptions(false)), 'STEP'); b.setInputsInline(true); },
+  b => `place(${item(b)}, ${quote(b.getFieldValue('STEP'))});\n`);
+  action('qg_set_prop', b => { b.appendDummyInput().appendField(t('blk.qg_set_prop')).appendField(new Blockly.FieldTextInput('weight'), 'PROP');
+    b.appendValueInput('ITEM').appendField(t('blk.of-item')); b.appendValueInput('VALUE').appendField('='); b.setInputsInline(true); },
+  b => `setProp(${item(b)}, ${quote(b.getFieldValue('PROP'))}, ${value(b, 'VALUE', 'null')});\n`);
+  reporter('qg_has', b => b.appendValueInput('ITEM').appendField(t('blk.qg_has')), 'Boolean', b => [`has(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  reporter('qg_prop', b => { b.appendDummyInput().appendField(t('blk.qg_prop')).appendField(new Blockly.FieldTextInput('price'), 'PROP');
+    b.appendValueInput('ITEM').appendField(t('blk.of-item')); b.setInputsInline(true); }, null,
+  b => [`prop(${item(b)}, ${quote(b.getFieldValue('PROP'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  reporter('qg_title', b => b.appendValueInput('ITEM').appendField(t('blk.qg_title')), 'String', b => [`itemTitle(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_backpack', b => b.appendDummyInput().appendField(t('blk.qg_backpack')), 'Array', () => ['backpack()', js.ORDER_FUNCTION_CALL ?? 2]);
-  for (const type of ['qg_give', 'qg_take', 'qg_place', 'qg_set_prop', 'qg_has', 'qg_prop', 'qg_backpack', 'qg_on_get', 'qg_on_lose']) paint(type);
+  for (const type of ['qg_item', 'qg_give', 'qg_take', 'qg_place', 'qg_set_prop', 'qg_has', 'qg_prop', 'qg_title', 'qg_backpack', 'qg_on_get', 'qg_on_lose']) paint(type);
 }
 
 /** The toolbox: game blocks first, then Blockly's standard categories. */
@@ -114,6 +116,7 @@ export function toolbox() {
   const block = type => ({kind: 'block', type});
   const shadowNum = n => ({shadow: {type: 'math_number', fields: {NUM: n}}});
   const shadowText = s => ({shadow: {type: 'text', fields: {TEXT: s}}});
+  const withItem = (type, inputs = {}) => ({kind: 'block', type, inputs: {ITEM: {shadow: {type: 'qg_item'}}, ...inputs}});
   return {kind: 'categoryToolbox', contents: [
     {kind: 'category', name: t('blk.cat.events'), colour: String(COLOR.event), contents: Object.keys(EVENT_BLOCKS).map(block)},
     {kind: 'category', name: t('blk.cat.game'), colour: String(COLOR.action), contents: [
@@ -125,8 +128,8 @@ export function toolbox() {
       block('qg_get'), block('qg_random'), block('qg_step'),
     ]},
     {kind: 'category', name: t('blk.cat.items'), colour: String(COLOR.item), contents: [
-      block('qg_give'), block('qg_take'), block('qg_place'), {kind: 'block', type: 'qg_set_prop', inputs: {VALUE: shadowNum(0)}},
-      block('qg_has'), block('qg_prop'), block('qg_backpack'), block('qg_on_get'), block('qg_on_lose'),
+      withItem('qg_give'), withItem('qg_take'), withItem('qg_place'), withItem('qg_set_prop', {VALUE: shadowNum(0)}),
+      withItem('qg_has'), withItem('qg_prop'), withItem('qg_title'), block('qg_item'), block('qg_backpack'), block('qg_on_get'), block('qg_on_lose'),
     ]},
     {kind: 'sep'},
     {kind: 'category', name: t('blk.cat.logic'), categorystyle: 'logic_category', contents: ['controls_if', 'logic_compare', 'logic_operation', 'logic_negate', 'logic_boolean', 'logic_null', 'logic_ternary'].map(block)},

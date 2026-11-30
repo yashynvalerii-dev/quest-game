@@ -74,3 +74,23 @@ test('the robot plays a quest with items and finds no errors', () => {
   assert.deepEqual(r.scriptErrors, []);
   assert.deepEqual(r.finishes.never, []);
 });
+
+test('a trader from elementary blocks (scenario department 30.11): sell the backpack, buy a key — loops over items work', () => {
+  const q = pirate([
+    "onArrive('t1', function () {",
+    "  var bag = backpack(); var total = 0;",
+    "  for (var i = 0; i < bag.length; i++) { var p = prop(bag[i], 'price'); if (p) { total += p; take(bag[i]); } }",
+    "  if (total > 0) { add('gold', total); say('Купил за ' + total); }",
+    "  if (get('gold') >= 100 && !has('key')) { add('gold', -100); give('key'); say('Вот ' + itemTitle('key')); }",
+    "});",
+  ].join('\n'));
+  q.items = [{id: 'shell', title: 'Ракушка', icon: '🐚', props: {price: 60}, start: {where: 'player'}},
+    {id: 'pearl', title: 'Жемчуг', icon: '⚪', props: {price: 70}, start: {where: 'player'}},
+    {id: 'key', title: 'Ключ', icon: '🗝️', start: {where: 'nowhere'}}];
+  let st = apply(q, newGame(q, 'p1'), {type: 'start', at: T0}).state;
+  const place = q.nodes.find(n => n.id === 't1').place;
+  for (let i = 0; i < 4; i++) st = apply(q, st, {type: 'gps', lat: place.lat, lon: place.lon, accuracy: 3, at: T0 + 1000 * (i + 1)}).state;
+  assert.deepEqual(viewOf(q, st).bag.map(i => i.id), ['key']);
+  assert.equal(st.vars.gold, 30);
+  assert.ok(st.diary.some(d => d.text === 'Купил за 130') && st.diary.some(d => d.text === 'Вот Ключ'));
+});

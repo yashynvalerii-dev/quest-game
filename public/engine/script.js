@@ -25,7 +25,7 @@ export const SCRIPT_EVENTS = Object.freeze({
 
 /** Actions the API offers inside handlers (see makeApi in game.js). */
 export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points', 'open', 'random', 'now',
-  'give', 'take', 'place', 'has', 'whereIs', 'backpack', 'prop', 'setProp']);
+  'give', 'take', 'place', 'has', 'whereIs', 'backpack', 'prop', 'setProp', 'itemTitle']);
 
 const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'onStart' || name === 'onFinish'
   ? `function ${name}(f) { __qgOn('${type}', null, f); }`

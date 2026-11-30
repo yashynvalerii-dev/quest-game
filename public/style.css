@@ -465,8 +465,11 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .se-ok { color: #8fd19e; }
 .ed-pin.is-hot, .is-hot .ed-pin { filter: drop-shadow(0 0 6px #ffd43b); transform: scale(1.25); }
 .script-editor .blocklyToolboxDiv, .script-editor .blocklyToolbox { background: #eef1ec; }
-.script-editor .blocklyTreeLabel, .script-editor .blocklyToolboxCategoryLabel { color: #14231c; font: 600 14px system-ui, sans-serif; }
-.script-editor .blocklyTreeSelected .blocklyTreeLabel, .script-editor .blocklyToolboxSelected .blocklyToolboxCategoryLabel { color: #fff; }
+.script-editor .blocklyTreeLabel, .script-editor .blocklyToolboxCategoryLabel,
+.ed-logic .blocklyTreeLabel, .ed-logic .blocklyToolboxCategoryLabel { color: #14231c; font: 600 14px system-ui, sans-serif; }
+.ed-logic .blocklyToolboxDiv, .ed-logic .blocklyToolbox { background: #eef1ec; }
+.script-editor .blocklyTreeSelected .blocklyTreeLabel, .script-editor .blocklyToolboxSelected .blocklyToolboxCategoryLabel,
+.ed-logic .blocklyTreeSelected .blocklyTreeLabel, .ed-logic .blocklyToolboxSelected .blocklyToolboxCategoryLabel { color: #fff; }
 .se-findings { list-style: none; padding: 0; margin: 4px 0 10px; display: grid; gap: 4px; font-size: 14px; }
 .se-findings .is-error { color: #ffb4a8; }
 .se-findings .is-warning { color: #ffd98a; }

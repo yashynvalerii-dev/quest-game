@@ -367,6 +367,7 @@ export function apply(quest, prev, event) {
       has: item => itemOf(item).at === 'player',
       whereIs: item => itemOf(item).at,
       backpack: () => Object.entries(st.items || {}).filter(([, v]) => v.at === 'player').map(([k]) => k),
+      itemTitle: item => { itemOf(item); return (quest.items || []).find(i => i.id === String(item))?.title || String(item); },
       prop: (item, name) => itemOf(item).props[String(name)] ?? null,
       setProp: (item, name, value) => { itemOf(item).props[String(name)] = value ?? null; },
       random: () => seededRandom(st),
