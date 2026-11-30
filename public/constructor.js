@@ -20,6 +20,7 @@ import {buildReport, reportMarkdown} from './editor/analyze.js';
 import {renderReport} from './editor/report-view.js';
 import {displayVersion} from './version.js';
 import {sizeText} from './map/osm.js';
+import {verdictOf, bboxOf, freezeOk, sizeText as bytesText, withOrder, ORDER_DONE, ORDER_LIMITS} from './map/order.js';
 import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
 
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/';
@@ -140,6 +141,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.list = h('ol', {class: 'ed-tasks'});
     ui.finish = h('button', {type: 'button', class: 'ed-finish', onclick: () => select('end')});
     ui.settings = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('settings')});
+    ui.areaBtn = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('area')});
     ui.hint = h('div', {class: 'ed-hint'});
     ui.mapBox = h('div', {class: 'ed-map', 'aria-label': t('ed.map')});
     ui.logicBox = h('div', {class: 'ed-logic', hidden: true});
@@ -163,6 +165,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('div', {class: 'ed-body'},
         h('nav', {class: 'ed-left', 'aria-label': t('ed.tasks')},
           ui.settings,
+          ui.areaBtn,
           ui.vars,
           h('h2', {}, t('ed.tasks')),
           ui.list,
@@ -451,6 +454,11 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.settings.className = `ed-finish ed-settings${selected === 'settings' ? ' is-selected' : ''}`;
     ui.settings.textContent = '';
     ui.settings.append(h('b', {}, t('ed.settings')), h('small', {}, `${t(`ed.scoring.${st.scoring || 'none'}`)} · ${st.contact ? t('ed.contact-set') : t('ed.contact-missing')}`));
+    ui.areaBtn.className = `ed-finish ed-settings${selected === 'area' ? ' is-selected' : ''}`;
+    ui.areaBtn.textContent = '';
+    const open = (st.areaOrders || []).filter(o => !ORDER_DONE.includes(o.status)).length;
+    ui.areaBtn.append(h('b', {}, t('ed.area')), h('small', {}, [areas.length ? t('ed.area.count', areas.length) : t('ed.area.none'),
+      open ? t('ed.area.open', open) : null].filter(Boolean).join(' · ')));
     ui.vars.className = `ed-finish ed-settings${selected === 'vars' ? ' is-selected' : ''}`;
     ui.vars.textContent = '';
     ui.vars.append(h('b', {}, t('ed.vars')), h('small', {}, (quest.vars || []).map(v => v.id).join(', ') || t('ed.vars.none')));
@@ -575,6 +583,12 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       zm.on('dragend', () => { const ll = zm.getLatLng(); selected = `zone:${z.id}`;
         updateZone(z.id, {place: {...zp, ...(byContour(zp) ? {...circlePlace(zp), radiusM: ZONE_DEFAULTS.radiusM} : {}), lat: E.round(ll.lat), lon: E.round(ll.lng)}}); });
     }
+    // K3.3: what Broker would build for the new order — the real rectangle (rounded outwards), red dashed
+    if (draft?.estimate?.bbox || draft?.bbox) {
+      const b = draft.estimate?.bbox || draft.bbox;
+      const {name: pane, renderer} = paneOf('zones');
+      add(L.rectangle([[b.south, b.west], [b.north, b.east]], {pane, renderer, color: '#c92a2a', weight: 2, dashArray: '10 6', fill: false, interactive: false}));
+    }
     if (line.length > 1) {
       const {name: pane, renderer} = paneOf('route');
       add(L.polyline(line, {pane, renderer, color: '#14231c', weight: 2.5, dashArray: '8 8', interactive: false}));
@@ -636,6 +650,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       removalMode: false, rotateMode: false});
     map.pm.setGlobalOptions({snappable: true, snapDistance: 15, allowSelfIntersection: false});
     map.on('pm:create', e => {
+      if (drawingArea) { drawingArea = false; const b = bboxOf(e.layer.getBounds()); e.layer.remove(); if (b) estimateDraft(b); return; }
       const place = placeOfLayer(e.shape, e.layer);
       e.layer.remove();
       if (place) addZone(place);
@@ -934,6 +949,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       return;
     }
     if (selected === 'settings') { ui.props.append(...settingsPanel()); return; }
+    if (selected === 'area') { ui.props.append(...areaPanel()); return; }
     if (selected === 'vars') { ui.props.append(...varsPanel()); return; }
     if (String(selected).startsWith('item:')) { ui.props.append(...itemPanel(selected.slice(5))); return; }
     if (String(selected).startsWith('zone:')) { ui.props.append(...zonePanel(selected.slice(5))); return; }
@@ -1067,6 +1083,100 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     return h('fieldset', {class: 'ed-group'}, h('legend', {}, t('ed.hints')),
       rows.length ? rows : h('p', {class: 'ed-note'}, t('ed.hints.none')),
       hints.length < LIMITS.hints ? h('button', {type: 'button', class: 'button', onclick: () => save([...(task(tk.id)?.hints || []), {text: ''}], true)}, t('ed.hint.add')) : null);
+  }
+
+  // --- K3.3: areas of Broker — the organizer's own names, a new order (draw or the visible map → estimate → order),
+  // the orders of this quest with their status. Owner decisions 2026-11-30; contract dev-hub/contracts/gamegis-tiles.md.
+  let draft = null; // {bbox, estimate?, error?, busy?, base: 'new'|'replaces:<id>'|'extends:<id>', alias, freeze, sent?}
+  let drawingArea = false;
+  const setSettingsKey = (key, value) => apply(E.setSettings(quest, {[key]: value}), {props: true});
+  async function estimateDraft(bbox) {
+    draft = {bbox, base: 'new', alias: draft?.alias || '', freeze: draft?.freeze || '', busy: true};
+    renderProps(); renderMap();
+    try { draft.estimate = await areaSource.estimate(bbox); }
+    catch (error) { record('area.estimate', errorData(error)); draft.error = error?.message || 'network'; }
+    draft.busy = false;
+    renderProps(); renderMap();
+  }
+  async function sendOrder() {
+    const e = draft.estimate;
+    const [how, id] = draft.base.split(':');
+    draft.busy = true; renderProps();
+    let r;
+    try { r = await areaSource.order({bbox: e.bbox, freezeUntil: draft.freeze || undefined, ...(how === 'replaces' ? {replaces: id} : how === 'extends' ? {extends: id} : {})}); }
+    catch (error) { r = {sent: false, reason: error?.message || 'NETWORK_ERROR'}; }
+    draft.busy = false;
+    if (!r.sent) { draft.error = r.reason; renderProps(); return; }
+    const st = quest.settings || {};
+    const entry = {orderId: r.orderId, status: r.status || 'ACCEPTED', bbox: e.bbox, areaKm2: e.areaKm2, at: new Date().toISOString(),
+      ...(draft.alias.trim() ? {alias: draft.alias.trim().slice(0, ORDER_LIMITS.alias)} : {}), ...(draft.freeze ? {freezeUntil: draft.freeze} : {}),
+      ...(how !== 'new' ? {[how]: id} : {})};
+    draft = null;
+    setSettingsKey('areaOrders', withOrder(st.areaOrders, entry));
+    renderMap();
+  }
+  async function checkOrder(o) {
+    let r;
+    try { r = await areaSource.orderStatus(o.orderId); } catch (error) { record('area.status', errorData(error)); return; }
+    const st = quest.settings || {};
+    let next = E.setSettings(quest, {areaOrders: withOrder(st.areaOrders, {orderId: o.orderId, status: r.status, reason: r.reason || [], areaId: r.areaId || null})});
+    if (r.status === 'READY' && r.areaId && o.alias && !(st.areaAliases || {})[r.areaId]) {
+      next = E.setSettings(next, {areaAliases: {...(st.areaAliases || {}), [r.areaId]: o.alias}});
+    }
+    apply(next, {props: true});
+    if (r.status === 'READY' && !areas.some(a => a.id === r.areaId)) loadAreas();
+  }
+  function areaPanel() {
+    const st = quest.settings || {};
+    const aliases = st.areaAliases || {};
+    const orders = st.areaOrders || [];
+    const out = [h('h2', {}, t('ed.area')), h('p', {class: 'ed-note'}, t('ed.area.lead'))];
+    // the areas Broker has, with the organizer's own names
+    out.push(h('div', {class: 'ed-field'}, h('span', {}, t('ed.area.list')),
+      areas.length ? h('ol', {class: 'ed-vars'}, areas.map(a => h('li', {},
+        h('button', {type: 'button', class: 'linklike', onclick: () => fitArea(a)}, a.id),
+        h('input', {value: aliases[a.id] || '', maxlength: String(ORDER_LIMITS.alias), placeholder: t('ed.area.alias-ph'), 'aria-label': t('ed.area.alias'),
+          onchange: e => setSettingsKey('areaAliases', {...aliases, [a.id]: e.target.value.trim() || undefined})})))) : h('small', {}, t('ed.area.none')),
+      h('small', {}, t('ed.area.alias-hint'))));
+    // a new order
+    const box = [h('span', {}, t('ed.area.new'))];
+    box.push(h('div', {class: 'actions'},
+      geoman ? h('button', {type: 'button', class: 'button', onclick: () => { drawingArea = true; map.pm.enableDraw('Rectangle'); }}, t('ed.area.draw')) : null,
+      h('button', {type: 'button', class: 'button', onclick: () => { const b = bboxOf(map?.getBounds()); if (b) estimateDraft(b); }}, t('ed.area.view'))));
+    if (draft?.busy) box.push(h('p', {}, t('ed.area.busy')));
+    if (draft?.error) box.push(h('p', {class: 'ph-wrong'}, t('ed.area.error', draft.error)));
+    const e = draft?.estimate;
+    if (e && !draft.busy) {
+      const v = verdictOf(e);
+      box.push(h('p', {}, t('ed.area.estimate', String(e.areaKm2).replace('.', ','), bytesText(e.estimatedBytes))),
+        h('small', {}, t('ed.area.real-box')),
+        h('p', {class: v.kind === 'rejected' ? 'ph-wrong' : ''}, t(`ed.area.verdict.${v.kind}`, v.codes.map(c => t(`ed.area.code.${c}`)).join('; '))));
+      if (e.overlaps.length) {
+        box.push(h('small', {}, t('ed.area.overlaps')),
+          choice(t('ed.area.base'), [['new', t('ed.area.base.new')], ...e.overlaps.flatMap(o => [[`replaces:${o.id}`, t('ed.area.base.replaces', o.id, o.frozen ? t('ed.area.frozen') : '')],
+            [`extends:${o.id}`, t('ed.area.base.extends', o.id, o.frozen ? t('ed.area.frozen') : '')]])], draft.base, x => { draft.base = x; renderProps(); }));
+      }
+      const freezeBad = !freezeOk(draft.freeze);
+      box.push(field(t('ed.area.alias'), h('input', {value: draft.alias, maxlength: String(ORDER_LIMITS.alias), placeholder: t('ed.area.alias-ph'),
+        oninput: ev => { draft.alias = ev.target.value; }})),
+      field(t('ed.area.freeze'), h('input', {type: 'date', value: draft.freeze, onchange: ev => { draft.freeze = ev.target.value; renderProps(); }}),
+        freezeBad ? t('ed.area.freeze-bad') : t('ed.area.freeze-hint')),
+      h('div', {class: 'actions'},
+        h('button', {type: 'button', class: 'button primary', disabled: v.kind === 'rejected' || freezeBad, onclick: () => sendOrder()}, t('ed.area.order')),
+        h('button', {type: 'button', class: 'button', onclick: () => { draft = null; renderProps(); renderMap(); }}, t('ed.area.cancel'))));
+    }
+    out.push(h('div', {class: 'ed-field'}, ...box));
+    // orders of this quest
+    if (orders.length) {
+      out.push(h('div', {class: 'ed-field'}, h('span', {}, t('ed.area.orders')),
+        h('ol', {class: 'ed-vars'}, orders.map(o => h('li', {},
+          h('span', {}, `${o.alias || o.orderId} · ${String(o.areaKm2 ?? '?').replace('.', ',')} км² · `, h('b', {}, t(`ed.area.status.${o.status}`) || o.status),
+            o.areaId ? ` → ${o.areaId}` : '', o.freezeUntil ? ` · ${t('ed.area.frozen-until', o.freezeUntil)}` : '',
+            (o.reason || []).length ? ` · ${o.reason.map(c => t(`ed.area.code.${c}`)).join('; ')}` : ''),
+          ORDER_DONE.includes(o.status) ? null : h('button', {type: 'button', class: 'button', onclick: () => checkOrder(o)}, t('ed.area.check'))))),
+        h('small', {}, t('ed.area.orders-hint'))));
+    }
+    return out;
   }
 
   function settingsPanel() {

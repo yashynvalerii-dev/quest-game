@@ -9,7 +9,7 @@
 |---|---|---|
 | Leaflet 1.9.4 | BSD-2 | все карты (CDN unpkg) |
 | Firebase JS SDK 13.1.0 | Apache 2.0 | вход, облако (CDN Google) |
-| GameGIS Broker client 1.8.0 | свой (Broker) | `public/vendor/gamegis-client.js` |
+| GameGIS Broker client 1.9.0 | свой (Broker) | `public/vendor/gamegis-client.js` |
 | json-logic-js 2.0.5 | MIT | формулы К1 — `public/vendor/json-logic.js` |
 | JS-Interpreter (+ acorn) | Apache 2.0 | песочница сценария — `public/vendor/js-interpreter.js` |
 | Blockly 12.5.1 | Apache 2.0 | редактор блоков (CDN unpkg) |

@@ -137,6 +137,14 @@ async function shots() {
   await shot('17-studio-zones');
   console.log(`studio: ${JSON.stringify(studio)}`);
   if (studio.zones !== 2 || !/нарисованной форме/.test(studio.zoneCard)) throw new Error(`studio zones: ${JSON.stringify(studio)}`);
+  // K3.3: the area panel estimates the visible map with Broker's manifest (never orders anything in CI)
+  await page.locator('.ed-left button', {hasText: 'Участок карты'}).click();
+  await page.locator('.ed-props button', {hasText: 'Взять видимую часть карты'}).click();
+  await page.waitForFunction(() => /Площадь ≈|Не получилось/.test(document.querySelector('.ed-props')?.textContent || ''), null, {timeout: 30000});
+  const panelText = (await page.locator('.ed-props').innerText()).replace(/\s+/g, ' ');
+  studio.areaPanel = panelText.slice(Math.max(0, panelText.search(/Площадь ≈|Не получилось/)), panelText.search(/Площадь ≈|Не получилось/) + 260);
+  console.log(`area panel: ${studio.areaPanel}`);
+  if (!/Площадь ≈/.test(studio.areaPanel)) throw new Error(`area panel: ${studio.areaPanel}`);
   if (studio.vars !== 1 || studio.items !== 1 || !studio.toolbox || !studio.codeTab || !/Отчёт сборки/.test(studio.report)) throw new Error(`studio: ${JSON.stringify(studio)}`);
   const status = await page.locator('.ed-area-status').innerText();
   const credit = await page.locator('.leaflet-control-attribution').innerText();
