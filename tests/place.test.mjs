@@ -44,3 +44,15 @@ test('a contour task is valid, counts by the form, and goes back to a circle', (
   assert.equal(back.shape, undefined);
   assert.equal(back.lat, 50.0005);
 });
+
+test('shapes drawn on the map (K3.2): a polygon closes itself and stands at its middle; a circle is clamped', async () => {
+  const {drawnArea, drawnCircle} = await import('../public/editor/place.js');
+  const a = drawnArea([[50, 10], [50, 10.002], [50.002, 10.002], [50.002, 10]]);
+  assert.equal(a.kind, 'object');
+  assert.deepEqual(a.shape.rings[0].at(-1), [50, 10]);
+  assert.equal(a.shape.rings[0].length, 5);
+  assert.deepEqual([a.lat, a.lon], [50.001, 10.001]);
+  assert.equal(drawnArea([[50, 10], [50, 11]]), null);
+  assert.deepEqual(drawnCircle(50.1234567, 10, 2000.4), {kind: 'circle', lat: 50.123457, lon: 10, radiusM: 1000, osm: undefined, shape: undefined});
+  assert.equal(drawnCircle(50, 10, 0.2).radiusM, 1);
+});

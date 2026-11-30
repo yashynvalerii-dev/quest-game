@@ -32,3 +32,23 @@ export function contourPlace(o, latlng) {
 
 /** Back to a circle at the same point (the object's form is dropped). */
 export const circlePlace = place => ({kind: 'circle', lat: place.lat, lon: place.lon, osm: undefined, shape: undefined});
+
+/** A shape drawn on the map (Leaflet-Geoman, K3.2): points [[lat, lon]…] of a polygon or rectangle → a place
+ * counted by that outline; the marker at its middle. null — fewer than 3 points. */
+export function drawnArea(points) {
+  const ring = (points || []).filter(p => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map(pt);
+  if (ring.length < 3) return null;
+  const first = ring[0], last = ring.at(-1);
+  if (first[0] !== last[0] || first[1] !== last[1]) ring.push([...first]);
+  const open = ring.slice(0, -1);
+  const shape = simplify({type: 'area', rings: [ring]});
+  if (!isShape(shape)) return null;
+  return {kind: 'object', lat: round(open.reduce((s, p) => s + p[0], 0) / open.length), lon: round(open.reduce((s, p) => s + p[1], 0) / open.length),
+    osm: undefined, shape};
+}
+
+/** A circle drawn on the map → a circle place (radius in whole metres, 1…1000). */
+export function drawnCircle(lat, lon, radius) {
+  return {kind: 'circle', lat: round(lat), lon: round(lon), radiusM: Math.min(LIMITS.radiusMax, Math.max(LIMITS.radiusMin, Math.round(radius))),
+    osm: undefined, shape: undefined};
+}

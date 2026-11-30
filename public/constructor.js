@@ -6,7 +6,7 @@ import {validateQuest, RADIUS_PRESETS, DEFAULTS, LIMITS, ZONE_DEFAULTS} from './
 import * as E from './quest/edit.js';
 import {removeQuest, canDelete} from './quest/remove.js';
 import {byContour, zoneRadius} from './engine/arrival.js';
-import {contourPlace, circlePlace} from './editor/place.js';
+import {contourPlace, circlePlace, drawnArea, drawnCircle} from './editor/place.js';
 import {zonePieces, zoneOutline} from './engine/shape.js';
 import {record, errorData} from './diagnostics.js';
 import {createObjectLayer, OBJECTS_MIN_ZOOM} from './map/layer.js';
@@ -41,8 +41,30 @@ export function loadLeaflet() {
     link.dataset.leaflet = '1';
     document.head.append(link);
   }
-  leafletPromise ??= import(`${LEAFLET}leaflet-src.esm.js`);
+  // The classic build (window.L), not the ES module: Leaflet plugins (Geoman, TextPath, Decorator…) extend the global L.
+  leafletPromise ??= loadScript(`${LEAFLET}leaflet.js`).then(() => window.L);
   return leafletPromise;
+}
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const el = Object.assign(document.createElement('script'), {src, async: true});
+    el.onload = resolve; el.onerror = () => reject(new Error(`script ${src}`));
+    document.head.append(el);
+  });
+}
+
+// K3.2 drawing tools: Leaflet-Geoman free (MIT; docs/LIBRARIES.md). Optional — without it the studio works as before.
+export const GEOMAN = 'https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/';
+let geomanPromise = null;
+export function loadGeoman() {
+  if (!document.querySelector('link[data-geoman]')) {
+    const link = Object.assign(document.createElement('link'), {rel: 'stylesheet', href: `${GEOMAN}leaflet-geoman.css`});
+    link.dataset.geoman = '1';
+    document.head.append(link);
+  }
+  geomanPromise ??= loadLeaflet().then(() => loadScript(`${GEOMAN}leaflet-geoman.js`)).then(() => Boolean(window.L?.PM));
+  return geomanPromise;
 }
 
 // Tiny element builder: h('div', {class: 'x', onclick: fn}, 'text', child)
@@ -73,6 +95,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   let fitted = false;
   let stack = [];           // layer panel, top first (public/map/stack.js)
   let drawn = [];           // task and route shapes currently on the map
+  let geoman = false;       // K3.2 drawing tools loaded
+  let editingZone = null;   // zone whose form is being edited on the map
   const panes = {};         // layer id → {pane name, svg renderer}
   // Object map (owner decisions 2026-11-19): the organizer sees the truth; every object of the area is clickable.
   let osmTiles = null;
@@ -318,6 +342,12 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         onchange: e => upPlace({playerRadiusM: Number(e.target.value)})}), t('ed.zone.margin-hint')),
       h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(z.visible), onchange: e => updateZone(id, {visible: e.target.checked || undefined})}),
         ' ', t('ed.zone.visible')),
+      geoman ? h('div', {class: 'ed-field'}, h('span', {}, t('ed.zone.shape')),
+        (!byContour(p) || (p.shape.type === 'area' && p.shape.rings.length === 1))
+          ? h('button', {type: 'button', class: `button${editingZone === id ? ' primary' : ''}`, onclick: () => {
+            editingZone = editingZone === id ? null : id; renderMap(); renderProps();
+          }}, t(editingZone === id ? 'ed.zone.edit-done' : 'ed.zone.edit')) : h('small', {}, t('ed.zone.edit-complex')),
+        h('small', {}, t('ed.zone.draw-hint'))) : null,
       h('p', {class: 'ed-note'}, t('ed.zone.how')),
       field(t('ed.item.id'), h('input', {value: z.id, readonly: true}), t('ed.zone.id-hint')),
       h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
@@ -439,6 +469,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
 
   function onMapClick(e) {
     // A click inside a control whose buttons were just redrawn (layer panel) arrives with a detached target: not a map click.
+    if (map.pm?.globalDrawModeEnabled?.()) return; // a click of the drawing tool, not «put a task here»
     const target = e.originalEvent?.target;
     if (target && (!ui.mapBox.contains(target) || target.closest?.('.leaflet-control'))) return;
     const point = {lat: E.round(e.latlng.lat), lon: E.round(e.latlng.lng)};
@@ -501,12 +532,21 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const zp = z.place;
       const style = {pane, renderer, color: '#2a6fb0', weight: isSel ? 3 : 2, fillColor: '#5b9bd5', fillOpacity: isSel ? 0.25 : 0.12};
       const pick = layer => { layer.on('click', () => select(`zone:${z.id}`)); return layer; };
+      let body;
       if (byContour(zp)) {
         add(L.polyline(zoneOutline(zp.shape, zoneRadius(zp)), {pane, renderer, color: '#2a6fb0', weight: 1.5, dashArray: '4 6', interactive: false}));
-        add(pick(zp.shape.type === 'area' ? L.polygon(zp.shape.rings, style) : L.polyline(zp.shape.path, {...style, weight: isSel ? 5 : 4})));
+        body = add(pick(zp.shape.type === 'area' ? L.polygon(zp.shape.rings, style) : L.polyline(zp.shape.path, {...style, weight: isSel ? 5 : 4})));
       } else {
         add(L.circle([zp.lat, zp.lon], {pane, renderer, radius: zp.radiusM + zp.playerRadiusM, color: '#2a6fb0', weight: 1.5, dashArray: '4 6', fill: false, interactive: false}));
-        add(pick(L.circle([zp.lat, zp.lon], {...style, radius: zp.radiusM})));
+        body = add(pick(L.circle([zp.lat, zp.lon], {...style, radius: zp.radiusM})));
+      }
+      // «Править форму»: the corners (or the radius) of the selected zone move; one outer ring, no holes
+      if (geoman && isSel && editingZone === z.id && body.pm && (!byContour(zp) || (zp.shape.type === 'area' && zp.shape.rings.length === 1))) {
+        body.pm.enable({allowSelfIntersection: false, snappable: true});
+        body.on('pm:edit', () => {
+          const next = placeOfLayer(byContour(zp) ? 'Polygon' : 'Circle', body);
+          if (next) updateZone(z.id, {place: {...zp, ...next, ...(byContour(zp) ? {} : {radiusM: next.radiusM})}});
+        });
       }
       const zm = add(L.marker([zp.lat, zp.lon], {pane, draggable: true, keyboard: true, title: z.title || z.id,
         icon: L.divIcon({className: '', html: `<span class="ed-zone-pin${isSel ? ' is-selected' : ''}">◎</span>`, iconSize: [26, 26], iconAnchor: [13, 13]})}));
@@ -547,11 +587,38 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     })});
     addLayerControl();
     map.on('click', onMapClick);
+    startDrawTools();
     map.on('zoomend', () => { renderHint(); renderAreaStatus(); });
     renderMap();
     applyLayers();
     setTimeout(() => map.invalidateSize(), 0);
     loadAreas();
+  }
+
+  // --- K3.2 drawing tools (Leaflet-Geoman free, Russian UI): a drawn polygon / rectangle / circle becomes a zone;
+  // «Править форму» moves the corners of the selected zone. Loaded after the map; the map never waits for it.
+  async function startDrawTools() {
+    let ok = false;
+    try { ok = await loadGeoman(); } catch (error) { record('map.geoman', errorData(error)); }
+    if (!ok || !map?.pm) return;
+    geoman = true;
+    try { map.pm.setLang('ru'); } catch { /* the English tooltips stay */ }
+    map.pm.addControls({position: 'topleft', drawMarker: false, drawCircleMarker: false, drawPolyline: false, drawText: false,
+      drawPolygon: true, drawRectangle: true, drawCircle: true, editMode: false, dragMode: false, cutPolygon: false,
+      removalMode: false, rotateMode: false});
+    map.pm.setGlobalOptions({snappable: true, snapDistance: 15, allowSelfIntersection: false});
+    map.on('pm:create', e => {
+      const place = placeOfLayer(e.shape, e.layer);
+      e.layer.remove();
+      if (place) addZone(place);
+    });
+    ui.mapBox.dataset.draw = '1';
+  }
+
+  function placeOfLayer(shape, layer) {
+    if (shape === 'Circle') { const c = layer.getLatLng(); return drawnCircle(c.lat, c.lng, layer.getRadius()); }
+    const ring = layer.getLatLngs?.()[0];
+    return Array.isArray(ring) ? drawnArea(ring.map(p => [p.lat, p.lng])) : null;
   }
 
   // --- layer panel (Photoshop-style: show/hide, up/down, opacity) ---------------------------------------------------

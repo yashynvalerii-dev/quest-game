@@ -119,7 +119,20 @@ async function shots() {
   studio.report = (await page.locator('.ed-issues').innerText()).replace(/\s+/g, ' ').slice(0, 160);
   await shot('16-studio-report');
   await page.locator('.ed-tabs button', {hasText: 'Карта'}).click();
+  // K3.2: Leaflet-Geoman — draw a rectangle → a new zone in the tree; «+ Зона» adds a circle zone
+  await page.waitForSelector('.ed-map[data-draw="1"]', {timeout: 60000});
+  await page.locator('.ed-left button', {hasText: '+ Зона'}).click();
+  await page.locator('.ed-map .leaflet-pm-icon-rectangle').first().click();
+  const mb = await page.locator('.ed-map').boundingBox();
+  await page.mouse.click(mb.x + mb.width * 0.35, mb.y + mb.height * 0.35);
+  await page.waitForTimeout(200);
+  await page.mouse.click(mb.x + mb.width * 0.5, mb.y + mb.height * 0.55);
+  await page.waitForTimeout(800);
+  studio.zones = await page.locator('.ed-left li', {hasText: 'Зона'}).count();
+  studio.zoneCard = (await page.locator('.ed-props').innerText()).replace(/\s+/g, ' ').slice(0, 120);
+  await shot('17-studio-zones');
   console.log(`studio: ${JSON.stringify(studio)}`);
+  if (studio.zones !== 2 || !/по контуру/.test(studio.zoneCard)) throw new Error(`studio zones: ${JSON.stringify(studio)}`);
   if (studio.vars !== 1 || studio.items !== 1 || !studio.toolbox || !studio.codeTab || !/Отчёт сборки/.test(studio.report)) throw new Error(`studio: ${JSON.stringify(studio)}`);
   const status = await page.locator('.ed-area-status').innerText();
   const credit = await page.locator('.leaflet-control-attribution').innerText();
