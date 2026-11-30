@@ -2,12 +2,14 @@
 // Network-first keeps every phone on the newest build; Firebase reserved paths (/__/) always go to the network.
 // During a game (Э2 step 4, public/offline/update.js) the app comes from the cache and a new version waits until
 // the game ends: the page sends {type: 'qg-game', until}; the mark lives in the 'quest-game-flags' cache.
-const CACHE_NAME = 'quest-game-b0029';
+const CACHE_NAME = 'quest-game-b0030';
 const APP_SHELL = [
   '/', '/index.html', '/style.css', '/app.js', '/version.js', '/i18n.js', '/locales/ru.js',
   '/organizer.js', '/constructor.js', '/cloud.js', '/diagnostics.js', '/quest/format.js', '/quest/edit.js', '/quest/nodered.js', '/quest/store.js', '/quest/remove.js',
   '/map/osm.js', '/map/labels.js', '/map/style.js', '/map/layer.js', '/map/areas.js', '/map/stack.js', '/map/text.js', '/map/textlayer.js', '/locales/ru-osm.js', '/locales/ru-plan.js', '/plan.js',
   '/vendor/gamegis-client.js',
+  '/vendor/leaflet-plugins/fullscreen.js', '/vendor/leaflet-plugins/minimap.js', '/vendor/leaflet-plugins/polyline-decorator.js', '/vendor/leaflet-plugins/textpath.js',
+  '/vendor/leaflet-plugins/fullscreen.css', '/vendor/leaflet-plugins/minimap.css', '/vendor/leaflet-plugins/images/toggle.svg',
   '/engine/v2.js', '/engine/logic.js', '/vendor/json-logic.js', '/engine/script.js', '/vendor/js-interpreter.js', '/engine/arrival.js', '/engine/shape.js', '/engine/conditions.js', '/engine/game.js', '/engine/sync.js', '/engine/demo.js', '/engine/walker.js', '/engine/runner.js',
   '/offline/db.js', '/offline/pack.js', '/offline/update.js',
   '/editor/editor.js', '/editor/blocks.js', '/editor/analyze.js', '/editor/logic.js', '/editor/report-view.js', '/editor/place.js', '/engine/robot.js',

@@ -121,6 +121,10 @@ async function shots() {
   await page.locator('.ed-tabs button', {hasText: 'Карта'}).click();
   // K3.2: Leaflet-Geoman — draw a rectangle → a new zone in the tree; «+ Зона» adds a circle zone
   await page.waitForSelector('.ed-map[data-draw="1"]', {timeout: 60000});
+  // K3.2 helpers: full screen button, overview map in the corner
+  await page.waitForSelector('.ed-map .leaflet-control-minimap', {timeout: 30000});
+  studio.fullscreen = await page.locator('.ed-map .leaflet-control-zoom-fullscreen, .ed-map .fullscreen-icon').count();
+  if (!studio.fullscreen) throw new Error('studio: no full screen button');
   await page.locator('.ed-left button', {hasText: '+ Зона'}).click();
   await page.locator('.ed-map .leaflet-pm-icon-rectangle').first().click();
   const mb = await page.locator('.ed-map').boundingBox();

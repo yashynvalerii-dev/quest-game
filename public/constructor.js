@@ -54,6 +54,21 @@ function loadScript(src) {
   });
 }
 
+// K3.2 map helpers, vendored (public/vendor/leaflet-plugins, licences there): full screen, an overview map in the
+// corner, arrows along the route, text along lines. Optional — the map works without them.
+const PLUGINS = ['fullscreen', 'minimap', 'polyline-decorator', 'textpath'];
+let pluginsPromise = null;
+export function loadMapPlugins() {
+  for (const css of ['fullscreen', 'minimap']) {
+    if (document.querySelector(`link[data-plugin="${css}"]`)) continue;
+    const link = Object.assign(document.createElement('link'), {rel: 'stylesheet', href: `/vendor/leaflet-plugins/${css}.css`});
+    link.dataset.plugin = css;
+    document.head.append(link);
+  }
+  pluginsPromise ??= loadLeaflet().then(() => Promise.all(PLUGINS.map(f => loadScript(`/vendor/leaflet-plugins/${f}.js`).catch(() => null))));
+  return pluginsPromise;
+}
+
 // K3.2 drawing tools: Leaflet-Geoman free (MIT; docs/LIBRARIES.md). Optional — without it the studio works as before.
 export const GEOMAN = 'https://unpkg.com/@geoman-io/leaflet-geoman-free@2.17.0/dist/';
 let geomanPromise = null;
@@ -96,6 +111,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   let stack = [];           // layer panel, top first (public/map/stack.js)
   let drawn = [];           // task and route shapes currently on the map
   let geoman = false;       // K3.2 drawing tools loaded
+  let plugins = false;      // K3.2 map helpers (arrows, text along lines) loaded
   let editingZone = null;   // zone whose form is being edited on the map
   const panes = {};         // layer id → {pane name, svg renderer}
   // Object map (owner decisions 2026-11-19): the organizer sees the truth; every object of the area is clickable.
@@ -536,6 +552,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       if (byContour(zp)) {
         add(L.polyline(zoneOutline(zp.shape, zoneRadius(zp)), {pane, renderer, color: '#2a6fb0', weight: 1.5, dashArray: '4 6', interactive: false}));
         body = add(pick(zp.shape.type === 'area' ? L.polygon(zp.shape.rings, style) : L.polyline(zp.shape.path, {...style, weight: isSel ? 5 : 4})));
+        // a line zone (street, path, river) carries its title along itself (Leaflet.TextPath)
+        if (plugins && zp.shape.type === 'line' && body.setText && z.title) {
+          body.setText(z.title, {center: true, offset: -6, attributes: {fill: '#1d4f80', 'font-size': '13', 'font-weight': '600'}});
+        }
       } else {
         add(L.circle([zp.lat, zp.lon], {pane, renderer, radius: zp.radiusM + zp.playerRadiusM, color: '#2a6fb0', weight: 1.5, dashArray: '4 6', fill: false, interactive: false}));
         body = add(pick(L.circle([zp.lat, zp.lon], {...style, radius: zp.radiusM})));
@@ -558,6 +578,11 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     if (line.length > 1) {
       const {name: pane, renderer} = paneOf('route');
       add(L.polyline(line, {pane, renderer, color: '#14231c', weight: 2.5, dashArray: '8 8', interactive: false}));
+      // arrows show the order of play (Leaflet.PolylineDecorator)
+      if (plugins && window.L.polylineDecorator) {
+        add(window.L.polylineDecorator(line, {patterns: [{offset: 40, repeat: 120, symbol: window.L.Symbol.arrowHead({pixelSize: 10,
+          pathOptions: {pane, renderer, color: '#14231c', fillOpacity: 0.85, weight: 0, interactive: false}})}]}));
+      }
     }
     texts?.setGame(gameTexts(quest, world?.byKey));
     if (!fitted && line.length) {
@@ -588,6 +613,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     addLayerControl();
     map.on('click', onMapClick);
     startDrawTools();
+    startMapPlugins();
     map.on('zoomend', () => { renderHint(); renderAreaStatus(); });
     renderMap();
     applyLayers();
@@ -615,6 +641,20 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       if (place) addZone(place);
     });
     ui.mapBox.dataset.draw = '1';
+  }
+
+  async function startMapPlugins() {
+    try { await loadMapPlugins(); } catch (error) { record('map.plugins', errorData(error)); return; }
+    const W = window.L;
+    if (!map || !W) return;
+    if (W.Control?.FullScreen) map.addControl(new W.Control.FullScreen({position: 'topleft', title: t('ed.map.fullscreen'), titleCancel: t('ed.map.fullscreen-off')}));
+    if (W.Control?.MiniMap) {
+      const tiles = W.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 16, attribution: ''});
+      new W.Control.MiniMap(tiles, {position: 'bottomleft', toggleDisplay: true, zoomLevelOffset: -5, width: 140, height: 120,
+        strings: {hideText: t('ed.map.minimap-hide'), showText: t('ed.map.minimap-show')}}).addTo(map);
+    }
+    plugins = true;
+    renderMap();
   }
 
   function placeOfLayer(shape, layer) {

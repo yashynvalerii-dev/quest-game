@@ -14,6 +14,10 @@
 | JS-Interpreter (+ acorn) | Apache 2.0 | песочница сценария — `public/vendor/js-interpreter.js` |
 | Blockly 12.5.1 | Apache 2.0 | редактор блоков (CDN unpkg) |
 | Leaflet-Geoman free 2.17.0 | MIT | рисование и правка зон в среде (CDN unpkg, русский интерфейс) — К3.2 |
+| leaflet.fullscreen 5.3.3 | MIT | карта среды на весь экран — `public/vendor/leaflet-plugins` |
+| Leaflet-MiniMap 3.6.1 | BSD-2 | обзорная карта в углу среды — там же |
+| Leaflet.PolylineDecorator 1.6.0 | MIT | стрелки порядка заданий на карте среды — там же |
+| Leaflet.TextPath 1.0.1 | MIT | название линейной зоны (улица, тропа, река) вдоль линии — там же |
 | Node-RED + web-worldmap | Apache 2.0 | прежний редактор схем (заморожен) |
 | Понятия Wherigo, GDevelop, MakeCode, RPG Maker, Radar Fox | — | модель сущностей, события, «Играть», защита от дрожания GPS |
 
@@ -21,11 +25,7 @@
 | Что | Лицензия | Зачем | Этап |
 |---|---|---|---|
 | Leaflet-Geoman — надписи, вырезание, поворот | MIT | остальные инструменты Geoman | К3.2 |
-| Leaflet.TextPath | MIT | игровые надписи вдоль изогнутых линий, стрелки маршрута, подписи границ | К3 |
 | Turf.js | MIT | площади, пересечения, буферы, «точка внутри», объединение фигур | К3 + участки |
-| Leaflet.PolylineDecorator | MIT | стрелки и узоры вдоль линий | К3 |
-| Leaflet.MiniMap | BSD-2 | карта-обзор в углу (вкладка «Логика») | К3 |
-| Leaflet.fullscreen | MIT | карта на весь экран | К3 |
 | Leaflet.Control.Geocoder | BSD-2 | поиск места по названию (Nominatim — редкие запросы) | участки Broker |
 | CodeMirror 6 | MIT | режим кода | режим кода |
 | acorn | MIT | код → блоки (как MakeCode) | позже |
