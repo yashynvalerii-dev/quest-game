@@ -1,0 +1,46 @@
+30 Nov 10:58:20 - [info] 
+
+Welcome to Node-RED
+===================
+
+30 Nov 10:58:20 - [info] Node-RED version: v5.0.9
+30 Nov 10:58:20 - [info] Node.js  version: v22.23.5
+30 Nov 10:58:20 - [info] Linux 7.0.0-1018-aws x64 LE
+30 Nov 10:58:20 - [info] Loading palette nodes
+30 Nov 10:58:20 - [info] Worldmap version: 5.9.2
+30 Nov 10:58:20 - [info] Settings file  : /tmp/nr/user/settings.js
+30 Nov 10:58:20 - [info] Context store  : 'default' [module=memory]
+30 Nov 10:58:20 - [info] User directory : /tmp/nr/user
+30 Nov 10:58:20 - [warn] Projects disabled : set editorTheme.projects.enabled=true to enable
+30 Nov 10:58:20 - [info] Flows file     : /tmp/nr/user/flows.json
+30 Nov 10:58:20 - [info] Creating new flow file
+30 Nov 10:58:20 - [warn] 
+
+---------------------------------------------------------------------
+Your flow credentials file is encrypted using a system-generated key.
+
+If the system-generated key is lost for any reason, your credentials
+file will not be recoverable, you will have to delete it and re-enter
+your credentials.
+
+You should set your own key using the 'credentialSecret' option in
+your settings file. Node-RED will then re-encrypt your credentials
+file using your chosen key the next time you deploy a change.
+---------------------------------------------------------------------
+
+30 Nov 10:58:20 - [info] Server now running at http://127.0.0.1:1880/
+30 Nov 10:58:20 - [warn] Encrypted credentials not found
+30 Nov 10:58:20 - [info] Starting flows
+30 Nov 10:58:20 - [info] Started flows
+30 Nov 10:59:03 - [info] Stopping flows
+30 Nov 10:59:03 - [info] Stopped flows
+30 Nov 10:59:03 - [info] Updated flows
+30 Nov 10:59:03 - [info] Starting flows
+30 Nov 10:59:03 - [info] [worldmap:Карта Quest Game] started at /qgmap
+30 Nov 10:59:03 - [info] Started flows
+30 Nov 11:00:49 - [info] Stopping flows
+30 Nov 11:00:49 - [info] Stopped flows
+30 Nov 11:00:49 - [info] Updated flows
+30 Nov 11:00:49 - [info] Starting flows
+30 Nov 11:00:49 - [info] [worldmap:Карта Quest Game] started at /qgmap
+30 Nov 11:00:49 - [info] Started flows

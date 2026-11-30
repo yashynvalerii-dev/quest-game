@@ -1,0 +1,52 @@
+PASS node-red runs — 5.0.9
+PASS palette loaded: 7 blocks — qg-quest, qg-task, qg-choice, qg-parallel, qg-message, qg-map, qg-finish
+PASS example scheme deploys — 204 
+PASS admin API export converts without problems — []
+PASS …and equals the demo quest
+PASS editor shows the scheme
+PASS edit window qg-quest demo-stone-forest — {"fields":8,"missing":[],"rawKeys":false,"russian":true,"stable":true,"errors":[]}
+PASS edit window qg-task t1 — {"fields":32,"missing":[],"rawKeys":false,"russian":true,"stable":true,"errors":[]}
+PASS edit window qg-choice c1 — {"fields":5,"missing":[],"rawKeys":false,"russian":true,"stable":true,"errors":[]}
+PASS edit window qg-task t2 — {"fields":32,"missing":[],"rawKeys":false,"russian":true,"stable":true,"errors":[]}
+PASS edit window qg-task t3 — {"fields":32,"missing":[],"rawKeys":false,"russian":true,"stable":true,"errors":[]}
+PASS edit window qg-parallel p1 — {"fields":4,"missing":[],"rawKeys":false,"russian":true,"stable":true,"errors":[]}
+PASS edit window qg-task g1 — {"fields":32,"missing":[],"rawKeys":false,"russian":true,"stable":true,"errors":[]}
+PASS edit window qg-task g2 — {"fields":32,"missing":[],"rawKeys":false,"russian":true,"stable":true,"errors":[]}
+PASS edit window qg-task g3 — {"fields":32,"missing":[],"rawKeys":false,"russian":true,"stable":true,"errors":[]}
+PASS edit window qg-message m1 — {"fields":5,"missing":[],"rawKeys":false,"russian":true,"stable":true,"errors":[]}
+PASS edit window qg-finish endGood — {"fields":2,"missing":[],"rawKeys":false,"russian":true,"stable":true,"errors":[]}
+PASS edit window qg-finish endBad — {"fields":2,"missing":[],"rawKeys":false,"russian":true,"stable":true,"errors":[]}
+PASS edit window qg-task egg — {"fields":32,"missing":[],"rawKeys":false,"russian":true,"stable":true,"errors":[]}
+PASS edit window qg-task r1 — {"fields":32,"missing":[],"rawKeys":false,"russian":true,"stable":true,"errors":[]}
+PASS edit window qg-map full-erfurt-johannesplatz — {"fields":2,"missing":[],"rawKeys":false,"russian":true,"stable":true,"errors":[]}
+PASS red triangles: tasks without a point are marked — 8 of 8
+PASS triangle tooltip: short lines, at most 3 + "ещё N" — {"errors":["Точка задания не поставлена"],"long":false}
+PASS «Проверить квест» lists the problems — {"text":"Демо: Каменный лес: ошибок 8Сбор у Каменного леса: Точка задания не поставлена: в Node-RED — щелчок на карте и «Взять выбранное на карте» (или точка в конструкторе).Читающая Дева: Точка задания не поставлена: в Node-RED — щелчок на карте и «Взять выбранное на карте» (или точка в конструктор
+PASS editor export converts without problems — []
+PASS …equals the demo quest
+PASS …and passes the validator with places from the constructor — []
+PASS adding an output keeps wires — {"outputs":3,"wires":[["9f00000000000007"],["9f00000000000007"],[]],"rules":[{"label":"верно","when":"{\"answer\": \"right\"}","do":"{\"add\": {\"trust\": 1}}"},{"label":"иначе","when":"","do":""},{"label":"новый выход","when":"","do":""}]}
+PASS …still converts (an unwired output is harmless) — []
+PASS new qg task defaults — {"name":"","qgcheck":"","qid":"","title":"","text":"","show":"map-point","need":"all","gps":true,"confirm":"Я на месте","code":"","qr":false,"qrValue":"","answer":"","attempts":"","points":"","norm":"","late":"","early":"","min":"","hints":[],"hidden":false,"reserve":false,"lat":"","lon":"","radiusM
+PASS «?» help: icons at every setting, tip after a pause, click opens the field help, the window keeps its input — {"icons":27,"early":0,"tipText":"Запас GPS, м (0–200): сколько метров ошибки телефона прощается. По умолчанию 30.","helpShown":1,"kept":"typed, not saved"}
+PASS map shows the Broker area — 4738 objects
+PASS click on a building is the selection — {"picked":{"имя":"Sportpark Johannesplatz","тип":"Здание","вид":"здание","id":"way/221602513"},"sel":{"kind":"object","brokerId":"way/221602513","name":"Sportpark Johannesplatz","type":"Здание","lat":#.####,"lon":#.####,"radiusM":105,"shape":{"type":"area","rings":[[[#.####,#.####],[#.####,#.####],[
+PASS ten clicks → only the last selection on the map — {"onMap":{"labels":1,"outlines":1},"last":"way/178474858","clicked":"way/178474858"}
+PASS qg map is quiet when idle (6 s) — {"before":[{"sent":16,"events":17,"lastPlan":{"src":"editor","at":"2026-11-30T11:00:16.684Z","quests":[],"configs":null}}],"after":[{"sent":16,"events":17,"lastPlan":{"src":"editor","at":"2026-11-30T11:00:16.684Z","quests":[],"configs":null}}]}
+PASS «Взять выбранное на карте» fills the task — {"lat":"#.####","lon":"#.####","r":"105","shown":"Sportpark Johannesplatz (way/221602513)"}
+PASS the task point appears on the quest layer without Deploy — 4 shapes
+PASS …and its red triangle is gone
+PASS export carries the place, the Broker id and the player name — {"problems":[],"place":{"kind":"object","lat":#.####,"lon":#.####,"radiusM":105,"playerRadiusM":30,"exitBufferPct":15,"osm":"way/221602513","shape":"…"},"names":[{"osm":"way/221602513","name":"Каменный круг"}]}
+PASS Э2: a building is taken by its contour — {"kind":"object","type":"area","points":26}
+PASS circle → contour without Deploy: area zone, dashed, no radius left — {"area":true,"radius":null,"dash":"6 5"}
+PASS contour → «по кругу» without Deploy: a circle, no area left — {"area":false,"radius":105,"dash":null}
+PASS Э2: the contour is drawn — solid outline, dashed GPS border, filled zone — {"items":["qg-a1b2c3d4e5f60001-0-zone","qg-a1b2c3d4e5f60001-0-object","qg-a1b2c3d4e5f60001-0-pin","qg-a1b2c3d4e5f60001-name-0"],"dashed":1}
+PASS a switched-off quest layer stays off after a redraw
+PASS a switched-off layer shows nothing of it on the map — {"taskLabels":0,"selected":1,"inMenu":true,"visible":false,"checkbox":false}
+stats after Deploy: [{"sent":2,"events":2,"lastPlan":{"src":"runtime","at":"2026-11-30T11:00:50.543Z","quests":["Квест: Демо: Каменный лес: 1"],"configs":9}}]
+PASS after Deploy the map asks to reload, draws nothing twice — {"asked":true,"taskLabels":0,"selected":1,"inMenu":false,"visible":false,"checkbox":null}
+PASS after Deploy and reload: the switched-off layer is still off, in the menu, nothing left over — {"deploy":204,"taskLabels":0,"selected":0,"inMenu":true,"visible":false,"checkbox":false}
+PASS a second map tab: the quest layer is in its menu and off too; the first tab unchanged — {"secondHas":{"inMenu":true,"on":false},"taskLabels":0,"selected":1,"inMenu":true,"visible":false,"checkbox":false}
+PASS switched on again: current content once, one selection — {"taskLabels":1,"selected":1,"inMenu":true,"visible":true,"checkbox":true}
+PASS no browser errors
+OK: 50 checks, Node-RED 5.0.9
