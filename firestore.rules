@@ -65,6 +65,20 @@ service cloud.firestore {
       allow delete: if organizer();
     }
 
+    // K5 library of recipes (owner 2026-11-30): Blockly functions with a title and a universe; quests keep copies.
+    match /library/{recipeId} {
+      allow get, list: if organizer();
+      allow create, update: if organizer() && recipeId.matches('r-[a-z0-9-]{3,40}')
+        && request.resource.data.keys().hasOnly(['format', 'v', 'id', 'title', 'icon', 'universe', 'text', 'version', 'name', 'params', 'blocks', 'ownerUid', 'updatedAt'])
+        && request.resource.data.format == 'quest-game/recipe'
+        && request.resource.data.id == recipeId
+        && request.resource.data.title is string && request.resource.data.title.size() <= 80
+        && request.resource.data.version is int && request.resource.data.version >= 1
+        && request.resource.data.blocks is map
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow delete: if organizer();
+    }
+
     // access/owner and everything not listed above: console only.
     match /{document=**} {
       allow read, write: if false;

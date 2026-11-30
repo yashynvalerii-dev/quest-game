@@ -241,6 +241,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     if (logic || !ui.logicBox.isConnected) return logic;
     ui.logicBox.textContent = '';
     logic = mountLogic(ui.logicBox, {...lib, media: `${BLOCKLY}media/`, getQuest: () => quest,
+      library: cloud?.listRecipes ? {list: () => cloud.listRecipes(), save: r => cloud.saveRecipe(r)} : null,
       onChange: script => apply({...quest, script}),
       onSelectStep: id => { if (task(id)) select(id, {fromBlocks: true}); }});
     if (quest.script?.code && !quest.script?.blocks) ui.issues.prepend(h('p', {class: 'ed-note'}, t('se.code-only')));

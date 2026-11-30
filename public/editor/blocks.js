@@ -218,6 +218,7 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.lists'), categorystyle: 'list_category', contents: ['lists_create_with', 'lists_repeat', 'lists_length', 'lists_isEmpty', 'lists_indexOf', 'lists_getIndex', 'lists_setIndex', 'lists_getSublist', 'lists_sort'].map(block)},
     {kind: 'category', name: t('blk.cat.vars'), categorystyle: 'variable_category', custom: 'VARIABLE'},
     {kind: 'category', name: t('blk.cat.functions'), categorystyle: 'procedure_category', custom: 'PROCEDURE'},
+    {kind: 'category', name: t('blk.cat.library'), colour: '20', custom: 'QG_LIBRARY'}, // K5 (public/editor/library.js)
   ]};
 }
 

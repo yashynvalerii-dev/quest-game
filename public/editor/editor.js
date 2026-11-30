@@ -11,6 +11,7 @@ import {demoQuest} from '../engine/demo.js';
 import {toV2} from '../engine/v2.js';
 import {defineGameBlocks, toolbox, stepChoices, varChoices, itemChoices, zoneChoices, charChoices, EVENT_BLOCKS} from './blocks.js';
 import {buildReport, reportMarkdown} from './analyze.js';
+import {attachLibrary} from './library.js';
 import {displayVersion} from '../version.js';
 
 // Blockly from the same CDN as Leaflet, an exact version (the editor is for a computer with a connection; the phone
@@ -231,6 +232,7 @@ export function scriptEditorView(root, {ensureCloud, leaflet, areaSource = creat
       else if (!questId) B.serialization.workspaces.load(demoBlocks(), ws);
       else if (saved?.code) ui.panel.append(h('p', {class: 'ed-note'}, t('se.code-only')));
     } catch (error) { record('editor.blocks', errorData(error)); setStatus('se.blocks-error'); }
+    attachLibrary(B, ws, {host: ui.blocks}); // K5: without sign-in the library works with files
     let loading = true; // loading the saved blocks fires change events too: not «unsaved»
     ws.addChangeListener(e => {
       if (e.type === B.Events.SELECTED) showStepOf(e.newElementId ? ws.getBlockById(e.newElementId) : null);

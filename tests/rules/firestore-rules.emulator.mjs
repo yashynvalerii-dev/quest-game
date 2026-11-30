@@ -60,6 +60,14 @@ await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {zones: 'oo
 // K4 characters (2026-11-30)
 await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {characters: [{id: 'trader', title: 'Торговец', place: {kind: 'circle', lat: 1, lon: 2, radiusM: 20, playerRadiusM: 10, exitBufferPct: 15}, commands: [{id: 'talk', title: 'Поговорить'}]}]})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {characters: 'oops'})));
+// K5 library (2026-11-30)
+const recipe = (uid, extra = {}) => ({format: 'quest-game/recipe', v: 1, id: 'r-trader-ab', title: 'Торговец', icon: '🧙', universe: 'fantasy', text: '',
+  version: 1, name: 'trade', params: ['npc'], blocks: {type: 'procedures_defnoreturn', fields: {NAME: 'trade'}}, ownerUid: uid, ...extra});
+await assertSucceeds(setDoc(doc(organizer, 'library', 'r-trader-ab'), recipe('U1')));
+await assertFails(setDoc(doc(organizer, 'library', 'r-trader-ab'), recipe('U1', {hack: true})));
+await assertFails(setDoc(doc(organizer, 'library', 'bad id'), recipe('U1')));
+await assertFails(getDocs(query(collection(stranger, 'library'), limit(1))));
+await assertFails(setDoc(doc(stranger, 'library', 'r-trader-ab'), recipe('U2')));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 1})));             // old formats: no
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 3})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 2, settings: 'x'})));

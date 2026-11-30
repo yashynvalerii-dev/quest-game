@@ -14,7 +14,7 @@ test('every event block is a handler of the game API; every game block has its t
   }
   const game = toolbox().contents.find(c => c.name === 'Игра').contents.map(b => b.type);
   for (const type of game) assert.ok(hasKey(`blk.${type}`) && hasKey(`blk.${type}.tip`), type);
-  assert.equal(toolbox().contents.filter(c => c.kind === 'category').length, 13);
+  assert.equal(toolbox().contents.filter(c => c.kind === 'category').length, 14);
   const chars = toolbox().contents.find(c => c.name === 'Персонажи и команды').contents.map(b => b.type);
   for (const type of chars) assert.ok(hasKey(`blk.${type}`) && hasKey(`blk.${type}.tip`), type);
   const zones = toolbox().contents.find(c => c.name === 'Зоны и время').contents.map(b => b.type);
