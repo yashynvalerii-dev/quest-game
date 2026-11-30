@@ -1,5 +1,5 @@
-full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 174 ms
-full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 114 ms
+full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 169 ms
+full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 85 ms
 texts: {"15":{"game":1},"17":{"street":6,"place":16},"18":{"street":5,"place":5,"house":27}}
 studio: {"vars":1,"items":1,"toolbox":10,"codeTab":1,"report":"Отчёт сборки: Ошибок: 6, предупреждений: 0. Сборка ❌ t1 · Укажите название задания. ❌ t1 · Напишите текст задания для игрока. ❌ t2 · Укажите название задания. ❌"}
 editor: code 267 chars; blocks 67, not ES5: 0
