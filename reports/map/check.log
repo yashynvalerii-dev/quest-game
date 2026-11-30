@@ -1,17 +1,13 @@
 full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 162 ms
-full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 80 ms
+full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 67 ms
 texts: {"15":{"game":1},"17":{"street":6,"place":16},"18":{"street":5,"place":5,"house":27}}
-node:internal/modules/run_main:107
-    triggerUncaughtException(
-    ^
+studio: {"vars":1,"items":1,"toolbox":12,"codeTab":1,"report":"Отчёт сборки: Ошибок: 1, предупреждений: 0. Сборка ❌ Добавьте хотя бы одно задание. Скопировать для сценариста","zones":2,"zoneCard":"◎ Зона 2 Название Где засчитывается По контуру объекта : игрок внутри или у края (с запасом на GPS). Сделать кругом Запа"}
+file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:135
+  if (studio.zones !== 2 || !/по контуру/.test(studio.zoneCard)) throw new Error(`studio zones: ${JSON.stringify(studio)}`);
+                                                                       ^
 
-page.waitForSelector: Timeout 60000ms exceeded.
-Call log:
-  - waiting for locator('.ed-map[data-draw="1"]') to be visible
-
-    at shots (/home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:123:14)
-    at /home/runner/work/quest-game/quest-game/async file:/home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:277:39 {
-  name: 'TimeoutError'
-}
+Error: studio zones: {"vars":1,"items":1,"toolbox":12,"codeTab":1,"report":"Отчёт сборки: Ошибок: 1, предупреждений: 0. Сборка ❌ Добавьте хотя бы одно задание. Скопировать для сценариста","zones":2,"zoneCard":"◎ Зона 2 Название Где засчитывается По контуру объекта : игрок внутри или у края (с запасом на GPS). Сделать кругом Запа"}
+    at shots (file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:135:72)
+    at async file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:277:39
 
 Node.js v24.22.3
