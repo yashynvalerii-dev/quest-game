@@ -132,7 +132,7 @@ async function shots() {
   studio.zoneCard = (await page.locator('.ed-props').innerText()).replace(/\s+/g, ' ').slice(0, 120);
   await shot('17-studio-zones');
   console.log(`studio: ${JSON.stringify(studio)}`);
-  if (studio.zones !== 2 || !/по контуру/.test(studio.zoneCard)) throw new Error(`studio zones: ${JSON.stringify(studio)}`);
+  if (studio.zones !== 2 || !/нарисованной форме/.test(studio.zoneCard)) throw new Error(`studio zones: ${JSON.stringify(studio)}`);
   if (studio.vars !== 1 || studio.items !== 1 || !studio.toolbox || !studio.codeTab || !/Отчёт сборки/.test(studio.report)) throw new Error(`studio: ${JSON.stringify(studio)}`);
   const status = await page.locator('.ed-area-status').innerText();
   const credit = await page.locator('.leaflet-control-attribution').innerText();

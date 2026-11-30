@@ -334,7 +334,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('h2', {}, `◎ ${z.title || z.id}`),
       field(t('ed.zone.title'), h('input', {value: z.title || '', maxlength: String(LIMITS.title), oninput: e => updateZone(id, {title: e.target.value}, false)})),
       byContour(p) ? h('div', {class: 'ed-field ed-contour'}, h('span', {}, t('ed.f.zone')),
-        h('p', {}, t(p.shape.type === 'area' ? 'ed.f.zone-area' : 'ed.f.zone-line', p.osm || '')),
+        h('p', {}, p.osm ? t(p.shape.type === 'area' ? 'ed.f.zone-area' : 'ed.f.zone-line', p.osm) : t('ed.f.zone-drawn')),
         h('button', {type: 'button', class: 'button', onclick: () => upPlace({...circlePlace(p), radiusM: ZONE_DEFAULTS.radiusM})}, t('ed.f.zone-to-circle')))
         : field(t('ed.zone.radius'), h('input', {type: 'number', min: String(LIMITS.radiusMin), max: String(LIMITS.radiusMax), value: String(p.radiusM),
           onchange: e => upPlace({radiusM: Number(e.target.value)})}), t('ed.zone.radius-hint')),
