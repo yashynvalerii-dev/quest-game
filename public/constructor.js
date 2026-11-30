@@ -19,6 +19,7 @@ import {mountLogic} from './editor/logic.js';
 import {buildReport, reportMarkdown} from './editor/analyze.js';
 import {renderReport} from './editor/report-view.js';
 import {displayVersion} from './version.js';
+import {decorateHelp} from './help.js';
 import {sizeText} from './map/osm.js';
 import {verdictOf, bboxOf, freezeOk, sizeText as bytesText, withOrder, ORDER_DONE, ORDER_LIMITS} from './map/order.js';
 import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
@@ -161,6 +162,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         ui.tabs = h('div', {class: 'ed-tabs', role: 'tablist', 'aria-label': t('ed.tabs')},
           ['map', 'logic', 'code'].map(k => h('button', {type: 'button', role: 'tab', 'data-tab': k, onclick: () => setTab(k)}, t(`ed.tab.${k}`)))),
         h('button', {type: 'button', class: 'button primary', onclick: () => play()}, t('ed.play')),
+        h('a', {class: 'ed-help-link', href: '#help', target: '_blank', rel: 'noopener', title: t('help.title')}, t('help.short')),
         h('div', {class: 'ed-mode', role: 'group', 'aria-label': t('ed.mode')}, ui.modeSimple, ui.modeAdv)),
       h('div', {class: 'ed-narrow'}, t('ed.narrow')),
       h('div', {class: 'ed-body'},
@@ -1034,6 +1036,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   }
 
   function renderProps() {
+    renderPropsInner();
+    decorateHelp(ui.props); // «?» with a short tip and a link to the «Справочник» (public/help.js)
+  }
+  function renderPropsInner() {
     ui.props.textContent = '';
     if (picked) { ui.props.append(...objectCard(picked)); return; }
     if (selected === 'end') {
