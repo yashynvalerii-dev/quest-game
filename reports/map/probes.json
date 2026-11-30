@@ -120,7 +120,8 @@
   "studio": {
     "vars": 1,
     "items": 1,
-    "toolbox": 13,
+    "toolbox": 14,
+    "library": 1,
     "codeTab": 1,
     "report": "Отчёт сборки: Ошибок: 1, предупреждений: 0. Сборка ❌ Добавьте хотя бы одно задание. Скопировать для сценариста",
     "fullscreen": 1,
@@ -142,12 +143,12 @@
     "pmap": {
       "normal": {
         "street": 3,
-        "place": 6
+        "place": 5
       },
       "me": 1,
       "large": {
-        "street": 2,
-        "place": 4
+        "street": 3,
+        "place": 2
       },
       "scale": "1.3"
     },
