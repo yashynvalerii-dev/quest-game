@@ -146,8 +146,8 @@
       },
       "me": 1,
       "large": {
-        "street": 3,
-        "place": 2
+        "street": 2,
+        "place": 4
       },
       "scale": "1.3"
     },
