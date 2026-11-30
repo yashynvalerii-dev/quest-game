@@ -628,6 +628,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     map.on('click', onMapClick);
     startDrawTools();
     startMapPlugins();
+    watchOrders();
     map.on('zoomend', () => { renderHint(); renderAreaStatus(); });
     renderMap();
     applyLayers();
@@ -1115,10 +1116,16 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     setSettingsKey('areaOrders', withOrder(st.areaOrders, entry));
     renderMap();
   }
-  async function checkOrder(o) {
+  async function checkOrder(o, manual = false) {
     let r;
     try { r = await areaSource.orderStatus(o.orderId); } catch (error) { record('area.status', errorData(error)); return; }
     const st = quest.settings || {};
+    const was = (st.areaOrders || []).find(x => x.orderId === o.orderId);
+    if (was && was.status === r.status && (was.areaId || null) === (r.areaId || null)) { // nothing new: no save
+      if (manual) notify(t('ed.area.news.same', t(`ed.area.status.${r.status}`)));
+      return;
+    }
+    if (r.status !== was?.status && ['READY', 'NEEDS_OWNER', 'REJECTED'].includes(r.status)) notify(t(`ed.area.news.${r.status}`, o.alias || r.areaId || o.orderId));
     let next = E.setSettings(quest, {areaOrders: withOrder(st.areaOrders, {orderId: o.orderId, status: r.status, reason: r.reason || [], areaId: r.areaId || null})});
     if (r.status === 'READY' && r.areaId && o.alias && !(st.areaAliases || {})[r.areaId]) {
       next = E.setSettings(next, {areaAliases: {...(st.areaAliases || {}), [r.areaId]: o.alias}});
@@ -1126,6 +1133,22 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     apply(next, {props: true});
     if (r.status === 'READY' && !areas.some(a => a.id === r.areaId)) loadAreas();
   }
+  // Open orders are checked by themselves every minute while the studio is open (the organizer asked 2026-11-30).
+  let orderTimer = null;
+  function watchOrders() {
+    clearInterval(orderTimer);
+    orderTimer = setInterval(() => {
+      if (!root.isConnected || !quest) { clearInterval(orderTimer); return; }
+      for (const o of (quest.settings?.areaOrders || []).filter(x => !ORDER_DONE.includes(x.status))) checkOrder(o);
+    }, 60000);
+  }
+  function notify(text) {
+    ui.toast?.remove();
+    ui.toast = h('div', {class: 'ed-toast', role: 'status'}, text, h('button', {type: 'button', class: 'linklike', onclick: () => ui.toast.remove()}, '×'));
+    root.append(ui.toast);
+    setTimeout(() => ui.toast?.remove(), 15000);
+  }
+
   function areaPanel() {
     const st = quest.settings || {};
     const aliases = st.areaAliases || {};
@@ -1133,7 +1156,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const out = [h('h2', {}, t('ed.area')), h('p', {class: 'ed-note'}, t('ed.area.lead'))];
     // the areas Broker has, with the organizer's own names
     out.push(h('div', {class: 'ed-field'}, h('span', {}, t('ed.area.list')),
-      areas.length ? h('ol', {class: 'ed-vars'}, areas.map(a => h('li', {},
+      areas.length ? h('ol', {class: 'ed-vars ed-area-rows'}, areas.map(a => h('li', {},
         h('button', {type: 'button', class: 'linklike', onclick: () => fitArea(a)}, a.id),
         h('input', {value: aliases[a.id] || '', maxlength: String(ORDER_LIMITS.alias), placeholder: t('ed.area.alias-ph'), 'aria-label': t('ed.area.alias'),
           onchange: e => setSettingsKey('areaAliases', {...aliases, [a.id]: e.target.value.trim() || undefined})})))) : h('small', {}, t('ed.area.none')),
@@ -1169,11 +1192,11 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     // orders of this quest
     if (orders.length) {
       out.push(h('div', {class: 'ed-field'}, h('span', {}, t('ed.area.orders')),
-        h('ol', {class: 'ed-vars'}, orders.map(o => h('li', {},
+        h('ol', {class: 'ed-vars ed-area-rows'}, orders.map(o => h('li', {},
           h('span', {}, `${o.alias || o.orderId} · ${String(o.areaKm2 ?? '?').replace('.', ',')} км² · `, h('b', {}, t(`ed.area.status.${o.status}`) || o.status),
-            o.areaId ? ` → ${o.areaId}` : '', o.freezeUntil ? ` · ${t('ed.area.frozen-until', o.freezeUntil)}` : '',
+            o.areaId ? ` → ${o.areaId}` : '', o.freezeUntil ? ` · ${t('ed.area.frozen-until', o.freezeUntil.split('-').reverse().join('.'))}` : '',
             (o.reason || []).length ? ` · ${o.reason.map(c => t(`ed.area.code.${c}`)).join('; ')}` : ''),
-          ORDER_DONE.includes(o.status) ? null : h('button', {type: 'button', class: 'button', onclick: () => checkOrder(o)}, t('ed.area.check'))))),
+          ORDER_DONE.includes(o.status) ? null : h('button', {type: 'button', class: 'button', onclick: () => checkOrder(o, true)}, t('ed.area.check'))))),
         h('small', {}, t('ed.area.orders-hint'))));
     }
     return out;

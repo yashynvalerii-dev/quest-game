@@ -496,3 +496,9 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ed-icons button.is-on { border-color: var(--accent); background: #2b2410; }
 .ed-icons input { width: 120px; }
 .ed-vars li.ed-prop { grid-template-columns: 1fr 1fr auto; }
+.ed-area-rows li { grid-template-columns: 1fr; }
+.ed-area-rows li > button.linklike { justify-self: start; text-align: left; word-break: break-all; }
+.ed-area-rows li:has(> .button) { grid-template-columns: 1fr auto; align-items: center; }
+.ed-toast { position: fixed; right: 16px; bottom: 16px; z-index: 2000; max-width: 360px; padding: 12px 14px; border-radius: 10px;
+  background: #14231c; color: #fff; border: 2px solid #f2b544; box-shadow: 0 6px 20px rgba(0,0,0,.35); display: flex; gap: 10px; align-items: start; }
+.ed-toast .linklike { color: #f2b544; font-size: 18px; line-height: 1; }
