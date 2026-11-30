@@ -45,7 +45,7 @@ export function renderPlayerScreen(root, opts) {
   root.textContent = '';
   const body = h('div', {class: `ph-body${tab === 'map' ? ' is-map' : ''}`, 'data-tab': tab});
   if (tab === 'map' && opts.mapHost) body.append(opts.mapHost);
-  else if (tab === 'bag') body.append(bagView(view.bag || []));
+  else if (tab === 'bag') body.append(bagView(view.bag || [], ev => opts.onAction?.(ev)));
   else if (tab === 'diary') body.append(diaryView(opts.diary || []));
   else if (tab === 'rating') body.append(ratingView(opts.ranking || []));
   else body.append(nowView(opts, kept));
@@ -77,7 +77,12 @@ function nowView(opts, kept) {
       h('div', {class: 'ph-options'}, q.options.map((o, i) => h('button', {type: 'button', class: 'button',
         onclick: () => act({type: 'answer', ask: q.id, option: i})}, o)))));
   }
-  if (!view.items.length && !(view.asks || []).length) out.push(h('div', {class: 'ph-card'}, h('p', {}, view.waiting ? t('play.waiting') : t('play.nothing'))));
+  // K4: who and what is near — with their buttons (a command «с чем» opens its list of targets)
+  for (const o of view.near || []) {
+    out.push(h('div', {class: 'ph-card ph-near'}, h('h3', {}, `${o.icon} ${o.title}`), o.text ? h('p', {}, o.text) : null,
+      o.commands.length ? commandButtons(o, act) : null));
+  }
+  if (!view.items.length && !(view.asks || []).length && !(view.near || []).length) out.push(h('div', {class: 'ph-card'}, h('p', {}, view.waiting ? t('play.waiting') : t('play.nothing'))));
   for (const it of view.items) {
     if (it.kind === 'parallel') {
       out.push(h('div', {class: 'ph-group'}, h('b', {}, it.title), it.text ? h('p', {}, it.text) : null,
@@ -153,13 +158,25 @@ function taskCard(it, act, kept, opts) {
   return h('div', {class: `ph-card${it.inside ? ' is-here' : ''}${it.hidden ? ' is-egg' : ''}`}, parts);
 }
 
+/** K4: the buttons of a character or an item; «с чем» → a list of targets to tap. */
+function commandButtons(o, act) {
+  return h('div', {class: 'ph-options ph-commands'}, o.commands.map(c => {
+    const title = c.title || t('play.take');
+    if (!c.with) return h('button', {type: 'button', class: 'button', onclick: () => act({type: 'command', obj: o.id, command: c.id})}, title);
+    return h('details', {class: 'ph-with'}, h('summary', {class: 'button'}, `${title} ▸`),
+      c.targets.length ? h('div', {class: 'ph-options'}, c.targets.map(x => h('button', {type: 'button', class: 'button',
+        onclick: () => act({type: 'command', obj: o.id, command: c.id, with: x.id})}, `${x.icon} ${x.title}`))) : h('small', {}, t('play.no-targets')));
+  }));
+}
+
 /** K2: the backpack — the things the player carries, with their properties. */
-function bagView(bag) {
+function bagView(bag, act) {
   if (!bag.length) return h('p', {class: 'ph-empty'}, t('play.bag.empty'));
   return h('ul', {class: 'ph-bag'}, bag.map(it => h('li', {},
     h('span', {class: 'ph-bag-icon', 'aria-hidden': 'true'}, it.icon),
     h('span', {}, h('b', {}, it.title),
-      Object.keys(it.props || {}).length ? h('small', {}, Object.entries(it.props).map(([k, v]) => `${k}: ${v === true ? t('play.yes') : v === false ? t('play.no') : v}`).join(' · ')) : null))));
+      Object.keys(it.props || {}).length ? h('small', {}, Object.entries(it.props).map(([k, v]) => `${k}: ${v === true ? t('play.yes') : v === false ? t('play.no') : v}`).join(' · ')) : null,
+      it.commands?.length ? commandButtons(it, act) : null))));
 }
 
 function diaryView(diary) {

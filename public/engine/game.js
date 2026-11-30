@@ -6,7 +6,7 @@
 // Events: start · gps · confirm · submit · hint · choose · tick · organizer.
 // Notes (for the screen): opened · arrived · left · checked · wrong · hint · completed · failed · message · finished ·
 // waiting · refused.
-import {arrivalStep} from './arrival.js';
+import {arrivalStep, zoneDistance, zoneRadius} from './arrival.js';
 import {evaluate} from './conditions.js';
 import {calc} from './logic.js';
 import {runScript, SCRIPT_EVENTS} from './script.js';
@@ -19,7 +19,7 @@ export function newGame(quest, player = 'p1') {
   return {
     v: STATE_VERSION, questId: quest.id, player, startedAt: null, finished: null,
     active: {}, done: {}, waiting: {}, closed: [], vars: initialVars(quest), points: 0,
-    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {}, zones: {}, timers: {},
+    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {}, zones: {}, timers: {}, chars: {}, cmds: {},
   };
 }
 
@@ -228,6 +228,26 @@ export function apply(quest, prev, event) {
 
   // --- events -------------------------------------------------------------------------------------------------------
   const task = id => (st.active[id]?.type === 'task' ? nodeOf(quest, id) : null);
+  function itemOf(item) {
+    st.items ??= {};
+    const v = st.items[String(item)];
+    if (!v) throw new Error(`no item ${item}`);
+    return v;
+  }
+  function moveItem(item, to) {
+    const v = itemOf(item);
+    if (v.at === to) return;
+    const was = v.at;
+    v.at = to;
+    const title = (quest.items || []).find(i => i.id === String(item))?.title || String(item);
+    if (to === 'player') { diary('item', null, title, {item: String(item), got: true}); note({type: 'item-got', node: String(item)}); }
+    if (was === 'player') { diary('item', null, title, {item: String(item), got: false}); note({type: 'item-lost', node: String(item)}); }
+  }
+  const charOf = id => {
+    if (!characterOf(quest, id)) throw new Error(`no character ${id}`);
+    st.chars ??= {};
+    return (st.chars[String(id)] ??= {inside: false, goodSince: null});
+  };
   const refuse = reason => note({type: 'refused', reason, node: event.node});
 
   if (st.finished && event.type !== 'tick') { refuse('finished'); return {state: st, notes}; }
@@ -263,6 +283,43 @@ export function apply(quest, prev, event) {
         if (!r.inside && prevZ.inside) note({type: 'zone-out', node: z.id});
         st.zones[z.id] = {inside: r.inside, goodSince: r.goodSince};
       }
+      // K4 characters: «рядом» by the same arrival rules (their commands show only then)
+      st.chars ??= {};
+      for (const c of quest.characters || []) {
+        const prevC = st.chars[c.id] || {inside: false, goodSince: null};
+        const r = arrivalStep(charPlace(quest, st, c.id), st.pos, at, prevC);
+        if (r.inside && !prevC.inside) note({type: 'char-near', node: c.id});
+        if (!r.inside && prevC.inside) note({type: 'char-far', node: c.id});
+        st.chars[c.id] = {...prevC, inside: r.inside, goodSince: r.goodSince};
+      }
+      break;
+    }
+
+    case 'command': {
+      // K4 (Wherigo Commands): a button of a character (only near) or of an item (in the backpack; «Взять» on the spot)
+      const obj = String(event.obj ?? '');
+      const cmdId = String(event.command ?? '');
+      const char = characterOf(quest, obj);
+      const item = (quest.items || []).find(i => i.id === obj);
+      if (!char && !item) { refuse('no-such-object'); break; }
+      if (item && cmdId === TAKE) {
+        if (!itemNear(quest, st, obj) || !commandOn(quest, st, obj, TAKE)) { refuse('not-near'); break; }
+        moveItem(obj, 'player');
+        note({type: 'command', node: `${obj}>${TAKE}`, value: null});
+        break;
+      }
+      const cmd = (char || item).commands?.find(c => c.id === cmdId);
+      if (!cmd || !commandOn(quest, st, obj, cmdId)) { refuse('no-such-command'); break; }
+      if (char && !(charShown(quest, st, obj) && st.chars?.[obj]?.inside)) { refuse('not-near'); break; }
+      if (item && st.items?.[obj]?.at !== 'player') { refuse('not-carried'); break; }
+      let target = null;
+      if (cmd.with) {
+        target = String(event.with ?? '');
+        if (!targetsOf(quest, st, obj, cmd.with).some(x => x.id === target)) { refuse('no-such-target'); break; }
+      }
+      const name = id => characterOf(quest, id)?.title || (quest.items || []).find(i => i.id === id)?.title || id;
+      diary('command', null, target ? `${cmd.title}: ${name(obj)} → ${name(target)}` : `${cmd.title}: ${name(obj)}`, {obj, command: cmdId});
+      note({type: 'command', node: `${obj}>${cmdId}`, value: target});
       break;
     }
 
@@ -422,6 +479,24 @@ export function apply(quest, prev, event) {
         note({type: 'asked', node: key});
       },
       unask: id => { if (st.asks) delete st.asks[String(id)]; },
+      // K4 characters and commands
+      show: c => { charOf(c).shown = true; },
+      hide: c => { charOf(c).shown = false; },
+      moveTo: (c, where) => {
+        const w = String(where);
+        const place = nodeOf(quest, w)?.place || (quest.zones || []).find(z => z.id === w)?.place;
+        if (!Number.isFinite(place?.lat)) throw new Error(`moveTo: no place ${where}`);
+        const ch = charOf(c);
+        ch.place = structuredClone(place); ch.inside = false; ch.goodSince = null;
+      },
+      isNear: o => {
+        const id = String(o);
+        if (characterOf(quest, id)) return Boolean(charShown(quest, st, id) && st.chars?.[id]?.inside);
+        itemOf(id);
+        return itemNear(quest, st, id);
+      },
+      enableCommand: (o, c) => { checkCommand(o, c); (st.cmds ??= {})[`${o}>${c}`] = true; },
+      disableCommand: (o, c) => { checkCommand(o, c); (st.cmds ??= {})[`${o}>${c}`] = false; },
       // K3 zones and time
       inZone: zone => {
         if (!(quest.zones || []).some(z => z.id === String(zone))) throw new Error(`no zone ${zone}`);
@@ -442,24 +517,52 @@ export function apply(quest, prev, event) {
       random: () => seededRandom(st),
       now: () => at,
     };
-    function itemOf(item) {
-      st.items ??= {};
-      const v = st.items[String(item)];
-      if (!v) throw new Error(`no item ${item}`);
-      return v;
-    }
-    function moveItem(item, to) {
-      const v = itemOf(item);
-      if (v.at === to) return;
-      const was = v.at;
-      v.at = to;
-      const title = (quest.items || []).find(i => i.id === String(item))?.title || String(item);
-      if (to === 'player') { diary('item', null, title, {item: String(item), got: true}); note({type: 'item-got', node: String(item)}); }
-      if (was === 'player') { diary('item', null, title, {item: String(item), got: false}); note({type: 'item-lost', node: String(item)}); }
+    function checkCommand(o, c) {
+      const obj = characterOf(quest, String(o)) || (quest.items || []).find(i => i.id === String(o));
+      if (!obj) throw new Error(`no character or item ${o}`);
+      if (String(c) !== TAKE && !obj.commands?.some(x => x.id === String(c))) throw new Error(`${o} has no command ${c}`);
     }
     const r = runScript(quest.script.code, api, triggers, {more: fresh});
     if (r.error) note({type: 'script-error', reason: r.error.code, message: r.error.message});
   }
+}
+
+// --- K4: characters and commands (Wherigo Character / Commands), shared by the engine, the view and the robot ------
+/** The built-in command of an item lying at a step's place: «Взять» (owner 2026-11-30); a scenario may switch it off. */
+export const TAKE = 'take';
+export const characterOf = (quest, id) => (quest.characters || []).find(c => c.id === String(id)) || null;
+export const charPlace = (quest, st, id) => st.chars?.[id]?.place || characterOf(quest, id)?.place;
+export const charShown = (quest, st, id) => st.chars?.[id]?.shown ?? (characterOf(quest, id)?.visible !== false);
+export function commandOn(quest, st, obj, cmd) {
+  const v = st.cmds?.[`${obj}>${cmd}`];
+  if (v !== undefined) return v;
+  if (cmd === TAKE) return (quest.items || []).find(i => i.id === obj)?.take !== false;
+  const o = characterOf(quest, obj) || (quest.items || []).find(i => i.id === obj);
+  return o?.commands?.find(c => c.id === cmd)?.on !== false;
+}
+/** An item lying at a step's place, with the player inside that place (by the last GPS fix). */
+export function itemNear(quest, st, id) {
+  const at = st.items?.[id]?.at;
+  if (!at?.startsWith('step:') || !st.pos) return false;
+  const place = nodeOf(quest, at.slice(5))?.place;
+  return Number.isFinite(place?.lat) && zoneDistance(place, st.pos) <= zoneRadius(place);
+}
+const titled = (quest, id) => {
+  const c = characterOf(quest, id);
+  const i = !c && (quest.items || []).find(x => x.id === id);
+  return {id, title: (c || i)?.title || id, icon: (c || i)?.icon || (c ? '🧑' : '📦')};
+};
+/** What a command «с чем» can be used with: 'item' — the backpack, 'near' — characters and things around, 'any' — both. */
+export function targetsOf(quest, st, obj, kind) {
+  const bag = (quest.items || []).filter(i => st.items?.[i.id]?.at === 'player').map(i => i.id);
+  const near = [...(quest.characters || []).filter(c => charShown(quest, st, c.id) && st.chars?.[c.id]?.inside).map(c => c.id),
+    ...(quest.items || []).filter(i => itemNear(quest, st, i.id)).map(i => i.id)];
+  const ids = kind === 'item' ? bag : kind === 'near' ? near : [...near, ...bag];
+  return [...new Set(ids)].filter(id => id !== obj).map(id => titled(quest, id));
+}
+function commandsView(quest, st, obj, list) {
+  return (list || []).filter(c => commandOn(quest, st, obj, c.id))
+    .map(c => ({id: c.id, title: c.title, with: c.with || null, targets: c.with ? targetsOf(quest, st, obj, c.with) : []}));
 }
 
 /** Everything the player screen needs ("Что сейчас"), derived from the state — never stored. */
@@ -505,13 +608,23 @@ export function viewOf(quest, st) {
     items, points: settings.scoring === 'none' ? null : st.points, startedAt: st.startedAt,
     eggs: hidden.length ? {found: hidden.filter(n => st.done[n.id]).length, total: hidden.length} : null,
     waiting: Object.keys(st.waiting).length > 0 && !items.length && !Object.keys(st.asks || {}).length,
+    // K4: characters on the map (shown), and what is near the player with its buttons
+    chars: (quest.characters || []).filter(c => charShown(quest, st, c.id)).map(c => ({id: c.id, title: c.title, icon: c.icon || '🧑',
+      place: charPlace(quest, st, c.id), near: Boolean(st.chars?.[c.id]?.inside)})),
+    near: st.finished ? [] : [
+      ...(quest.characters || []).filter(c => charShown(quest, st, c.id) && st.chars?.[c.id]?.inside)
+        .map(c => ({id: c.id, kind: 'char', title: c.title, icon: c.icon || '🧑', text: c.text || '', commands: commandsView(quest, st, c.id, c.commands)})),
+      ...(quest.items || []).filter(i => itemNear(quest, st, i.id))
+        .map(i => ({id: i.id, kind: 'item', title: i.title, icon: i.icon || '📦', text: '',
+          commands: commandOn(quest, st, i.id, TAKE) ? [{id: TAKE, title: null, with: null, targets: []}] : []})),
+    ],
     // K3: zones the player sees on the map (the organizer chose «видна игроку»)
     zones: (quest.zones || []).filter(z => z.visible).map(z => ({id: z.id, title: z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside)})),
     // «вопрос игроку с вариантами»: open questions, oldest first
     asks: Object.entries(st.finished ? {} : st.asks || {}).sort(([, a], [, b]) => (a.at ?? 0) - (b.at ?? 0))
       .map(([id, q]) => ({id, text: q.text, options: q.options})),
     // K2: the backpack and the things lying at steps' places (for the phone's «Рюкзак» tab and map)
-    bag: itemsWhere(quest, st, at => at === 'player'),
+    bag: itemsWhere(quest, st, at => at === 'player').map(i => ({...i, commands: st.finished ? [] : commandsView(quest, st, i.id, (quest.items || []).find(x => x.id === i.id)?.commands)})),
     onMap: itemsWhere(quest, st, at => at.startsWith('step:')).map(i => ({...i, place: nodeOf(quest, i.at.slice(5))?.place})).filter(i => Number.isFinite(i.place?.lat)),
   };
 }

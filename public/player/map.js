@@ -102,7 +102,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
 
   function drawPlaces(view, state) {
     const list = playerPlaces(quest, view, state);
-    const sig = JSON.stringify([list.map(p => [p.id, p.status]), (view?.onMap || []).map(i => i.id + i.at), (view?.zones || []).map(z => [z.id, z.inside])]);
+    const sig = JSON.stringify([list.map(p => [p.id, p.status]), (view?.onMap || []).map(i => i.id + i.at), (view?.zones || []).map(z => [z.id, z.inside]), (view?.chars || []).map(c => [c.id, c.near, c.place?.lat, c.place?.lon])]);
     if (sig === placesSig) return;
     placesSig = sig;
     zones.clearLayers();
@@ -125,7 +125,9 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     // the current tasks' titles go with the game texts: always shown, never hidden behind real names
     // K2: things lying at steps' places show with their emoji (always, like the scenario's own labels)
     const things = (view?.onMap || []).map(i => ({kind: 'label', text: `${i.icon} ${i.title}`, at: [i.place.lat, i.place.lon]}));
-    texts.setGame([...gameBase, ...things, ...(view?.zones || []).filter(z => z.title).map(z => ({kind: 'label', text: z.title, at: [z.place.lat, z.place.lon]})),
+    // K4: characters — their emoji and name where they stand
+    const people = (view?.chars || []).filter(c => Number.isFinite(c.place?.lat)).map(c => ({kind: 'label', text: `${c.icon} ${c.title}`, at: [c.place.lat, c.place.lon]}));
+    texts.setGame([...gameBase, ...things, ...people, ...(view?.zones || []).filter(z => z.title).map(z => ({kind: 'label', text: z.title, at: [z.place.lat, z.place.lon]})),
       ...list.filter(p => p.status === 'active' && p.title)
       .map(p => ({kind: 'label', text: p.title, at: [p.place.lat, p.place.lon]}))]);
   }

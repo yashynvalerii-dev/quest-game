@@ -329,6 +329,18 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
           icon: L.divIcon({className: 'lab-zone-label', html: `<span style="--c:${color}">${escapeHtml(n.title || n.id)}</span>`, iconSize: [140, 18], iconAnchor: [70, -6]})}).addTo(zoneLayer);
       }
     }
+    // K4 characters (the organizer's view: all, the hidden ones faint), at their current place for this player
+    for (const c of quest.characters || []) {
+      const st = p?.state;
+      const cp = st?.chars?.[c.id]?.place || c.place;
+      if (!Number.isFinite(cp?.lat)) continue;
+      const shown = st?.chars?.[c.id]?.shown ?? (c.visible !== false);
+      const inside = Boolean(st?.chars?.[c.id]?.inside);
+      L.circle([cp.lat, cp.lon], {radius: cp.radiusM || 20, color: '#a61e4d', weight: inside ? 3 : 1.5, fillColor: '#e64980', fillOpacity: shown ? 0.12 : 0.03,
+        dashArray: shown ? null : '3 5', interactive: false}).addTo(zoneLayer);
+      L.marker([cp.lat, cp.lon], {interactive: false, keyboard: false,
+        icon: L.divIcon({className: 'lab-zone-label', html: `<span style="--c:#a61e4d">${escapeHtml(c.icon || '🧑')} ${escapeHtml(c.title || c.id)}</span>`, iconSize: [140, 18], iconAnchor: [70, -6]})}).addTo(zoneLayer);
+    }
     // K3 zones of the quest (all of them — the lab is the organizer's view): blue, solid while this player is inside
     for (const z of quest.zones || []) {
       const inside = Boolean(p?.state.zones?.[z.id]?.inside);

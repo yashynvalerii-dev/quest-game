@@ -26,7 +26,7 @@ export const RADIUS_PRESETS = Object.freeze([15, 30, 50]);
 export const LIMITS = Object.freeze({
   title: 120, text: 2000, button: 40, nodes: 200, participants: 500,
   radiusMin: 1, radiusMax: 1000, radiusGpsWarn: 10, playerRadiusMax: 200, exitBufferMax: 100,
-  checks: 6, hints: 10, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50, names: 500, labels: 200, shapePoints: 2000, items: 200, itemProps: 30, zones: 100, timers: 20, timerSeconds: 86400,
+  checks: 6, hints: 10, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50, names: 500, labels: 200, shapePoints: 2000, items: 200, itemProps: 30, zones: 100, timers: 20, timerSeconds: 86400, characters: 100, commands: 10, command: 40,
 });
 
 // Participant codes: 6 symbols without look-alikes (no 0/O, 1/I/L), owner decision 2026-11-01.
@@ -124,6 +124,7 @@ export function validateQuest(input) {
     || quest.labels.some(l => !isObj(l) || !num(l.lat, -90, 90) || !num(l.lon, -180, 180) || !isText(l.text, LIMITS.title)))) err('quest.labels');
   checkItems(quest, err);
   checkZones(quest, err);
+  checkCharacters(quest, err);
 
   // Participants
   if (!Array.isArray(quest.participants)) err('quest.participants');
@@ -373,6 +374,8 @@ function checkItems(quest, err) {
     const w = it.start ?? {where: 'nowhere'};
     if (!isObj(w) || !ITEM_WHERE.includes(w.where) || (w.where === 'step' && !steps.has(w.step))) err('item.start', undefined, {id});
     if (it.media !== undefined && !isObj(it.media)) err('item.props', undefined, {id}); // reserved for pictures (paid plan)
+    if (it.take !== undefined && typeof it.take !== 'boolean') err('item.props', undefined, {id});
+    checkCommands(it.commands, id, err);
   }
 }
 
@@ -395,6 +398,44 @@ function checkZones(quest, err) {
       && (p.kind === 'circle' || (isShape(p.shape) && pointCount(p.shape) <= LIMITS.shapePoints));
     if (!ok) err('zone.place', undefined, {id});
     if (z.visible !== undefined && typeof z.visible !== 'boolean') err('zone.place', undefined, {id});
+  }
+}
+
+// K4 commands (Wherigo Commands): buttons of a character or an item; `with` — a command «с чем»: 'item' (from the
+// backpack), 'near' (characters and things around), 'any' (both). 'take' is the built-in «Взять» of items.
+export const COMMAND_WITH = ['item', 'near', 'any'];
+function checkCommands(list, id, err) {
+  if (list === undefined) return;
+  if (!Array.isArray(list) || list.length > LIMITS.commands) { err('command.bad', undefined, {id}); return; }
+  const seen = new Set();
+  for (const c of list) {
+    const cid = String(c?.id ?? '');
+    if (!isObj(c) || !ID_RE.test(cid) || cid === 'take' || seen.has(cid) || !isText(c.title, LIMITS.command)
+      || (c.with !== undefined && !COMMAND_WITH.includes(c.with)) || (c.on !== undefined && typeof c.on !== 'boolean')) { err('command.bad', undefined, {id, command: cid}); continue; }
+    seen.add(cid);
+  }
+}
+
+// K4 characters (Wherigo Character): someone on the map — a trader, a guard, a witness — with a place like a zone's.
+function checkCharacters(quest, err) {
+  if (quest.characters === undefined) return;
+  if (!Array.isArray(quest.characters) || quest.characters.length > LIMITS.characters) { err('quest.characters'); return; }
+  const items = new Set((quest.items || []).map(i => i?.id));
+  const seen = new Set();
+  for (const c of quest.characters) {
+    const id = String(c?.id ?? '');
+    if (!isObj(c) || !ID_RE.test(id) || seen.has(id) || items.has(id)) { err('character.id', undefined, {id}); continue; }
+    seen.add(id);
+    if (!isText(c.title, LIMITS.title)) err('character.title', undefined, {id});
+    if (c.icon !== undefined && (typeof c.icon !== 'string' || c.icon.length > 16)) err('character.title', undefined, {id});
+    if (c.text !== undefined && (typeof c.text !== 'string' || c.text.length > LIMITS.text)) err('character.title', undefined, {id});
+    const p = c.place;
+    const ok = isObj(p) && ['circle', 'object'].includes(p.kind) && num(p.lat, -90, 90) && num(p.lon, -180, 180)
+      && num(p.radiusM, LIMITS.radiusMin, LIMITS.radiusMax) && num(p.playerRadiusM, 0, LIMITS.playerRadiusMax)
+      && num(p.exitBufferPct, 0, LIMITS.exitBufferMax) && (p.kind === 'circle' || (isShape(p.shape) && pointCount(p.shape) <= LIMITS.shapePoints));
+    if (!ok) err('character.place', undefined, {id});
+    if (c.visible !== undefined && typeof c.visible !== 'boolean') err('character.place', undefined, {id});
+    checkCommands(c.commands, id, err);
   }
 }
 
