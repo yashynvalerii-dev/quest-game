@@ -38,6 +38,10 @@ export function logicFindings(quest, code) {
   const asked = new Set(), answered = new Set();
   let askedAny = false, answeredAny = false;
   const zones = new Set((quest.zones || []).map(z => z.id));
+  const chars = new Set((quest.characters || []).map(c => c.id));
+  const objects = new Map([...(quest.items || []), ...(quest.characters || [])].map(o => [o.id, o]));
+  const heard = new Set();
+  let heardAny = false;
   const timers = new Set(), rung = new Set();
   let timersAny = false, rungAny = false;
   walk(ast, n => {
@@ -81,6 +85,25 @@ export function logicFindings(quest, code) {
       if (typeof a0 === 'string' && !zones.has(a0)) add('error', 'an.no-zone', {zone: a0});
       if (name !== 'inZone') { handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`); return; }
     }
+    if (name === 'onCommand') {
+      const cmd = lit(n.arguments[1]);
+      if (typeof a0 === 'string') {
+        const o = objects.get(a0);
+        if (!o) add('error', 'an.no-object', {obj: a0});
+        else if (typeof cmd === 'string' && cmd !== 'take' && !o.commands?.some(c => c.id === cmd)) add('error', 'an.no-command', {obj: a0, command: cmd});
+        if (typeof cmd === 'string') heard.add(`${a0}>${cmd}`); else heard.add(`${a0}>*`);
+      } else heardAny = true;
+      handlers.push(`${name}|${typeof a0 === 'string' ? `${a0}>${cmd ?? '*'}` : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`);
+      return;
+    }
+    if (['show', 'hide', 'moveTo'].includes(name) && typeof a0 === 'string' && !chars.has(a0)) add('error', 'an.no-character', {char: a0});
+    if (name === 'moveTo' && typeof lit(n.arguments[1]) === 'string' && !nodes.has(lit(n.arguments[1])) && !zones.has(lit(n.arguments[1]))) add('error', 'an.open-no-step', {step: lit(n.arguments[1])});
+    if (name === 'isNear' && typeof a0 === 'string' && !objects.has(a0)) add('error', 'an.no-object', {obj: a0});
+    if ((name === 'enableCommand' || name === 'disableCommand') && typeof a0 === 'string') {
+      const o = objects.get(a0); const cmd = lit(n.arguments[1]);
+      if (!o) add('error', 'an.no-object', {obj: a0});
+      else if (typeof cmd === 'string' && cmd !== 'take' && !o.commands?.some(c => c.id === cmd)) add('error', 'an.no-command', {obj: a0, command: cmd});
+    }
     if (name === 'onTimer') {
       if (typeof a0 === 'string') rung.add(a0); else rungAny = true;
       handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`);
@@ -114,6 +137,10 @@ export function logicFindings(quest, code) {
   });
   for (const v of sets.keys()) if (!gets.has(v) && !usedInQuest.has(v)) add('warning', 'an.var-never-read', {name: v});
   for (const v of gets) if (!sets.has(v) && !declared.has(v)) add('error', 'an.var-never-set', {name: v});
+  // a button nobody listens to does nothing when pressed
+  if (!heardAny) for (const o of objects.values()) for (const c of o.commands || []) {
+    if (!heard.has(`${o.id}>${c.id}`) && !heard.has(`${o.id}>*`)) add('warning', 'an.command-no-handler', {obj: o.id, command: c.id});
+  }
   if (!timersAny) for (const a of rung) if (!timers.has(a)) add('warning', 'an.timer-never-set', {timer: a});
   if (!rungAny) for (const a of timers) if (!rung.has(a)) add('warning', 'an.timer-no-handler', {timer: a});
   if (!askedAny) for (const a of answered) if (!asked.has(a)) add('warning', 'an.answer-never-asked', {ask: a});

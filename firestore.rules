@@ -20,7 +20,7 @@ service cloud.firestore {
     // Shape only; the full meaning of a quest is checked by public/quest/format.js before it is switched on.
     function validQuest(questId, d) {
       return d.keys().hasOnly(['format', 'formatVersion', 'id', 'title', 'status', 'participants', 'start',
-                               'nodes', 'edges', 'ownerUid', 'updatedAt', 'settings', 'vars', 'names', 'labels', 'script', 'items', 'zones'])
+                               'nodes', 'edges', 'ownerUid', 'updatedAt', 'settings', 'vars', 'names', 'labels', 'script', 'items', 'zones', 'characters'])
         && d.keys().hasAll(['format', 'formatVersion', 'id', 'title', 'status', 'participants', 'start',
                             'nodes', 'edges', 'ownerUid'])
         && d.format == 'quest-game/scenario'
@@ -31,6 +31,7 @@ service cloud.firestore {
         && (!('labels' in d) || (d.labels is list && d.labels.size() <= 200))
         && (!('items' in d) || (d.items is list && d.items.size() <= 200)) // K2: things with properties (2026-11-29)
         && (!('zones' in d) || (d.zones is list && d.zones.size() <= 100)) // K3: zones on the map (2026-11-30)
+        && (!('characters' in d) || (d.characters is list && d.characters.size() <= 100)) // K4: characters (2026-11-30)
         // the scenario script: generated JavaScript (≤ 50 000 chars) + its Blockly blocks (docs/SCENARIO_LANGUAGE.md)
         && (!('script' in d) || (d.script is map && d.script.keys().hasOnly(['code', 'blocks'])
             && d.script.code is string && d.script.code.size() <= 50000

@@ -24,15 +24,19 @@ export const SCRIPT_EVENTS = Object.freeze({
   onAnswer: 'answered',
   onEnter: 'zone-in',      // K3: the player came into a zone (the «step» is the zone id)
   onExit: 'zone-out',      // …and left it
-  onTimer: 'timer',        // a timer of the script rang (the «step» is the timer's name)    // the player answered ask(name, …): the «step» is the question's name, the handler gets the answer
+  onTimer: 'timer',        // a timer of the script rang (the «step» is the timer's name)
+  onCommand: 'command',    // K4: a button of a character / item — onCommand(obj, command, function (target) {…})    // the player answered ask(name, …): the «step» is the question's name, the handler gets the answer
 });
 
 /** Actions the API offers inside handlers (see makeApi in game.js). */
 export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points', 'open', 'random', 'now',
-  'give', 'take', 'place', 'has', 'whereIs', 'backpack', 'prop', 'setProp', 'itemTitle', 'ask', 'unask', 'inZone', 'timer', 'stopTimer', 'timeLeft']);
+  'give', 'take', 'place', 'has', 'whereIs', 'backpack', 'prop', 'setProp', 'itemTitle', 'ask', 'unask', 'inZone', 'timer', 'stopTimer', 'timeLeft',
+  'show', 'hide', 'moveTo', 'isNear', 'enableCommand', 'disableCommand']);
 
 const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'onStart' || name === 'onFinish'
   ? `function ${name}(f) { __qgOn('${type}', null, f); }`
+  : name === 'onCommand' // the «step» of a command is «object>command»
+    ? `function onCommand(o, c, f) { if (typeof o === 'function') { f = o; o = null; } else if (typeof c === 'function') { f = c; c = null; } __qgOn('${type}', o === null ? null : (c === null ? String(o) + '>' : String(o) + '>' + String(c)), f); }`
   : `function ${name}(step, f) { if (typeof step === 'function') { f = step; step = null; } __qgOn('${type}', step, f); }`)).join('\n')
   + '\nvar __qgHandlers = [];\nfunction __qgOn(type, step, f) { __qgHandlers.push(f); __qgMeta(type, step === null ? null : String(step)); }\n';
 
@@ -82,7 +86,8 @@ export function inspectScript(code) {
 export function runScript(code, api, triggers, {more = () => []} = {}) {
   const meta = inspectScript(code);
   if (!meta.ok || !meta.handlers.length) return {runs: 0, error: meta.ok ? null : meta.error};
-  const matches = t => meta.handlers.map((h, i) => ({h, i})).filter(({h}) => h.type === t.type && (h.step === null || h.step === t.step));
+  const matches = t => meta.handlers.map((h, i) => ({h, i})).filter(({h}) => h.type === t.type && (h.step === null || h.step === t.step
+    || (h.step.endsWith('>') && String(t.step).startsWith(h.step)))); // onCommand(obj, f): every command of the object
   const queue = [...triggers];
   if (!queue.some(t => matches(t).length)) return {runs: 0}; // nothing listens: no sandbox at all (most GPS ticks)
   const interp = sandbox(code, (it, global) => {

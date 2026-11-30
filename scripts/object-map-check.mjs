@@ -137,6 +137,10 @@ async function shots() {
   await shot('17-studio-zones');
   console.log(`studio: ${JSON.stringify(studio)}`);
   if (studio.zones !== 2 || !/нарисованной форме/.test(studio.zoneCard)) throw new Error(`studio zones: ${JSON.stringify(studio)}`);
+  // K4: a character with its button
+  await page.locator('.ed-left button', {hasText: '+ Персонаж'}).click();
+  studio.chars = await page.locator('.ed-left li', {hasText: 'Поговорить'}).count();
+  if (studio.chars !== 1) throw new Error(`studio chars: ${JSON.stringify(studio)}`);
   // K3.3: the area panel estimates the visible map with Broker's manifest (never orders anything in CI)
   await page.locator('.ed-left button', {hasText: 'Участок карты'}).click();
   await page.locator('.ed-props button', {hasText: 'Взять видимую часть карты'}).click();

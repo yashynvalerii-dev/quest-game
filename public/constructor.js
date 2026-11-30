@@ -149,6 +149,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.vars = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('vars')});
     ui.items = h('ol', {class: 'ed-tasks ed-items'});
     ui.zones = h('ol', {class: 'ed-tasks ed-items'});
+    ui.chars = h('ol', {class: 'ed-tasks ed-items'});
     ui.issues = h('div', {class: 'ed-issues'});
     ui.props = h('div', {class: 'ed-props'});
     root.append(
@@ -175,6 +176,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           h('h2', {}, t('ed.items')),
           ui.items,
           h('button', {type: 'button', class: 'ed-add', onclick: () => addItem()}, t('ed.item.add')),
+          h('h2', {}, t('ed.chars')),
+          ui.chars,
+          h('button', {type: 'button', class: 'ed-add', onclick: () => addChar()}, t('ed.char.add')),
           h('h2', {}, t('ed.zones')),
           ui.zones,
           h('button', {type: 'button', class: 'ed-add', onclick: () => addZone()}, t('ed.zone.add'))),
@@ -320,6 +324,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
             onchange: e => setProps(props.map((p, j) => (j === i ? [p[0], parse(e.target.value)] : p)), false)}),
           h('button', {type: 'button', class: 'button', 'aria-label': t('ed.item.prop-delete'), onclick: () => setProps(props.filter((_, j) => j !== i))}, '×')))),
         h('button', {type: 'button', class: 'ed-add', onclick: () => { let n = props.length + 1; while ((it.props || {})[`prop${n}`] !== undefined) n++; setProps([...props, [`prop${n}`, 0]]); }}, t('ed.item.prop-add'))),
+      w.where === 'step' ? h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: it.take !== false, onchange: e => up({take: e.target.checked ? undefined : false})}),
+        ' ', t('ed.item.take')) : null,
+      commandsEditor(it.commands, (next, re) => up({commands: next}, re)),
       field(t('ed.item.id'), h('input', {value: it.id, readonly: true}), t('ed.item.id-hint')),
       h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
         selected = null; apply({...quest, items: list.filter(i => i.id !== id)}, {props: true});
@@ -372,6 +379,70 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
         selected = null; apply({...quest, zones: list.filter(x => x.id !== id)}, {props: true});
       }}, t('ed.zone.delete'))),
+    ];
+  }
+
+  // K4: characters (Wherigo Character) and the buttons (commands) of characters and items. A command «с чем» asks
+  // the player for a target: from the backpack, from what is near, or either (owner «да» 2026-11-30).
+  const CHAR_ICONS = ['🧑', '🧙', '🧝', '🧔', '👩', '👵', '👮', '💂', '🧛', '🧟', '👻', '🤖', '🐉', '🦊', '🐱', '🦉'];
+  function commandsEditor(list, onChange) {
+    const cmds = list || [];
+    const set = (next, re = true) => onChange(next.length ? next : undefined, re);
+    const nextId = () => { let n = cmds.length + 1; while (cmds.some(c => c.id === `cmd${n}`)) n++; return `cmd${n}`; };
+    return h('div', {class: 'ed-field'}, h('span', {}, t('ed.cmd.title')), h('small', {}, t('ed.cmd.hint')),
+      h('ol', {class: 'ed-vars ed-cmds'}, cmds.map((c, i) => h('li', {},
+        h('input', {value: c.title, maxlength: String(LIMITS.command), 'aria-label': t('ed.cmd.name'), placeholder: t('ed.cmd.name'),
+          onchange: e => set(cmds.map((x, j) => (j === i ? {...x, title: e.target.value.trim() || x.title} : x)), false)}),
+        h('input', {value: c.id, maxlength: '40', 'aria-label': t('ed.cmd.id'), title: t('ed.cmd.id'),
+          onchange: e => { const v = e.target.value.trim(); if (/^[A-Za-z0-9_-]{1,40}$/.test(v) && v !== 'take') set(cmds.map((x, j) => (j === i ? {...x, id: v} : x))); }}),
+        h('select', {'aria-label': t('ed.cmd.with'), onchange: e => set(cmds.map((x, j) => (j === i ? {...x, with: e.target.value || undefined} : x)), false)},
+          ['', 'item', 'near', 'any'].map(w => h('option', {value: w, selected: (c.with || '') === w}, t(`ed.cmd.with.${w || 'none'}`)))),
+        h('label', {class: 'ed-check', title: t('ed.cmd.on-hint')}, h('input', {type: 'checkbox', checked: c.on !== false,
+          onchange: e => set(cmds.map((x, j) => (j === i ? {...x, on: e.target.checked ? undefined : false} : x)), false)}), ' ', t('ed.cmd.on')),
+        h('button', {type: 'button', class: 'button', 'aria-label': t('ed.cmd.delete'), onclick: () => set(cmds.filter((_, j) => j !== i))}, '×')))),
+      cmds.length < LIMITS.commands ? h('button', {type: 'button', class: 'ed-add', onclick: () => set([...cmds, {id: nextId(), title: t('ed.cmd.new')}])}, t('ed.cmd.add')) : null);
+  }
+  function addChar() {
+    const list = quest.characters || [];
+    const taken = new Set([...list, ...(quest.items || [])].map(x => x.id));
+    let n = list.length + 1; while (taken.has(`npc${n}`)) n++;
+    const c = map ? map.getCenter() : null;
+    const ch = {id: `npc${n}`, title: t('ed.char.new', n), icon: '🧑', place: {...ZONE_DEFAULTS, radiusM: 20, kind: 'circle',
+      lat: E.round(c?.lat ?? 50.97), lon: E.round(c?.lng ?? 11.03)}, commands: [{id: 'talk', title: t('ed.cmd.talk')}]};
+    selected = `char:${ch.id}`;
+    apply({...quest, characters: [...list, ch]}, {props: true});
+  }
+  function updateChar(id, patch, props = true) {
+    apply({...quest, characters: (quest.characters || []).map(c => (c.id === id ? {...c, ...patch} : c))}, {props});
+  }
+  function charPanel(id) {
+    const list = quest.characters || [];
+    const c = list.find(x => x.id === id);
+    if (!c) return [h('p', {class: 'ed-empty'}, t('ed.select'))];
+    const p = c.place;
+    const upPlace = patch => updateChar(id, {place: {...p, ...patch}});
+    return [
+      h('h2', {}, `${c.icon || '🧑'} ${c.title || c.id}`),
+      field(t('ed.char.title'), h('input', {value: c.title || '', maxlength: String(LIMITS.title), oninput: e => updateChar(id, {title: e.target.value}, false)})),
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.icon')),
+        h('div', {class: 'ed-icons'}, CHAR_ICONS.map(ic => h('button', {type: 'button', class: ic === c.icon ? 'is-on' : '', 'aria-label': ic, onclick: () => updateChar(id, {icon: ic})}, ic)),
+          h('input', {value: c.icon || '', maxlength: '8', 'aria-label': t('ed.item.icon-own'), placeholder: t('ed.item.icon-own'), onchange: e => updateChar(id, {icon: e.target.value.trim() || '🧑'})}))),
+      field(t('ed.char.text'), h('textarea', {rows: 3, maxlength: String(LIMITS.text), value: c.text || '', oninput: e => updateChar(id, {text: e.target.value || undefined}, false)}), t('ed.char.text-hint')),
+      byContour(p) ? h('div', {class: 'ed-field ed-contour'}, h('span', {}, t('ed.f.zone')),
+        h('p', {}, p.osm ? t(p.shape.type === 'area' ? 'ed.f.zone-area' : 'ed.f.zone-line', p.osm) : t('ed.f.zone-drawn')),
+        h('button', {type: 'button', class: 'button', onclick: () => upPlace({...circlePlace(p), radiusM: 20})}, t('ed.f.zone-to-circle')))
+        : field(t('ed.char.radius'), h('input', {type: 'number', min: String(LIMITS.radiusMin), max: String(LIMITS.radiusMax), value: String(p.radiusM),
+          onchange: e => upPlace({radiusM: Number(e.target.value)})}), t('ed.char.radius-hint')),
+      field(t('ed.f.player-radius'), h('input', {type: 'number', min: '0', max: String(LIMITS.playerRadiusMax), value: String(p.playerRadiusM),
+        onchange: e => upPlace({playerRadiusM: Number(e.target.value)})}), t('ed.zone.margin-hint')),
+      h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: c.visible !== false, onchange: e => updateChar(id, {visible: e.target.checked ? undefined : false})}),
+        ' ', t('ed.char.visible')),
+      commandsEditor(c.commands, (next, re) => updateChar(id, {commands: next}, re)),
+      h('p', {class: 'ed-note'}, t('ed.char.how')),
+      field(t('ed.item.id'), h('input', {value: c.id, readonly: true}), t('ed.char.id-hint')),
+      h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
+        selected = null; apply({...quest, characters: list.filter(x => x.id !== id)}, {props: true});
+      }}, t('ed.char.delete'))),
     ];
   }
 
@@ -470,6 +541,15 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           h('span', {class: 'ed-num ed-icon'}, it.icon || '📦'),
           h('span', {class: 'ed-task-text'}, h('b', {}, it.title || it.id), h('small', {}, itemWhereText(it))))));
     }
+    ui.chars.textContent = '';
+    for (const c of quest.characters || []) {
+      const key = `char:${c.id}`;
+      ui.chars.append(h('li', {class: `ed-task${selected === key ? ' is-selected' : ''}`},
+        h('button', {type: 'button', class: 'ed-task-main', onclick: () => select(key), 'aria-current': selected === key ? 'true' : null},
+          h('span', {class: 'ed-num ed-icon'}, c.icon || '🧑'),
+          h('span', {class: 'ed-task-text'}, h('b', {}, c.title || c.id),
+            h('small', {}, [(c.commands || []).map(x => x.title).join(', ') || t('ed.char.no-commands'), c.visible === false ? t('ed.char.hidden-short') : null].filter(Boolean).join(' · '))))));
+    }
     ui.zones.textContent = '';
     for (const z of quest.zones || []) {
       const key = `zone:${z.id}`;
@@ -550,6 +630,18 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         apply(E.updateTask(quest, tk.id, {place: {lat: E.round(ll.lat), lon: E.round(ll.lng), kind: 'circle', shape: undefined}}), {props: true});
       });
     });
+    for (const c of quest.characters || []) {
+      const {name: pane, renderer} = paneOf('zones');
+      const cp = c.place;
+      const isSel = selected === `char:${c.id}`;
+      add(L.circle([cp.lat, cp.lon], {pane, renderer, radius: cp.radiusM, color: '#a61e4d', weight: isSel ? 3 : 1.5, fillColor: '#e64980',
+        fillOpacity: isSel ? 0.2 : 0.08, dashArray: c.visible === false ? '3 5' : null, interactive: false}));
+      const cm = add(L.marker([cp.lat, cp.lon], {pane, draggable: true, keyboard: true, title: c.title || c.id,
+        icon: L.divIcon({className: '', html: `<span class="ed-char-pin${isSel ? ' is-selected' : ''}">${c.icon || '🧑'}</span>`, iconSize: [30, 30], iconAnchor: [15, 15]})}));
+      cm.on('click', () => select(`char:${c.id}`));
+      cm.on('dragend', () => { const ll = cm.getLatLng(); selected = `char:${c.id}`;
+        updateChar(c.id, {place: {...cp, ...(byContour(cp) ? {...circlePlace(cp), radiusM: 20} : {}), lat: E.round(ll.lat), lon: E.round(ll.lng)}}); });
+    }
     for (const z of quest.zones || []) {
       const {name: pane, renderer} = paneOf('zones');
       const isSel = selected === `zone:${z.id}`;
@@ -953,6 +1045,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     if (selected === 'vars') { ui.props.append(...varsPanel()); return; }
     if (String(selected).startsWith('item:')) { ui.props.append(...itemPanel(selected.slice(5))); return; }
     if (String(selected).startsWith('zone:')) { ui.props.append(...zonePanel(selected.slice(5))); return; }
+    if (String(selected).startsWith('char:')) { ui.props.append(...charPanel(selected.slice(5))); return; }
     const tk = task(selected);
     if (!tk) { ui.props.append(h('p', {class: 'ed-empty'}, t('ed.select'))); return; }
     const n = E.tasksOf(quest).indexOf(tk) + 1;
