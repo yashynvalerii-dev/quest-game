@@ -35,6 +35,8 @@ export function logicFindings(quest, code) {
   const items = new Map((quest.items || []).map(i => [i.id, i]));
   const propsSet = new Set();
   const handlers = [];
+  const asked = new Set(), answered = new Set();
+  let askedAny = false, answeredAny = false;
   walk(ast, n => {
     const name = callName(n);
     if (!name) {
@@ -67,6 +69,16 @@ export function logicFindings(quest, code) {
       if (name === 'place' && typeof pn === 'string' && !nodes.has(pn)) add('error', 'an.open-no-step', {step: pn});
       if (name === 'onGet' || name === 'onLose') { handlers.push(`${name}|${a0}|${code.slice(n.arguments[1]?.start ?? 0, n.arguments[1]?.end ?? 0)}`); return; }
     }
+    if (name === 'onAnswer') {
+      if (typeof a0 === 'string') answered.add(a0); else answeredAny = true;
+      handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`);
+      return;
+    }
+    if (name === 'ask') {
+      if (typeof a0 === 'string') asked.add(a0); else askedAny = true;
+      const opts = n.arguments[2];
+      if (opts?.type === 'ArrayExpression' && !opts.elements.length) add('warning', 'an.ask-empty', {ask: a0 ?? '?'});
+    }
     if (EVENTS.includes(name) && typeof a0 === 'string') {
       const step = nodes.get(a0);
       handlers.push(`${name}|${a0}|${code.slice(n.arguments[1]?.start ?? 0, n.arguments[1]?.end ?? 0)}`);
@@ -85,6 +97,8 @@ export function logicFindings(quest, code) {
   });
   for (const v of sets.keys()) if (!gets.has(v) && !usedInQuest.has(v)) add('warning', 'an.var-never-read', {name: v});
   for (const v of gets) if (!sets.has(v) && !declared.has(v)) add('error', 'an.var-never-set', {name: v});
+  if (!askedAny) for (const a of answered) if (!asked.has(a)) add('warning', 'an.answer-never-asked', {ask: a});
+  if (!answeredAny) for (const a of asked) if (!answered.has(a)) add('warning', 'an.ask-no-handler', {ask: a});
   const dup = handlers.filter((h, i) => handlers.indexOf(h) !== i);
   for (const d of new Set(dup)) add('warning', 'an.duplicate-handler', {event: d.split('|')[0], step: d.split('|')[1]});
   return out;

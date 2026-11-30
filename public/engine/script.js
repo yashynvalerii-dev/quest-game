@@ -21,11 +21,12 @@ export const SCRIPT_EVENTS = Object.freeze({
   onFinish: 'finished',    // a finish step reached
   onGet: 'item-got',       // K2: an item came into the backpack (the «step» is the item id)
   onLose: 'item-lost',     // …and left it
+  onAnswer: 'answered',    // the player answered ask(name, …): the «step» is the question's name, the handler gets the answer
 });
 
 /** Actions the API offers inside handlers (see makeApi in game.js). */
 export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points', 'open', 'random', 'now',
-  'give', 'take', 'place', 'has', 'whereIs', 'backpack', 'prop', 'setProp', 'itemTitle']);
+  'give', 'take', 'place', 'has', 'whereIs', 'backpack', 'prop', 'setProp', 'itemTitle', 'ask', 'unask']);
 
 const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'onStart' || name === 'onFinish'
   ? `function ${name}(f) { __qgOn('${type}', null, f); }`
@@ -98,7 +99,7 @@ export function runScript(code, api, triggers, {more = () => []} = {}) {
       const t = queue.shift();
       for (const {i} of matches(t)) {
         if (++runs > SCRIPT_LIMITS.runs) throw Object.assign(new Error('too many handler runs'), {code: 'script/too-many'});
-        interp.appendCode(`__qgHandlers[${i}](${JSON.stringify(t.step)});`);
+        interp.appendCode(`__qgHandlers[${i}](${JSON.stringify(t.arg !== undefined ? t.arg : t.step)});`);
         runLimited(interp, budget);
         queue.push(...more());
       }

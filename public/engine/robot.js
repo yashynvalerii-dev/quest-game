@@ -40,6 +40,8 @@ function movesOf(quest, st) {
     const maxWrong = Math.max(1, ...asked.map(c => Number(c.attempts) || 0));
     if (asked.length && (st.active[id]?.attempts ?? 0) < maxWrong) moves.push({label: `задание ${id}: неверно`, events: [...at, ...asked.map(c => ({type: 'submit', node: id, kind: c.kind, value: WRONG}))]});
   }
+  // «вопрос игроку с вариантами»: every button
+  for (const q of view.asks || []) q.options.forEach((o, i) => moves.push({label: `вопрос ${q.id} → ${o}`, events: [{type: 'answer', ask: q.id, option: i}]}));
   if (!moves.length && Object.keys(st.waiting).length) moves.push({label: 'ждать 10 мин', events: Array.from({length: 10}, () => ({type: 'tick', minutes: 1}))});
   return moves;
 }
@@ -47,7 +49,8 @@ function movesOf(quest, st) {
 // What makes two games the same for the robot (not the clock): open steps with their progress, done, waiting, memory.
 const sig = st => JSON.stringify([
   Object.keys(st.active).sort().map(id => { const a = st.active[id]; return [id, a.attempts ?? 0, a.checks ?? null, a.answer ?? null, a.count ?? null, a.left ?? null]; }),
-  Object.keys(st.done).sort(), Object.keys(st.waiting).sort(), st.vars, st.finished?.node ?? null, st.closed]);
+  Object.keys(st.done).sort(), Object.keys(st.waiting).sort(), st.vars, st.finished?.node ?? null, st.closed,
+  Object.entries(st.asks || {}).map(([k, q]) => [k, q.options, q.values ?? null]).sort(), st.items ?? null]);
 
 /**
  * explore(quest) → {paths, finishes: {reached: [id], never: [id]}, steps: {opened: [id], never: [id]},

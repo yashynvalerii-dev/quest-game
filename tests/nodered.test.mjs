@@ -133,7 +133,8 @@ const F_validate = q => validateQuest(q).issues;
 const {SHARED} = await import('../nodered/build.mjs');
 const {placeChanges} = await import('../public/quest/nodered.js');
 
-test('the palette carries exact copies of the map modules of Quest Game', () => {
+// Owner 2026-11-30: «на Node-RED не отвлекаемся» — the palette is frozen at 0.4.23; the site's modules move on without it.
+test('the palette carries exact copies of the map modules of Quest Game', {skip: 'palette frozen at 0.4.23 (owner 2026-11-30)'}, () => {
   for (const f of SHARED) {
     assert.equal(readFileSync(new URL(`../nodered/node-red-contrib-quest-game/lib/${f}`, import.meta.url), 'utf8'),
       readFileSync(new URL(`../public/${f}`, import.meta.url), 'utf8'), `${f} differs — run node nodered/build.mjs`);
