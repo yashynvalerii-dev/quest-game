@@ -141,7 +141,8 @@ async function shots() {
   await page.locator('.ed-left button', {hasText: 'Участок карты'}).click();
   await page.locator('.ed-props button', {hasText: 'Взять видимую часть карты'}).click();
   await page.waitForFunction(() => /Площадь ≈|Не получилось/.test(document.querySelector('.ed-props')?.textContent || ''), null, {timeout: 30000});
-  studio.areaPanel = (await page.locator('.ed-props').innerText()).replace(/\s+/g, ' ').slice(0, 300);
+  const panelText = (await page.locator('.ed-props').innerText()).replace(/\s+/g, ' ');
+  studio.areaPanel = panelText.slice(Math.max(0, panelText.search(/Площадь ≈|Не получилось/)), panelText.search(/Площадь ≈|Не получилось/) + 260);
   console.log(`area panel: ${studio.areaPanel}`);
   if (!/Площадь ≈/.test(studio.areaPanel)) throw new Error(`area panel: ${studio.areaPanel}`);
   if (studio.vars !== 1 || studio.items !== 1 || !studio.toolbox || !studio.codeTab || !/Отчёт сборки/.test(studio.report)) throw new Error(`studio: ${JSON.stringify(studio)}`);
