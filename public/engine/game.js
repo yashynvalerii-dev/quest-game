@@ -18,7 +18,7 @@ export function newGame(quest, player = 'p1') {
   return {
     v: STATE_VERSION, questId: quest.id, player, startedAt: null, finished: null,
     active: {}, done: {}, waiting: {}, closed: [], vars: initialVars(quest), points: 0,
-    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest),
+    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {},
   };
 }
 
@@ -32,6 +32,9 @@ function seededRandom(st) {
 }
 
 /** Empty value of each variable kind (K1: number, text, bool, list; flag = text, counter = number). */
+/** «Вопрос игроку с вариантами»: name, question, buttons. */
+export const ASK_LIMITS = Object.freeze({id: 40, text: 500, options: 12, option: 100});
+
 export const VAR_EMPTY = Object.freeze({counter: 0, number: 0, flag: null, text: null, bool: false, list: []});
 
 // Items (K2): where each one is and its properties now (properties may change in the game).
@@ -322,6 +325,18 @@ export function apply(quest, prev, event) {
       break;
     }
 
+    case 'answer': {
+      // «Вопрос игроку с вариантами» (Wherigo Input / MultipleChoice): the script asked, the player pressed a button
+      st.asks ??= {};
+      const q = st.asks[String(event.ask)];
+      const i = Number(event.option);
+      if (!q || !Number.isInteger(i) || i < 0 || i >= q.options.length) { refuse('no-such-answer'); break; }
+      delete st.asks[String(event.ask)];
+      diary('answer', null, q.options[i], {ask: String(event.ask)});
+      note({type: 'answered', node: String(event.ask), value: q.values ? q.values[i] : q.options[i]});
+      break;
+    }
+
     case 'organizer':
       if (event.action === 'give') { enter(event.node); diary('organizer', event.node, '', {action: 'give'}); }
       else if (event.action === 'message') { diary('message', null, String(event.text || ''), {from: 'organizer'}); note({type: 'message', node: null}); }
@@ -346,7 +361,10 @@ export function apply(quest, prev, event) {
     let seen = 0;
     const fresh = () => {
       const out = [];
-      for (; seen < notes.length; seen++) if (TYPES.has(notes[seen].type)) out.push({type: notes[seen].type, step: notes[seen].node ?? null});
+      for (; seen < notes.length; seen++) {
+        const n = notes[seen];
+        if (TYPES.has(n.type)) out.push({type: n.type, step: n.node ?? null, ...('value' in n ? {arg: n.value} : {})});
+      }
       return out;
     };
     const triggers = [...(event?.type === 'start' && st.startedAt === at ? [{type: 'start', step: null}] : []), ...fresh()];
@@ -370,6 +388,24 @@ export function apply(quest, prev, event) {
       itemTitle: item => { itemOf(item); return (quest.items || []).find(i => i.id === String(item))?.title || String(item); },
       prop: (item, name) => itemOf(item).props[String(name)] ?? null,
       setProp: (item, name, value) => { itemOf(item).props[String(name)] = value ?? null; },
+      ask: (id, text, options, values) => {
+        if (st.finished) return;
+        const key = String(id ?? '').trim();
+        if (!key || key.length > ASK_LIMITS.id) throw new Error('ask: name the question');
+        const opts = Array.isArray(options) ? options.map(o => String(o ?? '').slice(0, ASK_LIMITS.option)) : [];
+        if (!opts.length || opts.length > ASK_LIMITS.options) throw new Error(`ask ${key}: 1…${ASK_LIMITS.options} options`);
+        let vals;
+        if (values !== undefined && values !== null) {
+          if (!Array.isArray(values) || values.length !== opts.length) throw new Error(`ask ${key}: as many values as options`);
+          if (!values.every(v => v === null || ['string', 'number', 'boolean'].includes(typeof v))) throw new Error(`ask ${key}: values are text, numbers or yes/no`);
+          vals = values;
+        }
+        st.asks ??= {};
+        st.asks[key] = {text: String(text ?? '').slice(0, ASK_LIMITS.text), options: opts, ...(vals ? {values: vals} : {}), at};
+        if (text) diary('ask', null, String(text).slice(0, ASK_LIMITS.text));
+        note({type: 'asked', node: key});
+      },
+      unask: id => { if (st.asks) delete st.asks[String(id)]; },
       random: () => seededRandom(st),
       now: () => at,
     };
@@ -435,7 +471,10 @@ export function viewOf(quest, st) {
     started: Boolean(st.startedAt), finished: st.finished ? {...st.finished, text: nodeOf(quest, st.finished.node)?.text || ''} : null,
     items, points: settings.scoring === 'none' ? null : st.points, startedAt: st.startedAt,
     eggs: hidden.length ? {found: hidden.filter(n => st.done[n.id]).length, total: hidden.length} : null,
-    waiting: Object.keys(st.waiting).length > 0 && !items.length,
+    waiting: Object.keys(st.waiting).length > 0 && !items.length && !Object.keys(st.asks || {}).length,
+    // «вопрос игроку с вариантами»: open questions, oldest first
+    asks: Object.entries(st.finished ? {} : st.asks || {}).sort(([, a], [, b]) => (a.at ?? 0) - (b.at ?? 0))
+      .map(([id, q]) => ({id, text: q.text, options: q.options})),
     // K2: the backpack and the things lying at steps' places (for the phone's «Рюкзак» tab and map)
     bag: itemsWhere(quest, st, at => at === 'player'),
     onMap: itemsWhere(quest, st, at => at.startsWith('step:')).map(i => ({...i, place: nodeOf(quest, i.at.slice(5))?.place})).filter(i => Number.isFinite(i.place?.lat)),

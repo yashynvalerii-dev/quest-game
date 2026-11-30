@@ -14,6 +14,7 @@ export const EVENT_BLOCKS = Object.freeze({
   qg_on_finish: {api: 'onFinish', step: false},
   qg_on_get: {api: 'onGet', item: true},   // K2
   qg_on_lose: {api: 'onLose', item: true},
+  qg_on_answer: {api: 'onAnswer', ask: true}, // «вопрос игроку с вариантами»: the handler gets the answer
 });
 
 const ANY = '*';
@@ -40,14 +41,15 @@ export function defineGameBlocks(Blockly, js, ctx) {
         this.appendDummyInput().appendField(t(`blk.${type}`));
         if (ev.step) this.appendDummyInput().appendField(new Blockly.FieldDropdown(stepOptions(true)), 'STEP');
         if (ev.item) this.appendDummyInput().appendField(new Blockly.FieldDropdown(itemOptions), 'ITEM');
+        if (ev.ask) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.ask-name')), 'ASK');
         this.appendStatementInput('DO').appendField(t('blk.do'));
         this.setColour(COLOR.event);
         this.setTooltip(t(`blk.${type}.tip`));
       },
     };
     js.forBlock[type] = block => {
-      const step = ev.step ? block.getFieldValue('STEP') : ev.item ? block.getFieldValue('ITEM') : null;
-      const head = (ev.step || ev.item) && step && step !== ANY ? `${ev.api}(${quote(step)}, function (step) {\n` : `${ev.api}(function (step) {\n`;
+      const step = ev.step ? block.getFieldValue('STEP') : ev.item ? block.getFieldValue('ITEM') : ev.ask ? block.getFieldValue('ASK') : null;
+      const head = (ev.step || ev.item || ev.ask) && step && step !== ANY ? `${ev.api}(${quote(step)}, function (step) {\n` : `${ev.api}(function (step) {\n`;
       return `${head}${body(block)}});\n`;
     };
   }
@@ -86,6 +88,21 @@ export function defineGameBlocks(Blockly, js, ctx) {
     b => [`get(${quote(b.getFieldValue('VAR'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_random', b => b.appendDummyInput().appendField(t('blk.qg_random')), 'Number', () => ['random()', js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_step', b => b.appendDummyInput().appendField(t('blk.qg_step')), 'String', () => ['step', js.ORDER_ATOMIC ?? 0]);
+
+  // «Вопрос игроку с вариантами» (Wherigo Input / MultipleChoice): buttons on the phone, the answer comes as an event.
+  // Options are a list (built on the fly too — from the backpack); values (optional) — what the handler gets instead.
+  action('qg_ask', b => {
+    b.appendDummyInput().appendField(t('blk.qg_ask')).appendField(new Blockly.FieldTextInput(t('blk.ask-name')), 'ASK');
+    b.appendValueInput('TEXT').appendField(t('blk.qg_ask.text'));
+    b.appendValueInput('OPTIONS').setCheck('Array').appendField(t('blk.qg_ask.options'));
+    b.appendValueInput('VALUES').setCheck('Array').appendField(t('blk.qg_ask.values'));
+  }, b => {
+    const values = js.valueToCode(b, 'VALUES', js.ORDER_NONE ?? 99);
+    return `ask(${quote(b.getFieldValue('ASK'))}, ${value(b, 'TEXT', "''")}, ${value(b, 'OPTIONS', '[]')}${values ? `, ${values}` : ''});\n`;
+  });
+  action('qg_unask', b => b.appendDummyInput().appendField(t('blk.qg_unask')).appendField(new Blockly.FieldTextInput(t('blk.ask-name')), 'ASK'),
+    b => `unask(${quote(b.getFieldValue('ASK'))});\n`);
+  reporter('qg_answer', b => b.appendDummyInput().appendField(t('blk.qg_answer')), null, () => ['step', js.ORDER_ATOMIC ?? 0]);
 
   // K2 — items: one block = one API command (give, take, place, has, prop, setProp, backpack). The item is a VALUE
   // (a shadow «предмет [▼]» by default), so any item fits in: one from the list, the loop's «элемент» over the
@@ -126,6 +143,12 @@ export function toolbox() {
       {kind: 'block', type: 'qg_set', inputs: {VALUE: shadowNum(0)}},
       {kind: 'block', type: 'qg_add', inputs: {N: shadowNum(1)}},
       block('qg_get'), block('qg_random'), block('qg_step'),
+    ]},
+    {kind: 'category', name: t('blk.cat.ask'), colour: String(COLOR.event), contents: [
+      {kind: 'block', type: 'qg_ask', inputs: {TEXT: shadowText(t('blk.ask-example')),
+        OPTIONS: {block: {type: 'lists_create_with', extraState: {itemCount: 2},
+          inputs: {ADD0: shadowText(t('blk.ask-yes')), ADD1: shadowText(t('blk.ask-no'))}}}}},
+      block('qg_on_answer'), block('qg_answer'), block('qg_unask'),
     ]},
     {kind: 'category', name: t('blk.cat.items'), colour: String(COLOR.item), contents: [
       withItem('qg_give'), withItem('qg_take'), withItem('qg_place'), withItem('qg_set_prop', {VALUE: shadowNum(0)}),

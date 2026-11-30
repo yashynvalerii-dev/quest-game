@@ -71,7 +71,13 @@ function nowView(opts, kept) {
       view.points !== null ? h('p', {class: 'ph-big'}, t('play.points', view.points)) : null);
   }
   const out = [];
-  if (!view.items.length) out.push(h('div', {class: 'ph-card'}, h('p', {}, view.waiting ? t('play.waiting') : t('play.nothing'))));
+  // «вопрос игроку с вариантами» — on top: the game waits for the player's choice
+  for (const q of view.asks || []) {
+    out.push(h('div', {class: 'ph-card ph-ask'}, h('h3', {}, t('play.ask')), q.text ? h('p', {}, q.text) : null,
+      h('div', {class: 'ph-options'}, q.options.map((o, i) => h('button', {type: 'button', class: 'button',
+        onclick: () => act({type: 'answer', ask: q.id, option: i})}, o)))));
+  }
+  if (!view.items.length && !(view.asks || []).length) out.push(h('div', {class: 'ph-card'}, h('p', {}, view.waiting ? t('play.waiting') : t('play.nothing'))));
   for (const it of view.items) {
     if (it.kind === 'parallel') {
       out.push(h('div', {class: 'ph-group'}, h('b', {}, it.title), it.text ? h('p', {}, it.text) : null,
