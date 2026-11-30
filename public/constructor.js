@@ -600,6 +600,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   async function startDrawTools() {
     let ok = false;
     try { ok = await loadGeoman(); } catch (error) { record('map.geoman', errorData(error)); }
+    // Geoman attaches itself to maps created after it loaded (an init hook); ours already exists — attach by hand.
+    if (ok && map && !map.pm && window.L?.PM?.Map) map.pm = new window.L.PM.Map(map);
     if (!ok || !map?.pm) return;
     geoman = true;
     try { map.pm.setLang('ru'); } catch { /* the English tooltips stay */ }
