@@ -35,6 +35,12 @@ Node-RED prototype log: `docs/NODE_RED_EXPERIMENT.md`.
   Documents may go to `main` directly. Secret `FIREBASE_SERVICE_ACCOUNT_QUEST_GAME_CITY` is never read or copied.
 - `firestore.rules` is not auto-deployed: the owner pastes it in the console (Firestore → Rules) when it changes.
 
+## Reuse before inventing (owner principle, 2026-11-30)
+Before building anything of our own, look for a ready, proven, **free** solution (library, plugin, standard, concept of
+mature tools — Wherigo, GDevelop, MakeCode, Blockly, Leaflet plugins…) and adapt it. Free licences only (MIT, BSD,
+Apache, ISC); no GPL in the site (it would force our code open under GPL). Our own code only where nothing fits —
+say so to the owner. Registry of libraries in use and planned: `docs/LIBRARIES.md`.
+
 ## Hard rules (without an explicit owner «да» in chat)
 1. Do not change other repositories, Firebase projects or sites of other projects.
 2. No paid resources or subscriptions.
