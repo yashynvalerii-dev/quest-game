@@ -1,7 +1,8 @@
-// Full-map areas from GameGIS Broker (client 1.8, vendored unchanged in public/vendor/gamegis-client.js).
+// Full-map areas from GameGIS Broker (client 1.9, vendored unchanged in public/vendor/gamegis-client.js).
 // Broker delivers every OSM object of an ordered area; what we do with them is ours (owner decision 2026-11-19).
 import {buildObjects} from './osm.js';
 import {readPackedArea, AREA_CACHE} from '../offline/pack.js';
+import {ORDER_APP} from './order.js';
 
 // Same mirrors as Radar Fox (dev-hub/contracts/gamegis-tiles.md); the manifest may add more.
 export const BROKER_MIRRORS = Object.freeze(['https://gamegis-tiles.pages.dev/', 'https://yashynvalerii-dev.github.io/gamegis-tiles/']);
@@ -36,6 +37,12 @@ export function createAreaSource({clientImpl, packs = null, cacheImpl = () => gl
         return offline.map(a => ({id: a.id, name: a.name || a.id, bbox: a.bbox, offline: true}));
       }
     },
+    // K3.3 (client 1.9): what an order would give, the order itself, and its status
+    async estimate(bbox) { return (await client()).estimateFullArea({bbox}); },
+    async order({bbox, freezeUntil, replaces, extends: ext}) {
+      return (await client()).orderFullArea({bbox, app: ORDER_APP, ...(freezeUntil ? {freezeUntil} : {}), ...(replaces ? {replaces} : {}), ...(ext ? {extends: ext} : {})});
+    },
+    async orderStatus(orderId) { return (await client()).fullAreaOrder(orderId); },
     /** The raw manifest entry {id, path, sha256, bbox, …} — what a game pack downloads. */
     async entry(id) {
       return (await (await client()).fullAreas()).find(a => a.id === id) || null;
