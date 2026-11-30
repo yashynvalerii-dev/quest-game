@@ -41,6 +41,11 @@ mature tools — Wherigo, GDevelop, MakeCode, Blockly, Leaflet plugins…) and a
 Apache, ISC); no GPL in the site (it would force our code open under GPL). Our own code only where nothing fits —
 say so to the owner. Registry of libraries in use and planned: `docs/LIBRARIES.md`.
 
+## Three layers (owner principle, 2026-11-30)
+Engine component only when blocks cannot do it or nearly every quest needs it (own phone screen, saving/team sync,
+offline/speed: backpack, choice prompt, zones, timers). Rules of a particular game — blocks. Repeated recipes (trader,
+code lock) — scenarist libraries of blocks (K5), never engine blocks.
+
 ## Hard rules (without an explicit owner «да» in chat)
 1. Do not change other repositories, Firebase projects or sites of other projects.
 2. No paid resources or subscriptions.
