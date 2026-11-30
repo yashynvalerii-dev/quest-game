@@ -37,6 +37,9 @@ export function logicFindings(quest, code) {
   const handlers = [];
   const asked = new Set(), answered = new Set();
   let askedAny = false, answeredAny = false;
+  const zones = new Set((quest.zones || []).map(z => z.id));
+  const timers = new Set(), rung = new Set();
+  let timersAny = false, rungAny = false;
   walk(ast, n => {
     const name = callName(n);
     if (!name) {
@@ -74,6 +77,20 @@ export function logicFindings(quest, code) {
       handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`);
       return;
     }
+    if (['onEnter', 'onExit', 'inZone'].includes(name)) {
+      if (typeof a0 === 'string' && !zones.has(a0)) add('error', 'an.no-zone', {zone: a0});
+      if (name !== 'inZone') { handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`); return; }
+    }
+    if (name === 'onTimer') {
+      if (typeof a0 === 'string') rung.add(a0); else rungAny = true;
+      handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`);
+      return;
+    }
+    if (name === 'timer') {
+      if (typeof a0 === 'string') timers.add(a0); else timersAny = true;
+      const sec = lit(n.arguments[1]);
+      if (typeof sec === 'number' && sec <= 0) add('warning', 'an.timer-zero', {timer: a0 ?? '?'});
+    }
     if (name === 'ask') {
       if (typeof a0 === 'string') asked.add(a0); else askedAny = true;
       const opts = n.arguments[2];
@@ -97,6 +114,8 @@ export function logicFindings(quest, code) {
   });
   for (const v of sets.keys()) if (!gets.has(v) && !usedInQuest.has(v)) add('warning', 'an.var-never-read', {name: v});
   for (const v of gets) if (!sets.has(v) && !declared.has(v)) add('error', 'an.var-never-set', {name: v});
+  if (!timersAny) for (const a of rung) if (!timers.has(a)) add('warning', 'an.timer-never-set', {timer: a});
+  if (!rungAny) for (const a of timers) if (!rung.has(a)) add('warning', 'an.timer-no-handler', {timer: a});
   if (!askedAny) for (const a of answered) if (!asked.has(a)) add('warning', 'an.answer-never-asked', {ask: a});
   if (!answeredAny) for (const a of asked) if (!answered.has(a)) add('warning', 'an.ask-no-handler', {ask: a});
   const dup = handlers.filter((h, i) => handlers.indexOf(h) !== i);

@@ -186,6 +186,8 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
   background: #f2b544; border: 2px solid #14231c; color: #1a1408; font: 700 14px/1 system-ui, sans-serif;
 }
 .ed-pin > b { transform: rotate(45deg); }
+.ed-zone-pin { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 2px solid #2a6fb0; color: #2a6fb0; font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.ed-zone-pin.is-selected { background: #2a6fb0; color: #fff; }
 .ed-pin.is-selected { background: #14231c; border: 3px solid #f2b544; color: #f2b544; }
 
 .ed-field { display: flex; flex-direction: column; gap: 6px; }

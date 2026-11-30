@@ -11,6 +11,7 @@ import {evaluate} from './conditions.js';
 import {calc} from './logic.js';
 import {runScript, SCRIPT_EVENTS} from './script.js';
 import {settingsOf, normalizeAnswer, nodeOf, edgesFrom, durationMs} from './v2.js';
+import {LIMITS} from '../quest/format.js';
 
 export const STATE_VERSION = 1;
 
@@ -18,7 +19,7 @@ export function newGame(quest, player = 'p1') {
   return {
     v: STATE_VERSION, questId: quest.id, player, startedAt: null, finished: null,
     active: {}, done: {}, waiting: {}, closed: [], vars: initialVars(quest), points: 0,
-    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {},
+    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {}, zones: {}, timers: {},
   };
 }
 
@@ -253,6 +254,15 @@ export function apply(quest, prev, event) {
         if (!r.inside && a.inside) note({type: 'left', node: id});
         Object.assign(a, {inside: r.inside, goodSince: r.goodSince, distance: r.distance});
       }
+      // K3 zones: the same arrival rules as a task's place (fresh, accurate, steady GPS; a margin to leave)
+      st.zones ??= {};
+      for (const z of quest.zones || []) {
+        const prevZ = st.zones[z.id] || {inside: false, goodSince: null};
+        const r = arrivalStep(z.place, st.pos, at, prevZ);
+        if (r.inside && !prevZ.inside) note({type: 'zone-in', node: z.id});
+        if (!r.inside && prevZ.inside) note({type: 'zone-out', node: z.id});
+        st.zones[z.id] = {inside: r.inside, goodSince: r.goodSince};
+      }
       break;
     }
 
@@ -350,10 +360,16 @@ export function apply(quest, prev, event) {
       refuse('unknown-event');
   }
 
-  if (!st.finished) { retryWaiting(); autoHints(); }
+  if (!st.finished) { retryWaiting(); autoHints(); fireTimers(); }
   if (quest.script?.code) scriptStep();
   st.seq += 1;
   return {state: st, notes};
+
+  // K3 timers of the script: due ones ring (in order), once
+  function fireTimers() {
+    const due = Object.entries(st.timers || {}).filter(([, t]) => t <= at).sort(([, a], [, b]) => a - b);
+    for (const [name] of due) { delete st.timers[name]; note({type: 'timer', node: name}); }
+  }
 
   // --- the scenario script (docs/SCENARIO_LANGUAGE.md): handlers for what just happened ---------------------------
   function scriptStep() {
@@ -406,6 +422,23 @@ export function apply(quest, prev, event) {
         note({type: 'asked', node: key});
       },
       unask: id => { if (st.asks) delete st.asks[String(id)]; },
+      // K3 zones and time
+      inZone: zone => {
+        if (!(quest.zones || []).some(z => z.id === String(zone))) throw new Error(`no zone ${zone}`);
+        return Boolean(st.zones?.[String(zone)]?.inside);
+      },
+      timer: (name, seconds) => {
+        if (st.finished) return;
+        const key = String(name ?? '').trim();
+        const sec = Number(seconds);
+        if (!key || key.length > 40) throw new Error('timer: name it');
+        if (!Number.isFinite(sec) || sec < 0 || sec > LIMITS.timerSeconds) throw new Error(`timer ${key}: 0…${LIMITS.timerSeconds} seconds`);
+        st.timers ??= {};
+        if (!(key in st.timers) && Object.keys(st.timers).length >= LIMITS.timers) throw new Error(`more than ${LIMITS.timers} timers`);
+        st.timers[key] = at + Math.round(sec * 1000);
+      },
+      stopTimer: name => { if (st.timers) delete st.timers[String(name)]; },
+      timeLeft: name => { const t = st.timers?.[String(name)]; return Number.isFinite(t) ? Math.max(0, Math.ceil((t - at) / 1000)) : null; },
       random: () => seededRandom(st),
       now: () => at,
     };
@@ -472,6 +505,8 @@ export function viewOf(quest, st) {
     items, points: settings.scoring === 'none' ? null : st.points, startedAt: st.startedAt,
     eggs: hidden.length ? {found: hidden.filter(n => st.done[n.id]).length, total: hidden.length} : null,
     waiting: Object.keys(st.waiting).length > 0 && !items.length && !Object.keys(st.asks || {}).length,
+    // K3: zones the player sees on the map (the organizer chose «видна игроку»)
+    zones: (quest.zones || []).filter(z => z.visible).map(z => ({id: z.id, title: z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside)})),
     // «вопрос игроку с вариантами»: open questions, oldest first
     asks: Object.entries(st.finished ? {} : st.asks || {}).sort(([, a], [, b]) => (a.at ?? 0) - (b.at ?? 0))
       .map(([id, q]) => ({id, text: q.text, options: q.options})),

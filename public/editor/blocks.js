@@ -15,10 +15,13 @@ export const EVENT_BLOCKS = Object.freeze({
   qg_on_get: {api: 'onGet', item: true},   // K2
   qg_on_lose: {api: 'onLose', item: true},
   qg_on_answer: {api: 'onAnswer', ask: true}, // «вопрос игроку с вариантами»: the handler gets the answer
+  qg_on_enter: {api: 'onEnter', zone: true},  // K3
+  qg_on_exit: {api: 'onExit', zone: true},
+  qg_on_timer: {api: 'onTimer', timer: true},
 });
 
 const ANY = '*';
-const COLOR = {event: 30, action: 160, data: 290, item: 45};
+const COLOR = {event: 30, action: 160, data: 290, item: 45, zone: 200};
 
 /**
  * Register the game blocks and their JavaScript. ctx: {steps() → [[label, id]…], vars() → [[label, id]…]}
@@ -32,6 +35,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
   };
   const varOptions = () => (ctx.vars().length ? ctx.vars() : [[t('blk.no-vars'), '']]);
   const itemOptions = () => (ctx.items?.().length ? ctx.items() : [[t('blk.no-items'), '']]);
+  const zoneOptions = () => (ctx.zones?.().length ? ctx.zones() : [[t('blk.no-zones'), '']]);
   const quote = s => JSON.stringify(String(s ?? ''));
   const body = (block, name = 'DO') => js.statementToCode(block, name);
 
@@ -42,14 +46,17 @@ export function defineGameBlocks(Blockly, js, ctx) {
         if (ev.step) this.appendDummyInput().appendField(new Blockly.FieldDropdown(stepOptions(true)), 'STEP');
         if (ev.item) this.appendDummyInput().appendField(new Blockly.FieldDropdown(itemOptions), 'ITEM');
         if (ev.ask) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.ask-name')), 'ASK');
+        if (ev.zone) this.appendDummyInput().appendField(new Blockly.FieldDropdown(zoneOptions), 'ZONE');
+        if (ev.timer) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.timer-name')), 'TIMER');
         this.appendStatementInput('DO').appendField(t('blk.do'));
         this.setColour(COLOR.event);
         this.setTooltip(t(`blk.${type}.tip`));
       },
     };
     js.forBlock[type] = block => {
-      const step = ev.step ? block.getFieldValue('STEP') : ev.item ? block.getFieldValue('ITEM') : ev.ask ? block.getFieldValue('ASK') : null;
-      const head = (ev.step || ev.item || ev.ask) && step && step !== ANY ? `${ev.api}(${quote(step)}, function (step) {\n` : `${ev.api}(function (step) {\n`;
+      const key = ev.step ? 'STEP' : ev.item ? 'ITEM' : ev.ask ? 'ASK' : ev.zone ? 'ZONE' : ev.timer ? 'TIMER' : null;
+      const step = key ? block.getFieldValue(key) : null;
+      const head = key && step && step !== ANY ? `${ev.api}(${quote(step)}, function (step) {\n` : `${ev.api}(function (step) {\n`;
       return `${head}${body(block)}});\n`;
     };
   }
@@ -102,6 +109,20 @@ export function defineGameBlocks(Blockly, js, ctx) {
   });
   action('qg_unask', b => b.appendDummyInput().appendField(t('blk.qg_unask')).appendField(new Blockly.FieldTextInput(t('blk.ask-name')), 'ASK'),
     b => `unask(${quote(b.getFieldValue('ASK'))});\n`);
+  // K3 — zones and time (Wherigo Zone / ZTimer): a timer rings once after N seconds; zones are drawn in the studio.
+  action('qg_timer', b => { b.appendDummyInput().appendField(t('blk.qg_timer')).appendField(new Blockly.FieldTextInput(t('blk.timer-name')), 'TIMER');
+    b.appendValueInput('SEC').setCheck('Number').appendField(t('blk.qg_timer.after')); b.appendDummyInput().appendField(t('blk.seconds')); b.setInputsInline(true); },
+  b => `timer(${quote(b.getFieldValue('TIMER'))}, ${value(b, 'SEC', '60')});\n`);
+  action('qg_stop_timer', b => b.appendDummyInput().appendField(t('blk.qg_stop_timer')).appendField(new Blockly.FieldTextInput(t('blk.timer-name')), 'TIMER'),
+    b => `stopTimer(${quote(b.getFieldValue('TIMER'))});\n`);
+  reporter('qg_time_left', b => b.appendDummyInput().appendField(t('blk.qg_time_left')).appendField(new Blockly.FieldTextInput(t('blk.timer-name')), 'TIMER'), 'Number',
+    b => [`timeLeft(${quote(b.getFieldValue('TIMER'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  reporter('qg_in_zone', b => b.appendDummyInput().appendField(t('blk.qg_in_zone')).appendField(new Blockly.FieldDropdown(zoneOptions), 'ZONE'), 'Boolean',
+    b => [`inZone(${quote(b.getFieldValue('ZONE'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  reporter('qg_now', b => b.appendDummyInput().appendField(t('blk.qg_now')), 'Number', () => ['now()', js.ORDER_FUNCTION_CALL ?? 2]);
+  for (const type of ['qg_timer', 'qg_stop_timer', 'qg_time_left', 'qg_in_zone', 'qg_now']) {
+    const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.zone); };
+  }
   reporter('qg_answer', b => b.appendDummyInput().appendField(t('blk.qg_answer')), null, () => ['step', js.ORDER_ATOMIC ?? 0]);
 
   // K2 — items: one block = one API command (give, take, place, has, prop, setProp, backpack). The item is a VALUE
@@ -150,6 +171,10 @@ export function toolbox() {
           inputs: {ADD0: shadowText(t('blk.ask-yes')), ADD1: shadowText(t('blk.ask-no'))}}}}},
       block('qg_on_answer'), block('qg_answer'), block('qg_unask'),
     ]},
+    {kind: 'category', name: t('blk.cat.zones'), colour: String(COLOR.zone), contents: [
+      block('qg_on_enter'), block('qg_on_exit'), block('qg_in_zone'),
+      {kind: 'block', type: 'qg_timer', inputs: {SEC: shadowNum(60)}}, block('qg_on_timer'), block('qg_stop_timer'), block('qg_time_left'), block('qg_now'),
+    ]},
     {kind: 'category', name: t('blk.cat.items'), colour: String(COLOR.item), contents: [
       withItem('qg_give'), withItem('qg_take'), withItem('qg_place'), withItem('qg_set_prop', {VALUE: shadowNum(0)}),
       withItem('qg_has'), withItem('qg_prop'), withItem('qg_title'), block('qg_item'), block('qg_backpack'), block('qg_on_get'), block('qg_on_lose'),
@@ -171,6 +196,9 @@ export function stepChoices(quest) {
 }
 export function itemChoices(quest) {
   return (quest?.items || []).map(it => [`${it.icon || '📦'} ${it.title || it.id}`, it.id]);
+}
+export function zoneChoices(quest) {
+  return (quest?.zones || []).map(z => [`${z.title || z.id} (${z.id})`, z.id]);
 }
 export function varChoices(quest) {
   return (quest?.vars || []).map(v => [v.id, v.id]);

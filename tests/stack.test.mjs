@@ -5,15 +5,15 @@ import assert from 'node:assert/strict';
 const {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer} = await import('../public/map/stack.js');
 const ids = stack => stack.map(e => e.id);
 
-test('default order, top first: tasks (the last on top), route, objects, base', () => {
-  assert.deepEqual(ids(normalizeStack(null, ['t1', 't2'])), ['task:t2', 'task:t1', 'route', 'objects', 'base']);
-  assert.deepEqual(normalizeStack([], [])[0], {id: 'route', visible: true, opacity: 1});
+test('default order, top first: tasks (the last on top), zones, route, objects, base', () => {
+  assert.deepEqual(ids(normalizeStack(null, ['t1', 't2'])), ['task:t2', 'task:t1', 'zones', 'route', 'objects', 'base']);
+  assert.deepEqual(normalizeStack([], [])[0], {id: 'zones', visible: true, opacity: 1});
 });
 
 test('a saved stack keeps its order; deleted tasks go, new tasks appear above the top task', () => {
   const saved = [{id: 'objects', visible: false, opacity: 0.5}, {id: 'task:t2'}, {id: 'base'}, {id: 'task:gone'}, {id: 'route'}];
   const s = normalizeStack(saved, ['t1', 't2', 't3']);
-  assert.deepEqual(ids(s), ['objects', 'task:t3', 'task:t1', 'task:t2', 'base', 'route']);
+  assert.deepEqual(ids(s), ['objects', 'task:t3', 'task:t1', 'task:t2', 'base', 'zones', 'route']); // an old stack gets «zones» above its route
   assert.deepEqual(s[0], {id: 'objects', visible: false, opacity: 0.5});
 });
 
@@ -27,7 +27,7 @@ test('broken saved entries are ignored, opacity is clamped', () => {
 test('move up/down, visibility, opacity, z-index', () => {
   let s = normalizeStack(null, ['t1']);
   s = moveLayer(s, 'base', -1);
-  assert.deepEqual(ids(s), ['task:t1', 'route', 'base', 'objects']);
+  assert.deepEqual(ids(s), ['task:t1', 'zones', 'route', 'base', 'objects']);
   assert.equal(moveLayer(s, 'task:t1', -1), s, 'the top layer cannot go higher');
   assert.equal(moveLayer(s, 'objects', 1), s, 'the bottom layer cannot go lower');
   s = setLayer(s, taskLayer('t1'), {visible: false, opacity: 0.333});
