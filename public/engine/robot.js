@@ -42,6 +42,15 @@ function movesOf(quest, st) {
   }
   // «вопрос игроку с вариантами»: every button
   for (const q of view.asks || []) q.options.forEach((o, i) => moves.push({label: `вопрос ${q.id} → ${o}`, events: [{type: 'answer', ask: q.id, option: i}]}));
+  // K3 zones: walk in, walk out (far away); timers: wait until the next one rings
+  for (const z of quest.zones || []) {
+    const inside = st.zones?.[z.id]?.inside;
+    const p = byContour(z.place) ? pointIn(z.place.shape, z.place) : z.place;
+    const to = inside ? {lat: p.lat + 0.05, lon: p.lon} : p;
+    moves.push({label: `${inside ? 'выйти из зоны' : 'войти в зону'} ${z.id}`, events: [1, 2, 3, 4].map(() => ({type: 'gps', lat: to.lat, lon: to.lon, accuracy: 3}))});
+  }
+  const next = Object.entries(st.timers || {}).sort(([, a], [, b]) => a - b)[0];
+  if (next) moves.push({label: `ждать таймер ${next[0]}`, events: [{type: 'tick', until: next[1]}]});
   if (!moves.length && Object.keys(st.waiting).length) moves.push({label: 'ждать 10 мин', events: Array.from({length: 10}, () => ({type: 'tick', minutes: 1}))});
   return moves;
 }
@@ -50,7 +59,8 @@ function movesOf(quest, st) {
 const sig = st => JSON.stringify([
   Object.keys(st.active).sort().map(id => { const a = st.active[id]; return [id, a.attempts ?? 0, a.checks ?? null, a.answer ?? null, a.count ?? null, a.left ?? null]; }),
   Object.keys(st.done).sort(), Object.keys(st.waiting).sort(), st.vars, st.finished?.node ?? null, st.closed,
-  Object.entries(st.asks || {}).map(([k, q]) => [k, q.options, q.values ?? null]).sort(), st.items ?? null]);
+  Object.entries(st.asks || {}).map(([k, q]) => [k, q.options, q.values ?? null]).sort(), st.items ?? null,
+  Object.keys(st.zones || {}).filter(k => st.zones[k].inside).sort(), Object.keys(st.timers || {}).sort()]);
 
 /**
  * explore(quest) → {paths, finishes: {reached: [id], never: [id]}, steps: {opened: [id], never: [id]},
@@ -98,8 +108,9 @@ export function explore(quest, {limits = ROBOT_LIMITS} = {}) {
       for (const ev of m.events) {
         // «need: any» — the task may be done after its first check: the rest of the move is not sent to a closed task
         if ((ev.type === 'confirm' || ev.type === 'submit') && !s.active[ev.node]) continue;
-        time += ev.type === 'tick' ? 60000 : 1000;
-        const r = apply(quest, s, {...ev, at: time});
+        time = Number.isFinite(ev.until) ? Math.max(time + 1000, ev.until) : time + (ev.type === 'tick' ? 60000 : 1000);
+        const {until, ...plain} = ev;
+        const r = apply(quest, s, {...plain, at: time});
         s = r.state; notes.push(...r.notes);
       }
       const p = [...path, m.label];

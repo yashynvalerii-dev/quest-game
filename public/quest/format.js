@@ -26,7 +26,7 @@ export const RADIUS_PRESETS = Object.freeze([15, 30, 50]);
 export const LIMITS = Object.freeze({
   title: 120, text: 2000, button: 40, nodes: 200, participants: 500,
   radiusMin: 1, radiusMax: 1000, radiusGpsWarn: 10, playerRadiusMax: 200, exitBufferMax: 100,
-  checks: 6, hints: 10, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50, names: 500, labels: 200, shapePoints: 2000, items: 200, itemProps: 30,
+  checks: 6, hints: 10, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50, names: 500, labels: 200, shapePoints: 2000, items: 200, itemProps: 30, zones: 100, timers: 20, timerSeconds: 86400,
 });
 
 // Participant codes: 6 symbols without look-alikes (no 0/O, 1/I/L), owner decision 2026-11-01.
@@ -123,6 +123,7 @@ export function validateQuest(input) {
   if (quest.labels !== undefined && (!Array.isArray(quest.labels) || quest.labels.length > LIMITS.labels
     || quest.labels.some(l => !isObj(l) || !num(l.lat, -90, 90) || !num(l.lon, -180, 180) || !isText(l.text, LIMITS.title)))) err('quest.labels');
   checkItems(quest, err);
+  checkZones(quest, err);
 
   // Participants
   if (!Array.isArray(quest.participants)) err('quest.participants');
@@ -372,6 +373,28 @@ function checkItems(quest, err) {
     const w = it.start ?? {where: 'nowhere'};
     if (!isObj(w) || !ITEM_WHERE.includes(w.where) || (w.where === 'step' && !steps.has(w.step))) err('item.start', undefined, {id});
     if (it.media !== undefined && !isObj(it.media)) err('item.props', undefined, {id}); // reserved for pictures (paid plan)
+  }
+}
+
+// Zones (K3, docs/SCENARIO_LANGUAGE.md §13): a named place on the map with no task — a circle or an object's contour
+// (the same place record as a task's, so the same arrival rules and drawing), as Wherigo Zone / GDevelop regions.
+export const ZONE_DEFAULTS = Object.freeze({radiusM: 50, playerRadiusM: 10, exitBufferPct: 15});
+function checkZones(quest, err) {
+  if (quest.zones === undefined) return;
+  if (!Array.isArray(quest.zones) || quest.zones.length > LIMITS.zones) { err('quest.zones'); return; }
+  const seen = new Set();
+  for (const z of quest.zones) {
+    const id = String(z?.id ?? '');
+    if (!isObj(z) || !ID_RE.test(id) || seen.has(id)) { err('zone.id', undefined, {id}); continue; }
+    seen.add(id);
+    if (!isText(z.title, LIMITS.title)) err('zone.title', undefined, {id});
+    const p = z.place;
+    const ok = isObj(p) && ['circle', 'object'].includes(p.kind) && num(p.lat, -90, 90) && num(p.lon, -180, 180)
+      && num(p.radiusM, LIMITS.radiusMin, LIMITS.radiusMax) && num(p.playerRadiusM, 0, LIMITS.playerRadiusMax)
+      && num(p.exitBufferPct, 0, LIMITS.exitBufferMax)
+      && (p.kind === 'circle' || (isShape(p.shape) && pointCount(p.shape) <= LIMITS.shapePoints));
+    if (!ok) err('zone.place', undefined, {id});
+    if (z.visible !== undefined && typeof z.visible !== 'boolean') err('zone.place', undefined, {id});
   }
 }
 

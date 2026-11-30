@@ -2,14 +2,14 @@
 // behaviour in event blocks, as Wherigo builders and GDevelop do). A Blockly workspace bound to one quest: its
 // dropdowns read the quest's steps and variables live; every change gives quest.script = {code, blocks}.
 import {t} from '../i18n.js';
-import {defineGameBlocks, toolbox, stepChoices, varChoices, itemChoices, EVENT_BLOCKS} from './blocks.js';
+import {defineGameBlocks, toolbox, stepChoices, varChoices, itemChoices, zoneChoices, EVENT_BLOCKS} from './blocks.js';
 
 /**
  * container — the tab's element; blockly — {Blockly, js} (loadBlockly()); getQuest() — the quest now;
  * onChange(script) — after every real edit; onSelectStep(id) — a block with a step was selected.
  */
 export function mountLogic(container, {Blockly: B, js, getQuest, onChange, onSelectStep = () => {}, media}) {
-  defineGameBlocks(B, js, {steps: () => stepChoices(getQuest()), vars: () => varChoices(getQuest()), items: () => itemChoices(getQuest())});
+  defineGameBlocks(B, js, {steps: () => stepChoices(getQuest()), vars: () => varChoices(getQuest()), items: () => itemChoices(getQuest()), zones: () => zoneChoices(getQuest())});
   const ws = B.inject(container, {toolbox: toolbox(), media, trashcan: true, scrollbars: true,
     zoom: {controls: true, wheel: true, startScale: 0.9}, grid: {spacing: 24, length: 2, colour: '#e3e7e1', snap: true}});
   const saved = getQuest().script?.blocks;

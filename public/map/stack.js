@@ -5,9 +5,10 @@
 //   'base'    — plain map picture (Leaflet + OSM tiles)
 //   'objects' — Broker full-map objects
 //   'route'   — line through the tasks in their order
+//   'zones'   — K3 zones of the quest (above the route)
 // and one layer per task: 'task:<nodeId>'. Default order bottom → top: base, objects, route, tasks №1, №2… (last on top).
 
-export const FIXED = Object.freeze(['base', 'objects', 'route']);
+export const FIXED = Object.freeze(['base', 'objects', 'route', 'zones']);
 export const taskLayer = id => `task:${id}`;
 export const isTaskLayer = id => id.startsWith('task:');
 
@@ -27,11 +28,11 @@ export function normalizeStack(saved, taskIds) {
     seen.add(e.id);
     stack.push({id: e.id, visible: e.visible !== false, opacity: clampOpacity(e.opacity)});
   }
-  for (const id of ['base', 'objects', 'route']) {
+  for (const id of FIXED) {
     if (seen.has(id)) continue;
     seen.add(id);
     // fixed layers keep their default place: base at the bottom, objects above it, route above objects
-    const below = {base: null, objects: 'base', route: 'objects'}[id];
+    const below = {base: null, objects: 'base', route: 'objects', zones: 'route'}[id];
     const at = below ? stack.findIndex(e => e.id === below) : -1;
     if (at === -1) stack.push(entry(id)); else stack.splice(at, 0, entry(id));
   }
@@ -39,7 +40,7 @@ export function normalizeStack(saved, taskIds) {
   const missing = taskIds.map(taskLayer).filter(id => !seen.has(id)).reverse();
   if (missing.length) {
     const topTask = stack.findIndex(e => isTaskLayer(e.id));
-    const at = topTask === -1 ? stack.findIndex(e => e.id === 'route') : topTask;
+    const at = topTask === -1 ? stack.findIndex(e => e.id === 'zones') : topTask;
     stack.splice(Math.max(0, at), 0, ...missing.map(entry));
   }
   return stack;

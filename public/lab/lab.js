@@ -329,6 +329,18 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
           icon: L.divIcon({className: 'lab-zone-label', html: `<span style="--c:${color}">${escapeHtml(n.title || n.id)}</span>`, iconSize: [140, 18], iconAnchor: [70, -6]})}).addTo(zoneLayer);
       }
     }
+    // K3 zones of the quest (all of them — the lab is the organizer's view): blue, solid while this player is inside
+    for (const z of quest.zones || []) {
+      const inside = Boolean(p?.state.zones?.[z.id]?.inside);
+      const zp = z.place;
+      const style = {color: '#2a6fb0', weight: inside ? 3 : 1.5, fillColor: '#5b9bd5', fillOpacity: inside ? 0.22 : 0.06, dashArray: inside ? null : '6 4', interactive: false};
+      if (byContour(zp)) (zp.shape.type === 'area' ? L.polygon(zp.shape.rings, style) : L.polyline(zp.shape.path, {...style, weight: style.weight + 3})).addTo(zoneLayer);
+      else L.circle([zp.lat, zp.lon], {...style, radius: zp.radiusM}).addTo(zoneLayer);
+      if (map.getZoom() >= 15) {
+        L.marker([zp.lat, zp.lon], {interactive: false, keyboard: false,
+          icon: L.divIcon({className: 'lab-zone-label', html: `<span style="--c:#2a6fb0">◎ ${escapeHtml(z.title || z.id)}</span>`, iconSize: [140, 18], iconAnchor: [70, -6]})}).addTo(zoneLayer);
+      }
+    }
   }
 
   // --- screen ----------------------------------------------------------------------------------------------------------

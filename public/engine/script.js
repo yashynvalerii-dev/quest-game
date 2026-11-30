@@ -21,12 +21,15 @@ export const SCRIPT_EVENTS = Object.freeze({
   onFinish: 'finished',    // a finish step reached
   onGet: 'item-got',       // K2: an item came into the backpack (the «step» is the item id)
   onLose: 'item-lost',     // …and left it
-  onAnswer: 'answered',    // the player answered ask(name, …): the «step» is the question's name, the handler gets the answer
+  onAnswer: 'answered',
+  onEnter: 'zone-in',      // K3: the player came into a zone (the «step» is the zone id)
+  onExit: 'zone-out',      // …and left it
+  onTimer: 'timer',        // a timer of the script rang (the «step» is the timer's name)    // the player answered ask(name, …): the «step» is the question's name, the handler gets the answer
 });
 
 /** Actions the API offers inside handlers (see makeApi in game.js). */
 export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points', 'open', 'random', 'now',
-  'give', 'take', 'place', 'has', 'whereIs', 'backpack', 'prop', 'setProp', 'itemTitle', 'ask', 'unask']);
+  'give', 'take', 'place', 'has', 'whereIs', 'backpack', 'prop', 'setProp', 'itemTitle', 'ask', 'unask', 'inZone', 'timer', 'stopTimer', 'timeLeft']);
 
 const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'onStart' || name === 'onFinish'
   ? `function ${name}(f) { __qgOn('${type}', null, f); }`

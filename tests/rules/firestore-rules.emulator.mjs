@@ -54,6 +54,9 @@ await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {script: 'x
 // K2 items (2026-11-29)
 await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {items: [{id: 'key', title: 'Ключ', icon: '🗝️', props: {weight: 0.1}, start: {where: 'nowhere'}}]})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {items: 'oops'})));
+// K3 zones (2026-11-30)
+await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {zones: [{id: 'z1', title: 'Лес', place: {kind: 'circle', lat: 1, lon: 2, radiusM: 50, playerRadiusM: 10, exitBufferPct: 15}}]})));
+await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {zones: 'oops'})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 1})));             // old formats: no
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 3})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {formatVersion: 2, settings: 'x'})));
