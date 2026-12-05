@@ -4,13 +4,13 @@
   "probes": [
     {
       "cell": "1,1",
-      "hover": "Жилой квартал",
-      "card": "Жилой квартал"
+      "hover": "Промзона",
+      "card": "Промзона"
     },
     {
       "cell": "2,1",
-      "hover": "Wohnquartier Hans-Sailer-Straße — Пустырь",
-      "card": "Wohnquartier Hans-Sailer-Straße"
+      "hover": "Жилой квартал",
+      "card": "Жилой квартал"
     },
     {
       "cell": "3,1",
@@ -84,18 +84,18 @@
     },
     {
       "cell": "2,4",
-      "hover": "Многоквартирный дом · Nordstraße 51",
-      "card": "Многоквартирный дом"
+      "hover": "Nordstraße — Жилая улица · покрытие: sett",
+      "card": "Nordstraße"
     },
     {
       "cell": "3,4",
-      "hover": "L50 — Дом культуры · Lassallestraße 50",
-      "card": "L50"
+      "hover": "Lassallestraße — Жилая улица · покрытие: sett",
+      "card": "Lassallestraße"
     },
     {
       "cell": "4,4",
-      "hover": "Главный вход · Bebelstraße 41",
-      "card": "Главный вход"
+      "hover": "Граница почтового индекса",
+      "card": "Граница почтового индекса"
     },
     {
       "cell": "5,4",
@@ -134,7 +134,7 @@
   },
   "editor": {
     "codeChars": 267,
-    "blocks": 101,
+    "blocks": 102,
     "playing": "#lab",
     "findings": []
   },
@@ -145,7 +145,7 @@
     "pmap": {
       "normal": {
         "street": 3,
-        "place": 5
+        "place": 6
       },
       "me": 1,
       "large": {
