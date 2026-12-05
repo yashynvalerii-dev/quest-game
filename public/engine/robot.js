@@ -2,7 +2,7 @@
 // real engine along every branch: comes to the places, answers right and wrong, tries every option of a choice,
 // waits when the game waits. It collects script errors during play, stuck games, steps and finishes nobody reaches,
 // endless paths. Pure and deterministic; tests: tests/robot.test.mjs.
-import {newGame, apply, viewOf, itemNear} from './game.js';
+import {newGame, apply, viewOf, itemNear, itemIds} from './game.js';
 import {nodeOf} from './v2.js';
 import {pointIn} from './shape.js';
 import {byContour} from './arrival.js';
@@ -74,7 +74,7 @@ const sig = (quest, st) => JSON.stringify([
   Object.entries(st.asks || {}).map(([k, q]) => [k, q.options, q.values ?? null]).sort(), st.items ?? null,
   Object.keys(st.zones || {}).filter(k => st.zones[k].inside).sort(), Object.keys(st.timers || {}).sort(),
   Object.entries(st.chars || {}).map(([k, c]) => [k, c.inside, c.shown ?? null, c.place ? [c.place.lat, c.place.lon] : null]).sort(), st.cmds ?? null,
-  (quest.items || []).filter(i => itemNear(quest, st, i.id)).map(i => i.id), (st.popups || []).map(m => m.name)]);
+  itemIds(quest, st).filter(id => itemNear(quest, st, id)), (st.popups || []).map(m => m.name)]);
 
 /**
  * explore(quest) → {paths, finishes: {reached: [id], never: [id]}, steps: {opened: [id], never: [id]},
