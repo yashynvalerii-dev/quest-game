@@ -1,1 +1,1 @@
-feature/b0044-activity-score 7a71c37 status=0
+feature/b0045-activity-protocol f7ff79c status=0
