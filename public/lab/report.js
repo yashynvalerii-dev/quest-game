@@ -34,7 +34,7 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
         name: p.name, online: p.online, queued: p.outbox?.items?.length || 0,
         walkedM: Math.round(p.stats?.walkedM || 0), teleports: p.stats?.teleports || 0, blocked: p.stats?.blocked || 0,
         started: st.startedAt ? new Date(st.startedAt).toISOString() : null,
-        finished: st.finished ? {node: st.finished.node, title: title(st.finished.node), minutes: Math.round((st.finished.at - st.startedAt) / 6000) / 10} : null,
+        finished: st.finished ? {node: st.finished.node, title: st.finished.node ? title(st.finished.node) : (quest.activities || []).find(a => a.id === st.finished.activity)?.title || st.finished.activity, minutes: Math.round((st.finished.at - st.startedAt) / 6000) / 10} : null,
         activities: (v.activities || []).map(a => ({id: a.id, title: a.title, state: a.state,
           minutes: a.at && a.since ? Math.round((a.at - a.since) / 6000) / 10 : null})),
         ended: st.ended ? {text: st.ended.text, minutes: st.startedAt ? Math.round((st.ended.at - st.startedAt) / 6000) / 10 : null} : null,

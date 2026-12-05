@@ -4,7 +4,7 @@
 // Texts: public/locales/ru.js 'an.*'. Tests: tests/analyze.test.mjs.
 import '../vendor/js-interpreter.js'; // puts the acorn parser on globalThis
 import {inspectScript, SCRIPT_EVENTS} from '../engine/script.js';
-import {validateQuest} from '../quest/format.js';
+import {validateQuest, upgraded} from '../quest/format.js';
 import {explore} from '../engine/robot.js';
 
 const EVENTS = Object.keys(SCRIPT_EVENTS);
@@ -39,6 +39,7 @@ export function logicFindings(quest, code) {
   let askedAny = false, answeredAny = false;
   const zones = new Set((quest.zones || []).map(z => z.id));
   const chars = new Set((quest.characters || []).map(c => c.id));
+  const acts = new Set((quest.activities || []).map(a => a.id));
   const objects = new Map([...(quest.items || []), ...(quest.characters || [])].map(o => [o.id, o]));
   const heard = new Set();
   let heardAny = false;
@@ -86,6 +87,11 @@ export function logicFindings(quest, code) {
     if (['onEnter', 'onExit', 'inZone'].includes(name)) {
       if (typeof a0 === 'string' && !zones.has(a0)) add('error', 'an.no-zone', {zone: a0});
       if (name !== 'inZone') { handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`); return; }
+    }
+    // Free Play 2б: activities by id
+    if (['startActivity', 'finishActivity', 'failActivity', 'activityState', 'onActivityStart', 'onActivityEnd'].includes(name)) {
+      if (typeof a0 === 'string' && !acts.has(a0)) add('error', 'an.no-activity', {id: a0});
+      if (name.startsWith('on')) { handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`); return; }
     }
     if (name === 'onCommand') {
       const cmd = lit(n.arguments[1]);
@@ -167,7 +173,7 @@ export function buildReport(quest, code, {extra = [], robot = true, logic = true
   const findings = [...extra];
   const ins = inspectScript(code);
   if (!ins.ok) findings.push({level: 'error', kind: 'build', code: 'an.script', params: {message: ins.error.message, line: ins.error.line ?? ''}});
-  const q = {...quest, script: {code}};
+  const q = {...upgraded(quest), script: {code}}; // a quest of the one-line days: one activity «main»
   for (const i of validateQuest(q).issues) {
     if (i.code === 'settings.contact-missing' || i.code === 'participants.none') continue; // switching on, not playing
     findings.push({level: i.level, kind: 'build', code: `issue.${i.code}`, params: {...(i.params || {}), node: i.node ?? ''}});

@@ -9,7 +9,7 @@ import {createAreaSource} from '../map/areas.js';
 import {createObjectLayer} from '../map/layer.js';
 import {demoQuest} from '../engine/demo.js';
 import {toV2} from '../engine/v2.js';
-import {defineGameBlocks, toolbox, stepChoices, varChoices, itemChoices, zoneChoices, charChoices, EVENT_BLOCKS} from './blocks.js';
+import {defineGameBlocks, toolbox, stepChoices, varChoices, itemChoices, zoneChoices, charChoices, actChoices, EVENT_BLOCKS} from './blocks.js';
 import {buildReport, reportMarkdown} from './analyze.js';
 import {attachLibrary} from './library.js';
 import {displayVersion} from '../version.js';
@@ -222,7 +222,7 @@ export function scriptEditorView(root, {ensureCloud, leaflet, areaSource = creat
       return;
     }
     build();
-    defineGameBlocks(B, js, {steps: () => stepChoices(quest), vars: () => varChoices(quest), items: () => itemChoices(quest), zones: () => zoneChoices(quest), chars: () => charChoices(quest)});
+    defineGameBlocks(B, js, {steps: () => stepChoices(quest), vars: () => varChoices(quest), items: () => itemChoices(quest), zones: () => zoneChoices(quest), chars: () => charChoices(quest), acts: () => actChoices(quest)});
     ws = B.inject(ui.blocks, {toolbox: toolbox(), media: `${BLOCKLY}media/`, trashcan: true, scrollbars: true,
       zoom: {controls: true, wheel: true, startScale: 0.9}, grid: {spacing: 24, length: 2, colour: '#e3e7e1', snap: true}});
     let saved = questId ? quest.script : null;

@@ -260,5 +260,8 @@ Scratch, расширения MakeCode. Слой «рецепты» из при�
   финал «выполнена». Вид (`viewOf`): `activities: [{id, title, state: idle|running|done|failed, since, at, text}]`.
 - Робот: `activities: {started, never}`; «ни разу не началась» — предупреждение `an.activity-never`; «застрял» —
   только если активность идёт (или открыт шаг) и ходов нет.
-- Дальше: 2б — кубики «начать / завершить / провалить активность», событие «когда активность завершена»; 2в — баллы,
+- 2б (v0.36.0): API `startActivity(id)`, `finishActivity(id)` (итог done — тоже результат игрока), `failActivity(id)`,
+  `activityState(id)` → `idle|running|done|failed`; события `onActivityStart(id, f)`, `onActivityEnd(id, function (result) {…})`.
+  Неизвестный id — ошибка анализатора `an.no-activity` и ошибка сценария в игре. Кубики — категория «Активности».
+- Дальше: 2в — баллы,
   секундомер, лимит времени, повтор, журнал; 2г — шаблоны соревнований.
