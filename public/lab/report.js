@@ -33,6 +33,7 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
         walkedM: Math.round(p.stats?.walkedM || 0), teleports: p.stats?.teleports || 0, blocked: p.stats?.blocked || 0,
         started: st.startedAt ? new Date(st.startedAt).toISOString() : null,
         finished: st.finished ? {node: st.finished.node, title: title(st.finished.node), minutes: Math.round((st.finished.at - st.startedAt) / 6000) / 10} : null,
+        ended: st.ended ? {text: st.ended.text, minutes: st.startedAt ? Math.round((st.ended.at - st.startedAt) / 6000) / 10 : null} : null,
         points: v.points, vars: st.vars,
         bag: (v.bag || []).map(i => ({id: i.id, title: i.title, props: st.items?.[i.id]?.props ?? i.props ?? {}})),
         items: Object.fromEntries(Object.entries(st.items || {}).map(([id, it]) => [id, it.at])),
@@ -70,7 +71,7 @@ export function reportMarkdown(r) {
   }
   for (const p of r.players) {
     out.push(`## Игрок «${p.name}»${p.online ? '' : ' (без связи)'}`, '',
-      `- Старт: ${show(p.started)}; финиш: ${p.finished ? `${p.finished.title} за ${p.finished.minutes} мин` : '—'}; баллы: ${show(p.points)}`,
+      `- Старт: ${show(p.started)}; финиш линии: ${p.finished ? `${p.finished.title} за ${p.finished.minutes} мин` : '—'}; игра окончена: ${p.ended ? `«${p.ended.text}» на ${p.ended.minutes} мин` : 'нет (мир идёт)'}; баллы: ${show(p.points)}`,
       `- Где: ${p.at.length ? p.at.join(', ') : 'нигде (не на месте задания, вне зон)'}`,
       `- Сейчас: ${p.now.length ? p.now.join(', ') : '—'}; ждёт: ${p.waiting.length ? p.waiting.join(', ') : '—'}`,
       `- Переменные: ${Object.keys(p.vars || {}).length ? Object.entries(p.vars).map(([k, v]) => `${k} = ${show(v)}`).join('; ') : '—'}`,

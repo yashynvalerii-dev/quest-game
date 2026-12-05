@@ -41,7 +41,7 @@ test('the G1 example is valid; an active quest needs the organizer contact; old 
 
 test('newTask + newQuest build a quest that validates once filled in', () => {
   const q = F.newQuest('q1', 'Тест');
-  assert.ok(errors(F.validateQuest(q)).includes('quest.no-tasks'));
+  assert.deepEqual(errors(F.validateQuest(q)), []); // Free Play: a world without tasks is not an error
   const t = F.newTask('t1', {lat: 50.1, lon: 11});
   t.title = 'Точка'; t.text = 'Идите сюда.';
   q.nodes.unshift(t); q.start = 't1'; q.edges.push({from: 't1', to: 'end'});
@@ -66,16 +66,20 @@ test('an outdated format version is recognized, not read', () => {
   assert.deepEqual(r.issues[0].params, {found: 0, expected: 2});
 });
 
-test('finish unreachable, dead end and loop without exit are errors', () => {
+test('Free Play: finish unreachable, dead end and loop without exit are warnings, not errors', () => {
+  const warns = r => r.issues.filter(i => i.level === 'warning').map(i => i.code);
   const noFinishEdge = clone(G1); noFinishEdge.edges = [{from: 't1', to: 't2'}];
-  let e = errors(F.validateQuest(noFinishEdge));
-  assert.ok(e.includes('quest.finish-unreachable'));
-  assert.ok(e.includes('node.dead-end'));
+  let r = F.validateQuest(noFinishEdge);
+  assert.deepEqual(errors(r), []);
+  assert.ok(warns(r).includes('quest.finish-unreachable'));
+  assert.ok(warns(r).includes('node.dead-end'));
 
   const loop = clone(G1); loop.edges = [{from: 't1', to: 't2'}, {from: 't2', to: 't1'}];
-  e = errors(F.validateQuest(loop));
-  assert.ok(e.includes('node.no-way-to-finish'));
-  assert.ok(e.includes('quest.finish-unreachable'));
+  r = F.validateQuest(loop);
+  assert.ok(warns(r).includes('node.no-way-to-finish'));
+  // an empty world — no start, no tasks, no finish — is fine
+  const empty = {...clone(G1), start: undefined, nodes: [], edges: []};
+  assert.deepEqual(errors(F.validateQuest(empty)), []);
 });
 
 test('an orphan task is a warning; two plain exits from a task are an error', () => {

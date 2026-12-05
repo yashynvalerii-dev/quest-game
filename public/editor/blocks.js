@@ -99,6 +99,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
       title ? `title: ${title}` : null, b.getFieldValue('DIARY') === 'FALSE' ? 'diary: false' : null].filter(Boolean);
     return `popup(${quote(b.getFieldValue('POPUP'))}, ${value(b, 'TEXT', "''")}${opts.length ? `, {${opts.join(', ')}}` : ''});\n`;
   });
+  action('qg_end_game', b => b.appendValueInput('TEXT').appendField(t('blk.qg_end_game')), b => `endGame(${value(b, 'TEXT', "''")});\n`);
   action('qg_close_popup', b => b.appendDummyInput().appendField(t('blk.qg_close_popup')).appendField(new Blockly.FieldTextInput(t('blk.popup-name')), 'POPUP'),
     b => `closePopup(${quote(b.getFieldValue('POPUP'))});\n`);
   action('qg_points', b => b.appendValueInput('N').setCheck('Number').appendField(t('blk.qg_points')),
@@ -218,6 +219,7 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.game'), colour: String(COLOR.action), contents: [
       {kind: 'block', type: 'qg_say', inputs: {TEXT: shadowText(t('blk.say-example'))}},
       {kind: 'block', type: 'qg_popup', inputs: {TEXT: shadowText(t('blk.say-example'))}}, block('qg_on_close'), block('qg_close_popup'),
+      {kind: 'block', type: 'qg_end_game', inputs: {TEXT: shadowText(t('play.ended'))}},
       {kind: 'block', type: 'qg_points', inputs: {N: shadowNum(10)}},
       block('qg_open'),
       {kind: 'block', type: 'qg_set', inputs: {VALUE: shadowNum(0)}},

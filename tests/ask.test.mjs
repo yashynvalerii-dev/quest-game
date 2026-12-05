@@ -10,7 +10,7 @@ const quest = code => ({
   format: 'quest-game', formatVersion: 2, id: 'q-ask', title: 'ask', status: 'draft', settings: {scoring: 'none', mode: 'self', contact: 'x'},
   vars: [{id: 'gold', kind: 'number', initial: 0}], participants: [], start: 't1',
   nodes: [{id: 't1', type: 'task', title: 'Торговец', text: 'Подойди', checks: {need: 'all', list: [{kind: 'code', value: '1'}]}, show: {mode: 'text'}},
-    {id: 'end', type: 'finish', text: 'Конец'}],
+    {id: 'end', type: 'finish', text: 'Конец', ends: true}],
   edges: [{from: 't1', to: 'end'}],
   items: [{id: 'shell', title: 'Ракушка', icon: '🐚', props: {price: 60}, start: {where: 'player'}},
     {id: 'stone', title: 'Камень', icon: '🪨', props: {price: 10}, start: {where: 'player'}}],

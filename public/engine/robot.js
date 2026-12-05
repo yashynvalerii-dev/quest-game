@@ -70,7 +70,7 @@ function movesOf(quest, st) {
 // What makes two games the same for the robot (not the clock): open steps with their progress, done, waiting, memory.
 const sig = (quest, st) => JSON.stringify([
   Object.keys(st.active).sort().map(id => { const a = st.active[id]; return [id, a.attempts ?? 0, a.checks ?? null, a.answer ?? null, a.count ?? null, a.left ?? null]; }),
-  Object.keys(st.done).sort(), Object.keys(st.waiting).sort(), st.vars, st.finished?.node ?? null, st.closed,
+  Object.keys(st.done).sort(), Object.keys(st.waiting).sort(), st.vars, st.finished?.node ?? null, st.ended ? 1 : 0, st.closed,
   Object.entries(st.asks || {}).map(([k, q]) => [k, q.options, q.values ?? null]).sort(), st.items ?? null,
   Object.keys(st.zones || {}).filter(k => st.zones[k].inside).sort(), Object.keys(st.timers || {}).sort(),
   Object.entries(st.chars || {}).map(([k, c]) => [k, c.inside, c.shown ?? null, c.place ? [c.place.lat, c.place.lon] : null]).sort(), st.cmds ?? null,
@@ -107,14 +107,16 @@ export function explore(quest, {limits = ROBOT_LIMITS} = {}) {
   const stack = [{st: start.state, path: ['старт'], t: T0, waits: 0}];
   while (stack.length) {
     const {st, path, t, waits} = stack.pop();
-    if (st.finished) continue;
+    if (st.ended) continue; // Free Play: a finish ends a chain, not the world — the robot looks further
     const key = sig(quest, st);
     if (seen.has(key)) continue;
     seen.add(key);
     if (++states > limits.states) { limit = true; break; }
     if (path.length > limits.depth) { limit = true; continue; }
     const moves = movesOf(quest, st);
-    if (!moves.length) { stuck.push({path}); continue; }
+    // stuck = the chain (from the start) is not finished, or a task / a wait is open, and nothing can be done;
+    // a finished chain or a quiet world without a start is not stuck
+    if (!moves.length) { if (!st.finished && (quest.start || Object.keys(st.active).length || Object.keys(st.waiting).length)) stuck.push({path}); continue; }
     for (const m of moves.reverse()) {
       // a repeating timer (an anomaly's damage) is not a stuck game: stop waiting there, try the other moves
       // (scenario department 2026-12-02); a game with nothing else to do is still reported below

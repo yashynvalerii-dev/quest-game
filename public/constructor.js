@@ -1068,7 +1068,11 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     if (selected === 'end') {
       ui.props.append(h('h2', {}, t('ed.finish')),
         field(t('ed.finish-text'), h('textarea', {rows: 4, maxlength: String(LIMITS.text), value: E.finishOf(quest).text,
-          oninput: e => apply(E.setFinishText(quest, e.target.value))})));
+          oninput: e => apply(E.setFinishText(quest, e.target.value))})),
+        h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(E.finishOf(quest).ends), onchange: e => {
+          const q = structuredClone(quest); const f = E.finishOf(q); if (e.target.checked) f.ends = true; else delete f.ends; apply(q, {props: true}); }}),
+        ' ', t('ed.finish.ends')),
+        h('small', {}, t('ed.finish.ends-hint')));
       return;
     }
     if (selected === 'settings') { ui.props.append(...settingsPanel()); return; }
