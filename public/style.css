@@ -543,3 +543,11 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .help-short { font-weight: 600; }
 .help-example { background: #f5f8f3; border-radius: 8px; padding: 8px 10px; }
 .help-anchor { color: #9aa59d; text-decoration: none; font-weight: 400; }
+
+/* «Сообщение на экране» — over any tab of the phone */
+.phone { position: relative; }
+.ph-popup { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 18px; background: rgba(10, 20, 14, .55); }
+.ph-popup-card { width: 100%; max-width: 340px; background: #fff; color: #14231c; border-radius: 14px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.35); border-top: 5px solid #f2b544; }
+.ph-popup-card h3 { margin: 0 0 6px; }
+.ph-popup-card p { margin: 0 0 12px; white-space: pre-wrap; }
+.ph-popup-foot { display: flex; gap: 8px; align-items: center; justify-content: space-between; }

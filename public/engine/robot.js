@@ -40,6 +40,8 @@ function movesOf(quest, st) {
     const maxWrong = Math.max(1, ...asked.map(c => Number(c.attempts) || 0));
     if (asked.length && (st.active[id]?.attempts ?? 0) < maxWrong) moves.push({label: `задание ${id}: неверно`, events: [...at, ...asked.map(c => ({type: 'submit', node: id, kind: c.kind, value: WRONG}))]});
   }
+  // «сообщение на экране»: close the first one (as the player does)
+  if (view.popups?.length) moves.push({label: `закрыть сообщение ${view.popups[0].name}`, events: [{type: 'close-popup', name: view.popups[0].name}]});
   // «вопрос игроку с вариантами»: every button
   for (const q of view.asks || []) q.options.forEach((o, i) => moves.push({label: `вопрос ${q.id} → ${o}`, events: [{type: 'answer', ask: q.id, option: i}]}));
   // K3 zones: walk in, walk out (far away); timers: wait until the next one rings
@@ -72,7 +74,7 @@ const sig = (quest, st) => JSON.stringify([
   Object.entries(st.asks || {}).map(([k, q]) => [k, q.options, q.values ?? null]).sort(), st.items ?? null,
   Object.keys(st.zones || {}).filter(k => st.zones[k].inside).sort(), Object.keys(st.timers || {}).sort(),
   Object.entries(st.chars || {}).map(([k, c]) => [k, c.inside, c.shown ?? null, c.place ? [c.place.lat, c.place.lon] : null]).sort(), st.cmds ?? null,
-  (quest.items || []).filter(i => itemNear(quest, st, i.id)).map(i => i.id)]);
+  (quest.items || []).filter(i => itemNear(quest, st, i.id)).map(i => i.id), (st.popups || []).map(m => m.name)]);
 
 /**
  * explore(quest) → {paths, finishes: {reached: [id], never: [id]}, steps: {opened: [id], never: [id]},

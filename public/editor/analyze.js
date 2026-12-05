@@ -43,6 +43,8 @@ export function logicFindings(quest, code) {
   const heard = new Set();
   let heardAny = false;
   const timers = new Set(), rung = new Set();
+  const popups = new Set(), closes = new Set();
+  let popupsAny = false;
   let timersAny = false, rungAny = false;
   walk(ast, n => {
     const name = callName(n);
@@ -114,6 +116,12 @@ export function logicFindings(quest, code) {
       const sec = lit(n.arguments[1]);
       if (typeof sec === 'number' && sec <= 0) add('warning', 'an.timer-zero', {timer: a0 ?? '?'});
     }
+    if (name === 'popup') { if (typeof a0 === 'string') popups.add(a0); else popupsAny = true; }
+    if (name === 'onClose') {
+      if (typeof a0 === 'string') closes.add(a0);
+      handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`);
+      return;
+    }
     if (name === 'ask') {
       if (typeof a0 === 'string') asked.add(a0); else askedAny = true;
       const opts = n.arguments[2];
@@ -141,6 +149,7 @@ export function logicFindings(quest, code) {
   if (!heardAny) for (const o of objects.values()) for (const c of o.commands || []) {
     if (!heard.has(`${o.id}>${c.id}`) && !heard.has(`${o.id}>*`)) add('warning', 'an.command-no-handler', {obj: o.id, command: c.id});
   }
+  if (!popupsAny) for (const a of closes) if (!popups.has(a)) add('warning', 'an.close-never-shown', {name: a});
   if (!timersAny) for (const a of rung) if (!timers.has(a)) add('warning', 'an.timer-never-set', {timer: a});
   if (!rungAny) for (const a of timers) if (!rung.has(a)) add('warning', 'an.timer-no-handler', {timer: a});
   if (!askedAny) for (const a of answered) if (!asked.has(a)) add('warning', 'an.answer-never-asked', {ask: a});
