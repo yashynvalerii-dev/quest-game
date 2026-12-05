@@ -21,14 +21,30 @@ export const finishOf = quest => quest.nodes.find(n => n.type === 'finish');
 
 export const inLine = t => !t.hidden && !t.reserve;
 
-// Rebuilds start and edges from the order of tasks in the line: t1 -> t2 -> ... -> finish.
+// Rebuilds start and edges from the order of tasks in the line: t1 -> t2 -> ... -> finish. Free Play: the line and
+// its finish are optional — no tasks and no finish = no start (an empty world).
 export function relink(quest) {
   const q = structuredClone(quest);
   const order = tasksOf(q).filter(inLine).map(t => t.id);
-  const end = finishOf(q).id;
-  q.start = order[0] ?? end;
-  q.edges = [...order, end].slice(1).map((to, i) => ({from: order[i], to}));
+  const end = finishOf(q)?.id;
+  const chain = end ? [...order, end] : order;
+  if (chain.length) q.start = chain[0]; else delete q.start;
+  q.edges = chain.slice(1).map((to, i) => ({from: chain[i], to}));
   return q;
+}
+
+/** Free Play: the finish of the line is added on purpose (a world may have none). */
+export function addFinish(quest, text = 'Квест пройден!') {
+  if (finishOf(quest)) return quest;
+  const q = structuredClone(quest);
+  const used = new Set(q.nodes.map(n => n.id));
+  q.nodes.push({id: used.has('end') ? `end${q.nodes.length}` : 'end', type: 'finish', text});
+  return relink(q);
+}
+export function removeFinish(quest) {
+  const q = structuredClone(quest);
+  q.nodes = q.nodes.filter(n => n.type !== 'finish');
+  return relink(q);
 }
 
 function nextTaskId(quest) {
@@ -45,7 +61,7 @@ export function addTask(quest, point = {}) {
   const task = newTask(id, point);
   task.title = '';
   const finishIndex = q.nodes.findIndex(n => n.type === 'finish');
-  q.nodes.splice(finishIndex, 0, task);
+  if (finishIndex < 0) q.nodes.push(task); else q.nodes.splice(finishIndex, 0, task);
   return {quest: relink(q), id};
 }
 
@@ -115,6 +131,7 @@ export function setSettings(quest, patch) {
 
 export function setFinishText(quest, text) {
   const q = structuredClone(quest);
+  if (!finishOf(q)) return q;
   finishOf(q).text = text;
   return q;
 }

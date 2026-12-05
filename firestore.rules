@@ -21,7 +21,7 @@ service cloud.firestore {
     function validQuest(questId, d) {
       return d.keys().hasOnly(['format', 'formatVersion', 'id', 'title', 'status', 'participants', 'start',
                                'nodes', 'edges', 'ownerUid', 'updatedAt', 'settings', 'vars', 'names', 'labels', 'script', 'items', 'zones', 'characters'])
-        && d.keys().hasAll(['format', 'formatVersion', 'id', 'title', 'status', 'participants', 'start',
+        && d.keys().hasAll(['format', 'formatVersion', 'id', 'title', 'status', 'participants',
                             'nodes', 'edges', 'ownerUid'])
         && d.format == 'quest-game/scenario'
         && d.formatVersion == 2
@@ -40,8 +40,9 @@ service cloud.firestore {
         && d.title is string && d.title.size() <= 120
         && d.status in ['draft', 'active', 'disabled']
         && d.participants is list && d.participants.size() <= 500
-        && d.start is string && d.start.size() <= 40
-        && d.nodes is list && d.nodes.size() >= 1 && d.nodes.size() <= 200
+        // Free Play (owner 2026-12-05): an empty world has no start and no nodes
+        && (!('start' in d) || (d.start is string && d.start.size() <= 40))
+        && d.nodes is list && d.nodes.size() <= 200
         && d.edges is list && d.edges.size() <= 400
         && d.ownerUid == request.auth.uid;
     }

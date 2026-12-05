@@ -67,7 +67,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
 
   // --- players -------------------------------------------------------------------------------------------------------
   function startPoint(i) {
-    const first = nodeOf(quest, quest.start)?.place;
+    const first = nodeOf(quest, quest.start)?.place || quest.zones?.[0]?.place || quest.characters?.[0]?.place;
     const c = Number.isFinite(first?.lat) ? first : origin;
     return toLatLon(c, {x: -60 + i * 25, y: -140}); // a short walk south-west of the first place
   }

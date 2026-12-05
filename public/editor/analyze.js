@@ -163,7 +163,7 @@ export function logicFindings(quest, code) {
  * The whole build: → {ok (no errors), findings: [{level, kind, code, params}], robot, at}
  * extra — findings from the editor itself (blocks outside events, empty dropdowns).
  */
-export function buildReport(quest, code, {extra = [], robot = true} = {}) {
+export function buildReport(quest, code, {extra = [], robot = true, logic = true} = {}) {
   const findings = [...extra];
   const ins = inspectScript(code);
   if (!ins.ok) findings.push({level: 'error', kind: 'build', code: 'an.script', params: {message: ins.error.message, line: ins.error.line ?? ''}});
@@ -172,7 +172,9 @@ export function buildReport(quest, code, {extra = [], robot = true} = {}) {
     if (i.code === 'settings.contact-missing' || i.code === 'participants.none') continue; // switching on, not playing
     findings.push({level: i.level, kind: 'build', code: `issue.${i.code}`, params: {...(i.params || {}), node: i.node ?? ''}});
   }
-  if (ins.ok) findings.push(...logicFindings(q, code));
+  if (ins.ok && logic) findings.push(...logicFindings(q, code));
+  // robot «off» (Free Play, owner 2026-12-05): integrity only — errors stay, logic warnings go
+  if (!logic) for (let i = findings.length - 1; i >= 0; i--) if (findings[i].level !== 'error') findings.splice(i, 1);
   let run = null;
   if (robot && ins.ok && !findings.some(f => f.level === 'error' && f.kind === 'build')) {
     run = explore(q);
