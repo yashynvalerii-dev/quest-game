@@ -122,7 +122,7 @@
     "items": 1,
     "help": 6,
     "helpLink": "#help/items",
-    "toolbox": 14,
+    "toolbox": 15,
     "library": 1,
     "codeTab": 1,
     "report": "Отчёт сборки: Ошибок: 4, предупреждений: 1. Сборка ❌ t1 · Укажите название задания. ❌ t1 · Напишите текст задания для игрока. ❌ t2 · Укажите название задания. ❌",
@@ -138,7 +138,7 @@
   },
   "editor": {
     "codeChars": 267,
-    "blocks": 102,
+    "blocks": 110,
     "playing": "#lab",
     "findings": []
   },
@@ -149,7 +149,7 @@
     "pmap": {
       "normal": {
         "street": 3,
-        "place": 5
+        "place": 6
       },
       "me": 1,
       "large": {
