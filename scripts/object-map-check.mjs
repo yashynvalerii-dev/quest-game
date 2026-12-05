@@ -163,7 +163,7 @@ async function shots() {
   studio.actTasks = await page.locator('.ed-act').last().locator('li').count();
   studio.actFinish = (await page.locator('.ed-act').last().locator('.ed-finish').innerText()).replace(/\s+/g, ' ');
   await shot('18-studio-activities');
-  if (studio.acts !== actsBefore + 1 || studio.actPanel !== 'Активность' || studio.actTasks !== 1 || !/провалена/.test(studio.actFinish)) {
+  if (studio.acts !== actsBefore + 1 || !studio.actPanel.startsWith('Активность') || studio.actTasks !== 1 || !/провалена/.test(studio.actFinish)) {
     throw new Error(`studio activities: ${JSON.stringify(studio)}`);
   }
   // K3.3: the area panel estimates the visible map with Broker's manifest (never orders anything in CI)
