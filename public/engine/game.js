@@ -240,7 +240,7 @@ export function apply(quest, prev, event) {
     if (v.at === to) return;
     const was = v.at;
     v.at = to;
-    const title = (quest.items || []).find(i => i.id === String(item))?.title || String(item);
+    const title = itemDef(quest, st, item)?.title || String(item);
     if (to === 'player') { diary('item', null, title, {item: String(item), got: true}); note({type: 'item-got', node: String(item)}); }
     if (was === 'player') { diary('item', null, title, {item: String(item), got: false}); note({type: 'item-lost', node: String(item)}); }
   }
@@ -301,12 +301,12 @@ export function apply(quest, prev, event) {
       const obj = String(event.obj ?? '');
       const cmdId = String(event.command ?? '');
       const char = characterOf(quest, obj);
-      const item = (quest.items || []).find(i => i.id === obj);
+      const item = st.items?.[obj] ? itemDef(quest, st, obj) : null;
       if (!char && !item) { refuse('no-such-object'); break; }
       if (item && cmdId === TAKE) {
         if (!itemNear(quest, st, obj) || !commandOn(quest, st, obj, TAKE)) { refuse('not-near'); break; }
         moveItem(obj, 'player');
-        note({type: 'command', node: `${obj}>${TAKE}`, value: null});
+        note({type: 'command', node: `${obj}>${TAKE}`, value: null, subject: obj});
         break;
       }
       const cmd = (char || item).commands?.find(c => c.id === cmdId);
@@ -318,9 +318,9 @@ export function apply(quest, prev, event) {
         target = String(event.with ?? '');
         if (!targetsOf(quest, st, obj, cmd.with).some(x => x.id === target)) { refuse('no-such-target'); break; }
       }
-      const name = id => characterOf(quest, id)?.title || (quest.items || []).find(i => i.id === id)?.title || id;
+      const name = id => characterOf(quest, id)?.title || itemDef(quest, st, id)?.title || id;
       diary('command', null, target ? `${cmd.title}: ${name(obj)} → ${name(target)}` : `${cmd.title}: ${name(obj)}`, {obj, command: cmdId});
-      note({type: 'command', node: `${obj}>${cmdId}`, value: target});
+      note({type: 'command', node: `${obj}>${cmdId}`, value: target, subject: obj});
       break;
     }
 
@@ -451,7 +451,7 @@ export function apply(quest, prev, event) {
       const out = [];
       for (; seen < notes.length; seen++) {
         const n = notes[seen];
-        if (TYPES.has(n.type)) out.push({type: n.type, step: n.node ?? null, ...('value' in n ? {arg: n.value} : {})});
+        if (TYPES.has(n.type)) out.push({type: n.type, step: n.node ?? null, ...('value' in n ? {arg: n.value} : {}), ...('subject' in n ? {arg2: n.subject} : {})});
       }
       return out;
     };
@@ -473,7 +473,31 @@ export function apply(quest, prev, event) {
       has: item => itemOf(item).at === 'player',
       whereIs: item => itemOf(item).at,
       backpack: () => Object.entries(st.items || {}).filter(([, v]) => v.at === 'player').map(([k]) => k),
-      itemTitle: item => { itemOf(item); return (quest.items || []).find(i => i.id === String(item))?.title || String(item); },
+      spawn: (tpl, where) => {
+        const def = (quest.items || []).find(i => i.id === String(tpl));
+        if (!def) throw new Error(`spawn: no item ${tpl} to copy`);
+        st.items ??= {};
+        if (Object.values(st.items).filter(v => v.tpl).length >= COPY_LIMIT) throw new Error(`more than ${COPY_LIMIT} item copies`);
+        st.seq = (st.seq || 0) + 1;
+        const id = `${def.id}#${st.seq}`;
+        st.items[id] = {at: 'nowhere', props: structuredClone(def.props || {}), tpl: def.id};
+        const w = where === undefined || where === null ? 'player' : String(where);
+        if (w === 'player') moveItem(id, 'player');
+        else if (w !== 'nowhere') {
+          if (!nodeOf(quest, w)) throw new Error(`spawn: no step ${w}`);
+          moveItem(id, `step:${w}`);
+        }
+        return id;
+      },
+      destroy: item => {
+        const id = String(item);
+        const v = itemOf(id);
+        if (!v.tpl) throw new Error(`destroy: ${id} is not a copy (use take for declared items)`);
+        moveItem(id, 'nowhere');
+        delete st.items[id];
+      },
+      templateOf: item => { const v = itemOf(item); return v.tpl || String(item); },
+      itemTitle: item => { itemOf(item); return itemDef(quest, st, item)?.title || String(item); },
       prop: (item, name) => itemOf(item).props[String(name)] ?? null,
       setProp: (item, name, value) => { itemOf(item).props[String(name)] = value ?? null; },
       ask: (id, text, options, values) => {
@@ -550,13 +574,29 @@ export function apply(quest, prev, event) {
       now: () => at,
     };
     function checkCommand(o, c) {
-      const obj = characterOf(quest, String(o)) || (quest.items || []).find(i => i.id === String(o));
+      const obj = characterOf(quest, String(o)) || itemDef(quest, st, String(o));
       if (!obj) throw new Error(`no character or item ${o}`);
       if (String(c) !== TAKE && !obj.commands?.some(x => x.id === String(c))) throw new Error(`${o} has no command ${c}`);
     }
     const r = runScript(quest.script.code, api, triggers, {more: fresh});
     if (r.error) note({type: 'script-error', reason: r.error.code, message: r.error.message});
   }
+}
+
+// --- K2+ item copies (scenario department 2026-12-02): a declared item is also a template; spawn() makes a copy with
+// its own id «template#n», own properties and place; destroy() removes a copy. Everything that takes an item id works
+// with a copy; the template gives its title, icon, buttons. ---------------------------------------------------------
+export const COPY_LIMIT = 500;
+export function itemDef(quest, st, id) {
+  const s = String(id);
+  const own = (quest.items || []).find(i => i.id === s);
+  if (own) return own;
+  const tpl = st?.items?.[s]?.tpl;
+  return tpl ? (quest.items || []).find(i => i.id === tpl) || null : null;
+}
+/** Declared items, then the live copies, in the order they were made. */
+export function itemIds(quest, st) {
+  return [...(quest.items || []).map(i => i.id), ...Object.keys(st?.items || {}).filter(k => st.items[k].tpl)];
 }
 
 // --- K4: characters and commands (Wherigo Character / Commands), shared by the engine, the view and the robot ------
@@ -568,8 +608,8 @@ export const charShown = (quest, st, id) => st.chars?.[id]?.shown ?? (characterO
 export function commandOn(quest, st, obj, cmd) {
   const v = st.cmds?.[`${obj}>${cmd}`];
   if (v !== undefined) return v;
-  if (cmd === TAKE) return (quest.items || []).find(i => i.id === obj)?.take !== false;
-  const o = characterOf(quest, obj) || (quest.items || []).find(i => i.id === obj);
+  if (cmd === TAKE) return itemDef(quest, st, obj)?.take !== false;
+  const o = characterOf(quest, obj) || itemDef(quest, st, obj);
   return o?.commands?.find(c => c.id === cmd)?.on !== false;
 }
 /** An item lying at a step's place, with the player inside that place (by the last GPS fix). */
@@ -579,18 +619,18 @@ export function itemNear(quest, st, id) {
   const place = nodeOf(quest, at.slice(5))?.place;
   return Number.isFinite(place?.lat) && zoneDistance(place, st.pos) <= zoneRadius(place);
 }
-const titled = (quest, id) => {
+const titled = (quest, st, id) => {
   const c = characterOf(quest, id);
-  const i = !c && (quest.items || []).find(x => x.id === id);
+  const i = !c && itemDef(quest, st, id);
   return {id, title: (c || i)?.title || id, icon: (c || i)?.icon || (c ? '🧑' : '📦')};
 };
 /** What a command «с чем» can be used with: 'item' — the backpack, 'near' — characters and things around, 'any' — both. */
 export function targetsOf(quest, st, obj, kind) {
-  const bag = (quest.items || []).filter(i => st.items?.[i.id]?.at === 'player').map(i => i.id);
+  const bag = itemIds(quest, st).filter(id => st.items?.[id]?.at === 'player');
   const near = [...(quest.characters || []).filter(c => charShown(quest, st, c.id) && st.chars?.[c.id]?.inside).map(c => c.id),
-    ...(quest.items || []).filter(i => itemNear(quest, st, i.id)).map(i => i.id)];
+    ...itemIds(quest, st).filter(id => itemNear(quest, st, id))];
   const ids = kind === 'item' ? bag : kind === 'near' ? near : [...near, ...bag];
-  return [...new Set(ids)].filter(id => id !== obj).map(id => titled(quest, id));
+  return [...new Set(ids)].filter(id => id !== obj).map(id => titled(quest, st, id));
 }
 function commandsView(quest, st, obj, list) {
   return (list || []).filter(c => commandOn(quest, st, obj, c.id))
@@ -604,8 +644,10 @@ export function optionTitle(quest, choice, option) {
 }
 
 function itemsWhere(quest, st, test) {
-  return (quest.items || []).filter(it => test(st.items?.[it.id]?.at ?? 'nowhere'))
-    .map(it => ({id: it.id, title: it.title, icon: it.icon || '📦', props: st.items[it.id].props, at: st.items[it.id].at}));
+  return itemIds(quest, st).filter(id => test(st.items?.[id]?.at ?? 'nowhere')).map(id => {
+    const it = itemDef(quest, st, id) || {};
+    return {id, title: it.title || id, icon: it.icon || '📦', props: st.items[id].props, at: st.items[id].at, ...(st.items[id].tpl ? {template: st.items[id].tpl} : {})};
+  });
 }
 
 export function viewOf(quest, st) {
@@ -646,9 +688,9 @@ export function viewOf(quest, st) {
     near: st.finished ? [] : [
       ...(quest.characters || []).filter(c => charShown(quest, st, c.id) && st.chars?.[c.id]?.inside)
         .map(c => ({id: c.id, kind: 'char', title: c.title, icon: c.icon || '🧑', text: c.text || '', commands: commandsView(quest, st, c.id, c.commands)})),
-      ...(quest.items || []).filter(i => itemNear(quest, st, i.id))
-        .map(i => ({id: i.id, kind: 'item', title: i.title, icon: i.icon || '📦', text: '',
-          commands: commandOn(quest, st, i.id, TAKE) ? [{id: TAKE, title: null, with: null, targets: []}] : []})),
+      ...itemIds(quest, st).filter(id => itemNear(quest, st, id)).map(id => ({id, def: itemDef(quest, st, id) || {}}))
+        .map(({id, def: i}) => ({id, kind: 'item', title: i.title || id, icon: i.icon || '📦', text: '',
+          commands: commandOn(quest, st, id, TAKE) ? [{id: TAKE, title: null, with: null, targets: []}] : []})),
     ],
     // K3: zones the player sees on the map (the organizer chose «видна игроку»)
     zones: (quest.zones || []).filter(z => z.visible).map(z => ({id: z.id, title: z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside)})),
@@ -658,7 +700,7 @@ export function viewOf(quest, st) {
     asks: Object.entries(st.finished ? {} : st.asks || {}).sort(([, a], [, b]) => (a.at ?? 0) - (b.at ?? 0))
       .map(([id, q]) => ({id, text: q.text, options: q.options})),
     // K2: the backpack and the things lying at steps' places (for the phone's «Рюкзак» tab and map)
-    bag: itemsWhere(quest, st, at => at === 'player').map(i => ({...i, commands: st.finished ? [] : commandsView(quest, st, i.id, (quest.items || []).find(x => x.id === i.id)?.commands)})),
+    bag: itemsWhere(quest, st, at => at === 'player').map(i => ({...i, commands: st.finished ? [] : commandsView(quest, st, i.id, itemDef(quest, st, i.id)?.commands)})),
     onMap: itemsWhere(quest, st, at => at.startsWith('step:')).map(i => ({...i, place: nodeOf(quest, i.at.slice(5))?.place})).filter(i => Number.isFinite(i.place?.lat)),
   };
 }

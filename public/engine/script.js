@@ -32,7 +32,7 @@ export const SCRIPT_EVENTS = Object.freeze({
 /** Actions the API offers inside handlers (see makeApi in game.js). */
 export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points', 'open', 'random', 'now',
   'give', 'take', 'place', 'has', 'whereIs', 'backpack', 'prop', 'setProp', 'itemTitle', 'ask', 'unask', 'inZone', 'timer', 'stopTimer', 'timeLeft',
-  'show', 'hide', 'moveTo', 'isNear', 'enableCommand', 'disableCommand', 'popup', 'closePopup']);
+  'show', 'hide', 'moveTo', 'isNear', 'enableCommand', 'disableCommand', 'popup', 'closePopup', 'spawn', 'destroy', 'templateOf']);
 
 const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'onStart' || name === 'onFinish'
   ? `function ${name}(f) { __qgOn('${type}', null, f); }`
@@ -51,6 +51,7 @@ function runLimited(interp, budget) {
   budget.left -= steps;
 }
 
+const plain = step => (step === null || step === undefined ? step : String(step).replace(/#\d+/g, ''));
 const metaCache = new Map(); // code → {handlers: [{type, step}], error}
 
 /** Syntax and registration check, no game needed: → {ok, handlers: [{type, step}], error?: {code, message, line?}} */
@@ -87,8 +88,9 @@ export function inspectScript(code) {
 export function runScript(code, api, triggers, {more = () => []} = {}) {
   const meta = inspectScript(code);
   if (!meta.ok || !meta.handlers.length) return {runs: 0, error: meta.ok ? null : meta.error};
-  const matches = t => meta.handlers.map((h, i) => ({h, i})).filter(({h}) => h.type === t.type && (h.step === null || h.step === t.step
-    || (h.step.endsWith('>') && String(t.step).startsWith(h.step)))); // onCommand(obj, f): every command of the object
+  const matches = t => meta.handlers.map((h, i) => ({h, i})).filter(({h}) => h.type === t.type && (h.step === null || [t.step, plain(t.step)].some(x => h.step === x
+    || (h.step.endsWith('>') && String(x).startsWith(h.step))))); // onCommand(obj, f): every command of the object;
+// a copy «kit#3» answers to the handlers of its template «kit» too
   const queue = [...triggers];
   if (!queue.some(t => matches(t).length)) return {runs: 0}; // nothing listens: no sandbox at all (most GPS ticks)
   const interp = sandbox(code, (it, global) => {
@@ -108,7 +110,7 @@ export function runScript(code, api, triggers, {more = () => []} = {}) {
       const t = queue.shift();
       for (const {i} of matches(t)) {
         if (++runs > SCRIPT_LIMITS.runs) throw Object.assign(new Error('too many handler runs'), {code: 'script/too-many'});
-        interp.appendCode(`__qgHandlers[${i}](${JSON.stringify(t.arg !== undefined ? t.arg : t.step)});`);
+        interp.appendCode(`__qgHandlers[${i}](${JSON.stringify(t.arg !== undefined ? t.arg : t.step)}${t.arg2 !== undefined ? `, ${JSON.stringify(t.arg2)}` : ''});`);
         runLimited(interp, budget);
         queue.push(...more());
       }

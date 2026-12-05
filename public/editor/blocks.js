@@ -61,7 +61,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
       },
     };
     js.forBlock[type] = block => {
-      if (ev.command) return `onCommand(${quote(block.getFieldValue('OBJ'))}, ${quote(block.getFieldValue('CMD'))}, function (step) {\n${body(block)}});\n`;
+      if (ev.command) return `onCommand(${quote(block.getFieldValue('OBJ'))}, ${quote(block.getFieldValue('CMD'))}, function (step, obj) {\n${body(block)}});\n`;
       const key = ev.step ? 'STEP' : ev.item ? 'ITEM' : ev.ask ? 'ASK' : ev.zone ? 'ZONE' : ev.timer ? 'TIMER' : ev.popup ? 'POPUP' : null;
       const step = key ? block.getFieldValue(key) : null;
       const head = key && step && step !== ANY ? `${ev.api}(${quote(step)}, function (step) {\n` : `${ev.api}(function (step) {\n`;
@@ -169,6 +169,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
   charBlock('qg_is_near', b => b.appendDummyInput().appendField(t('blk.qg_is_near')).appendField(new Blockly.FieldDropdown(objOptions), 'OBJ'),
     b => [`isNear(${quote(b.getFieldValue('OBJ'))})`, js.ORDER_FUNCTION_CALL ?? 2], true, 'Boolean');
   charBlock('qg_target', b => b.appendDummyInput().appendField(t('blk.qg_target')), () => ['step', js.ORDER_ATOMIC ?? 0], true, null);
+  charBlock('qg_command_obj', b => b.appendDummyInput().appendField(t('blk.qg_command_obj')), () => ['obj', js.ORDER_ATOMIC ?? 0], true, null);
   reporter('qg_answer', b => b.appendDummyInput().appendField(t('blk.qg_answer')), null, () => ['step', js.ORDER_ATOMIC ?? 0]);
 
   // K2 — items: one block = one API command (give, take, place, has, prop, setProp, backpack). The item is a VALUE
@@ -192,7 +193,18 @@ export function defineGameBlocks(Blockly, js, ctx) {
   b => [`prop(${item(b)}, ${quote(b.getFieldValue('PROP'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_title', b => b.appendValueInput('ITEM').appendField(t('blk.qg_title')), 'String', b => [`itemTitle(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_backpack', b => b.appendDummyInput().appendField(t('blk.qg_backpack')), 'Array', () => ['backpack()', js.ORDER_FUNCTION_CALL ?? 2]);
-  for (const type of ['qg_item', 'qg_give', 'qg_take', 'qg_place', 'qg_set_prop', 'qg_has', 'qg_prop', 'qg_title', 'qg_backpack', 'qg_on_get', 'qg_on_lose']) paint(type);
+  // copies of an item (scenario department 2026-12-02): «создать из шаблона» gives the new copy's id (as a value to
+  // keep in a variable, or as a plain command); «уничтожить копию»; «шаблон предмета»
+  const whereOptions = () => [[t('blk.qg_spawn.player'), 'player'], [t('blk.qg_spawn.nowhere'), 'nowhere'], ...ctx.steps()];
+  const spawnBuild = b => b.appendDummyInput().appendField(t('blk.qg_spawn')).appendField(new Blockly.FieldDropdown(itemOptions), 'TPL')
+    .appendField(t('blk.qg_spawn.where')).appendField(new Blockly.FieldDropdown(whereOptions), 'WHERE');
+  const spawnCode = b => `spawn(${quote(b.getFieldValue('TPL'))}, ${quote(b.getFieldValue('WHERE'))})`;
+  reporter('qg_spawn', spawnBuild, 'String', b => [spawnCode(b), js.ORDER_FUNCTION_CALL ?? 2]);
+  action('qg_spawn_do', spawnBuild, b => `${spawnCode(b)};\n`);
+  action('qg_destroy', b => b.appendValueInput('ITEM').appendField(t('blk.qg_destroy')), b => `destroy(${item(b)});\n`);
+  reporter('qg_template_of', b => b.appendValueInput('ITEM').appendField(t('blk.qg_template_of')), 'String', b => [`templateOf(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  for (const type of ['qg_item', 'qg_give', 'qg_take', 'qg_place', 'qg_set_prop', 'qg_has', 'qg_prop', 'qg_title', 'qg_backpack', 'qg_on_get', 'qg_on_lose',
+    'qg_spawn', 'qg_spawn_do', 'qg_destroy', 'qg_template_of']) paint(type);
 }
 
 /** The toolbox: game blocks first, then Blockly's standard categories. */
@@ -219,7 +231,7 @@ export function toolbox() {
       block('qg_on_answer'), block('qg_answer'), block('qg_unask'),
     ]},
     {kind: 'category', name: t('blk.cat.chars'), colour: String(COLOR.char), contents: [
-      block('qg_on_command'), block('qg_target'), block('qg_is_near'), block('qg_show'), block('qg_hide'), block('qg_move_to'),
+      block('qg_on_command'), block('qg_target'), block('qg_command_obj'), block('qg_is_near'), block('qg_show'), block('qg_hide'), block('qg_move_to'),
       block('qg_enable_cmd'), block('qg_disable_cmd'),
     ]},
     {kind: 'category', name: t('blk.cat.zones'), colour: String(COLOR.zone), contents: [
@@ -229,6 +241,7 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.items'), colour: String(COLOR.item), contents: [
       withItem('qg_give'), withItem('qg_take'), withItem('qg_place'), withItem('qg_set_prop', {VALUE: shadowNum(0)}),
       withItem('qg_has'), withItem('qg_prop'), withItem('qg_title'), block('qg_item'), block('qg_backpack'), block('qg_on_get'), block('qg_on_lose'),
+      block('qg_spawn'), block('qg_spawn_do'), withItem('qg_destroy'), withItem('qg_template_of'),
     ]},
     {kind: 'sep'},
     {kind: 'category', name: t('blk.cat.logic'), categorystyle: 'logic_category', contents: ['controls_if', 'logic_compare', 'logic_operation', 'logic_negate', 'logic_boolean', 'logic_null', 'logic_ternary'].map(block)},
