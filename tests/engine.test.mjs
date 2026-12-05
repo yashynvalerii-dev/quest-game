@@ -93,7 +93,7 @@ test('demo, the good ending: GPS + confirm, choice with effects, code check, 2 o
   assert.equal(p.st.finished.node, 'endGood');
   assert.ok(p.st.diary.some(d => d.kind === 'message' && d.node === 'm1'));
   assert.equal(p.st.points, 10 + 15 + 5 + 5);
-  assert.equal(p.run({type: 'confirm', node: 'g2'})[0].reason, 'finished');
+  assert.equal(p.run({type: 'confirm', node: 'g2'})[0].type, 'refused'); // Free Play: the chain is over (the world is not)
 });
 
 test('demo, the bad ending: wrong answers run out, hints cost points, late points shrink', () => {

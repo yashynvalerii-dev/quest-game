@@ -12,7 +12,7 @@ const quest = (code, extra = {}) => ({
   format: 'quest-game/scenario', formatVersion: 2, id: 'q-z', title: 'z', status: 'draft', settings: {scoring: 'none', mode: 'self', contact: 'x'},
   vars: [{id: 'n', kind: 'number', initial: 0}], participants: [], start: 't1',
   nodes: [{id: 't1', type: 'task', title: 'Код', text: 'Введи', revision: 1, checks: {need: 'all', list: [{kind: 'code', value: '1'}]}, show: {mode: 'text'}},
-    {id: 'end', type: 'finish', text: 'Конец'}],
+    {id: 'end', type: 'finish', text: 'Конец', ends: true}],
   edges: [{from: 't1', to: 'end'}],
   zones: [{id: 'swamp', title: 'Болото', place: Z, visible: true}],
   script: {code}, ...extra,

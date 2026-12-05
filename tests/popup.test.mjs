@@ -9,7 +9,7 @@ const T = Date.UTC(2026, 0, 3, 10, 0);
 const quest = code => ({format: 'quest-game/scenario', formatVersion: 2, id: 'q-p', title: 'p', status: 'draft',
   settings: {scoring: 'none', mode: 'self', contact: 'x'}, vars: [{id: 'n', kind: 'number', initial: 0}], participants: [], start: 't1',
   nodes: [{id: 't1', type: 'task', title: 'Код', text: 'x', revision: 1, checks: {need: 'all', list: [{kind: 'code', value: '1'}]}, show: {mode: 'text'}},
-    {id: 'end', type: 'finish', text: 'Конец'}], edges: [{from: 't1', to: 'end'}], script: {code}});
+    {id: 'end', type: 'finish', text: 'Конец', ends: true}], edges: [{from: 't1', to: 'end'}], script: {code}});
 function play(q, steps) {
   let st = newGame(q, 'p');
   const notes = [];

@@ -83,16 +83,19 @@ export function apply(quest, prev, event) {
 
   // --- moving through the graph -----------------------------------------------------------------------------------
   function enter(id, depth = 0) {
-    if (depth > 200 || st.finished) return; // a loop of message nodes cannot hang the phone
+    if (depth > 200 || st.ended) return; // a loop of message nodes cannot hang the phone
     const node = nodeOf(quest, id);
     if (!node) { note({type: 'refused', reason: 'unknown-node', node: id}); return; }
     delete st.waiting[id];
     if (node.type === 'finish') {
-      st.finished = {node: id, at};
-      st.active = {};
+      // Free Play (owner 2026-12-05): a finish ends its chain, not the world — zones, characters, timers, free tasks go
+      // on; the first finish is the player's result (rating). «ends: true» on a finish also ends the game.
+      st.finished ??= {node: id, at};
+      for (const k of Object.keys(st.active)) { const n = nodeOf(quest, k); if (!(n?.hidden || n?.reserve)) delete st.active[k]; }
       st.waiting = {};
       diary('finish', id, node.text || '');
       note({type: 'finished', node: id});
+      if (node.ends) endGame(node.text || '');
       return;
     }
     if (node.type === 'message') {
@@ -251,7 +254,7 @@ export function apply(quest, prev, event) {
   };
   const refuse = reason => note({type: 'refused', reason, node: event.node});
 
-  if (st.finished && event.type !== 'tick') { refuse('finished'); return {state: st, notes}; }
+  if (st.ended && event.type !== 'tick') { refuse('finished'); return {state: st, notes}; }
   if (!st.startedAt && event.type !== 'start') { refuse('not-started'); return {state: st, notes}; }
 
   switch (event.type) {
@@ -416,6 +419,7 @@ export function apply(quest, prev, event) {
 
     case 'organizer':
       if (event.action === 'give') { enter(event.node); diary('organizer', event.node, '', {action: 'give'}); }
+      else if (event.action === 'end') { endGame(String(event.text || '')); diary('organizer', null, '', {action: 'end'}); }
       else if (event.action === 'message') { diary('message', null, String(event.text || ''), {from: 'organizer'}); note({type: 'message', node: null}); }
       else refuse('unknown-action');
       break;
@@ -427,10 +431,22 @@ export function apply(quest, prev, event) {
       refuse('unknown-event');
   }
 
-  if (!st.finished) { retryWaiting(); autoHints(); fireTimers(); expirePopups(); }
+  if (!st.ended) { retryWaiting(); autoHints(); fireTimers(); expirePopups(); }
   if (quest.script?.code) scriptStep();
   st.seq += 1;
   return {state: st, notes};
+
+  // The end of the game (Free Play: only by the «завершить игру» block, the organizer, or a finish marked «ends»).
+  function endGame(text) {
+    if (st.ended) return;
+    st.ended = {at, text: String(text || '').slice(0, 2000)};
+    st.active = {};
+    st.waiting = {};
+    st.asks = {};
+    st.popups = [];
+    st.timers = {};
+    note({type: 'ended', node: null});
+  }
 
   // timed messages leave the screen by themselves (no event: «когда закрыл» is for the OK ones and early closes)
   function expirePopups() {
@@ -465,7 +481,7 @@ export function apply(quest, prev, event) {
         if (!Number.isFinite(Number(n)) || settings.scoring === 'none') return;
         st.points += Number(n); diary('points', null, '', {points: Number(n)});
       },
-      open: step => { if (st.finished) return; if (!nodeOf(quest, String(step))) throw new Error(`no step ${step}`); enter(String(step)); },
+      open: step => { if (st.ended) return; if (!nodeOf(quest, String(step))) throw new Error(`no step ${step}`); enter(String(step)); },
       // K2 items: where a thing is — the backpack ('player'), a step's place, or nowhere
       give: item => moveItem(item, 'player'),
       take: item => moveItem(item, 'nowhere'),
@@ -478,8 +494,8 @@ export function apply(quest, prev, event) {
         if (!def) throw new Error(`spawn: no item ${tpl} to copy`);
         st.items ??= {};
         if (Object.values(st.items).filter(v => v.tpl).length >= COPY_LIMIT) throw new Error(`more than ${COPY_LIMIT} item copies`);
-        st.seq = (st.seq || 0) + 1;
-        const id = `${def.id}#${st.seq}`;
+        st.copySeq = (st.copySeq || 0) + 1; // own counter: st.seq counts the events (sync)
+        const id = `${def.id}#${st.copySeq}`;
         st.items[id] = {at: 'nowhere', props: structuredClone(def.props || {}), tpl: def.id};
         const w = where === undefined || where === null ? 'player' : String(where);
         if (w === 'player') moveItem(id, 'player');
@@ -501,7 +517,7 @@ export function apply(quest, prev, event) {
       prop: (item, name) => itemOf(item).props[String(name)] ?? null,
       setProp: (item, name, value) => { itemOf(item).props[String(name)] = value ?? null; },
       ask: (id, text, options, values) => {
-        if (st.finished) return;
+        if (st.ended) return;
         const key = String(id ?? '').trim();
         if (!key || key.length > ASK_LIMITS.id) throw new Error('ask: name the question');
         const opts = Array.isArray(options) ? options.map(o => String(o ?? '').slice(0, ASK_LIMITS.option)) : [];
@@ -517,11 +533,12 @@ export function apply(quest, prev, event) {
         if (text) diary('ask', null, String(text).slice(0, ASK_LIMITS.text));
         note({type: 'asked', node: key});
       },
+      endGame: text => { endGame(text); },
       unask: id => { if (st.asks) delete st.asks[String(id)]; },
       // «сообщение на экране» (scenario department 2026-12-02; Wherigo MessageBox): seconds > 0 — for that long,
       // otherwise until OK. The same name replaces the earlier one; a queue of at most 10; the diary unless diary: false.
       popup: (name, text, opts = {}) => {
-        if (st.finished) return;
+        if (st.ended) return;
         const key = String(name ?? '').trim();
         if (!key || key.length > 40) throw new Error('popup: name the message');
         const o = opts && typeof opts === 'object' ? opts : {};
@@ -559,7 +576,7 @@ export function apply(quest, prev, event) {
         return Boolean(st.zones?.[String(zone)]?.inside);
       },
       timer: (name, seconds) => {
-        if (st.finished) return;
+        if (st.ended) return;
         const key = String(name ?? '').trim();
         const sec = Number(seconds);
         if (!key || key.length > 40) throw new Error('timer: name it');
@@ -679,13 +696,14 @@ export function viewOf(quest, st) {
   const hidden = quest.nodes.filter(n => n.type === 'task' && n.hidden);
   return {
     started: Boolean(st.startedAt), finished: st.finished ? {...st.finished, text: nodeOf(quest, st.finished.node)?.text || ''} : null,
+    ended: st.ended ? {...st.ended} : null,
     items, points: settings.scoring === 'none' ? null : st.points, startedAt: st.startedAt,
     eggs: hidden.length ? {found: hidden.filter(n => st.done[n.id]).length, total: hidden.length} : null,
     waiting: Object.keys(st.waiting).length > 0 && !items.length && !Object.keys(st.asks || {}).length,
     // K4: characters on the map (shown), and what is near the player with its buttons
     chars: (quest.characters || []).filter(c => charShown(quest, st, c.id)).map(c => ({id: c.id, title: c.title, icon: c.icon || '🧑',
       place: charPlace(quest, st, c.id), near: Boolean(st.chars?.[c.id]?.inside)})),
-    near: st.finished ? [] : [
+    near: st.ended ? [] : [
       ...(quest.characters || []).filter(c => charShown(quest, st, c.id) && st.chars?.[c.id]?.inside)
         .map(c => ({id: c.id, kind: 'char', title: c.title, icon: c.icon || '🧑', text: c.text || '', commands: commandsView(quest, st, c.id, c.commands)})),
       ...itemIds(quest, st).filter(id => itemNear(quest, st, id)).map(id => ({id, def: itemDef(quest, st, id) || {}}))
@@ -695,12 +713,12 @@ export function viewOf(quest, st) {
     // K3: zones the player sees on the map (the organizer chose «видна игроку»)
     zones: (quest.zones || []).filter(z => z.visible).map(z => ({id: z.id, title: z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside)})),
     // «сообщение на экране»: the queue, oldest first (the screen shows the first one)
-    popups: st.finished ? [] : (st.popups || []).map(m => ({name: m.name, text: m.text, title: m.title || '', icon: m.icon || '', timed: Number.isFinite(m.until), until: m.until ?? null})),
+    popups: st.ended ? [] : (st.popups || []).map(m => ({name: m.name, text: m.text, title: m.title || '', icon: m.icon || '', timed: Number.isFinite(m.until), until: m.until ?? null})),
     // «вопрос игроку с вариантами»: open questions, oldest first
-    asks: Object.entries(st.finished ? {} : st.asks || {}).sort(([, a], [, b]) => (a.at ?? 0) - (b.at ?? 0))
+    asks: Object.entries(st.ended ? {} : st.asks || {}).sort(([, a], [, b]) => (a.at ?? 0) - (b.at ?? 0))
       .map(([id, q]) => ({id, text: q.text, options: q.options})),
     // K2: the backpack and the things lying at steps' places (for the phone's «Рюкзак» tab and map)
-    bag: itemsWhere(quest, st, at => at === 'player').map(i => ({...i, commands: st.finished ? [] : commandsView(quest, st, i.id, itemDef(quest, st, i.id)?.commands)})),
+    bag: itemsWhere(quest, st, at => at === 'player').map(i => ({...i, commands: st.ended ? [] : commandsView(quest, st, i.id, itemDef(quest, st, i.id)?.commands)})),
     onMap: itemsWhere(quest, st, at => at.startsWith('step:')).map(i => ({...i, place: nodeOf(quest, i.at.slice(5))?.place})).filter(i => Number.isFinite(i.place?.lat)),
   };
 }

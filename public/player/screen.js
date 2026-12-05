@@ -85,11 +85,15 @@ function nowView(opts, kept) {
       h('div', {class: 'ph-card'}, h('p', {}, t('play.not-started')),
         h('button', {type: 'button', class: 'button primary', disabled: !ready, onclick: () => act({type: 'start'})}, t('play.start'))));
   }
-  if (view.finished) {
-    return h('div', {class: 'ph-card ph-finish'}, h('h3', {}, t('play.finished')), h('p', {}, view.finished.text),
+  // Free Play: the game is over only when it was ended (block, organizer, a finish marked «ends»)
+  if (view.ended) {
+    return h('div', {class: 'ph-card ph-finish'}, h('h3', {}, t('play.ended')), h('p', {}, view.ended.text || view.finished?.text || ''),
       view.points !== null ? h('p', {class: 'ph-big'}, t('play.points', view.points)) : null);
   }
   const out = [];
+  // …a finish of the chain is the player's result; the world goes on
+  if (view.finished) out.push(h('div', {class: 'ph-card ph-finish'}, h('h3', {}, `🏁 ${t('play.finished')}`), h('p', {}, view.finished.text),
+    view.points !== null ? h('p', {class: 'ph-big'}, t('play.points', view.points)) : null, h('small', {}, t('play.world-goes-on'))));
   // «вопрос игроку с вариантами» — on top: the game waits for the player's choice
   for (const q of view.asks || []) {
     out.push(h('div', {class: 'ph-card ph-ask'}, h('h3', {}, t('play.ask')), q.text ? h('p', {}, q.text) : null,

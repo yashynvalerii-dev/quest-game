@@ -151,7 +151,7 @@ export function validateQuest(input) {
 
   // Nodes
   const nodes = new Map();
-  if (!Array.isArray(quest.nodes) || quest.nodes.length === 0) { err('quest.nodes'); return result(issues); }
+  if (!Array.isArray(quest.nodes)) { err('quest.nodes'); return result(issues); } // Free Play: an empty world has none
   if (quest.nodes.length > LIMITS.nodes) err('quest.nodes-too-many', undefined, {max: LIMITS.nodes});
   for (const node of quest.nodes) {
     if (!isObj(node) || typeof node.id !== 'string' || !ID_RE.test(node.id)) { err('node.id', undefined, {id: String(node?.id ?? '')}); continue; }
@@ -160,6 +160,7 @@ export function validateQuest(input) {
     if (!NODE_TYPES.includes(node.type)) { err('node.type', node.id, {type: String(node.type)}); continue; }
     if (node.type === 'task') checkTask(node, quest, err, warn);
     if (node.type === 'finish' && !isText(node.text, LIMITS.text)) err('finish.text', node.id);
+    if (node.type === 'finish' && node.ends !== undefined && typeof node.ends !== 'boolean') err('finish.text', node.id);
     if (node.type === 'message' && !isText(node.text, LIMITS.text)) err('message.text', node.id);
     if (node.type === 'gather') err('gather.unsupported', node.id);
   }
@@ -176,8 +177,8 @@ export function validateQuest(input) {
       if (node.need !== undefined && node.need !== 'all' && !(Number.isInteger(node.need) && node.need >= 1 && node.need <= list.length)) err('parallel.need', node.id);
     }
   }
-  if (!nodes.has(quest.start)) err('quest.start');
-  if (![...nodes.values()].some(n => n.type === 'task' && !n.hidden && !n.reserve)) err('quest.no-tasks');
+  // Free Play (owner 2026-12-05): a world may have no start, no tasks and no finish — that is normal, not an error
+  if (quest.start !== undefined && quest.start !== null && !nodes.has(quest.start)) err('quest.start');
 
   // Edges: an exit with a condition is a branch; exits are tried in order, a plain exit is the fallback.
   const out = new Map([...nodes.keys()].map(id => [id, []]));
@@ -211,10 +212,10 @@ export function validateQuest(input) {
 
   for (const [id, node] of nodes) {
     if (!NODE_TYPES.includes(node.type) || node.type === 'finish' || free(node)) continue;
-    if (out.get(id).length === 0) err('node.dead-end', id);
+    if (out.get(id).length === 0) warn('node.dead-end', id);
   }
 
-  if (nodes.has(quest.start) && Array.isArray(quest.edges)) checkGraph(quest.start, nodes, out, free, err, warn);
+  if (quest.start && nodes.has(quest.start) && Array.isArray(quest.edges)) checkGraph(quest.start, nodes, out, free, err, warn);
   return result(issues);
 }
 
@@ -334,11 +335,11 @@ function checkGraph(start, nodes, out, free, err, warn) {
   const finishes = [...nodes.values()].filter(n => n.type === 'finish').map(n => n.id);
   const canFinish = walk(finishes, id => back.get(id));
 
-  if (!finishes.some(id => reachable.has(id))) err('quest.finish-unreachable');
+  if (finishes.length && !finishes.some(id => reachable.has(id))) warn('quest.finish-unreachable');
   for (const [id, node] of nodes) {
     if (free(node)) continue;
     if (!reachable.has(id)) warn('node.unreachable', id);
-    else if (!canFinish.has(id)) err('node.no-way-to-finish', id);
+    else if (finishes.length && !canFinish.has(id)) warn('node.no-way-to-finish', id);
   }
 }
 
