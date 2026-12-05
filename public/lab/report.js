@@ -9,8 +9,11 @@ const JOURNAL_MAX = 500;
 const DIARY_MAX = 40;
 export const BUILDS_MAX = 10;
 
-/** The last «▶ Играть» reports of a quest, newest first, at most 10 (the tracker must not lose one). */
 const ACT_STATE = {idle: 'не начата', running: 'идёт', done: 'выполнена', failed: 'провалена'};
+const ACT_REASON = {finish: 'финал', block: 'кубик', timeout: 'время вышло'};
+const mmss = ms => (Number.isFinite(ms) ? `${Math.floor(Math.max(0, ms) / 60000)}:${String(Math.floor(Math.max(0, ms) / 1000) % 60).padStart(2, '0')}` : '—');
+
+/** The last «▶ Играть» reports of a quest, newest first, at most 10 (the tracker must not lose one). */
 
 export function withBuild(builds, build) {
   if (!build?.at) return Array.isArray(builds) ? builds.slice(0, BUILDS_MAX) : [];
@@ -38,6 +41,16 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
         activities: (v.activities || []).map(a => ({id: a.id, title: a.title, state: a.state, points: a.points, runs: a.runs,
           minutes: a.since ? Math.round(((a.state === 'running' ? now : a.at) - a.since) / 6000) / 10 : null,
           ...(a.until && a.state === 'running' ? {leftSec: Math.max(0, Math.round((a.until - now) / 1000))} : {}), ...(a.best ? {best: a.best} : {})})),
+        // 2г-1: the protocol of every activity — each run with its end reason, check points (time from the run's start,
+        // order), missed steps of the activity, the score lines with their reasons
+        protocol: (v.activities || []).filter(a => a.runs).map(a => {
+          const own = quest.nodes.filter(n => n.activity === a.id && n.type === 'task' && !n.hidden && !n.reserve).map(n => n.id);
+          const runs = [...a.history, ...(a.state === 'running' ? [{n: a.runs, since: a.since, at: null, state: 'running', reason: null, points: a.points, kp: a.kp, log: a.log}] : [])];
+          return {id: a.id, title: a.title, runs: runs.map(r => ({n: r.n, state: r.state, reason: r.reason, time: mmss((r.at ?? now) - r.since), points: r.points,
+            kp: r.kp.map((k, i) => ({order: i + 1, step: k.step, title: title(k.step), time: mmss(k.at - r.since), points: k.points, checks: k.checks})),
+            missed: own.filter(id => !r.kp.some(k => k.step === id)).map(title),
+            log: r.log.map(l => ({time: mmss(l.at - r.since), n: l.n, why: l.why}))}))};
+        }),
         ended: st.ended ? {text: st.ended.text, minutes: st.startedAt ? Math.round((st.ended.at - st.startedAt) / 6000) / 10 : null} : null,
         points: v.points, vars: st.vars,
         bag: (v.bag || []).map(i => ({id: i.id, title: i.title, props: st.items?.[i.id]?.props ?? i.props ?? {}})),
@@ -78,6 +91,7 @@ export function reportMarkdown(r) {
     out.push(`## Игрок «${p.name}»${p.online ? '' : ' (без связи)'}`, '',
       `- Старт: ${show(p.started)}; первый финал «выполнена»: ${p.finished ? `${p.finished.title} за ${p.finished.minutes} мин` : '—'}; игра окончена: ${p.ended ? `«${p.ended.text}» на ${p.ended.minutes} мин` : 'нет (мир идёт)'}; баллы: ${show(p.points)}`,
       `- Активности: ${p.activities?.length ? p.activities.map(a => `${a.title} (${a.id}): ${ACT_STATE[a.state] || a.state}${a.minutes !== null ? `, ${a.minutes} мин` : ''}${a.points ? `, баллы ${a.points}` : ''}${a.runs > 1 ? `, заход ${a.runs}` : ''}${a.leftSec !== undefined ? `, осталось ${a.leftSec} с` : ''}`).join('; ') : '—'}`,
+      ...(p.protocol || []).flatMap(a => a.runs.map(r => `- Протокол «${a.title}» (${a.id}), заход ${r.n}: ${ACT_STATE[r.state] || r.state}${r.reason ? ` (${ACT_REASON[r.reason] || r.reason})` : ''}, время ${r.time}, баллы ${r.points}; КП: ${r.kp.length ? r.kp.map(k => `${k.order}. ${k.title} ${k.time}${k.points ? ` +${k.points}` : ''}${k.checks?.length ? ` [${k.checks.join(', ')}]` : ''}`).join('; ') : '—'}; пропущено: ${r.missed.length ? r.missed.join(', ') : '—'}; баллы по причинам: ${r.log.length ? r.log.map(l => `${l.time} ${l.n > 0 ? '+' : ''}${l.n} ${l.why}`).join('; ') : '—'}`)),
       `- Где: ${p.at.length ? p.at.join(', ') : 'нигде (не на месте задания, вне зон)'}`,
       `- Сейчас: ${p.now.length ? p.now.join(', ') : '—'}; ждёт: ${p.waiting.length ? p.waiting.join(', ') : '—'}`,
       `- Переменные: ${Object.keys(p.vars || {}).length ? Object.entries(p.vars).map(([k, v]) => `${k} = ${show(v)}`).join('; ') : '—'}`,

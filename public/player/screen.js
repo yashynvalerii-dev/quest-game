@@ -218,7 +218,7 @@ function journalView(acts, now) {
   const time = a => (a.state === 'running' ? now - a.since : a.state === 'idle' ? null : a.at - a.since);
   return [h('h3', {class: 'ph-journal-head'}, t('play.journal')), h('ol', {class: 'ph-journal'}, acts.map(a => h('li', {class: `j-${a.state}`},
     h('b', {}, `${JOURNAL_ICON[a.state]} ${a.title}`),
-    h('small', {}, [t(`play.act.state.${a.state}`), a.points ? t('play.points', a.points) : null,
+    h('small', {}, [t(`play.act.state.${a.state}`), a.reason === 'timeout' && a.state === 'failed' ? t('play.diary.timeout') : null, a.points ? t('play.points', a.points) : null,
       time(a) !== null ? fmtTime(time(a)) : null, a.until && a.state === 'running' ? t('play.act.left', fmtTime(Math.max(0, a.until - now))) : null,
       a.runs > 1 ? t('play.act.runs', a.runs) : null].filter(Boolean).join(' · ')),
     a.repeat && a.best ? h('small', {}, t('play.act.best', t(`play.act.state.${a.best.state}`), a.best.points, a.best.ms !== null ? fmtTime(a.best.ms) : '—')) : null)))];

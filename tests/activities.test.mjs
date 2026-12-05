@@ -6,6 +6,7 @@ import {newGame, apply, viewOf} from '../public/engine/game.js';
 import {explore} from '../public/engine/robot.js';
 import {validateQuest, toV2} from '../public/quest/format.js';
 import {buildReport} from '../public/editor/analyze.js';
+import {buildLabReport, reportMarkdown} from '../public/lab/report.js';
 
 const T = Date.UTC(2026, 0, 3, 10, 0);
 const code = (id, act, value) => ({id, type: 'task', title: id, text: 'x', revision: 1, activity: act,
@@ -158,4 +159,34 @@ test('2в: a time limit fails the activity; the phone sees the time left; a repe
   assert.deepEqual(race.best, {state: 'done', points: 0, ms: 10000});
   assert.ok(validateQuest(world({activities: [{id: 'quest', title: 'Квест', start: 'q1', timeLimit: 0}, {id: 'race', title: 'Гонка', start: 'r1', repeat: 'yes'}]}))
     .issues.map(i => i.code).includes('activity.repeat'));
+});
+
+// --- 2г-1: the protocol ------------------------------------------------------------------------------------------
+test('2г-1: every run is kept with its end reason, check points in order with time, score lines with reasons', () => {
+  const q = world({settings: {scoring: 'fixed', mode: 'self', contact: 'x'},
+    activities: [{id: 'quest', title: 'Квест', start: 'q1'}, {id: 'race', title: 'Гонка', start: 'r1', launch: 'block', timeLimit: 60, repeat: true}],
+    nodes: [code('q1', 'quest', '1'), {id: 'qEnd', type: 'finish', text: 'ok', activity: 'quest'},
+      pts('r1', 'race', '2', 5), pts('r2', 'race', '3', 5), {id: 'rEnd', type: 'finish', text: 'Финиш', activity: 'race'}],
+    edges: [{from: 'q1', to: 'qEnd'}, {from: 'r1', to: 'r2'}, {from: 'r2', to: 'rEnd'}],
+    script: {code: 'onDone("q1", function () { startActivity("race"); }); onActivityEnd("race", function (x) { if (x === "failed") startActivity("race"); }); onDone("r2", function () { points(3, "race"); });'}});
+  assert.deepEqual(validateQuest(q).issues.filter(i => i.level === 'error'), []);
+  const r = play(q, [[0, {type: 'start'}], [1000, submit('q1', '1')], [11000, submit('r1', '2')], [62000, {type: 'tick'}],
+    [70000, submit('r1', '2')], [80000, submit('r2', '3')]]);
+  const race = r.view.activities[1];
+  assert.equal(race.runs, 2);
+  assert.deepEqual(race.history.map(h => [h.n, h.state, h.reason, h.ms, h.points]), [[1, 'failed', 'timeout', 61000, 5], [2, 'done', 'finish', 18000, 13]]);
+  assert.deepEqual(race.history[1].kp.map(k => [k.step, k.at - T, k.points, k.checks]), [['r1', 70000, 5, ['code']], ['r2', 80000, 5, ['code']]]);
+  assert.deepEqual(race.history[1].log.map(l => [l.n, l.why]), [[5, 'task:r1'], [5, 'task:r2'], [3, 'block']]);
+  assert.deepEqual(race.best, {state: 'done', points: 13, ms: 18000});
+  // the lab report tells it in words: reason, check points, missed steps
+  const rep = buildLabReport({quest: q, players: [{id: 'p', name: 'Аня', online: true, state: r.st}], log: [], gpsMode: 'x', speed: 1, now: T + 90000});
+  const prot = rep.players[0].protocol.find(a => a.id === 'race');
+  assert.deepEqual(prot.runs.map(x => [x.n, x.reason, x.time, x.missed]), [[1, 'timeout', '1:01', ['r2']], [2, 'finish', '0:18', []]]);
+  assert.match(reportMarkdown(rep), /Протокол «Гонка» \(race\), заход 1: провалена \(время вышло\)/);
+});
+
+test('2г-1: a player already inside a zone when the game starts gets «вошёл в зону»', () => {
+  const q = scripted('onEnter("gate", function () { startActivity("race"); });');
+  const r = play(q, [[0, {type: 'start'}], ...walkIn(0)]);
+  assert.equal(r.view.activities[1].state, 'running');
 });
