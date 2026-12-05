@@ -494,9 +494,28 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     dirty = false;
     showSave('saving');
     saving = saving.then(() => cloud.saveQuest(snapshot)).then(
-      () => { if (!dirty) showSave('saved'); },
-      error => { dirty = true; record('quest.save', errorData(error)); showSave('error', error?.code || 'unknown'); });
+      () => { dropBackup(snapshot.id); if (!dirty) showSave('saved'); },
+      error => {
+        dirty = true; record('quest.save', errorData(error));
+        keepBackup(snapshot); // the edits are not lost: they wait in this browser until a save succeeds
+        showSave('error', `${error?.code || 'unknown'}${error?.message ? ` — ${String(error.message).slice(0, 160)}` : ''}`);
+      });
     return saving;
+  }
+
+  // Unsaved edits are kept in this browser when the cloud refuses them (QER-006 2026-12-02) and offered on the next open.
+  const backupKey = id => `qg-unsaved:${id}`;
+  function keepBackup(q) { try { localStorage.setItem(backupKey(q.id), JSON.stringify({at: Date.now(), quest: q})); } catch { /* private mode */ } }
+  function dropBackup(id) { try { localStorage.removeItem(backupKey(id)); } catch { /* private mode */ } }
+  function readBackup(id) { try { return JSON.parse(localStorage.getItem(backupKey(id)) || 'null'); } catch { return null; } }
+  function offerBackup() {
+    const b = readBackup(quest.id);
+    if (!b?.quest || b.quest.id !== quest.id) return;
+    const box = h('div', {class: 'ed-note ed-backup', role: 'alert'}, t('ed.backup.found', new Date(b.at).toLocaleString('ru-RU')),
+      h('div', {class: 'actions'},
+        h('button', {type: 'button', class: 'button primary', onclick: () => { box.remove(); apply(b.quest, {props: true}); saveNow().then(() => location.reload()); }}, t('ed.backup.restore')),
+        h('button', {type: 'button', class: 'button', onclick: () => { box.remove(); dropBackup(quest.id); }}, t('ed.backup.drop'))));
+    ui.issues.prepend(box);
   }
 
   function showSave(state, code) {
@@ -1377,6 +1396,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     setMode(mode);
     renderList(); renderIssues(); renderHint(); renderProps();
     showSave('saved');
+    offerBackup();
     await startMap();
     setTab(startTab);
   }

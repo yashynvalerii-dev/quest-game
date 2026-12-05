@@ -5,7 +5,7 @@
 //  - signInWithPopup straight from the click, SDK preloaded; redirect only when the popup is blocked;
 //  - the service worker lets /__/* through to the network.
 // No keys, tokens or e-mail addresses live in this file.
-import {toStore, fromStore} from './quest/store.js';
+import {toStore, fromStore, questToStore, questFromStore, recipeToStore, recipeFromStore} from './quest/store.js';
 
 export const PROJECT = 'quest-game-city';
 export const SDK_VERSION = '13.1.0'; // same pinned version as Radar Fox (works on Android Chrome since b0034)
@@ -84,7 +84,7 @@ export async function createCloud({sdk, config} = {}) {
       const snap = await sdk.getDocFromServer(sdk.doc(db, 'quests', id));
       if (!snap.exists()) return null;
       const {ownerUid, updatedAt, ...quest} = snap.data();
-      return fromStore(quest);
+      return questFromStore(quest);
     },
 
     async saveQuest(quest) {
@@ -92,7 +92,8 @@ export async function createCloud({sdk, config} = {}) {
       if (!uid) throw cloudError('auth/not-signed-in', 'not signed in');
       // JSON round trip drops `undefined` (a task without a point yet), which Firestore refuses.
       // Arrays inside arrays (a contour's points) are wrapped: Firestore refuses them (public/quest/store.js).
-      const data = toStore(JSON.parse(JSON.stringify(quest)));
+      // Blockly blocks go as one JSON string: Firestore refuses nesting deeper than 20 levels (store.js).
+      const data = questToStore(quest);
       await sdk.setDoc(sdk.doc(db, 'quests', quest.id), {...data, ownerUid: uid, updatedAt: sdk.serverTimestamp()});
     },
 
@@ -105,12 +106,12 @@ export async function createCloud({sdk, config} = {}) {
     // K5 library of recipes (owner 2026-11-30): shared by all the organizer's quests; a quest keeps its own copy.
     async listRecipes() {
       const snap = await sdk.getDocs(sdk.collection(db, 'library'));
-      return snap.docs.map(d => { const {ownerUid, updatedAt, ...r} = d.data(); return fromStore(r); });
+      return snap.docs.map(d => { const {ownerUid, updatedAt, ...r} = d.data(); return recipeFromStore(r); });
     },
     async saveRecipe(recipe) {
       const uid = user()?.uid;
       if (!uid) throw cloudError('auth/not-signed-in', 'not signed in');
-      const data = toStore(JSON.parse(JSON.stringify(recipe)));
+      const data = recipeToStore(recipe);
       await sdk.setDoc(sdk.doc(db, 'library', recipe.id), {...data, ownerUid: uid, updatedAt: sdk.serverTimestamp()});
     },
     async deleteRecipe(id) {
