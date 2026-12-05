@@ -4,6 +4,7 @@
 // (public/engine/game.js viewOf) and reports actions — it never changes the game itself.
 import {h} from '../ui/h.js';
 import {t} from '../i18n.js';
+import {hudShown} from '../engine/hud.js';
 
 const fmtTime = ms => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -37,9 +38,12 @@ export function renderPlayerScreen(root, opts) {
     h('span', {}, view.startedAt ? t('play.time', fmtTime(opts.now - view.startedAt)) : ''),
     view.points !== null ? h('b', {}, t('play.points', view.points)) : null,
     h('span', {class: opts.online ? 'ph-online' : 'ph-offline'}, opts.online ? t('play.online') : t('play.offline', opts.queued || 0)));
+  const hud = hudBar(view.hud || [], opts.now);
   const popup = popupView(view, ev => opts.onAction?.(ev), opts.now);
   if (tab === 'map' && opts.mapHost && prevBody?.dataset.tab === 'map' && prevBody.contains(opts.mapHost)) {
     root.querySelector('.ph-status')?.replaceWith(status);
+    root.querySelector('.ph-hud')?.remove();
+    if (hud) root.querySelector('.ph-status')?.after(hud);
     root.querySelector('.ph-tabs')?.replaceWith(tabs);
     root.querySelector('.ph-popup')?.remove();
     if (popup) root.append(popup);
@@ -52,11 +56,23 @@ export function renderPlayerScreen(root, opts) {
   else if (tab === 'diary') body.append(...journalView(view.activities || [], opts.now), diaryView(opts.diary || []));
   else if (tab === 'rating') body.append(ratingView(opts.ranking || []));
   else body.append(nowView(opts, kept));
-  root.append(status, body, tabs);
+  root.append(...[status, hud, body, tabs].filter(Boolean));
   if (popup) root.append(popup);
   if (tab === 'map') opts.onMapShown?.();
   if (scroll) body.scrollTop = scroll;
   if (focusKey) root.querySelector(`input[data-key="${CSS.escape(focusKey)}"]`)?.focus();
+}
+
+/** «Панель игрока» (Free Play stage 4): the scenarist's indicators — a number, a bar, text or yes/no — always in sight. */
+export function hudBar(items, now) {
+  if (!items.length) return null;
+  return h('div', {class: 'ph-hud', role: 'status', 'aria-label': t('play.hud')}, items.map(it => {
+    const s = hudShown(it, now);
+    return h('div', {class: `ph-ind${s.low ? ' is-low' : ''}`, 'data-id': it.id, style: it.color && /^#[0-9a-fA-F]{6}$/.test(it.color) ? `--ind: ${it.color}` : null},
+      h('span', {class: 'ph-ind-name'}, `${it.icon ? `${it.icon} ` : ''}${it.title}`),
+      h('b', {class: 'ph-ind-value'}, s.text),
+      s.ratio !== undefined ? h('span', {class: 'ph-ind-bar'}, h('i', {style: {width: `${Math.round(s.ratio * 100)}%`}})) : null);
+  }));
 }
 
 /** «Сообщение на экране»: the first message of the queue over any tab; OK (or × for a timed one) closes it. */

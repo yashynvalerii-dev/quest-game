@@ -13,6 +13,7 @@ export const NODE_TYPES = Object.freeze(['task', 'choice', 'parallel', 'gather',
 // What the engine of this version can play. The format names more; those are reported as "not supported yet".
 import {isLogic, checkLogic} from '../engine/logic.js';
 import {isShape, pointCount} from '../engine/shape.js';
+import {checkHud} from '../engine/hud.js';
 
 export const SUPPORTED = Object.freeze({
   place: ['circle', 'object'], // object = an object of the Broker map, counted by its contour (Э2)
@@ -153,6 +154,7 @@ export function validateQuest(input) {
   checkItems(quest, err);
   checkZones(quest, err);
   checkCharacters(quest, err);
+  checkHud(quest, (code, params) => err(code, undefined, params)); // «Панель игрока» (Free Play stage 4)
 
   // Participants
   if (!Array.isArray(quest.participants)) err('quest.participants');

@@ -21,6 +21,9 @@ import {renderReport} from './editor/report-view.js';
 import {displayVersion} from './version.js';
 import {decorateHelp} from './help.js';
 import {withBuild} from './lab/report.js';
+import {HUD_SOURCES, HUD_SHOWS, HUD_LIMITS} from './engine/hud.js';
+import {newGame, viewOf} from './engine/game.js';
+import {hudBar} from './player/screen.js';
 import {sizeText} from './map/osm.js';
 import {verdictOf, bboxOf, freezeOk, sizeText as bytesText, withOrder, ORDER_DONE, ORDER_LIMITS} from './map/order.js';
 import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
@@ -148,6 +151,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.logicBox = h('div', {class: 'ed-logic', hidden: true});
     ui.codeBox = h('div', {class: 'ed-codetab', hidden: true});
     ui.vars = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('vars')});
+    ui.hud = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('hud')});
     ui.items = h('ol', {class: 'ed-tasks ed-items'});
     ui.zones = h('ol', {class: 'ed-tasks ed-items'});
     ui.chars = h('ol', {class: 'ed-tasks ed-items'});
@@ -170,6 +174,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           ui.settings,
           ui.areaBtn,
           ui.vars,
+          ui.hud,
           // Free Play (owner 2026-12-05): the world first — zones, characters, items; the line of tasks is optional
           h('h2', {}, t('ed.zones')),
           ui.zones,
@@ -511,6 +516,64 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ];
   }
 
+  // «Панель игрока» (Free Play stage 4): the scenarist builds the player's indicators; a preview with start values
+  function hudPanel() {
+    const list = quest.hud || [];
+    const setHud = (next, props = true) => apply({...quest, hud: next}, {props});
+    const patch = (i, p) => setHud(list.map((x, j) => (j === i ? {...x, ...p} : x)));
+    const refs = kind => kind === 'var' ? (quest.vars || []).map(v => [v.id, v.id])
+      : kind === 'actPoints' || kind === 'actTime' ? E.activitiesOf(quest).map(a => [a.id, a.title || a.id])
+      : kind === 'items' ? [['', t('ed.hud.any-item')], ...(quest.items || []).map(i => [i.id, `${i.icon || '📦'} ${i.title || i.id}`])]
+      : kind === 'prop' ? (quest.items || []).map(i => [i.id, `${i.icon || '📦'} ${i.title || i.id}`]) : null;
+    const card = (ind, i) => {
+      const s = ind.source || {};
+      const options = refs(s.kind);
+      return h('li', {class: 'ed-hud-item'},
+        h('div', {class: 'ed-hud-row'},
+          h('input', {class: 'ed-hud-icon', value: ind.icon || '', maxlength: String(HUD_LIMITS.icon), 'aria-label': t('ed.hud.icon'), placeholder: '❤️',
+            onchange: e => patch(i, {icon: e.target.value.trim() || undefined})}),
+          h('input', {value: ind.title || '', maxlength: String(HUD_LIMITS.title), 'aria-label': t('ed.hud.title'), placeholder: t('ed.hud.title'),
+            onchange: e => patch(i, {title: e.target.value})}),
+          h('button', {type: 'button', class: 'button', title: t('ed.up'), disabled: i === 0, onclick: () => { const n = [...list]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; setHud(n); }}, '↑'),
+          h('button', {type: 'button', class: 'button', title: t('ed.hud.delete'), 'aria-label': t('ed.hud.delete'), onclick: () => setHud(list.filter((_, j) => j !== i))}, '×')),
+        h('label', {class: 'ed-field'}, h('span', {}, t('ed.hud.source')),
+          h('select', {onchange: e => patch(i, {source: {kind: e.target.value, ref: refs(e.target.value)?.[0]?.[0] ?? ''}})},
+            HUD_SOURCES.map(k => h('option', {value: k, selected: s.kind === k}, t(`ed.hud.src.${k}`))))),
+        options ? h('label', {class: 'ed-field'}, h('span', {}, t(`ed.hud.ref.${s.kind}`)),
+          h('select', {onchange: e => patch(i, {source: {...s, ref: e.target.value}})},
+            options.length ? options.map(([v, l]) => h('option', {value: v, selected: (s.ref ?? '') === v}, l)) : h('option', {value: ''}, t('ed.hud.nothing'))))
+          : h('label', {class: 'ed-field'}, h('span', {}, t('ed.hud.ref.timer')),
+            h('input', {value: s.ref || '', placeholder: 'race', onchange: e => patch(i, {source: {...s, ref: e.target.value.trim()}})})),
+        s.kind === 'prop' ? h('label', {class: 'ed-field'}, h('span', {}, t('ed.hud.prop')),
+          h('input', {value: s.prop || '', placeholder: 'charge', onchange: e => patch(i, {source: {...s, prop: e.target.value.trim()}})})) : null,
+        h('div', {class: 'ed-field'}, h('span', {}, t('ed.hud.show')),
+          choice(t('ed.hud.show'), HUD_SHOWS.map(k => [k, t(`ed.hud.show.${k}`)]), ind.show || 'number',
+            v => patch(i, {show: v, ...(v === 'bar' && !(ind.max > 0) ? {max: 100} : {})}))),
+        h('div', {class: 'ed-hud-row'},
+          (ind.show || 'number') === 'bar' ? field(t('ed.hud.max'), h('input', {type: 'number', min: '1', value: String(ind.max ?? 100),
+            onchange: e => patch(i, {max: Number(e.target.value) > 0 ? Number(e.target.value) : 100})})) : null,
+          ['number', 'bar'].includes(ind.show || 'number') ? field(t('ed.hud.low'), h('input', {type: 'number', value: ind.low ?? '', placeholder: '30',
+            onchange: e => patch(i, {low: e.target.value === '' ? undefined : Number(e.target.value)})})) : null,
+          field(t('ed.hud.color'), h('input', {type: 'color', value: ind.color || '#f2b544', onchange: e => patch(i, {color: e.target.value})}))),
+        h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: ind.visible !== false, onchange: e => patch(i, {visible: e.target.checked ? undefined : false})}),
+          ' ', t('ed.hud.visible')),
+        h('small', {}, t('ed.hud.id', ind.id)));
+    };
+    let preview = null;
+    try { preview = hudBar(viewOf(quest, newGame(quest, 'preview')).hud || [], Date.now()); } catch { preview = null; }
+    return [
+      h('h2', {}, t('ed.hud')),
+      h('p', {class: 'ed-note'}, t('ed.hud.hint')),
+      preview ? h('div', {class: 'ed-hud-preview'}, preview) : null,
+      h('ol', {class: 'ed-hud'}, list.map(card)),
+      list.length < HUD_LIMITS.indicators ? h('button', {type: 'button', class: 'ed-add', onclick: () => {
+        let n = list.length + 1; while (list.some(x => x.id === `ind${n}`)) n++;
+        const v = (quest.vars || []).find(x => ['number', 'counter'].includes(x.kind));
+        setHud([...list, {id: `ind${n}`, title: v ? v.id : t('ed.hud.new'), source: v ? {kind: 'var', ref: v.id} : {kind: 'items', ref: ''}, show: 'number'}]);
+      }}, t('ed.hud.add')) : null,
+    ];
+  }
+
   // --- saving ----------------------------------------------------------------------------------------------------
   function scheduleSave() {
     clearTimeout(saveTimer);
@@ -606,6 +669,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.vars.className = `ed-finish ed-settings${selected === 'vars' ? ' is-selected' : ''}`;
     ui.vars.textContent = '';
     ui.vars.append(h('b', {}, t('ed.vars')), h('small', {}, (quest.vars || []).map(v => v.id).join(', ') || t('ed.vars.none')));
+    ui.hud.className = `ed-finish ed-settings${selected === 'hud' ? ' is-selected' : ''}`;
+    ui.hud.textContent = '';
+    ui.hud.append(h('b', {}, t('ed.hud')), h('small', {}, (quest.hud || []).map(x => `${x.icon || ''}${x.title}`).join(', ') || t('ed.hud.none')));
     ui.items.textContent = '';
     for (const it of quest.items || []) {
       const key = `item:${it.id}`;
@@ -1128,6 +1194,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     if (selected === 'settings') { ui.props.append(...settingsPanel()); return; }
     if (selected === 'area') { ui.props.append(...areaPanel()); return; }
     if (selected === 'vars') { ui.props.append(...varsPanel()); return; }
+    if (selected === 'hud') { ui.props.append(...hudPanel()); return; }
     if (String(selected).startsWith('item:')) { ui.props.append(...itemPanel(selected.slice(5))); return; }
     if (String(selected).startsWith('zone:')) { ui.props.append(...zonePanel(selected.slice(5))); return; }
     if (String(selected).startsWith('char:')) { ui.props.append(...charPanel(selected.slice(5))); return; }

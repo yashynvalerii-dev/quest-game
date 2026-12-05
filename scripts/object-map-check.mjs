@@ -151,6 +151,12 @@ async function shots() {
   await page.locator('.ed-left button', {hasText: '+ Персонаж'}).click();
   studio.chars = await page.locator('.ed-left li', {hasText: 'Поговорить'}).count();
   if (studio.chars !== 1) throw new Error(`studio chars: ${JSON.stringify(studio)}`);
+  // Free Play stage 4: «Панель игрока» — a new indicator shows in the preview
+  await page.locator('.ed-left button', {hasText: 'Панель игрока'}).click();
+  await page.locator('.ed-props button', {hasText: '+ Показатель'}).click();
+  studio.hud = await page.locator('.ed-props .ed-hud-preview .ph-ind').count();
+  await shot('19-studio-hud');
+  if (studio.hud !== 1) throw new Error(`studio hud: ${JSON.stringify(studio)}`);
   // Free Play stage 2: «+ Активность» → its own task and finish «провалена»; activities stay separate in the tree
   const actsBefore = await page.locator('.ed-act').count();
   await page.locator('.ed-left button', {hasText: '+ Активность'}).click();
