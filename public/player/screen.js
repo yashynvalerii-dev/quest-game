@@ -37,9 +37,12 @@ export function renderPlayerScreen(root, opts) {
     h('span', {}, view.startedAt ? t('play.time', fmtTime(opts.now - view.startedAt)) : ''),
     view.points !== null ? h('b', {}, t('play.points', view.points)) : null,
     h('span', {class: opts.online ? 'ph-online' : 'ph-offline'}, opts.online ? t('play.online') : t('play.offline', opts.queued || 0)));
+  const popup = popupView(view, ev => opts.onAction?.(ev), opts.now);
   if (tab === 'map' && opts.mapHost && prevBody?.dataset.tab === 'map' && prevBody.contains(opts.mapHost)) {
     root.querySelector('.ph-status')?.replaceWith(status);
     root.querySelector('.ph-tabs')?.replaceWith(tabs);
+    root.querySelector('.ph-popup')?.remove();
+    if (popup) root.append(popup);
     return;
   }
   root.textContent = '';
@@ -50,9 +53,25 @@ export function renderPlayerScreen(root, opts) {
   else if (tab === 'rating') body.append(ratingView(opts.ranking || []));
   else body.append(nowView(opts, kept));
   root.append(status, body, tabs);
+  if (popup) root.append(popup);
   if (tab === 'map') opts.onMapShown?.();
   if (scroll) body.scrollTop = scroll;
   if (focusKey) root.querySelector(`input[data-key="${CSS.escape(focusKey)}"]`)?.focus();
+}
+
+/** «Сообщение на экране»: the first message of the queue over any tab; OK (or × for a timed one) closes it. */
+function popupView(view, act, now) {
+  const m = view.popups?.[0];
+  if (!m) return null;
+  const left = m.timed && Number.isFinite(now) ? Math.max(0, Math.ceil((m.until - now) / 1000)) : null;
+  return h('div', {class: 'ph-popup', role: 'alertdialog', 'aria-label': m.title || t('play.popup')},
+    h('div', {class: 'ph-popup-card'},
+      m.title || m.icon ? h('h3', {}, `${m.icon ? `${m.icon} ` : ''}${m.title}`) : null,
+      h('p', {}, m.text),
+      h('div', {class: 'ph-popup-foot'},
+        view.popups.length > 1 ? h('small', {}, t('play.popup.more', view.popups.length - 1)) : h('span'),
+        left !== null ? h('small', {}, t('play.popup.left', left)) : null,
+        h('button', {type: 'button', class: 'button primary', onclick: () => act({type: 'close-popup', name: m.name})}, m.timed ? '×' : t('play.popup.ok')))));
 }
 
 function nowView(opts, kept) {

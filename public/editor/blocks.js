@@ -19,6 +19,7 @@ export const EVENT_BLOCKS = Object.freeze({
   qg_on_exit: {api: 'onExit', zone: true},
   qg_on_timer: {api: 'onTimer', timer: true},
   qg_on_command: {api: 'onCommand', command: true}, // K4: onCommand(obj, cmd, function (target) {…})
+  qg_on_close: {api: 'onClose', popup: true},       // «сообщение на экране» closed by the player
 });
 
 const ANY = '*';
@@ -52,6 +53,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
         if (ev.ask) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.ask-name')), 'ASK');
         if (ev.zone) this.appendDummyInput().appendField(new Blockly.FieldDropdown(zoneOptions), 'ZONE');
         if (ev.timer) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.timer-name')), 'TIMER');
+        if (ev.popup) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.popup-name')), 'POPUP');
         if (ev.command) this.appendDummyInput().appendField(new Blockly.FieldTextInput('talk'), 'CMD').appendField(t('blk.at')).appendField(new Blockly.FieldDropdown(objOptions), 'OBJ');
         this.appendStatementInput('DO').appendField(t('blk.do'));
         this.setColour(COLOR.event);
@@ -60,7 +62,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
     };
     js.forBlock[type] = block => {
       if (ev.command) return `onCommand(${quote(block.getFieldValue('OBJ'))}, ${quote(block.getFieldValue('CMD'))}, function (step) {\n${body(block)}});\n`;
-      const key = ev.step ? 'STEP' : ev.item ? 'ITEM' : ev.ask ? 'ASK' : ev.zone ? 'ZONE' : ev.timer ? 'TIMER' : null;
+      const key = ev.step ? 'STEP' : ev.item ? 'ITEM' : ev.ask ? 'ASK' : ev.zone ? 'ZONE' : ev.timer ? 'TIMER' : ev.popup ? 'POPUP' : null;
       const step = key ? block.getFieldValue(key) : null;
       const head = key && step && step !== ANY ? `${ev.api}(${quote(step)}, function (step) {\n` : `${ev.api}(function (step) {\n`;
       return `${head}${body(block)}});\n`;
@@ -82,6 +84,23 @@ export function defineGameBlocks(Blockly, js, ctx) {
 
   action('qg_say', b => b.appendValueInput('TEXT').appendField(t('blk.qg_say')),
     b => `say(${value(b, 'TEXT', "''")});\n`);
+  // «Сообщение на экране» (scenario department 2026-12-02): one block, the mode is a choice — until OK or N seconds;
+  // a title (optional) and «в дневник». The plain «сообщение» (qg_say) stays the diary-only message.
+  action('qg_popup', b => {
+    b.appendDummyInput().appendField(t('blk.qg_popup')).appendField(new Blockly.FieldTextInput(t('blk.popup-name')), 'POPUP')
+      .appendField(new Blockly.FieldDropdown([[t('blk.qg_popup.ok'), 'ok'], [t('blk.qg_popup.timed'), 'timed']]), 'MODE')
+      .appendField(new Blockly.FieldNumber(5, 1, 3600, 1), 'SEC').appendField(t('blk.seconds'));
+    b.appendValueInput('TEXT').appendField(t('blk.qg_popup.text'));
+    b.appendValueInput('TITLE').appendField(t('blk.qg_popup.title'));
+    b.appendDummyInput().appendField(new Blockly.FieldCheckbox('TRUE'), 'DIARY').appendField(t('blk.qg_popup.diary'));
+  }, b => {
+    const title = js.valueToCode(b, 'TITLE', js.ORDER_NONE ?? 99);
+    const opts = [b.getFieldValue('MODE') === 'timed' ? `seconds: ${Number(b.getFieldValue('SEC')) || 5}` : null,
+      title ? `title: ${title}` : null, b.getFieldValue('DIARY') === 'FALSE' ? 'diary: false' : null].filter(Boolean);
+    return `popup(${quote(b.getFieldValue('POPUP'))}, ${value(b, 'TEXT', "''")}${opts.length ? `, {${opts.join(', ')}}` : ''});\n`;
+  });
+  action('qg_close_popup', b => b.appendDummyInput().appendField(t('blk.qg_close_popup')).appendField(new Blockly.FieldTextInput(t('blk.popup-name')), 'POPUP'),
+    b => `closePopup(${quote(b.getFieldValue('POPUP'))});\n`);
   action('qg_points', b => b.appendValueInput('N').setCheck('Number').appendField(t('blk.qg_points')),
     b => `points(${value(b, 'N', '0')});\n`);
   action('qg_open', b => b.appendDummyInput().appendField(t('blk.qg_open')).appendField(new Blockly.FieldDropdown(stepOptions(false)), 'STEP'),
@@ -186,6 +205,7 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.events'), colour: String(COLOR.event), contents: Object.keys(EVENT_BLOCKS).map(block)},
     {kind: 'category', name: t('blk.cat.game'), colour: String(COLOR.action), contents: [
       {kind: 'block', type: 'qg_say', inputs: {TEXT: shadowText(t('blk.say-example'))}},
+      {kind: 'block', type: 'qg_popup', inputs: {TEXT: shadowText(t('blk.say-example'))}}, block('qg_on_close'), block('qg_close_popup'),
       {kind: 'block', type: 'qg_points', inputs: {N: shadowNum(10)}},
       block('qg_open'),
       {kind: 'block', type: 'qg_set', inputs: {VALUE: shadowNum(0)}},

@@ -19,7 +19,7 @@ export function newGame(quest, player = 'p1') {
   return {
     v: STATE_VERSION, questId: quest.id, player, startedAt: null, finished: null,
     active: {}, done: {}, waiting: {}, closed: [], vars: initialVars(quest), points: 0,
-    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {}, zones: {}, timers: {}, chars: {}, cmds: {},
+    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {}, zones: {}, timers: {}, chars: {}, cmds: {}, popups: [],
   };
 }
 
@@ -35,6 +35,7 @@ function seededRandom(st) {
 /** Empty value of each variable kind (K1: number, text, bool, list; flag = text, counter = number). */
 /** «Вопрос игроку с вариантами»: name, question, buttons. */
 export const ASK_LIMITS = Object.freeze({id: 40, text: 500, options: 12, option: 100});
+export const POPUP_LIMITS = Object.freeze({text: 1000, queue: 10});
 
 export const VAR_EMPTY = Object.freeze({counter: 0, number: 0, flag: null, text: null, bool: false, list: []});
 
@@ -392,6 +393,15 @@ export function apply(quest, prev, event) {
       break;
     }
 
+    case 'close-popup': {
+      // «сообщение на экране»: the player pressed OK (or closed a timed one early)
+      const i = (st.popups || []).findIndex(m => m.name === String(event.name ?? ''));
+      if (i < 0) { refuse('no-such-popup'); break; }
+      const [m] = st.popups.splice(i, 1);
+      note({type: 'popup-closed', node: m.name});
+      break;
+    }
+
     case 'answer': {
       // «Вопрос игроку с вариантами» (Wherigo Input / MultipleChoice): the script asked, the player pressed a button
       st.asks ??= {};
@@ -417,10 +427,15 @@ export function apply(quest, prev, event) {
       refuse('unknown-event');
   }
 
-  if (!st.finished) { retryWaiting(); autoHints(); fireTimers(); }
+  if (!st.finished) { retryWaiting(); autoHints(); fireTimers(); expirePopups(); }
   if (quest.script?.code) scriptStep();
   st.seq += 1;
   return {state: st, notes};
+
+  // timed messages leave the screen by themselves (no event: «когда закрыл» is for the OK ones and early closes)
+  function expirePopups() {
+    if (st.popups?.length) st.popups = st.popups.filter(m => !(Number.isFinite(m.until) && m.until <= at));
+  }
 
   // K3 timers of the script: due ones ring (in order), once
   function fireTimers() {
@@ -479,6 +494,23 @@ export function apply(quest, prev, event) {
         note({type: 'asked', node: key});
       },
       unask: id => { if (st.asks) delete st.asks[String(id)]; },
+      // «сообщение на экране» (scenario department 2026-12-02; Wherigo MessageBox): seconds > 0 — for that long,
+      // otherwise until OK. The same name replaces the earlier one; a queue of at most 10; the diary unless diary: false.
+      popup: (name, text, opts = {}) => {
+        if (st.finished) return;
+        const key = String(name ?? '').trim();
+        if (!key || key.length > 40) throw new Error('popup: name the message');
+        const o = opts && typeof opts === 'object' ? opts : {};
+        const sec = Number(o.seconds) || 0;
+        if (sec < 0 || sec > 3600) throw new Error(`popup ${key}: 0…3600 seconds`);
+        const m = {name: key, text: String(text ?? '').slice(0, POPUP_LIMITS.text), at,
+          ...(o.title ? {title: String(o.title).slice(0, 80)} : {}), ...(o.icon ? {icon: String(o.icon).slice(0, 8)} : {}),
+          ...(sec > 0 ? {until: at + Math.round(sec * 1000)} : {})};
+        st.popups = [...(st.popups || []).filter(x => x.name !== key), m].slice(-POPUP_LIMITS.queue);
+        if (o.diary !== false) diary('message', null, m.title ? `${m.title}: ${m.text}` : m.text);
+        note({type: 'popup', node: key});
+      },
+      closePopup: name => { if (st.popups) st.popups = st.popups.filter(m => m.name !== String(name)); },
       // K4 characters and commands
       show: c => { charOf(c).shown = true; },
       hide: c => { charOf(c).shown = false; },
@@ -620,6 +652,8 @@ export function viewOf(quest, st) {
     ],
     // K3: zones the player sees on the map (the organizer chose «видна игроку»)
     zones: (quest.zones || []).filter(z => z.visible).map(z => ({id: z.id, title: z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside)})),
+    // «сообщение на экране»: the queue, oldest first (the screen shows the first one)
+    popups: st.finished ? [] : (st.popups || []).map(m => ({name: m.name, text: m.text, title: m.title || '', icon: m.icon || '', timed: Number.isFinite(m.until), until: m.until ?? null})),
     // «вопрос игроку с вариантами»: open questions, oldest first
     asks: Object.entries(st.finished ? {} : st.asks || {}).sort(([, a], [, b]) => (a.at ?? 0) - (b.at ?? 0))
       .map(([id, q]) => ({id, text: q.text, options: q.options})),
