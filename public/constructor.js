@@ -2,7 +2,7 @@
 // The screen edits the quest only through public/quest/edit.js and checks it with public/quest/format.js,
 // so what is saved is always the engine's own format. The map is Leaflet with OpenStreetMap tiles.
 import {t, issueText} from './i18n.js';
-import {validateQuest, RADIUS_PRESETS, DEFAULTS, LIMITS, ZONE_DEFAULTS} from './quest/format.js';
+import {validateQuest, toV2, RADIUS_PRESETS, DEFAULTS, LIMITS, ZONE_DEFAULTS} from './quest/format.js';
 import * as E from './quest/edit.js';
 import {removeQuest, canDelete} from './quest/remove.js';
 import {byContour, zoneRadius} from './engine/arrival.js';
@@ -140,11 +140,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.save = h('span', {class: 'ed-save', role: 'status', 'aria-live': 'polite'});
     ui.modeSimple = h('button', {type: 'button', onclick: () => setMode('simple')}, t('ed.mode.simple'));
     ui.modeAdv = h('button', {type: 'button', onclick: () => setMode('advanced')}, t('ed.mode.advanced'));
-    ui.list = h('ol', {class: 'ed-tasks'});
-    ui.finish = h('button', {type: 'button', class: 'ed-finish', onclick: () => {
-      if (!E.finishOf(quest)) { selected = 'end'; apply(E.addFinish(quest), {props: true}); return; }
-      select('end');
-    }});
+    ui.list = h('div', {class: 'ed-acts'}); // Free Play stage 2: activities, each with its tasks and finish
     ui.settings = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('settings')});
     ui.areaBtn = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('area')});
     ui.hint = h('div', {class: 'ed-hint'});
@@ -184,11 +180,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           h('h2', {}, t('ed.items')),
           ui.items,
           h('button', {type: 'button', class: 'ed-add', onclick: () => addItem()}, t('ed.item.add')),
-          h('h2', {}, t('ed.tasks')),
-          h('p', {class: 'ed-note'}, t('ed.line-note')),
+          h('h2', {}, t('ed.acts')),
+          h('p', {class: 'ed-note'}, t('ed.acts-note')),
           ui.list,
-          h('button', {type: 'button', class: 'ed-add', onclick: () => addTask()}, t('ed.add')),
-          ui.finish,
+          h('button', {type: 'button', class: 'ed-add', onclick: () => addActivity()}, t('ed.act.add')),
           h('p', {class: 'ed-note'}, t('ed.order-note'))),
         h('section', {class: 'ed-center'}, ui.hint, ui.mapBox, ui.logicBox, ui.codeBox, ui.issues),
         h('aside', {class: 'ed-right', 'aria-label': t('ed.props')}, ui.props)));
@@ -229,9 +224,24 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     renderProps();
   }
 
-  function addTask(point) {
-    const r = E.addTask(quest, point);
-    selected = r.id;
+  // The activity new tasks go to: the one being edited, else the last used, else the first; none → a new one.
+  let lastAct = null;
+  function currentAct() {
+    const key = String(selected ?? '');
+    const id = key.startsWith('act:') || key.startsWith('end:') ? key.slice(4) : task(selected)?.activity ?? lastAct;
+    const acts = E.activitiesOf(quest);
+    return acts.some(a => a.id === id) ? id : acts[0]?.id ?? null;
+  }
+  function addTask(point, act = currentAct()) {
+    let q = quest;
+    if (!act) { const r = E.addActivity(q, t('ed.act.default', E.activitiesOf(q).length + 1)); q = r.quest; act = r.id; }
+    const r = E.addTask(q, point, act);
+    selected = r.id; lastAct = act;
+    apply(r.quest, {props: true});
+  }
+  function addActivity() {
+    const r = E.addActivity(quest, t('ed.act.default', E.activitiesOf(quest).length + 1));
+    selected = `act:${r.id}`; lastAct = r.id;
     apply(r.quest, {props: true});
   }
 
@@ -549,7 +559,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.title.value !== quest.title && (ui.title.value = quest.title);
     const tasks = E.tasksOf(quest);
     ui.list.textContent = '';
-    tasks.forEach((tk, i) => {
+    const taskRow = (tk, list) => {
+      const i = tasks.indexOf(tk), k = list.indexOf(tk);
       const kinds = (tk.checks?.list || []).filter(c => c.kind !== 'gps').map(c => t(`ed.check.short.${c.kind}`));
       const sub = [tk.hidden ? t('ed.flag.egg') : tk.reserve ? t('ed.flag.reserve') : null,
         hasPoint(tk) ? `${t(`show.${tk.show.mode}`)} · ${tk.place.radiusM} ${t('unit.m')}` : t('ed.no-point'), ...kinds].filter(Boolean).join(' · ');
@@ -558,12 +569,30 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           h('span', {class: 'ed-num'}, String(i + 1)),
           h('span', {class: 'ed-task-text'}, h('b', {}, tk.title || t('ed.untitled')), h('small', {}, sub))),
         tk.id === selected ? h('span', {class: 'ed-task-move'},
-          h('button', {type: 'button', 'aria-label': t('ed.up'), title: t('ed.up'), disabled: i === 0,
+          h('button', {type: 'button', 'aria-label': t('ed.up'), title: t('ed.up'), disabled: k === 0,
             onclick: () => apply(E.moveTask(quest, tk.id, -1), {props: true})}, '↑'),
-          h('button', {type: 'button', 'aria-label': t('ed.down'), title: t('ed.down'), disabled: i === tasks.length - 1,
+          h('button', {type: 'button', 'aria-label': t('ed.down'), title: t('ed.down'), disabled: k === list.length - 1,
             onclick: () => apply(E.moveTask(quest, tk.id, 1), {props: true})}, '↓')) : null);
-      ui.list.append(row);
-    });
+      return row;
+    };
+    for (const a of E.activitiesOf(quest)) {
+      const list = E.tasksOf(quest, a.id);
+      const key = `act:${a.id}`, endKey = `end:${a.id}`;
+      const fin = E.finishOf(quest, a.id);
+      const head = h('button', {type: 'button', class: `ed-act-head${selected === key ? ' is-selected' : ''}`, onclick: () => select(key),
+        'aria-current': selected === key ? 'true' : null},
+        h('b', {}, a.title || a.id), h('small', {}, [t(`ed.act.launch.${a.launch || 'auto'}`), t('ed.act.count', list.length)].join(' · ')));
+      const finBtn = h('button', {type: 'button', class: fin ? `ed-finish${selected === endKey ? ' is-selected' : ''}` : 'ed-add ed-add-small',
+        onclick: () => { if (!fin) { selected = endKey; apply(E.addFinish(quest, a.id, t('ed.finish.default')), {props: true}); return; } select(endKey); }});
+      if (fin) finBtn.append(h('b', {}, `${fin.result === 'failed' ? '✖' : '🏁'} ${t('ed.finish')}`),
+        h('small', {}, `${t(`ed.finish.result.${fin.result || 'done'}`)} · ${fin.text || ''}${fin.ends ? ` · ${t('ed.finish.ends-short')}` : ''}`));
+      else finBtn.append(t('ed.finish.add'));
+      ui.list.append(h('section', {class: 'ed-act'}, head, h('ol', {class: 'ed-tasks'}, list.map(tk => taskRow(tk, list))),
+        h('button', {type: 'button', class: 'ed-add ed-add-small', onclick: () => addTask(undefined, a.id)}, t('ed.add')), finBtn));
+    }
+    const loose = tasks.filter(tk => !E.activitiesOf(quest).some(a => a.id === tk.activity));
+    if (loose.length) ui.list.append(h('section', {class: 'ed-act'}, h('p', {class: 'ed-note'}, t('ed.act.loose')),
+      h('ol', {class: 'ed-tasks'}, loose.map(tk => taskRow(tk, loose)))));
     const st = quest.settings || {};
     ui.settings.className = `ed-finish ed-settings${selected === 'settings' ? ' is-selected' : ''}`;
     ui.settings.textContent = '';
@@ -601,11 +630,6 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           h('span', {class: 'ed-num ed-icon'}, '◎'),
           h('span', {class: 'ed-task-text'}, h('b', {}, z.title || z.id), h('small', {}, zoneText(z))))));
     }
-    const fin = E.finishOf(quest);
-    ui.finish.className = fin ? `ed-finish${selected === 'end' ? ' is-selected' : ''}` : 'ed-add';
-    ui.finish.textContent = '';
-    if (fin) ui.finish.append(h('b', {}, t('ed.finish')), h('small', {}, `${fin.text || ''}${fin.ends ? ` · ${t('ed.finish.ends-short')}` : ''}`));
-    else ui.finish.append(t('ed.finish.add'));
   }
 
   // --- center: map -----------------------------------------------------------------------------------------------
@@ -645,12 +669,14 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     drawn = [];
     const add = layer => { drawn.push(layer.addTo(map)); return layer; };
     const tasks = E.tasksOf(quest);
-    const line = [];
+    const line = [];          // every task point (to fit the map)
+    const routes = new Map(); // Free Play stage 2: one route per activity
     tasks.forEach((tk, i) => {
       if (!hasPoint(tk)) return;
       const {name: pane, renderer} = paneOf(taskLayer(tk.id));
       const at = [tk.place.lat, tk.place.lon];
       line.push(at);
+      if (E.inLine(tk) && tk.activity) routes.set(tk.activity, [...(routes.get(tk.activity) || []), at]);
       const isSel = tk.id === selected;
       if (byContour(tk.place)) {
         const sh = tk.place.shape;
@@ -726,12 +752,13 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const {name: pane, renderer} = paneOf('zones');
       add(L.rectangle([[b.south, b.west], [b.north, b.east]], {pane, renderer, color: '#c92a2a', weight: 2, dashArray: '10 6', fill: false, interactive: false}));
     }
-    if (line.length > 1) {
+    for (const route of routes.values()) {
+      if (route.length < 2) continue;
       const {name: pane, renderer} = paneOf('route');
-      add(L.polyline(line, {pane, renderer, color: '#14231c', weight: 2.5, dashArray: '8 8', interactive: false}));
+      add(L.polyline(route, {pane, renderer, color: '#14231c', weight: 2.5, dashArray: '8 8', interactive: false}));
       // arrows show the order of play (Leaflet.PolylineDecorator)
       if (plugins && window.L.polylineDecorator) {
-        add(window.L.polylineDecorator(line, {patterns: [{offset: 40, repeat: 120, symbol: window.L.Symbol.arrowHead({pixelSize: 10,
+        add(window.L.polylineDecorator(route, {patterns: [{offset: 40, repeat: 120, symbol: window.L.Symbol.arrowHead({pixelSize: 10,
           pathOptions: {pane, renderer, color: '#14231c', fillOpacity: 0.85, weight: 0, interactive: false}})}]}));
       }
     }
@@ -1057,10 +1084,12 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     if (r.issues.length) {
       const order = E.tasksOf(quest).map(n => n.id);
       ui.issues.append(h('ul', {}, r.issues.slice(0, 12).map(issue => {
+        const fin = quest.nodes.find(n => n.id === issue.node && n.type === 'finish');
         const where = issue.node && order.includes(issue.node) ? t('ed.task-n', order.indexOf(issue.node) + 1)
-          : issue.node === 'end' ? t('ed.finish') : '';
+          : fin ? t('ed.finish') : '';
+        const go = fin?.activity ? `end:${fin.activity}` : issue.node;
         return h('li', {class: `lvl-${issue.level}`},
-          issue.node ? h('button', {type: 'button', class: 'linklike', onclick: () => select(issue.node)}, where) : null,
+          issue.node ? h('button', {type: 'button', class: 'linklike', onclick: () => select(go)}, where) : null,
           ` ${issueText(issue)}`);
       })));
     }
@@ -1084,17 +1113,16 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   function renderPropsInner() {
     ui.props.textContent = '';
     if (picked) { ui.props.append(...objectCard(picked)); return; }
-    if (selected === 'end' && !E.finishOf(quest)) selected = null;
-    if (selected === 'end') {
-      ui.props.append(h('h2', {}, t('ed.finish')),
-        field(t('ed.finish-text'), h('textarea', {rows: 4, maxlength: String(LIMITS.text), value: E.finishOf(quest).text,
-          oninput: e => apply(E.setFinishText(quest, e.target.value))})),
-        h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(E.finishOf(quest).ends), onchange: e => {
-          const q = structuredClone(quest); const f = E.finishOf(q); if (e.target.checked) f.ends = true; else delete f.ends; apply(q, {props: true}); }}),
-        ' ', t('ed.finish.ends')),
-        h('small', {}, t('ed.finish.ends-hint')),
-        h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => { selected = null; apply(E.removeFinish(quest), {props: true}); }}, t('ed.finish.remove'))));
-      return;
+    const key = String(selected ?? '');
+    if (key.startsWith('end:')) {
+      const act = key.slice(4), fin = E.finishOf(quest, act);
+      if (fin) { ui.props.append(...finishPanel(act, fin)); return; }
+      selected = null;
+    }
+    if (key.startsWith('act:')) {
+      const a = E.activitiesOf(quest).find(x => x.id === key.slice(4));
+      if (a) { ui.props.append(...activityPanel(a)); return; }
+      selected = null;
     }
     if (selected === 'settings') { ui.props.append(...settingsPanel()); return; }
     if (selected === 'area') { ui.props.append(...areaPanel()); return; }
@@ -1147,12 +1175,47 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           onchange: e => upProps({hidden: e.target.checked || undefined, reserve: e.target.checked ? undefined : tk.reserve})}), ' ', t('ed.flag.egg-long')),
         h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(tk.reserve),
           onchange: e => upProps({reserve: e.target.checked || undefined, hidden: e.target.checked ? undefined : tk.hidden})}), ' ', t('ed.flag.reserve-long'))) : null,
+      E.activitiesOf(quest).length > 1 ? h('div', {class: 'ed-field', 'data-help': 'task-activity'}, h('span', {}, t('ed.act')),
+        h('select', {onchange: e => { lastAct = e.target.value; apply(E.moveTaskTo(quest, tk.id, e.target.value), {props: true}); }},
+          E.activitiesOf(quest).map(a => h('option', {value: a.id, selected: a.id === tk.activity}, a.title || a.id)))) : null,
       h('p', {class: 'ed-next'}, t('ed.next'), ' ', h('b', {}, nextLabel(tk))),
       h('button', {type: 'button', class: 'button danger', onclick: () => {
         if (!confirm(t('ed.delete-confirm', tk.title || t('ed.task-n', n)))) return;
         selected = null;
         apply(E.removeTask(quest, tk.id), {props: true});
       }}, t('ed.delete'))].filter(Boolean));
+  }
+
+  // --- Free Play stage 2: an activity and the finish of its line -------------------------------------------------
+  function activityPanel(a) {
+    const up = patch => apply(E.updateActivity(quest, a.id, patch), {props: true});
+    return [h('h2', {}, t('ed.act')),
+      h('p', {class: 'ed-note'}, t('ed.act.note')),
+      field(t('ed.act.title'), h('input', {value: a.title || '', maxlength: String(LIMITS.title),
+        oninput: e => apply(E.updateActivity(quest, a.id, {title: e.target.value}))})),
+      h('div', {class: 'ed-field', 'data-help': 'act-launch'}, h('span', {}, t('ed.act.launch')),
+        choice(t('ed.act.launch'), ['auto', 'block'].map(k => [k, t(`ed.act.launch.${k}`)]), a.launch || 'auto', v => up({launch: v})),
+        h('small', {}, t(`ed.act.launch-hint.${a.launch || 'auto'}`))),
+      h('p', {class: 'ed-note'}, t('ed.act.id', a.id)),
+      h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
+        if (!confirm(t('ed.act.delete-confirm', a.title || a.id, E.tasksOf(quest, a.id).length))) return;
+        selected = null;
+        apply(E.removeActivity(quest, a.id), {props: true});
+      }}, t('ed.act.delete')))];
+  }
+  function finishPanel(act, fin) {
+    const up = patch => apply(E.updateFinish(quest, act, patch), {props: true});
+    const a = E.activitiesOf(quest).find(x => x.id === act);
+    return [h('h2', {}, `${t('ed.finish')} · ${a?.title || act}`),
+      h('div', {class: 'ed-field', 'data-help': 'finish-result'}, h('span', {}, t('ed.finish.result')),
+        choice(t('ed.finish.result'), ['done', 'failed'].map(k => [k, t(`ed.finish.result.${k}`)]), fin.result || 'done',
+          v => up({result: v === 'done' ? undefined : v}))),
+      field(t('ed.finish-text'), h('textarea', {rows: 4, maxlength: String(LIMITS.text), value: fin.text,
+        oninput: e => apply(E.setFinishText(quest, act, e.target.value))})),
+      h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(fin.ends), onchange: e => up({ends: e.target.checked || undefined})}),
+        ' ', t('ed.finish.ends')),
+      h('small', {}, t('ed.finish.ends-hint')),
+      h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => { selected = null; apply(E.removeFinish(quest, act), {props: true}); }}, t('ed.finish.remove')))];
   }
 
   // --- Э1б bricks: checks, points, hints, quest settings ----------------------------------------------------------
@@ -1388,10 +1451,11 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   function nextLabel(tk) {
     if (tk.hidden || tk.reserve) return t('ed.next.none');
     const all = E.tasksOf(quest);
-    const line = all.filter(E.inLine);
+    const line = all.filter(x => E.inLine(x) && x.activity === tk.activity);
     const i = line.indexOf(tk);
     const next = line[i + 1];
-    return next ? `${t('ed.task-n', all.indexOf(next) + 1)} · «${next.title || t('ed.untitled')}»` : t('ed.finish');
+    return next ? `${t('ed.task-n', all.indexOf(next) + 1)} · «${next.title || t('ed.untitled')}»`
+      : E.finishOf(quest, tk.activity) ? t('ed.finish') : t('ed.next.end');
   }
 
   // --- open / close ----------------------------------------------------------------------------------------------
@@ -1420,6 +1484,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         h('a', {class: 'button', href: '#organizer'}, t('ed.back'))));
       return;
     }
+    quest = toV2(quest); // a quest of the one-line days opens as a world with one activity
     selected = E.tasksOf(quest)[0]?.id ?? null;
     fitted = false; map = null; dirty = false; picked = null; objects = null; texts = null; ui.layerList = null; ui.areaStatus = null; ui.hover = null;
     stack = loadStack(quest.id) || []; drawn = [];

@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {objectShape, contourPlace, circlePlace} from '../public/editor/place.js';
 import {validateQuest} from '../public/quest/format.js';
-import {createQuest, addTask, updateTask} from '../public/quest/edit.js';
+import {createQuest, addTask, updateTask, addActivity} from '../public/quest/edit.js';
 import {byContour, zoneDistance} from '../public/engine/arrival.js';
 
 const ring = [[50, 10], [50, 10.001], [50.001, 10.001], [50.001, 10], [50, 10]];
@@ -29,8 +29,8 @@ test('a huge outline is thinned to the format limit', () => {
 });
 
 test('a contour task is valid, counts by the form, and goes back to a circle', () => {
-  let q = createQuest('k', 'q-k');
-  const r = addTask(q, {lat: 50.0005, lon: 10.0005});
+  let q = addActivity(createQuest('k', 'q-k'), 'Прогулка').quest;
+  const r = addTask(q, {lat: 50.0005, lon: 10.0005}, 'a1');
   q = updateTask(r.quest, r.id, {title: 'Дом', text: 'Найди дом', place: contourPlace(building, {lat: 50.0005, lng: 10.0005})});
   const tk = q.nodes.find(n => n.id === r.id);
   assert.equal(tk.place.kind, 'object');

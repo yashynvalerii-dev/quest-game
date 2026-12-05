@@ -11,7 +11,7 @@ import {evaluate} from './conditions.js';
 import {calc} from './logic.js';
 import {runScript, SCRIPT_EVENTS} from './script.js';
 import {settingsOf, normalizeAnswer, nodeOf, edgesFrom, durationMs} from './v2.js';
-import {LIMITS} from '../quest/format.js';
+import {LIMITS, upgraded, isFree} from '../quest/format.js';
 
 export const STATE_VERSION = 1;
 
@@ -19,7 +19,7 @@ export function newGame(quest, player = 'p1') {
   return {
     v: STATE_VERSION, questId: quest.id, player, startedAt: null, finished: null,
     active: {}, done: {}, waiting: {}, closed: [], vars: initialVars(quest), points: 0,
-    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {}, zones: {}, timers: {}, chars: {}, cmds: {}, popups: [],
+    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {}, zones: {}, timers: {}, chars: {}, cmds: {}, popups: [], acts: {},
   };
 }
 
@@ -67,6 +67,7 @@ function need(node) {
 }
 
 export function apply(quest, prev, event) {
+  quest = upgraded(quest); // a quest saved before activities plays as a world with one activity
   const st = structuredClone(prev);
   const notes = [];
   const at = Number.isFinite(event?.at) ? event.at : st.lastAt ?? 0;
@@ -88,13 +89,13 @@ export function apply(quest, prev, event) {
     if (!node) { note({type: 'refused', reason: 'unknown-node', node: id}); return; }
     delete st.waiting[id];
     if (node.type === 'finish') {
-      // Free Play (owner 2026-12-05): a finish ends its chain, not the world — zones, characters, timers, free tasks go
-      // on; the first finish is the player's result (rating). «ends: true» on a finish also ends the game.
-      st.finished ??= {node: id, at};
-      for (const k of Object.keys(st.active)) { const n = nodeOf(quest, k); if (!(n?.hidden || n?.reserve)) delete st.active[k]; }
-      st.waiting = {};
-      diary('finish', id, node.text || '');
-      note({type: 'finished', node: id});
+      // Free Play (owner 2026-12-05): a finish ends its activity, not the world — zones, characters, timers, other
+      // activities go on; the first «выполнена» finish is the player's result (rating). «ends: true» also ends the game.
+      const result = node.result === 'failed' ? 'failed' : 'done';
+      if (result === 'done') st.finished ??= {node: id, at, ...(node.activity ? {activity: node.activity} : {})};
+      diary('finish', id, node.text || '', {result, ...(node.activity ? {activity: node.activity} : {})});
+      note({type: 'finished', node: id, value: result});
+      stopActivity(node.activity, result, id);
       if (node.ends) endGame(node.text || '');
       return;
     }
@@ -261,7 +262,8 @@ export function apply(quest, prev, event) {
     case 'start':
       if (st.startedAt) { refuse('started'); break; }
       st.startedAt = at;
-      enter(quest.start);
+      // Free Play stage 2: activities «сразу» start with the game; «кубиком» ones wait for startActivity
+      for (const a of quest.activities || []) if (a.launch !== 'block') startActivity(a.id);
       // Easter eggs: hidden tasks nobody leads to are waiting silently from the start (owner 2026-11-19).
       for (const n of quest.nodes) {
         if (n.type === 'task' && n.hidden && !n.reserve && !(quest.edges || []).some(e => e.to === n.id) && !st.active[n.id]) enter(n.id);
@@ -435,6 +437,31 @@ export function apply(quest, prev, event) {
   if (quest.script?.code) scriptStep();
   st.seq += 1;
   return {state: st, notes};
+
+  // Activities (Free Play stage 2): independent chains, each with its own start and finishes.
+  function startActivity(id) {
+    const act = (quest.activities || []).find(a => a.id === id);
+    if (!act || st.ended) return false;
+    st.acts ??= {};
+    const cur = st.acts[id];
+    if (cur?.state === 'running' || (cur && !act.repeat)) return false;
+    st.acts[id] = {state: 'running', since: at, runs: (cur?.runs ?? 0) + 1};
+    diary('activity', null, act.title || id, {activity: id});
+    note({type: 'activity-started', node: id});
+    if (act.start) enter(act.start);
+    return true;
+  }
+  // done / failed: its open steps close (free tasks stay — they are the world's); a finish step names itself
+  function stopActivity(id, result, node = null) {
+    const ofIt = k => { const n = nodeOf(quest, k); return id === undefined ? !isFree(n) : n?.activity === id && !isFree(n); };
+    for (const k of Object.keys(st.active)) if (ofIt(k)) delete st.active[k];
+    for (const k of Object.keys(st.waiting)) if (ofIt(k)) delete st.waiting[k];
+    const cur = st.acts?.[id];
+    if (id === undefined || cur?.state !== 'running') return false;
+    st.acts[id] = {...cur, state: result, at, ...(node ? {node} : {})};
+    note({type: 'activity-ended', node: id, value: result});
+    return true;
+  }
 
   // The end of the game (Free Play: only by the «завершить игру» block, the organizer, or a finish marked «ends»).
   function endGame(text) {
@@ -668,6 +695,7 @@ function itemsWhere(quest, st, test) {
 }
 
 export function viewOf(quest, st) {
+  quest = upgraded(quest);
   const settings = settingsOf(quest);
   const items = [];
   for (const [id, a] of Object.entries(st.active)) {
@@ -697,6 +725,12 @@ export function viewOf(quest, st) {
   return {
     started: Boolean(st.startedAt), finished: st.finished ? {...st.finished, text: nodeOf(quest, st.finished.node)?.text || ''} : null,
     ended: st.ended ? {...st.ended} : null,
+    // Free Play stage 2: every activity and how it stands (idle = not started yet)
+    activities: (quest.activities || []).map(a => {
+      const s = st.acts?.[a.id] || {};
+      return {id: a.id, title: a.title || a.id, state: s.state || 'idle', since: s.since ?? null, at: s.at ?? null,
+        text: s.node ? nodeOf(quest, s.node)?.text || '' : ''};
+    }),
     items, points: settings.scoring === 'none' ? null : st.points, startedAt: st.startedAt,
     eggs: hidden.length ? {found: hidden.filter(n => st.done[n.id]).length, total: hidden.length} : null,
     waiting: Object.keys(st.waiting).length > 0 && !items.length && !Object.keys(st.asks || {}).length,

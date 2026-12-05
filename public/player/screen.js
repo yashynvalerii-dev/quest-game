@@ -91,9 +91,12 @@ function nowView(opts, kept) {
       view.points !== null ? h('p', {class: 'ph-big'}, t('play.points', view.points)) : null);
   }
   const out = [];
-  // …a finish of the chain is the player's result; the world goes on
-  if (view.finished) out.push(h('div', {class: 'ph-card ph-finish'}, h('h3', {}, `🏁 ${t('play.finished')}`), h('p', {}, view.finished.text),
-    view.points !== null ? h('p', {class: 'ph-big'}, t('play.points', view.points)) : null, h('small', {}, t('play.world-goes-on'))));
+  // …an ended activity (Free Play stage 2): «выполнена» / «провалена»; the world and the other activities go on
+  const over = (view.activities || []).filter(a => a.state === 'done' || a.state === 'failed').sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+  for (const a of over) out.push(h('div', {class: `ph-card ph-finish${a.state === 'failed' ? ' is-failed' : ''}`},
+    h('h3', {}, `${a.state === 'done' ? '🏁' : '✖'} ${t(`play.act.${a.state}`, a.title)}`), a.text ? h('p', {}, a.text) : null));
+  if (over.length) out.push(h('div', {class: 'ph-card'}, view.points !== null ? h('p', {class: 'ph-big'}, t('play.points', view.points)) : null,
+    h('small', {}, t('play.world-goes-on'))));
   // «вопрос игроку с вариантами» — on top: the game waits for the player's choice
   for (const q of view.asks || []) {
     out.push(h('div', {class: 'ph-card ph-ask'}, h('h3', {}, t('play.ask')), q.text ? h('p', {}, q.text) : null,

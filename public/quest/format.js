@@ -21,13 +21,15 @@ export const SUPPORTED = Object.freeze({
   scoring: ['none', 'fixed', 'timed'],
   mode: ['event', 'self'],
   check: ['off', 'button', 'auto'], // Free Play: the robot check — off / on «▶ Играть» (default) / after every change
+  launch: ['auto', 'block'], // Free Play stage 2: an activity starts with the game or by the block «начать активность»
+  result: ['done', 'failed'], // a finish of an activity: «выполнена» / «провалена»
 });
 export const DEFAULTS = Object.freeze({radiusM: 30, playerRadiusM: 30, exitBufferPct: 15, button: 'Отметиться'});
 export const RADIUS_PRESETS = Object.freeze([15, 30, 50]);
 export const LIMITS = Object.freeze({
   title: 120, text: 2000, button: 40, nodes: 200, participants: 500,
   radiusMin: 1, radiusMax: 1000, radiusGpsWarn: 10, playerRadiusMax: 200, exitBufferMax: 100,
-  checks: 6, hints: 10, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50, names: 500, labels: 200, shapePoints: 2000, items: 200, itemProps: 30, zones: 100, timers: 20, timerSeconds: 86400, characters: 100, commands: 10, command: 40,
+  checks: 6, hints: 10, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50, names: 500, labels: 200, shapePoints: 2000, items: 200, itemProps: 30, zones: 100, timers: 20, timerSeconds: 86400, characters: 100, commands: 10, command: 40, activities: 50,
 });
 
 // Participant codes: 6 symbols without look-alikes (no 0/O, 1/I/L), owner decision 2026-11-01.
@@ -86,8 +88,32 @@ export function newQuest(id, title = '') {
 
 /** A playable copy of a quest of the current format, or null (other formats are not read — owner 2026-11-19). */
 export function toV2(quest) {
-  return quest?.format === FORMAT && quest.formatVersion === FORMAT_VERSION ? structuredClone(quest) : null;
+  return quest?.format === FORMAT && quest.formatVersion === FORMAT_VERSION ? upgrade(structuredClone(quest)) : null;
 }
+
+// Free Play stage 2 (owner 2026-12-05): the one line of tasks (`start`) became the first activity. A quest saved
+// before that opens as a world with one activity — no other old shapes are kept alive.
+export const MAIN_ACTIVITY = 'main';
+function upgrade(q) {
+  if (q.start === undefined) return q;
+  if (!Array.isArray(q.activities) && Array.isArray(q.nodes)) {
+    q.activities = q.start ? [{id: MAIN_ACTIVITY, title: 'Основная', start: q.start}] : [];
+    if (q.start) for (const n of q.nodes) if (n && typeof n === 'object' && !(n.type === 'task' && (n.hidden || n.reserve))) n.activity ??= MAIN_ACTIVITY;
+  }
+  delete q.start;
+  return q;
+}
+
+/** The same quest with the old line upgraded to an activity; cached, so the engine and the robot pay once. */
+const upgradedCache = new WeakMap();
+export function upgraded(quest) {
+  if (!quest || typeof quest !== 'object' || quest.start === undefined) return quest;
+  if (!upgradedCache.has(quest)) upgradedCache.set(quest, upgrade(structuredClone(quest)));
+  return upgradedCache.get(quest);
+}
+
+/** Free Play stage 2: the activity a step belongs to (eggs and reserve tasks belong to none — they are the world's). */
+export const isFree = n => n?.type === 'task' && Boolean(n.hidden || n.reserve);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Validation
@@ -163,6 +189,7 @@ export function validateQuest(input) {
     if (node.type === 'task') checkTask(node, quest, err, warn);
     if (node.type === 'finish' && !isText(node.text, LIMITS.text)) err('finish.text', node.id);
     if (node.type === 'finish' && node.ends !== undefined && typeof node.ends !== 'boolean') err('finish.text', node.id);
+    if (node.type === 'finish' && node.result !== undefined && !SUPPORTED.result.includes(node.result)) err('finish.result', node.id);
     if (node.type === 'message' && !isText(node.text, LIMITS.text)) err('message.text', node.id);
     if (node.type === 'gather') err('gather.unsupported', node.id);
   }
@@ -179,8 +206,8 @@ export function validateQuest(input) {
       if (node.need !== undefined && node.need !== 'all' && !(Number.isInteger(node.need) && node.need >= 1 && node.need <= list.length)) err('parallel.need', node.id);
     }
   }
-  // Free Play (owner 2026-12-05): a world may have no start, no tasks and no finish — that is normal, not an error
-  if (quest.start !== undefined && quest.start !== null && !nodes.has(quest.start)) err('quest.start');
+  // Free Play (owner 2026-12-05): a world may have no activities, no tasks and no finish — that is normal, not an error
+  const acts = checkActivities(quest, nodes, err, warn);
 
   // Edges: an exit with a condition is a branch; exits are tried in order, a plain exit is the fallback.
   const out = new Map([...nodes.keys()].map(id => [id, []]));
@@ -192,6 +219,7 @@ export function validateQuest(input) {
       continue;
     }
     if (nodes.get(edge.from).type === 'finish') err('edge.from-finish', edge.from);
+    if ((nodes.get(edge.from).activity ?? null) !== (nodes.get(edge.to).activity ?? null)) err('edge.cross-activity', edge.from, {to: edge.to});
     if (edge.when !== undefined) checkCondition(edge.when, edge.from, vars, err);
     else {
       if (plainExits.get(edge.from) > 0 && nodes.get(edge.from).type !== 'choice') err('node.ambiguous-exits', edge.from, {count: plainExits.get(edge.from) + 1});
@@ -210,15 +238,43 @@ export function validateQuest(input) {
     if (n.type === 'parallel') for (const t of n.tasks || []) if (nodes.has(t)) { out.get(n.id).push(t); inParallel.set(t, n.id); }
   }
   for (const [t, par] of inParallel) out.set(t, [par]);
-  const free = n => n.type === 'task' && (n.hidden || n.reserve); // eggs and reserve tasks live outside the route
+  const free = isFree; // eggs and reserve tasks live outside the route
 
   for (const [id, node] of nodes) {
     if (!NODE_TYPES.includes(node.type) || node.type === 'finish' || free(node)) continue;
     if (out.get(id).length === 0) warn('node.dead-end', id);
   }
 
-  if (quest.start && nodes.has(quest.start) && Array.isArray(quest.edges)) checkGraph(quest.start, nodes, out, free, err, warn);
+  if (Array.isArray(quest.edges)) for (const a of acts) {
+    const own = new Map([...nodes].filter(([, n]) => n.activity === a.id));
+    if (a.start && own.has(a.start)) checkGraph(a.start, own, out, free, err, warn);
+  }
   return result(issues);
+}
+
+// Activities (Free Play stage 2): independent chains in the world, each with its own start and finishes.
+function checkActivities(quest, nodes, err, warn) {
+  const list = [];
+  if (quest.activities === undefined) {
+    for (const [id, n] of nodes) if (!isFree(n)) err('node.activity', id, {activity: ''});
+    return list;
+  }
+  if (!Array.isArray(quest.activities) || quest.activities.length > LIMITS.activities) { err('quest.activities', undefined, {max: LIMITS.activities}); return list; }
+  const ids = new Set();
+  for (const a of quest.activities) {
+    const id = String(a?.id ?? '');
+    if (!isObj(a) || !ID_RE.test(id) || ids.has(id)) { err('activity.id', undefined, {id}); continue; }
+    ids.add(id);
+    if (!isText(a.title, LIMITS.title)) err('activity.title', undefined, {id});
+    if (a.launch !== undefined && !SUPPORTED.launch.includes(a.launch)) err('activity.launch', undefined, {id});
+    if (a.start !== undefined && (nodes.get(a.start)?.activity !== id)) err('activity.start', undefined, {id});
+    if (a.start === undefined) warn('activity.empty', undefined, {id, title: a.title || id});
+    list.push(a);
+  }
+  for (const [id, n] of nodes) {
+    if (n.activity === undefined ? !isFree(n) : !ids.has(n.activity)) err('node.activity', id, {activity: String(n.activity ?? '')});
+  }
+  return list;
 }
 
 function checkSettings(quest, err, warn) {
