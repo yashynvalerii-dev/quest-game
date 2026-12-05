@@ -263,5 +263,8 @@ Scratch, расширения MakeCode. Слой «рецепты» из при�
 - 2б (v0.36.0): API `startActivity(id)`, `finishActivity(id)` (итог done — тоже результат игрока), `failActivity(id)`,
   `activityState(id)` → `idle|running|done|failed`; события `onActivityStart(id, f)`, `onActivityEnd(id, function (result) {…})`.
   Неизвестный id — ошибка анализатора `an.no-activity` и ошибка сценария в игре. Кубики — категория «Активности».
-- Дальше: 2в — баллы,
-  секундомер, лимит времени, повтор, журнал; 2г — шаблоны соревнований.
+- 2в (v0.37.0): поля активности `timeLimit` (секунды; вышло без финала → `failed`, запись дневника `timeout`) и
+  `repeat` (новый заход с первого шага, `done`/`closed` шагов активности сбрасываются; лучший заход `best` =
+  выполнена > больше баллов > быстрее). Свои баллы: задания активности, `points(n, activity)` (считается и без баллов
+  квеста), `activityPoints(id)`, `activityTime(id)` (с). Вид: `points, runs, limit, until, best, repeat`.
+- Дальше: 2г — шаблоны соревнований.

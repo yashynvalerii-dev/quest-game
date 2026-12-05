@@ -123,3 +123,39 @@ test('2б: finishActivity is a result; blocks name only existing activities', ()
   const run = play(bad, [[0, {type: 'start'}]]);
   assert.ok(run.notes.some(n => n.type === 'script-error' && /nope/.test(n.message)));
 });
+
+// --- 2в: own points and time, time limit, «можно повторять», the journal ----------------------------------------
+const pts = (id, act, value, points) => ({...code(id, act, value), points: {base: points}});
+
+test('2в: tasks score for their activity; points(n, activity) adds to it; activityTime counts', () => {
+  const q = world({settings: {scoring: 'fixed', mode: 'self', contact: 'x'}, vars: [{id: 's', kind: 'number', initial: 0}, {id: 'sec', kind: 'number', initial: 0}],
+    nodes: [pts('q1', 'quest', '1', 10), {id: 'qEnd', type: 'finish', text: 'ok', activity: 'quest'}, pts('r1', 'race', '2', 5), {id: 'rEnd', type: 'finish', text: 'ok', activity: 'race'}],
+    script: {code: 'onDone("r1", function () { points(7, "race"); set("s", activityPoints("race")); set("sec", activityTime("race")); });'}});
+  assert.deepEqual(validateQuest(q).issues.filter(i => i.level === 'error'), []);
+  const r = play(q, [[0, {type: 'start'}], [1000, submit('q1', '1')], [30000, submit('r1', '2')]]);
+  assert.deepEqual(r.view.activities.map(a => a.points), [10, 12]);
+  assert.equal(r.st.points, 22);
+  assert.deepEqual([r.st.vars.s, r.st.vars.sec], [12, 30]);
+});
+
+test('2в: a time limit fails the activity; the phone sees the time left; a repeatable one runs again and keeps the best', () => {
+  const q = world({activities: [{id: 'quest', title: 'Квест', start: 'q1'}, {id: 'race', title: 'Гонка', start: 'r1', launch: 'block', timeLimit: 60, repeat: true}],
+    nodes: [code('q1', 'quest', '1'), {id: 'qEnd', type: 'finish', text: 'ok', activity: 'quest'},
+      code('r1', 'race', '2'), {id: 'rEnd', type: 'finish', text: 'Финиш!', activity: 'race'}],
+    script: {code: 'onDone("q1", function () { startActivity("race"); });'}});
+  assert.deepEqual(validateQuest(q).issues.filter(i => i.level === 'error'), []);
+  // run 1: too slow → failed by the limit
+  let r = play(q, [[0, {type: 'start'}], [1000, submit('q1', '1')], [20000, {type: 'tick'}]]);
+  assert.equal(r.view.activities[1].until, 61000 + T);
+  r = play(q, [[0, {type: 'start'}], [1000, submit('q1', '1')], [62000, {type: 'tick'}]]);
+  assert.equal(r.view.activities[1].state, 'failed');
+  assert.ok(r.st.diary.some(d => d.kind === 'timeout'));
+  // run 2 (a block starts it again): done in 10 s — the best run; the step plays again
+  const again = {...q, script: {code: 'onDone("q1", function () { startActivity("race"); }); onActivityEnd("race", function (x) { if (x === "failed") startActivity("race"); });'}};
+  r = play(again, [[0, {type: 'start'}], [1000, submit('q1', '1')], [62000, {type: 'tick'}], [72000, submit('r1', '2')]]);
+  const race = r.view.activities[1];
+  assert.deepEqual([race.state, race.runs], ['done', 2]);
+  assert.deepEqual(race.best, {state: 'done', points: 0, ms: 10000});
+  assert.ok(validateQuest(world({activities: [{id: 'quest', title: 'Квест', start: 'q1', timeLimit: 0}, {id: 'race', title: 'Гонка', start: 'r1', repeat: 'yes'}]}))
+    .issues.map(i => i.code).includes('activity.repeat'));
+});

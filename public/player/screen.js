@@ -49,7 +49,7 @@ export function renderPlayerScreen(root, opts) {
   const body = h('div', {class: `ph-body${tab === 'map' ? ' is-map' : ''}`, 'data-tab': tab});
   if (tab === 'map' && opts.mapHost) body.append(opts.mapHost);
   else if (tab === 'bag') body.append(bagView(view.bag || [], ev => opts.onAction?.(ev)));
-  else if (tab === 'diary') body.append(diaryView(opts.diary || []));
+  else if (tab === 'diary') body.append(...journalView(view.activities || [], opts.now), diaryView(opts.diary || []));
   else if (tab === 'rating') body.append(ratingView(opts.ranking || []));
   else body.append(nowView(opts, kept));
   root.append(status, body, tabs);
@@ -92,11 +92,18 @@ function nowView(opts, kept) {
   }
   const out = [];
   // …an ended activity (Free Play stage 2): «выполнена» / «провалена»; the world and the other activities go on
-  const over = (view.activities || []).filter(a => a.state === 'done' || a.state === 'failed').sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
+  // fresh ones (2 minutes) on «Сейчас»; all of them stay in the journal («Дневник»)
+  const over = (view.activities || []).filter(a => (a.state === 'done' || a.state === 'failed') && !(opts.now - a.at > 120000))
+    .sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
   for (const a of over) out.push(h('div', {class: `ph-card ph-finish${a.state === 'failed' ? ' is-failed' : ''}`},
     h('h3', {}, `${a.state === 'done' ? '🏁' : '✖'} ${t(`play.act.${a.state}`, a.title)}`), a.text ? h('p', {}, a.text) : null));
   if (over.length) out.push(h('div', {class: 'ph-card'}, view.points !== null ? h('p', {class: 'ph-big'}, t('play.points', view.points)) : null,
     h('small', {}, t('play.world-goes-on'))));
+  // running activities with a time limit: the time left, always in sight
+  for (const a of (view.activities || []).filter(x => x.state === 'running' && x.until)) {
+    const left = Math.max(0, a.until - opts.now);
+    out.push(h('div', {class: `ph-card ph-timer${left < 60000 ? ' is-low' : ''}`}, h('b', {}, `⏱ ${a.title}`), ' ', t('play.act.left', fmtTime(left))));
+  }
   // «вопрос игроку с вариантами» — on top: the game waits for the player's choice
   for (const q of view.asks || []) {
     out.push(h('div', {class: 'ph-card ph-ask'}, h('h3', {}, t('play.ask')), q.text ? h('p', {}, q.text) : null,
@@ -204,6 +211,19 @@ function bagView(bag, act) {
       Object.keys(it.props || {}).length ? h('small', {}, Object.entries(it.props).map(([k, v]) => `${k}: ${v === true ? t('play.yes') : v === false ? t('play.no') : v}`).join(' · ')) : null,
       it.commands?.length ? commandButtons(it, act) : null))));
 }
+
+// Free Play 2в: the journal of activities — how each stands, its points and time, the best run of a repeatable one
+function journalView(acts, now) {
+  if (!acts.length) return [];
+  const time = a => (a.state === 'running' ? now - a.since : a.state === 'idle' ? null : a.at - a.since);
+  return [h('h3', {class: 'ph-journal-head'}, t('play.journal')), h('ol', {class: 'ph-journal'}, acts.map(a => h('li', {class: `j-${a.state}`},
+    h('b', {}, `${JOURNAL_ICON[a.state]} ${a.title}`),
+    h('small', {}, [t(`play.act.state.${a.state}`), a.points ? t('play.points', a.points) : null,
+      time(a) !== null ? fmtTime(time(a)) : null, a.until && a.state === 'running' ? t('play.act.left', fmtTime(Math.max(0, a.until - now))) : null,
+      a.runs > 1 ? t('play.act.runs', a.runs) : null].filter(Boolean).join(' · ')),
+    a.repeat && a.best ? h('small', {}, t('play.act.best', t(`play.act.state.${a.best.state}`), a.best.points, a.best.ms !== null ? fmtTime(a.best.ms) : '—')) : null)))];
+}
+const JOURNAL_ICON = {idle: '○', running: '▶', done: '🏁', failed: '✖'};
 
 function diaryView(diary) {
   if (!diary.length) return h('p', {class: 'ph-empty'}, t('play.diary.empty'));

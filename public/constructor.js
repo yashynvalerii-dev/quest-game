@@ -581,7 +581,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const fin = E.finishOf(quest, a.id);
       const head = h('button', {type: 'button', class: `ed-act-head${selected === key ? ' is-selected' : ''}`, onclick: () => select(key),
         'aria-current': selected === key ? 'true' : null},
-        h('b', {}, a.title || a.id), h('small', {}, [t(`ed.act.launch.${a.launch || 'auto'}`), t('ed.act.count', list.length)].join(' · ')));
+        h('b', {}, a.title || a.id), h('small', {}, [t(`ed.act.launch.${a.launch || 'auto'}`), t('ed.act.count', list.length),
+          a.timeLimit ? t('ed.act.limit-short', Math.round(a.timeLimit / 6) / 10) : null, a.repeat ? t('ed.act.repeat-short') : null].filter(Boolean).join(' · ')));
       const finBtn = h('button', {type: 'button', class: fin ? `ed-finish${selected === endKey ? ' is-selected' : ''}` : 'ed-add ed-add-small',
         onclick: () => { if (!fin) { selected = endKey; apply(E.addFinish(quest, a.id, t('ed.finish.default')), {props: true}); return; } select(endKey); }});
       if (fin) finBtn.append(h('b', {}, `${fin.result === 'failed' ? '✖' : '🏁'} ${t('ed.finish')}`),
@@ -1196,6 +1197,13 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('div', {class: 'ed-field', 'data-help': 'act-launch'}, h('span', {}, t('ed.act.launch')),
         choice(t('ed.act.launch'), ['auto', 'block'].map(k => [k, t(`ed.act.launch.${k}`)]), a.launch || 'auto', v => up({launch: v})),
         h('small', {}, t(`ed.act.launch-hint.${a.launch || 'auto'}`))),
+      field(t('ed.act.limit'), h('input', {type: 'number', min: '0', max: String(LIMITS.timerSeconds / 60), step: '1',
+        value: a.timeLimit ? String(Math.round(a.timeLimit / 6) / 10) : '',
+        onchange: e => { const m = Number(e.target.value); up({timeLimit: m > 0 ? Math.min(LIMITS.timerSeconds, Math.max(1, Math.round(m * 60))) : undefined}); }}),
+      t('ed.act.limit-hint')),
+      h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(a.repeat), onchange: e => up({repeat: e.target.checked || undefined})}),
+        ' ', t('ed.act.repeat')),
+      h('small', {}, t('ed.act.repeat-hint')),
       h('p', {class: 'ed-note'}, t('ed.act.id', a.id)),
       h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
         if (!confirm(t('ed.act.delete-confirm', a.title || a.id, E.tasksOf(quest, a.id).length))) return;

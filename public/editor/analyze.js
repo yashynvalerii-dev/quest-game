@@ -89,7 +89,7 @@ export function logicFindings(quest, code) {
       if (name !== 'inZone') { handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`); return; }
     }
     // Free Play 2б: activities by id
-    if (['startActivity', 'finishActivity', 'failActivity', 'activityState', 'onActivityStart', 'onActivityEnd'].includes(name)) {
+    if (['startActivity', 'finishActivity', 'failActivity', 'activityState', 'activityPoints', 'activityTime', 'onActivityStart', 'onActivityEnd'].includes(name)) {
       if (typeof a0 === 'string' && !acts.has(a0)) add('error', 'an.no-activity', {id: a0});
       if (name.startsWith('on')) { handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`); return; }
     }
@@ -145,7 +145,8 @@ export function logicFindings(quest, code) {
     }
     if (name === 'open' && typeof a0 === 'string' && !nodes.has(a0)) add('error', 'an.open-no-step', {step: a0});
     if (name === 'say' && (a0 === '' || (n.arguments.length === 0))) add('warning', 'an.say-empty');
-    if (name === 'points' && (quest.settings?.scoring ?? 'none') === 'none') add('warning', 'an.points-off');
+    if (name === 'points' && n.arguments.length > 1) { const act = lit(n.arguments[1]); if (typeof act === 'string' && !acts.has(act)) add('error', 'an.no-activity', {id: act}); }
+    if (name === 'points' && n.arguments.length < 2 && (quest.settings?.scoring ?? 'none') === 'none') add('warning', 'an.points-off');
     if ((name === 'set' || name === 'add') && typeof a0 === 'string') sets.set(a0, (sets.get(a0) || 0) + 1);
     if (name === 'get' && typeof a0 === 'string') gets.add(a0);
   });
