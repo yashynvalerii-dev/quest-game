@@ -27,12 +27,14 @@ export function issuesFor(docs, seen) {
   for (const d of docs) {
     const r = d.report || {};
     const quest = `«${d.title || d.questId}» (${d.questId})`;
-    const b = r.build;
+    // every build kept in the report (the last 10 — a newer run must not hide an older one), each once
+    for (const b of [r.build, ...(Array.isArray(r.builds) ? r.builds : [])]) {
     if (b && Array.isArray(b.findings) && b.findings.length) {
       const errors = b.findings.filter(f => f.level === 'error').length;
       const kinds = [...new Set(b.findings.map(f => f.kind))].map(k => KIND_LABEL[k]).filter(Boolean);
       add(`build:${d.questId}:${b.at}`, `Играть ${quest}: ошибок ${errors}, предупреждений ${b.findings.length - errors}`,
         [LABELS.tracker, ...kinds], `${b.markdown || b.findings.map(f => `- ${f.text}`).join('\n')}\n\nВерсия: ${b.version || '?'}`);
+    }
     }
     for (const e of (r.journal || []).filter(j => j.kind === 'script-error')) {
       add(`run:${d.questId}:${hash(e.text)}`, `Лаборатория ${quest}: ${e.text}`.slice(0, 200), [LABELS.tracker, LABELS.run],

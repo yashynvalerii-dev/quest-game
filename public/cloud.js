@@ -5,6 +5,7 @@
 //  - signInWithPopup straight from the click, SDK preloaded; redirect only when the popup is blocked;
 //  - the service worker lets /__/* through to the network.
 // No keys, tokens or e-mail addresses live in this file.
+import {SHARE_RE, shareDocId, shareUrl, withShared} from './lab/share.js';
 import {toStore, fromStore, questToStore, questFromStore, recipeToStore, recipeFromStore} from './quest/store.js';
 
 export const PROJECT = 'quest-game-city';
@@ -101,6 +102,18 @@ export async function createCloud({sdk, config} = {}) {
     async deleteQuest(id) {
       await sdk.deleteDoc(sdk.doc(db, 'quests', id));
       await sdk.deleteDoc(sdk.doc(db, 'labRuns', id)).catch(() => {});
+    },
+
+    // The scenarist's read-only link (owner 2026-12-05): the lab report as text under a secret id (public/lab/share.js).
+    async saveShared(token, questId, title, text) {
+      const uid = user()?.uid;
+      if (!uid || !SHARE_RE.test(token || '')) return;
+      const at = new Date().toISOString();
+      await sdk.setDoc(sdk.doc(db, 'shared', shareDocId(token, questId)), {questId, title: String(title || '').slice(0, 120),
+        text: String(text).slice(0, 800000), at, ownerUid: uid, updatedAt: sdk.serverTimestamp()});
+      const index = await sdk.getDoc(sdk.doc(db, 'shared', token)).catch(() => null);
+      const quests = withShared(index?.exists() ? index.data().quests : [], {questId, title: String(title || '').slice(0, 120), at, url: shareUrl(token, questId)});
+      await sdk.setDoc(sdk.doc(db, 'shared', token), {quests, at, ownerUid: uid, updatedAt: sdk.serverTimestamp()});
     },
 
     // K5 library of recipes (owner 2026-11-30): shared by all the organizer's quests; a quest keeps its own copy.
