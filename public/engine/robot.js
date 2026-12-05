@@ -83,7 +83,7 @@ export function explore(quest, {limits = ROBOT_LIMITS} = {}) {
   const finished = new Set();
   const stuck = [], scriptErrors = [], refused = [];
   const seen = new Set();
-  let states = 0, limit = false;
+  let states = 0, limit = false, waitCapped = 0;
   const keyErr = new Set();
 
   const record = (notes, path) => {
@@ -114,7 +114,9 @@ export function explore(quest, {limits = ROBOT_LIMITS} = {}) {
     const moves = movesOf(quest, st);
     if (!moves.length) { stuck.push({path}); continue; }
     for (const m of moves.reverse()) {
-      if (m.label.startsWith('ждать') && waits >= limits.waits) { stuck.push({path: [...path, 'ждёт без конца']}); continue; }
+      // a repeating timer (an anomaly's damage) is not a stuck game: stop waiting there, try the other moves
+      // (scenario department 2026-12-02); a game with nothing else to do is still reported below
+      if (m.label.startsWith('ждать') && waits >= limits.waits) { waitCapped++; if (moves.length === 1) stuck.push({path: [...path, 'ждёт без конца']}); continue; }
       let s = st, time = t;
       const notes = [];
       for (const ev of m.events) {
@@ -137,6 +139,6 @@ export function explore(quest, {limits = ROBOT_LIMITS} = {}) {
   return {
     finishes: {reached: finishes.filter(f => finished.has(f)), never: finishes.filter(f => !finished.has(f))},
     steps: {opened: steps.filter(s => opened.has(s)), never: steps.filter(s => !opened.has(s))},
-    stuck: stuck.slice(0, 10), scriptErrors: scriptErrors.slice(0, 20), refused: refused.slice(0, 20), limit, states,
+    stuck: stuck.slice(0, 10), scriptErrors: scriptErrors.slice(0, 20), refused: refused.slice(0, 20), limit, states, waitCapped,
   };
 }

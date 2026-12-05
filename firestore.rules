@@ -65,6 +65,19 @@ service cloud.firestore {
       allow delete: if organizer();
     }
 
+    // The scenarist's read-only link to the lab reports (owner 2026-12-05): a secret 24-character id; anyone who knows
+    // it may read that one document (no listing); only the organizer writes. Reports carry no coordinates or accounts.
+    match /shared/{docId} {
+      allow get: if docId.matches('[A-Za-z0-9]{24}(--[a-z0-9_-]{1,40})?');
+      allow list: if false;
+      allow create, update: if organizer() && docId.matches('[A-Za-z0-9]{24}(--[a-z0-9_-]{1,40})?')
+        && request.resource.data.keys().hasOnly(['questId', 'title', 'text', 'at', 'quests', 'ownerUid', 'updatedAt'])
+        && (!('text' in request.resource.data) || (request.resource.data.text is string && request.resource.data.text.size() <= 800000))
+        && (!('quests' in request.resource.data) || (request.resource.data.quests is list && request.resource.data.quests.size() <= 50))
+        && request.resource.data.ownerUid == request.auth.uid;
+      allow delete: if organizer();
+    }
+
     // K5 library of recipes (owner 2026-11-30): Blockly functions with a title and a universe; quests keep copies.
     match /library/{recipeId} {
       allow get, list: if organizer();

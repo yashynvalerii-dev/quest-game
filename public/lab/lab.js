@@ -21,7 +21,9 @@ import {zoneRadius, byContour} from '../engine/arrival.js';
 import {zonePieces, zoneOutline} from '../engine/shape.js';
 import {renderPlayerScreen, rank} from '../player/screen.js';
 import {createPlayerMap} from '../player/map.js';
-import {buildLabReport} from './report.js';
+import {buildLabReport, reportMarkdown} from './report.js';
+import {displayVersion} from '../version.js';
+import {SHARE_RE, newShareToken, shareUrl} from './share.js';
 import {runLab} from '../engine/runner.js';
 
 const SAVE_KEY = 'quest-game.lab.';
@@ -115,10 +117,21 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     } finally { p.syncing = false; }
   }
 
+  // A note's subject in words: a step, an item, a zone, a character, a question, a timer, «object: command».
+  function nameOf(id) {
+    if (id == null) return '';
+    const s = String(id);
+    if (s.includes('>')) { const [o, c] = s.split('>'); const obj = (quest.characters || []).find(x => x.id === o) || (quest.items || []).find(x => x.id === o);
+      return `${obj?.title || o}: ${obj?.commands?.find(x => x.id === c)?.title || (c === 'take' ? t('play.take') : c)}`; }
+    return nodeOf(quest, s)?.title || (quest.items || []).find(x => x.id === s)?.title || (quest.zones || []).find(x => x.id === s)?.title
+      || (quest.characters || []).find(x => x.id === s)?.title || s;
+  }
   function noteToLog(p, n) {
     if (n.type === 'refused' && ['not-inside', 'finished'].includes(n.reason)) return;
-    const title = n.node ? (nodeOf(quest, n.node)?.title || n.node) : '';
-    journal(p, t(`lab.note.${n.type}`, {title, points: n.points ?? '', reason: n.reason ?? '', kind: n.kind ?? '', attempts: n.attempts ?? '', cost: n.cost ?? '', message: n.message ?? ''}), n.type);
+    const last = n.type === 'message' ? [...(p.state.diary || [])].reverse().find(d => d.kind === 'message')?.text ?? '' : '';
+    const value = n.value === undefined || n.value === null ? '' : typeof n.value === 'string' ? nameOf(n.value) : String(n.value);
+    journal(p, t(`lab.note.${n.type}`, {title: nameOf(n.node), id: n.node ?? '', value: n.type === 'command' && value ? ` → ${value}` : value, text: last, points: n.points ?? '', reason: n.reason ?? '', kind: n.kind ?? '',
+      attempts: n.attempts ?? '', cost: n.cost ?? '', message: n.message ?? ''}), n.type);
   }
 
   function journal(p, text, kind = 'info') {
@@ -215,6 +228,35 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   // the last «▶ Играть» report of this quest in this tab (the studio keeps it in sessionStorage) — for the tracker
   const lastBuild = () => { try { return JSON.parse(sessionStorage.getItem(`qg.build.${quest.id}`) || 'null'); } catch { return null; } };
 
+  const lastBuilds = () => { try { return JSON.parse(localStorage.getItem(`qg.builds.${quest.id}`) || '[]'); } catch { return []; } };
+  const fullReport = () => buildLabReport({quest, players, log, gpsMode, speed: clock.speed, now: clock.now(), tests: lastTest,
+    build: lastBuild(), builds: lastBuilds(), version: displayVersion});
+  // One secret id per browser of the organizer: the scenarist reads the reports by it (never lists, never writes).
+  function shareToken() {
+    try {
+      let tk = localStorage.getItem('qg.shareToken');
+      if (!SHARE_RE.test(tk || '')) { tk = newShareToken(); localStorage.setItem('qg.shareToken', tk); }
+      return tk;
+    } catch { return null; }
+  }
+  // the backup path (owner 2026-12-05): the full report as a file to pass on by hand
+  function downloadReport() {
+    const text = reportMarkdown(fullReport());
+    const url = URL.createObjectURL(new Blob([text], {type: 'text/markdown'}));
+    const a = h('a', {href: url, download: `lab-${quest.id}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.md`});
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+  async function copyShareLink() {
+    const tk = shareToken();
+    if (!tk) return;
+    sendReport(true);
+    const text = t('lab.share.text', shareUrl(tk), shareUrl(tk, quest.id));
+    try { await navigator.clipboard.writeText(text); } catch { /* shown below anyway */ }
+    report.shareShown = text;
+    paintSide();
+  }
+
   // The run report for the developer (no coordinates): needs the organizer's sign-in; otherwise the lab just works.
   async function sendReport(force = false) {
     if (report.busy || (!report.dirty && !force) || !quest) return;
@@ -224,7 +266,10 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       if (report.cloud === undefined) { try { report.cloud = (await getCloud?.()) || null; } catch { report.cloud = null; } }
       if (!report.cloud?.saveLabRun) { report.state = 'off'; return; }
       report.dirty = false;
-      await report.cloud.saveLabRun(quest.id, quest.title, buildLabReport({quest, players, log, gpsMode, speed: clock.speed, now: clock.now(), tests: lastTest, build: lastBuild()}));
+      const full = fullReport();
+      await report.cloud.saveLabRun(quest.id, quest.title, full);
+      // the scenarist's read-only link (owner 2026-12-05): the same report as text, under a secret id
+      if (report.cloud.saveShared) await report.cloud.saveShared(shareToken(), quest.id, quest.title, reportMarkdown(full)).catch(error => record('lab.share', errorData(error)));
       report.state = 'ok';
       report.at = Date.now();
     } catch (error) {
@@ -338,6 +383,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       const inside = Boolean(st?.chars?.[c.id]?.inside);
       L.circle([cp.lat, cp.lon], {radius: cp.radiusM || 20, color: '#a61e4d', weight: inside ? 3 : 1.5, fillColor: '#e64980', fillOpacity: shown ? 0.12 : 0.03,
         dashArray: shown ? null : '3 5', interactive: false}).addTo(zoneLayer);
+      if (!byContour(cp)) L.circle([cp.lat, cp.lon], {radius: zoneRadius(cp), color: '#a61e4d', weight: 1, fill: false, dashArray: '2 6', interactive: false}).addTo(zoneLayer);
       L.marker([cp.lat, cp.lon], {interactive: false, keyboard: false,
         icon: L.divIcon({className: 'lab-zone-label', html: `<span style="--c:#a61e4d">${escapeHtml(c.icon || '🧑')} ${escapeHtml(c.title || c.id)}</span>`, iconSize: [140, 18], iconAnchor: [70, -6]})}).addTo(zoneLayer);
     }
@@ -346,8 +392,14 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       const inside = Boolean(p?.state.zones?.[z.id]?.inside);
       const zp = z.place;
       const style = {color: '#2a6fb0', weight: inside ? 3 : 1.5, fillColor: '#5b9bd5', fillOpacity: inside ? 0.22 : 0.06, dashArray: inside ? null : '6 4', interactive: false};
-      if (byContour(zp)) (zp.shape.type === 'area' ? L.polygon(zp.shape.rings, style) : L.polyline(zp.shape.path, {...style, weight: style.weight + 3})).addTo(zoneLayer);
-      else L.circle([zp.lat, zp.lon], {...style, radius: zp.radiusM}).addTo(zoneLayer);
+      // the zone itself + the GPS margin the engine adds (dotted) — the same geometry as the studio and the engine
+      if (byContour(zp)) {
+        (zp.shape.type === 'area' ? L.polygon(zp.shape.rings, style) : L.polyline(zp.shape.path, {...style, weight: style.weight + 3})).addTo(zoneLayer);
+        L.polyline(zoneOutline(zp.shape, zoneRadius(zp)), {color: '#2a6fb0', weight: 1, dashArray: '2 6', interactive: false}).addTo(zoneLayer);
+      } else {
+        L.circle([zp.lat, zp.lon], {...style, radius: zp.radiusM}).addTo(zoneLayer);
+        L.circle([zp.lat, zp.lon], {radius: zoneRadius(zp), color: '#2a6fb0', weight: 1, fill: false, dashArray: '2 6', interactive: false}).addTo(zoneLayer);
+      }
       if (map.getZoom() >= 15) {
         L.marker([zp.lat, zp.lon], {interactive: false, keyboard: false,
           icon: L.divIcon({className: 'lab-zone-label', html: `<span style="--c:#2a6fb0">◎ ${escapeHtml(z.title || z.id)}</span>`, iconSize: [140, 18], iconAnchor: [70, -6]})}).addTo(zoneLayer);
@@ -488,12 +540,42 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
           onclick: () => dispatch(p, {type: 'organizer', action: 'give', node: pick.value})}, t('lab.pult.give'))),
         h('div', {class: 'ph-row'}, msg, h('button', {type: 'button', class: 'button', onclick: () => send(false)}, t('lab.pult.to-one')),
           h('button', {type: 'button', class: 'button', onclick: () => send(true)}, t('lab.pult.to-all')))),
+      p ? playerPanel(p) : '',
+      h('details', {class: 'lab-share', open: Boolean(report.shareShown)}, h('summary', {}, t('lab.share')),
+        h('p', {class: 'muted'}, t('lab.share.lead')),
+        h('div', {class: 'ph-row'},
+          h('button', {type: 'button', class: 'button', onclick: () => copyShareLink()}, t('lab.share.link')),
+          h('button', {type: 'button', class: 'button', onclick: () => downloadReport()}, t('lab.share.download'))),
+        report.shareShown ? h('textarea', {rows: 4, readonly: true, class: 'lab-share-text'}, report.shareShown) : ''),
       h('details', {class: 'lab-log', open: true}, h('summary', {}, t('lab.journal', server.length)),
         h('ol', {}, log.slice(-60).reverse().map(e => {
           const who = players.find(x => x.id === e.player);
           return h('li', {class: `k-${e.kind}`}, h('small', {}, new Date(e.at).toLocaleTimeString('ru-RU')),
             who ? h('b', {style: {color: who.color}}, ` ${who.name} `) : ' ', e.text);
         }))));
+  }
+
+  // The selected virtual player's state (scenario department 2026-12-02): variables, timers left, zones, backpack.
+  function playerPanel(p) {
+    const st = p.state;
+    const now = clock.now();
+    const row = (k, v) => h('li', {}, h('b', {}, `${k}: `), v);
+    const vars = Object.entries(st.vars || {});
+    const timers = Object.entries(st.timers || {});
+    const zones = Object.entries(st.zones || {}).filter(([, z]) => z.inside).map(([id]) => (quest.zones || []).find(z => z.id === id)?.title || id);
+    const near = Object.entries(st.chars || {}).filter(([, c]) => c.inside).map(([id]) => (quest.characters || []).find(c => c.id === id)?.title || id);
+    const bag = Object.entries(st.items || {}).filter(([, it]) => it.at === 'player').map(([id, it]) => {
+      const props = Object.entries(it.props || {}).map(([k, v]) => `${k}=${v}`).join(', ');
+      return `${(quest.items || []).find(i => i.id === id)?.title || id}${props ? ` (${props})` : ''}`;
+    });
+    return h('details', {class: 'lab-state', open: true}, h('summary', {}, t('lab.state', p.name)),
+      h('ul', {},
+        row(t('lab.state.vars'), vars.length ? vars.map(([k, v]) => `${k} = ${typeof v === 'object' ? JSON.stringify(v) : v}`).join('; ') : '—'),
+        row(t('lab.state.timers'), timers.length ? timers.map(([k, due]) => `${k}: ${Math.max(0, Math.ceil((due - now) / 1000))} с`).join('; ') : '—'),
+        row(t('lab.state.zones'), zones.length ? zones.join(', ') : '—'),
+        row(t('lab.state.near'), near.length ? near.join(', ') : '—'),
+        row(t('lab.state.bag'), bag.length ? bag.join('; ') : '—'),
+        row(t('lab.state.asks'), Object.keys(st.asks || {}).length ? Object.keys(st.asks).join(', ') : '—')));
   }
 
   // Test files (docs/LAB_RUN_FORMAT.md): played on the real engine without a screen, PASS/FAIL per expectation.

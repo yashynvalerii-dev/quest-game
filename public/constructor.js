@@ -20,6 +20,7 @@ import {buildReport, reportMarkdown} from './editor/analyze.js';
 import {renderReport} from './editor/report-view.js';
 import {displayVersion} from './version.js';
 import {decorateHelp} from './help.js';
+import {withBuild} from './lab/report.js';
 import {sizeText} from './map/osm.js';
 import {verdictOf, bboxOf, freezeOk, sizeText as bytesText, withOrder, ORDER_DONE, ORDER_LIMITS} from './map/order.js';
 import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
@@ -274,7 +275,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       robot: r.robot ? {states: r.robot.states, reached: r.robot.finishes.reached, never: r.robot.finishes.never, limit: r.robot.limit} : null,
       markdown: reportMarkdown(r, {quest, code: currentCode(), version: displayVersion, t})};
     try { sessionStorage.setItem(`qg.build.${quest.id}`, JSON.stringify(build)); } catch {}
-    cloud?.saveLabRun?.(quest.id, quest.title, {v: 1, at: r.at, questId: quest.id, title: quest.title || '', build})
+    // the last 10 builds go together: one report document per quest must not lose a build before the tracker reads it
+    let builds = [];
+    try { builds = withBuild(JSON.parse(localStorage.getItem(`qg.builds.${quest.id}`) || '[]'), build); localStorage.setItem(`qg.builds.${quest.id}`, JSON.stringify(builds)); } catch { builds = [build]; }
+    cloud?.saveLabRun?.(quest.id, quest.title, {v: 2, at: r.at, questId: quest.id, title: quest.title || '', build, builds})
       .catch(error => record('studio.report', errorData(error)));
   }
   async function copyReport() {

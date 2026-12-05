@@ -260,6 +260,11 @@ async function labCheck(browser, base, shotOf, errors) {
   await page.locator('.lab-controls button', {hasText: 'GPS:'}).click();
   await page.waitForTimeout(3000);
   await shot('6-lab-choice');
+  // 2026-12-05: the selected player's state and the scenarist's report tools are on the lab's right side
+  const statePanel = (await page.locator('.lab-state').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  const shareTools = await page.locator('.lab-share button').count();
+  console.log(`lab state: ${statePanel.slice(0, 160)} · share buttons: ${shareTools}`);
+  if (!/Переменные/.test(statePanel) || shareTools < 2) throw new Error(`lab diagnostics: ${statePanel} / ${shareTools}`);
   // Э2 step 3: the player's map in the phone — our map, texts, layers menu, size.
   await page.locator('.phone .ph-tabs button', {hasText: 'Карта'}).click();
   await page.waitForTimeout(2000);

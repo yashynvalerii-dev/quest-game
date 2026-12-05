@@ -62,6 +62,13 @@ await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {charact
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {characters: 'oops'})));
 // QER-006 (2026-12-02): Blockly blocks stored as one JSON string inside a map
 await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {script: {code: 'x', blocks: {json: '{"blocks":{}}'}}})));
+// The scenarist's link (2026-12-05): read by id without sign-in, never listed, written by the organizer only
+const TK = 'Abcdefghijkmnopqrstuvwxy';
+await assertSucceeds(setDoc(doc(organizer, 'shared', `${TK}--q1`), {questId: 'q1', title: 'Q', text: '# report', at: 'x', ownerUid: 'U1'}));
+await assertSucceeds(getDoc(doc(nobody, 'shared', `${TK}--q1`)));
+await assertFails(getDocs(query(collection(nobody, 'shared'), limit(1))));
+await assertFails(setDoc(doc(stranger, 'shared', `${TK}--q1`), {questId: 'q1', title: 'Q', text: 'x', at: 'x', ownerUid: 'U2'}));
+await assertFails(setDoc(doc(organizer, 'shared', 'short--q1'), {questId: 'q1', title: 'Q', text: 'x', at: 'x', ownerUid: 'U1'}));
 // K5 library (2026-11-30)
 const recipe = (uid, extra = {}) => ({format: 'quest-game/recipe', v: 1, id: 'r-trader-ab', title: 'Торговец', icon: '🧙', universe: 'fantasy', text: '',
   version: 1, name: 'trade', params: ['npc'], blocks: {type: 'procedures_defnoreturn', fields: {NAME: 'trade'}}, ownerUid: uid, ...extra});
