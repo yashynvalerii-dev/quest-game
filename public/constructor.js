@@ -141,7 +141,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.modeSimple = h('button', {type: 'button', onclick: () => setMode('simple')}, t('ed.mode.simple'));
     ui.modeAdv = h('button', {type: 'button', onclick: () => setMode('advanced')}, t('ed.mode.advanced'));
     ui.list = h('ol', {class: 'ed-tasks'});
-    ui.finish = h('button', {type: 'button', class: 'ed-finish', onclick: () => select('end')});
+    ui.finish = h('button', {type: 'button', class: 'ed-finish', onclick: () => {
+      if (!E.finishOf(quest)) { selected = 'end'; apply(E.addFinish(quest), {props: true}); return; }
+      select('end');
+    }});
     ui.settings = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('settings')});
     ui.areaBtn = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('area')});
     ui.hint = h('div', {class: 'ed-hint'});
@@ -171,20 +174,22 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           ui.settings,
           ui.areaBtn,
           ui.vars,
-          h('h2', {}, t('ed.tasks')),
-          ui.list,
-          h('button', {type: 'button', class: 'ed-add', onclick: () => addTask()}, t('ed.add')),
-          ui.finish,
-          h('p', {class: 'ed-note'}, t('ed.order-note')),
-          h('h2', {}, t('ed.items')),
-          ui.items,
-          h('button', {type: 'button', class: 'ed-add', onclick: () => addItem()}, t('ed.item.add')),
+          // Free Play (owner 2026-12-05): the world first — zones, characters, items; the line of tasks is optional
+          h('h2', {}, t('ed.zones')),
+          ui.zones,
+          h('button', {type: 'button', class: 'ed-add', onclick: () => addZone()}, t('ed.zone.add')),
           h('h2', {}, t('ed.chars')),
           ui.chars,
           h('button', {type: 'button', class: 'ed-add', onclick: () => addChar()}, t('ed.char.add')),
-          h('h2', {}, t('ed.zones')),
-          ui.zones,
-          h('button', {type: 'button', class: 'ed-add', onclick: () => addZone()}, t('ed.zone.add'))),
+          h('h2', {}, t('ed.items')),
+          ui.items,
+          h('button', {type: 'button', class: 'ed-add', onclick: () => addItem()}, t('ed.item.add')),
+          h('h2', {}, t('ed.tasks')),
+          h('p', {class: 'ed-note'}, t('ed.line-note')),
+          ui.list,
+          h('button', {type: 'button', class: 'ed-add', onclick: () => addTask()}, t('ed.add')),
+          ui.finish,
+          h('p', {class: 'ed-note'}, t('ed.order-note'))),
         h('section', {class: 'ed-center'}, ui.hint, ui.mapBox, ui.logicBox, ui.codeBox, ui.issues),
         h('aside', {class: 'ed-right', 'aria-label': t('ed.props')}, ui.props)));
   }
@@ -197,6 +202,17 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     renderList(); renderMap(); renderIssues(); renderHint();
     if (props) renderProps();
     scheduleSave();
+    if (quest.settings?.check === 'auto') scheduleAutoCheck();
+  }
+  // robot «auto»: the whole check a moment after the last change, into the «Проблемы» panel (no jump to the lab)
+  let autoTimer = null;
+  function scheduleAutoCheck() {
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(() => {
+      if (!root.isConnected || quest.settings?.check !== 'auto') return;
+      report = buildReport(quest, currentCode(), {extra: logic ? logic.findings() : [], robot: true});
+      renderIssues();
+    }, 2500);
   }
 
   function select(id, {fromBlocks = false} = {}) {
@@ -255,7 +271,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   // «▶ Играть» = build + robot + logic check (owner «да» 2026-11-29): clean → save and the lab; else the report.
   async function play() {
     if (quest.script?.blocks && !logic) { try { await ensureLogic(); } catch {} } // the blocks' own checks need the workspace
-    report = buildReport(quest, currentCode(), {extra: logic ? logic.findings() : [], robot: true});
+    const mode = quest.settings?.check || 'button';
+    report = buildReport(quest, currentCode(), {extra: logic ? logic.findings() : [], robot: mode !== 'off', logic: mode !== 'off'});
     renderIssues();
     sendBuild(report);
     if (report.findings.length) { ui.issues.scrollIntoView?.({block: 'nearest'}); return; }
@@ -584,9 +601,11 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           h('span', {class: 'ed-num ed-icon'}, '◎'),
           h('span', {class: 'ed-task-text'}, h('b', {}, z.title || z.id), h('small', {}, zoneText(z))))));
     }
-    ui.finish.className = `ed-finish${selected === 'end' ? ' is-selected' : ''}`;
+    const fin = E.finishOf(quest);
+    ui.finish.className = fin ? `ed-finish${selected === 'end' ? ' is-selected' : ''}` : 'ed-add';
     ui.finish.textContent = '';
-    ui.finish.append(h('b', {}, t('ed.finish')), h('small', {}, E.finishOf(quest).text || ''));
+    if (fin) ui.finish.append(h('b', {}, t('ed.finish')), h('small', {}, `${fin.text || ''}${fin.ends ? ` · ${t('ed.finish.ends-short')}` : ''}`));
+    else ui.finish.append(t('ed.finish.add'));
   }
 
   // --- center: map -----------------------------------------------------------------------------------------------
@@ -1065,6 +1084,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   function renderPropsInner() {
     ui.props.textContent = '';
     if (picked) { ui.props.append(...objectCard(picked)); return; }
+    if (selected === 'end' && !E.finishOf(quest)) selected = null;
     if (selected === 'end') {
       ui.props.append(h('h2', {}, t('ed.finish')),
         field(t('ed.finish-text'), h('textarea', {rows: 4, maxlength: String(LIMITS.text), value: E.finishOf(quest).text,
@@ -1072,7 +1092,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(E.finishOf(quest).ends), onchange: e => {
           const q = structuredClone(quest); const f = E.finishOf(q); if (e.target.checked) f.ends = true; else delete f.ends; apply(q, {props: true}); }}),
         ' ', t('ed.finish.ends')),
-        h('small', {}, t('ed.finish.ends-hint')));
+        h('small', {}, t('ed.finish.ends-hint')),
+        h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => { selected = null; apply(E.removeFinish(quest), {props: true}); }}, t('ed.finish.remove'))));
       return;
     }
     if (selected === 'settings') { ui.props.append(...settingsPanel()); return; }
@@ -1336,6 +1357,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('h2', {}, t('ed.settings')),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.scoring')),
         choice(t('ed.scoring'), ['none', 'fixed', 'timed'].map(k => [k, t(`ed.scoring.long.${k}`)]), st.scoring || 'none', v => set({scoring: v}))),
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.check-mode')),
+        choice(t('ed.check-mode'), ['off', 'button', 'auto'].map(k => [k, t(`ed.check-mode.${k}`)]), st.check || 'button', v => set({check: v})),
+        h('small', {}, t('ed.check-mode.hint'))),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.quest-mode')),
         choice(t('ed.quest-mode'), ['event', 'self'].map(k => [k, t(`ed.quest-mode.${k}`)]), st.mode || 'event', v => set({mode: v})),
         h('small', {}, t('ed.quest-mode.hint'))),

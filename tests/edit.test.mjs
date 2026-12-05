@@ -9,8 +9,8 @@ function filled(q, id, title) {
   return E.updateTask(q, id, {title, text: `Идите к точке «${title}».`});
 }
 
-test('a new quest has only the finish; tasks are added before it and linked in order', () => {
-  let q = E.createQuest('Прогулка', 'q-test');
+test('Free Play: a new quest is an empty world; with a finish added, tasks are added before it and linked in order', () => {
+  let q = E.addFinish(E.createQuest('Прогулка', 'q-test'));
   assert.deepEqual(q.nodes.map(n => n.type), ['finish']);
   assert.equal(q.start, 'end');
   let r = E.addTask(q, {lat: 50.1, lon: 11}); q = r.quest;
@@ -23,7 +23,7 @@ test('a new quest has only the finish; tasks are added before it and linked in o
 });
 
 test('a constructor-built quest passes the validator once texts are written', () => {
-  let q = E.createQuest('Прогулка', 'q-test');
+  let q = E.addFinish(E.createQuest('Прогулка', 'q-test'));
   q = E.addTask(q, {lat: 50.1, lon: 11}).quest;
   q = E.addTask(q, {lat: 50.101, lon: 11.002}).quest;
   const before = validateQuest(q);
@@ -36,7 +36,7 @@ test('a constructor-built quest passes the validator once texts are written', ()
 });
 
 test('move and remove keep the chain correct; ids are reused only when free', () => {
-  let q = E.createQuest('X', 'q-test');
+  let q = E.addFinish(E.createQuest('X', 'q-test'));
   for (let i = 0; i < 3; i += 1) q = E.addTask(q, {lat: 50, lon: 11}).quest;
   q = E.moveTask(q, 't3', -1);
   assert.deepEqual(E.tasksOf(q).map(t => t.id), ['t1', 't3', 't2']);
@@ -51,7 +51,7 @@ test('move and remove keep the chain correct; ids are reused only when free', ()
 });
 
 test('updateTask merges nested parts and never touches the input', () => {
-  const q0 = E.addTask(E.createQuest('X', 'q-test'), {lat: 50, lon: 11}).quest;
+  const q0 = E.addTask(E.addFinish(E.createQuest('X', 'q-test')), {lat: 50, lon: 11}).quest;
   const q1 = E.setCheck(E.updateTask(q0, 't1', {place: {radiusM: 15}}), 't1', 'gps', {confirm: 'Я тут'});
   const t = E.tasksOf(q1)[0];
   assert.equal(t.place.radiusM, 15);
@@ -63,7 +63,7 @@ test('updateTask merges nested parts and never touches the input', () => {
 });
 
 test('edits of a switched-on quest raise the task revision (live edits)', () => {
-  let q = E.addTask(E.createQuest('X', 'q-test'), {lat: 50, lon: 11}).quest;
+  let q = E.addTask(E.addFinish(E.createQuest('X', 'q-test')), {lat: 50, lon: 11}).quest;
   q = {...q, status: 'active'};
   q = E.updateTask(q, 't1', {text: 'Новый текст'});
   q = E.updateTask(q, 't1', {place: {lat: 50.0001}});
@@ -71,7 +71,7 @@ test('edits of a switched-on quest raise the task revision (live edits)', () => 
 });
 
 test('checks, hints, eggs and reserve tasks: the line skips eggs and reserve tasks', () => {
-  let q = E.createQuest('X', 'q-test');
+  let q = E.addFinish(E.createQuest('X', 'q-test'));
   for (let i = 0; i < 3; i += 1) q = E.addTask(q, {lat: 50, lon: 11}).quest;
   q = E.setCheck(q, 't1', 'code', {value: 'Eiche 7'});
   q = E.setCheck(q, 't1', 'answer', {values: ['7', 'семь']});
@@ -127,4 +127,17 @@ test('deleting a quest: asks with the title, refuses a switched-on quest, report
   const broken = {deleteQuest: async () => { throw Object.assign(new Error('x'), {code: 'permission-denied'}); }};
   assert.equal(await removeQuest(broken, {id: 'q4', status: 'draft'}, io(true)), false);
   assert.match(said.at(-1), /permission-denied/);
+});
+
+test('Free Play: a new quest is an empty world; a line without a finish links its tasks; the finish comes and goes', () => {
+  let q = E.createQuest('Мир', 'q-w');
+  assert.deepEqual([q.nodes, q.edges, q.start], [[], [], undefined]);
+  q = E.addTask(q, {lat: 50, lon: 11}).quest;
+  q = E.addTask(q, {lat: 50.001, lon: 11}).quest;
+  assert.equal(q.start, 't1');
+  assert.deepEqual(q.edges, [{from: 't1', to: 't2'}]);
+  q = E.addFinish(q);
+  assert.deepEqual(q.edges, [{from: 't1', to: 't2'}, {from: 't2', to: 'end'}]);
+  q = E.removeFinish(E.removeTask(E.removeTask(q, 't1'), 't2'));
+  assert.deepEqual([q.nodes, q.edges, q.start], [[], [], undefined]);
 });

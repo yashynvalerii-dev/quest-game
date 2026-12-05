@@ -20,6 +20,7 @@ export const SUPPORTED = Object.freeze({
   checks: ['gps', 'code', 'qr', 'answer'],
   scoring: ['none', 'fixed', 'timed'],
   mode: ['event', 'self'],
+  check: ['off', 'button', 'auto'], // Free Play: the robot check — off / on «▶ Играть» (default) / after every change
 });
 export const DEFAULTS = Object.freeze({radiusM: 30, playerRadiusM: 30, exitBufferPct: 15, button: 'Отметиться'});
 export const RADIUS_PRESETS = Object.freeze([15, 30, 50]);
@@ -76,8 +77,9 @@ export function newQuest(id, title = '') {
   return {
     format: FORMAT, formatVersion: FORMAT_VERSION, id, title, status: 'draft',
     settings: {scoring: 'none', mode: 'event', contact: ''}, vars: [],
-    participants: [], start: 'end',
-    nodes: [{id: 'end', type: 'finish', text: 'Квест пройден!'}],
+    // Free Play (owner 2026-12-05): a new quest is an empty world — no start, no tasks, no finish
+    participants: [],
+    nodes: [],
     edges: [],
   };
 }
@@ -224,6 +226,7 @@ function checkSettings(quest, err, warn) {
   if (!isObj(s)) { err('settings.bad'); return; }
   if (s.scoring !== undefined && !SUPPORTED.scoring.includes(s.scoring)) err('settings.scoring');
   if (s.mode !== undefined && !SUPPORTED.mode.includes(s.mode)) err('settings.mode');
+  if (s.check !== undefined && !SUPPORTED.check.includes(s.check)) err('settings.mode');
   if (s.contact !== undefined && (typeof s.contact !== 'string' || s.contact.length > LIMITS.contact)) err('settings.contact');
   // Owner 2026-11-19: a player in trouble must have a way to reach the organizer — no switching on without it.
   if (!isText(s.contact ?? '', LIMITS.contact)) (quest.status === 'active' ? err : warn)('settings.contact-missing');

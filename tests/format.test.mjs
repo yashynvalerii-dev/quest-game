@@ -44,7 +44,7 @@ test('newTask + newQuest build a quest that validates once filled in', () => {
   assert.deepEqual(errors(F.validateQuest(q)), []); // Free Play: a world without tasks is not an error
   const t = F.newTask('t1', {lat: 50.1, lon: 11});
   t.title = 'Точка'; t.text = 'Идите сюда.';
-  q.nodes.unshift(t); q.start = 't1'; q.edges.push({from: 't1', to: 'end'});
+  q.nodes.unshift(t, {id: 'end', type: 'finish', text: 'Квест пройден!'}); q.start = 't1'; q.edges.push({from: 't1', to: 'end'});
   assert.deepEqual(F.validateQuest(q), {ok: true, issues: [{level: 'warning', code: 'settings.contact-missing'}]});
   q.settings.contact = '+49 000';
   assert.deepEqual(F.validateQuest(q), {ok: true, issues: []});

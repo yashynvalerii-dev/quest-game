@@ -60,6 +60,8 @@ await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {zones: 'oo
 // K4 characters (2026-11-30)
 await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {characters: [{id: 'trader', title: 'Торговец', place: {kind: 'circle', lat: 1, lon: 2, radiusM: 20, playerRadiusM: 10, exitBufferPct: 15}, commands: [{id: 'talk', title: 'Поговорить'}]}]})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {characters: 'oops'})));
+// Free Play (2026-12-05): an empty world — no start, no nodes
+{ const {start, ...noStart} = quest('U1'); await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), {...noStart, nodes: [], edges: []})); }
 // QER-006 (2026-12-02): Blockly blocks stored as one JSON string inside a map
 await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {script: {code: 'x', blocks: {json: '{"blocks":{}}'}}})));
 // The scenarist's link (2026-12-05): read by id without sign-in, never listed, written by the organizer only
