@@ -76,7 +76,7 @@ const sig = (quest, st) => JSON.stringify([
   Object.keys(st.zones || {}).filter(k => st.zones[k].inside).sort(), Object.keys(st.timers || {}).sort(),
   Object.entries(st.chars || {}).map(([k, c]) => [k, c.inside, c.shown ?? null, c.place ? [c.place.lat, c.place.lon] : null]).sort(), st.cmds ?? null,
   itemIds(quest, st).filter(id => itemNear(quest, st, id)), (st.popups || []).map(m => m.name),
-  Object.entries(st.acts || {}).map(([k, a]) => [k, a.state, a.runs]).sort()]);
+  Object.entries(st.acts || {}).map(([k, a]) => [k, a.state]).sort()]);
 
 /**
  * explore(quest) → {paths, finishes: {reached: [id], never: [id]}, steps: {opened: [id], never: [id]},

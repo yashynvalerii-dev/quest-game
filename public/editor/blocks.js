@@ -195,6 +195,13 @@ export function defineGameBlocks(Blockly, js, ctx) {
   actBlock('qg_act_is', b => b.appendDummyInput().appendField(t('blk.qg_act_is')).appendField(new Blockly.FieldDropdown(actOptions), 'ACT')
     .appendField(new Blockly.FieldDropdown([[t('blk.act.running'), 'running'], [t('blk.act.done'), 'done'], [t('blk.act.failed'), 'failed'], [t('blk.act.idle'), 'idle']]), 'STATE'),
   b => [`activityState(${quote(b.getFieldValue('ACT'))}) === ${quote(b.getFieldValue('STATE'))}`, js.ORDER_EQUALITY ?? 9], true, 'Boolean');
+  actBlock('qg_act_points', b => { b.appendValueInput('N').setCheck('Number').appendField(t('blk.qg_act_points'));
+    b.appendDummyInput().appendField(t('blk.qg_act_points.to')).appendField(new Blockly.FieldDropdown(actOptions), 'ACT'); b.setInputsInline(true); },
+  b => `points(${value(b, 'N', '0')}, ${quote(b.getFieldValue('ACT'))});\n`);
+  actBlock('qg_act_score', b => b.appendDummyInput().appendField(t('blk.qg_act_score')).appendField(new Blockly.FieldDropdown(actOptions), 'ACT'),
+    b => [`activityPoints(${quote(b.getFieldValue('ACT'))})`, js.ORDER_FUNCTION_CALL ?? 2], true, 'Number');
+  actBlock('qg_act_time', b => b.appendDummyInput().appendField(t('blk.qg_act_time')).appendField(new Blockly.FieldDropdown(actOptions), 'ACT'),
+    b => [`activityTime(${quote(b.getFieldValue('ACT'))})`, js.ORDER_FUNCTION_CALL ?? 2], true, 'Number');
   for (const type of ['qg_on_act_start', 'qg_on_act_end']) {
     const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.act); };
   }
@@ -259,7 +266,9 @@ export function toolbox() {
       block('qg_on_answer'), block('qg_answer'), block('qg_unask'),
     ]},
     {kind: 'category', name: t('blk.cat.acts'), colour: String(COLOR.act), contents: [
-      block('qg_act_start'), block('qg_act_finish'), block('qg_act_fail'), block('qg_act_is'), block('qg_on_act_start'), block('qg_on_act_end'),
+      block('qg_act_start'), block('qg_act_finish'), block('qg_act_fail'), block('qg_act_is'),
+      {kind: 'block', type: 'qg_act_points', inputs: {N: shadowNum(10)}}, block('qg_act_score'), block('qg_act_time'),
+      block('qg_on_act_start'), block('qg_on_act_end'),
     ]},
     {kind: 'category', name: t('blk.cat.chars'), colour: String(COLOR.char), contents: [
       block('qg_on_command'), block('qg_target'), block('qg_command_obj'), block('qg_is_near'), block('qg_show'), block('qg_hide'), block('qg_move_to'),

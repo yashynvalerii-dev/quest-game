@@ -267,6 +267,8 @@ function checkActivities(quest, nodes, err, warn) {
     ids.add(id);
     if (!isText(a.title, LIMITS.title)) err('activity.title', undefined, {id});
     if (a.launch !== undefined && !SUPPORTED.launch.includes(a.launch)) err('activity.launch', undefined, {id});
+    if (a.timeLimit !== undefined && !(Number.isInteger(a.timeLimit) && a.timeLimit >= 1 && a.timeLimit <= LIMITS.timerSeconds)) err('activity.time-limit', undefined, {id});
+    if (a.repeat !== undefined && typeof a.repeat !== 'boolean') err('activity.repeat', undefined, {id});
     if (a.start !== undefined && (nodes.get(a.start)?.activity !== id)) err('activity.start', undefined, {id});
     if (a.start === undefined) warn('activity.empty', undefined, {id, title: a.title || id});
     list.push(a);
