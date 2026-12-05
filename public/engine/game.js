@@ -142,7 +142,7 @@ export function apply(quest, prev, event) {
     for (const [k, v] of Object.entries(effects.add || {})) st.vars[k] = Number(st.vars[k] ?? 0) + (Number(calc(v, st.vars)) || 0);
     if (Number.isFinite(effects.points) && settings.scoring !== 'none') {
       st.points += effects.points;
-      actPoints(nodeOf(quest, from)?.activity, effects.points);
+      actPoints(nodeOf(quest, from)?.activity, effects.points, `step:${from}`);
       diary('points', from, '', {points: effects.points});
     }
     if (effects.message) enter(effects.message);
@@ -189,7 +189,10 @@ export function apply(quest, prev, event) {
     const a = st.active[id];
     const pts = pointsFor(node, a);
     st.points += pts;
-    actPoints(node?.activity, pts);
+    actPoints(node?.activity, pts, `task:${id}`);
+    // a check point of the protocol: which step, when, with which checks
+    const run = node?.activity && st.acts?.[node.activity];
+    if (run?.state === 'running' && (run.kp ??= []).length < ACT_LOG) run.kp.push({step: id, at, points: pts, checks: Object.keys(a.checks || {}).filter(k => a.checks[k] === 'ok')});
     st.done[id] = {at, ms: at - a.since, points: pts};
     if (pts) diary('points', id, '', {points: pts});
     note({type: 'completed', node: id, points: pts});
@@ -378,7 +381,7 @@ export function apply(quest, prev, event) {
       if (h.when && !Number.isFinite(h.cost)) { refuse('hint-not-yet'); break; } // a free hint that only time opens
       a.hints.push(event.index);
       const cost = Number(h.cost) || 0;
-      if (cost && settings.scoring !== 'none') { st.points -= cost; actPoints(node.activity, -cost); }
+      if (cost && settings.scoring !== 'none') { st.points -= cost; actPoints(node.activity, -cost, `hint:${event.node}`); }
       diary('hint', event.node, h.text || '', {index: event.index, cost});
       note({type: 'hint', node: event.node, index: event.index, cost});
       break;
@@ -449,7 +452,7 @@ export function apply(quest, prev, event) {
     if (cur?.state === 'running' || (cur && !act.repeat)) return false;
     // «можно повторять»: a new run from the first step; the best run so far is kept
     if (cur) for (const n of quest.nodes) if (n.activity === id) { delete st.done[n.id]; st.closed = st.closed.filter(c => !c.startsWith(`${n.id}>`)); }
-    st.acts[id] = {state: 'running', since: at, runs: (cur?.runs ?? 0) + 1, points: 0, ...(cur ? {best: bestOf(cur)} : {})};
+    st.acts[id] = {state: 'running', since: at, runs: (cur?.runs ?? 0) + 1, points: 0, kp: [], log: [], history: cur?.history || []};
     diary('activity', null, act.title || id, {activity: id});
     note({type: 'activity-started', node: id});
     if (act.start) enter(act.start);
@@ -466,12 +469,17 @@ export function apply(quest, prev, event) {
     if (result === 'done') st.finished ??= {node: null, at, activity: id};
     const title = (quest.activities || []).find(a => a.id === id)?.title || id;
     diary('finish', null, title, {result, activity: id});
-    return stopActivity(id, result);
+    return stopActivity(id, result, null, 'block');
   }
-  function actPoints(id, n) {
+  // the activity's own score with its reason (protocol, 2г-1): task:<id> · hint:<id> · step:<id> · block
+  function actPoints(id, n, why) {
     const a = id && st.acts?.[id];
     // running, or ended this very moment (a handler of its last task or of its end still counts for the run)
-    if (a && (a.state === 'running' || a.at === at) && Number.isFinite(n) && n) a.points = (a.points ?? 0) + n;
+    if (!(a && (a.state === 'running' || a.at === at) && Number.isFinite(n) && n)) return;
+    a.points = (a.points ?? 0) + n;
+    if ((a.log ??= []).length < ACT_LOG) a.log.push({at, n, why});
+    const last = a.state !== 'running' ? a.history?.at(-1) : null;
+    if (last && last.n === a.runs) { last.points = a.points; last.log = [...a.log]; }
   }
   // «лимит времени»: a running activity past its limit is failed (the screen shows the time left)
   function expireActivities() {
@@ -479,18 +487,22 @@ export function apply(quest, prev, event) {
       const s = st.acts?.[a.id];
       if (s?.state === 'running' && a.timeLimit > 0 && at >= s.since + a.timeLimit * 1000) {
         diary('timeout', null, a.title || a.id, {activity: a.id});
-        stopActivity(a.id, 'failed');
+        stopActivity(a.id, 'failed', null, 'timeout');
       }
     }
   }
   // done / failed: its open steps close (free tasks stay — they are the world's); a finish step names itself
-  function stopActivity(id, result, node = null) {
+  function stopActivity(id, result, node = null, reason = 'finish') {
     const ofIt = k => { const n = nodeOf(quest, k); return id === undefined ? !isFree(n) : n?.activity === id && !isFree(n); };
     for (const k of Object.keys(st.active)) if (ofIt(k)) delete st.active[k];
     for (const k of Object.keys(st.waiting)) if (ofIt(k)) delete st.waiting[k];
     const cur = st.acts?.[id];
     if (id === undefined || cur?.state !== 'running') return false;
-    st.acts[id] = {...cur, state: result, at, ...(node ? {node} : {})};
+    st.acts[id] = {...cur, state: result, at, reason, ...(node ? {node} : {})};
+    // the protocol: every run of the activity, newest last (2г-1)
+    const run = {n: cur.runs ?? 1, since: cur.since, at, ms: at - cur.since, state: result, reason, points: cur.points ?? 0,
+      kp: cur.kp || [], log: cur.log || [], ...(node ? {node} : {})};
+    st.acts[id].history = [...(cur.history || []), run].slice(-ACT_RUNS);
     note({type: 'activity-ended', node: id, value: result});
     return true;
   }
@@ -540,7 +552,7 @@ export function apply(quest, prev, event) {
       // quest scoring: a competition inside a world keeps its own table)
       points: (n, act) => {
         if (!Number.isFinite(Number(n))) return;
-        if (act !== undefined && act !== null) actPoints(activityId(act), Number(n));
+        if (act !== undefined && act !== null) actPoints(activityId(act), Number(n), 'block');
         if (settings.scoring === 'none') return;
         st.points += Number(n); diary('points', null, '', {points: Number(n)});
       },
@@ -741,9 +753,10 @@ function itemsWhere(quest, st, test) {
 // The better of two runs of an activity: «выполнена» beats the rest, then more points, then less time.
 function rank(r) { return r ? [r.state === 'done' ? 1 : 0, r.points ?? 0, -(r.ms ?? Infinity)] : [-1, 0, 0]; }
 function better(a, b) { const x = rank(a), y = rank(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i] ? a : b; return a; }
-function bestOf(cur) {
-  const run = {state: cur.state, points: cur.points ?? 0, ms: cur.at && cur.since ? cur.at - cur.since : null};
-  return cur.best ? better(cur.best, run) : run;
+const ACT_RUNS = 50, ACT_LOG = 200; // runs kept per activity; check points / score lines per run
+function bestOf(s) {
+  const runs = (s.history || []).map(r => ({state: r.state, points: r.points ?? 0, ms: r.ms ?? null}));
+  return runs.length ? runs.reduce(better) : null;
 }
 
 export function viewOf(quest, st) {
@@ -783,7 +796,8 @@ export function viewOf(quest, st) {
       return {id: a.id, title: a.title || a.id, state: s.state || 'idle', since: s.since ?? null, at: s.at ?? null,
         text: s.node ? nodeOf(quest, s.node)?.text || '' : '', points: s.points ?? 0, runs: s.runs ?? 0,
         limit: a.timeLimit > 0 ? a.timeLimit : null, until: a.timeLimit > 0 && s.state === 'running' ? s.since + a.timeLimit * 1000 : null,
-        best: s.state === 'done' || s.state === 'failed' ? bestOf(s) : s.best ?? null, repeat: Boolean(a.repeat)};
+        best: bestOf(s), repeat: Boolean(a.repeat), reason: s.reason ?? null,
+        kp: s.kp || [], log: s.log || [], history: s.history || []};
     }),
     items, points: settings.scoring === 'none' ? null : st.points, startedAt: st.startedAt,
     eggs: hidden.length ? {found: hidden.filter(n => st.done[n.id]).length, total: hidden.length} : null,
