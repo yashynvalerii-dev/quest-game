@@ -151,6 +151,21 @@ async function shots() {
   await page.locator('.ed-left button', {hasText: '+ Персонаж'}).click();
   studio.chars = await page.locator('.ed-left li', {hasText: 'Поговорить'}).count();
   if (studio.chars !== 1) throw new Error(`studio chars: ${JSON.stringify(studio)}`);
+  // Free Play stage 2: «+ Активность» → its own task and finish «провалена»; activities stay separate in the tree
+  const actsBefore = await page.locator('.ed-act').count();
+  await page.locator('.ed-left button', {hasText: '+ Активность'}).click();
+  studio.actPanel = await page.locator('.ed-props h2').first().innerText();
+  const act = page.locator('.ed-act').last();
+  await act.locator('button', {hasText: '+ Добавить задание'}).click();
+  await act.locator('button', {hasText: '+ Финал'}).click();
+  await page.locator('.ed-props [role=radio]', {hasText: 'провалена'}).click();
+  studio.acts = await page.locator('.ed-act').count();
+  studio.actTasks = await page.locator('.ed-act').last().locator('li').count();
+  studio.actFinish = (await page.locator('.ed-act').last().locator('.ed-finish').innerText()).replace(/\s+/g, ' ');
+  await shot('18-studio-activities');
+  if (studio.acts !== actsBefore + 1 || !studio.actPanel.startsWith('Активность') || studio.actTasks !== 1 || !/провалена/.test(studio.actFinish)) {
+    throw new Error(`studio activities: ${JSON.stringify(studio)}`);
+  }
   // K3.3: the area panel estimates the visible map with Broker's manifest (never orders anything in CI)
   await page.locator('.ed-left button', {hasText: 'Участок карты'}).click();
   await page.locator('.ed-props button', {hasText: 'Взять видимую часть карты'}).click();

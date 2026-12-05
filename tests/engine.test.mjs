@@ -37,7 +37,9 @@ test('helpers: answers, durations, only the current format plays', () => {
   assert.equal(durationMs('15m'), 900000);
   assert.equal(durationMs('x'), null);
   assert.equal(toV2({format: 'quest-game/scenario', formatVersion: 1}), null, 'old formats are not read');
-  assert.deepEqual(toV2(Q), Q);
+  assert.deepEqual(toV2(toV2(Q)), toV2(Q));
+  assert.equal(toV2(Q).start, undefined, 'the old line became an activity');
+  assert.equal(toV2(Q).activities[0].start, Q.start);
   assert.equal(toV2({format: 'x'}), null);
 });
 

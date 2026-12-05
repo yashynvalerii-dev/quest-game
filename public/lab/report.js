@@ -10,6 +10,8 @@ const DIARY_MAX = 40;
 export const BUILDS_MAX = 10;
 
 /** The last «▶ Играть» reports of a quest, newest first, at most 10 (the tracker must not lose one). */
+const ACT_STATE = {idle: 'не начата', running: 'идёт', done: 'выполнена', failed: 'провалена'};
+
 export function withBuild(builds, build) {
   if (!build?.at) return Array.isArray(builds) ? builds.slice(0, BUILDS_MAX) : [];
   return [build, ...(Array.isArray(builds) ? builds : []).filter(b => b?.at !== build.at)].slice(0, BUILDS_MAX);
@@ -33,6 +35,8 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
         walkedM: Math.round(p.stats?.walkedM || 0), teleports: p.stats?.teleports || 0, blocked: p.stats?.blocked || 0,
         started: st.startedAt ? new Date(st.startedAt).toISOString() : null,
         finished: st.finished ? {node: st.finished.node, title: title(st.finished.node), minutes: Math.round((st.finished.at - st.startedAt) / 6000) / 10} : null,
+        activities: (v.activities || []).map(a => ({id: a.id, title: a.title, state: a.state,
+          minutes: a.at && a.since ? Math.round((a.at - a.since) / 6000) / 10 : null})),
         ended: st.ended ? {text: st.ended.text, minutes: st.startedAt ? Math.round((st.ended.at - st.startedAt) / 6000) / 10 : null} : null,
         points: v.points, vars: st.vars,
         bag: (v.bag || []).map(i => ({id: i.id, title: i.title, props: st.items?.[i.id]?.props ?? i.props ?? {}})),
@@ -71,7 +75,8 @@ export function reportMarkdown(r) {
   }
   for (const p of r.players) {
     out.push(`## Игрок «${p.name}»${p.online ? '' : ' (без связи)'}`, '',
-      `- Старт: ${show(p.started)}; финиш линии: ${p.finished ? `${p.finished.title} за ${p.finished.minutes} мин` : '—'}; игра окончена: ${p.ended ? `«${p.ended.text}» на ${p.ended.minutes} мин` : 'нет (мир идёт)'}; баллы: ${show(p.points)}`,
+      `- Старт: ${show(p.started)}; первый финал «выполнена»: ${p.finished ? `${p.finished.title} за ${p.finished.minutes} мин` : '—'}; игра окончена: ${p.ended ? `«${p.ended.text}» на ${p.ended.minutes} мин` : 'нет (мир идёт)'}; баллы: ${show(p.points)}`,
+      `- Активности: ${p.activities?.length ? p.activities.map(a => `${a.title} (${a.id}): ${ACT_STATE[a.state] || a.state}${a.minutes !== null ? ` за ${a.minutes} мин` : ''}`).join('; ') : '—'}`,
       `- Где: ${p.at.length ? p.at.join(', ') : 'нигде (не на месте задания, вне зон)'}`,
       `- Сейчас: ${p.now.length ? p.now.join(', ') : '—'}; ждёт: ${p.waiting.length ? p.waiting.join(', ') : '—'}`,
       `- Переменные: ${Object.keys(p.vars || {}).length ? Object.entries(p.vars).map(([k, v]) => `${k} = ${show(v)}`).join('; ') : '—'}`,

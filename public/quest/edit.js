@@ -4,6 +4,8 @@
 // derived from it. Hidden tasks (easter eggs) and reserve tasks live outside that line.
 import {newTask, newQuest, LIMITS} from './format.js';
 
+// Free Play stage 2 (owner 2026-12-05): the world holds activities — each is its own line of tasks with its own finish.
+
 const ID_ALPHABET = 'abcdefghijkmnpqrstuvwxyz23456789';
 
 export function randomId(prefix, length = 10, randomBytes = n => globalThis.crypto.getRandomValues(new Uint8Array(n))) {
@@ -16,52 +18,108 @@ export function createQuest(title, id = randomId('q-')) {
   return newQuest(id, title);
 }
 
-export const tasksOf = quest => quest.nodes.filter(n => n.type === 'task');
-export const finishOf = quest => quest.nodes.find(n => n.type === 'finish');
+export const tasksOf = (quest, act) => quest.nodes.filter(n => n.type === 'task' && (act === undefined || n.activity === act));
+export const activitiesOf = quest => quest.activities || [];
+/** The finish of an activity's line (without an activity: the first finish of the world). */
+export const finishOf = (quest, act) => quest.nodes.find(n => n.type === 'finish' && (act === undefined || n.activity === act));
 
 export const inLine = t => !t.hidden && !t.reserve;
 
-// Rebuilds start and edges from the order of tasks in the line: t1 -> t2 -> ... -> finish. Free Play: the line and
-// its finish are optional — no tasks and no finish = no start (an empty world).
+// Rebuilds every activity's start and the edges from the order of its tasks: t1 -> t2 -> ... -> finish.
+// Free Play: a line and its finish are optional — an activity without steps has no start.
 export function relink(quest) {
   const q = structuredClone(quest);
-  const order = tasksOf(q).filter(inLine).map(t => t.id);
-  const end = finishOf(q)?.id;
-  const chain = end ? [...order, end] : order;
-  if (chain.length) q.start = chain[0]; else delete q.start;
-  q.edges = chain.slice(1).map((to, i) => ({from: chain[i], to}));
+  delete q.start;
+  q.activities = activitiesOf(q);
+  q.edges = [];
+  for (const a of q.activities) {
+    const order = tasksOf(q, a.id).filter(inLine).map(t => t.id);
+    const end = finishOf(q, a.id)?.id;
+    const chain = end ? [...order, end] : order;
+    if (chain.length) a.start = chain[0]; else delete a.start;
+    q.edges.push(...chain.slice(1).map((to, i) => ({from: chain[i], to})));
+  }
   return q;
 }
 
-/** Free Play: the finish of the line is added on purpose (a world may have none). */
-export function addFinish(quest, text = 'Квест пройден!') {
-  if (finishOf(quest)) return quest;
-  const q = structuredClone(quest);
-  const used = new Set(q.nodes.map(n => n.id));
-  q.nodes.push({id: used.has('end') ? `end${q.nodes.length}` : 'end', type: 'finish', text});
-  return relink(q);
-}
-export function removeFinish(quest) {
-  const q = structuredClone(quest);
-  q.nodes = q.nodes.filter(n => n.type !== 'finish');
-  return relink(q);
-}
-
-function nextTaskId(quest) {
-  const used = new Set(quest.nodes.map(n => n.id));
+function freeId(quest, prefix) {
+  const used = new Set([...quest.nodes.map(n => n.id), ...activitiesOf(quest).map(a => a.id)]);
   let n = 1;
-  while (used.has(`t${n}`)) n += 1;
-  return `t${n}`;
+  while (used.has(`${prefix}${n}`)) n += 1;
+  return `${prefix}${n}`;
 }
 
-export function addTask(quest, point = {}) {
-  if (quest.nodes.length >= LIMITS.nodes) throw new RangeError('too many nodes');
+/** A new activity (starts with the game by default). */
+export function addActivity(quest, title) {
+  if (activitiesOf(quest).length >= LIMITS.activities) throw new RangeError('too many activities');
   const q = structuredClone(quest);
-  const id = nextTaskId(q);
+  const id = freeId(q, 'a');
+  q.activities = [...activitiesOf(q), {id, title: title || id, launch: 'auto'}];
+  return {quest: relink(q), id};
+}
+export function updateActivity(quest, id, patch) {
+  const q = structuredClone(quest);
+  const a = activitiesOf(q).find(x => x.id === id);
+  if (!a) return q;
+  for (const [key, value] of Object.entries(patch)) if (value === undefined) delete a[key]; else a[key] = value;
+  return relink(q);
+}
+/** Removes the activity with its steps (eggs and reserve tasks of it stay in the world). */
+export function removeActivity(quest, id) {
+  const q = structuredClone(quest);
+  q.activities = activitiesOf(q).filter(a => a.id !== id);
+  q.nodes = q.nodes.filter(n => n.activity !== id || (n.type === 'task' && !inLine(n)));
+  for (const n of q.nodes) if (n.activity === id) delete n.activity;
+  return relink(q);
+}
+/** Moves a task into another activity (to the end of its line). */
+export function moveTaskTo(quest, taskId, act) {
+  const q = structuredClone(quest);
+  const i = q.nodes.findIndex(n => n.id === taskId && n.type === 'task');
+  if (i < 0 || !activitiesOf(q).some(a => a.id === act)) return q;
+  const [task] = q.nodes.splice(i, 1);
+  task.activity = act;
+  insertInto(q, task, act);
+  return relink(q);
+}
+// Steps of one activity stay together in `nodes` (before its finish), so numbers in the tree and on the map run in order.
+function insertInto(q, task, act) {
+  const fin = q.nodes.findIndex(n => n.type === 'finish' && n.activity === act);
+  const last = q.nodes.findLastIndex(n => n.activity === act);
+  q.nodes.splice(fin >= 0 ? fin : last >= 0 ? last + 1 : q.nodes.length, 0, task);
+}
+
+/** Free Play: the finish of an activity is added on purpose (an activity may have none). */
+export function addFinish(quest, act, text = 'Готово!') {
+  if (finishOf(quest, act) || !activitiesOf(quest).some(a => a.id === act)) return quest;
+  const q = structuredClone(quest);
+  q.nodes.push({id: freeId(q, 'end'), type: 'finish', text, activity: act});
+  return relink(q);
+}
+export function removeFinish(quest, act) {
+  const q = structuredClone(quest);
+  q.nodes = q.nodes.filter(n => !(n.type === 'finish' && n.activity === act));
+  return relink(q);
+}
+/** Patch of the finish of an activity: text, result («done» / «failed»), ends (also ends the game). */
+export function updateFinish(quest, act, patch) {
+  const q = structuredClone(quest);
+  const f = finishOf(q, act);
+  if (!f) return q;
+  for (const [key, value] of Object.entries(patch)) if (value === undefined) delete f[key]; else f[key] = value;
+  return q;
+}
+
+/** A task at the end of an activity's line (before its finish). */
+export function addTask(quest, point = {}, act) {
+  if (quest.nodes.length >= LIMITS.nodes) throw new RangeError('too many nodes');
+  if (!activitiesOf(quest).some(a => a.id === act)) throw new RangeError('unknown activity');
+  const q = structuredClone(quest);
+  const id = freeId(q, 't');
   const task = newTask(id, point);
   task.title = '';
-  const finishIndex = q.nodes.findIndex(n => n.type === 'finish');
-  if (finishIndex < 0) q.nodes.push(task); else q.nodes.splice(finishIndex, 0, task);
+  task.activity = act;
+  insertInto(q, task, act);
   return {quest: relink(q), id};
 }
 
@@ -71,15 +129,17 @@ export function removeTask(quest, id) {
   return relink(q);
 }
 
-// delta -1 = earlier in the walk, +1 = later.
+// delta -1 = earlier in the walk, +1 = later — inside the task's own activity.
 export function moveTask(quest, id, delta) {
   const q = structuredClone(quest);
-  const list = tasksOf(q);
-  const from = list.findIndex(t => t.id === id);
-  const to = from + delta;
-  if (from < 0 || to < 0 || to >= list.length) return q;
-  [list[from], list[to]] = [list[to], list[from]];
-  q.nodes = [...list, ...q.nodes.filter(n => n.type !== 'task')];
+  const me = q.nodes.find(n => n.id === id && n.type === 'task');
+  if (!me) return q;
+  const list = tasksOf(q, me.activity);
+  const from = list.indexOf(me);
+  const other = list[from + delta];
+  if (!other) return q;
+  const i = q.nodes.indexOf(me), j = q.nodes.indexOf(other);
+  [q.nodes[i], q.nodes[j]] = [q.nodes[j], q.nodes[i]];
   return relink(q);
 }
 
@@ -129,11 +189,8 @@ export function setSettings(quest, patch) {
   return q;
 }
 
-export function setFinishText(quest, text) {
-  const q = structuredClone(quest);
-  if (!finishOf(q)) return q;
-  finishOf(q).text = text;
-  return q;
+export function setFinishText(quest, act, text) {
+  return updateFinish(quest, act, {text});
 }
 
 export function setTitle(quest, title) {

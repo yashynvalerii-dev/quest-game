@@ -9,23 +9,28 @@ function filled(q, id, title) {
   return E.updateTask(q, id, {title, text: `Идите к точке «${title}».`});
 }
 
-test('Free Play: a new quest is an empty world; with a finish added, tasks are added before it and linked in order', () => {
-  let q = E.addFinish(E.createQuest('Прогулка', 'q-test'));
-  assert.deepEqual(q.nodes.map(n => n.type), ['finish']);
-  assert.equal(q.start, 'end');
-  let r = E.addTask(q, {lat: 50.1, lon: 11}); q = r.quest;
+// A world with one activity «a1» and its finish — the usual start of the tests below.
+const world = () => E.addFinish(E.addActivity(E.createQuest('Прогулка', 'q-test'), 'Прогулка').quest, 'a1');
+
+test('Free Play stage 2: tasks go into an activity, before its finish, linked in order; the activity starts at t1', () => {
+  let q = world();
+  assert.deepEqual(q.nodes.map(n => [n.id, n.type, n.activity]), [['end1', 'finish', 'a1']]);
+  assert.equal(q.activities[0].start, 'end1');
+  let r = E.addTask(q, {lat: 50.1, lon: 11}, 'a1'); q = r.quest;
   assert.equal(r.id, 't1');
-  r = E.addTask(q, {lat: 50.101, lon: 11.002}); q = r.quest;
+  r = E.addTask(q, {lat: 50.101, lon: 11.002}, 'a1'); q = r.quest;
   assert.equal(r.id, 't2');
-  assert.deepEqual(q.nodes.map(n => n.id), ['t1', 't2', 'end']);
-  assert.equal(q.start, 't1');
-  assert.deepEqual(q.edges, [{from: 't1', to: 't2'}, {from: 't2', to: 'end'}]);
+  assert.deepEqual(q.nodes.map(n => n.id), ['t1', 't2', 'end1']);
+  assert.equal(q.activities[0].start, 't1');
+  assert.equal(q.start, undefined);
+  assert.deepEqual(q.edges, [{from: 't1', to: 't2'}, {from: 't2', to: 'end1'}]);
+  assert.throws(() => E.addTask(q, {}, 'nope'), RangeError);
 });
 
 test('a constructor-built quest passes the validator once texts are written', () => {
-  let q = E.addFinish(E.createQuest('Прогулка', 'q-test'));
-  q = E.addTask(q, {lat: 50.1, lon: 11}).quest;
-  q = E.addTask(q, {lat: 50.101, lon: 11.002}).quest;
+  let q = world();
+  q = E.addTask(q, {lat: 50.1, lon: 11}, 'a1').quest;
+  q = E.addTask(q, {lat: 50.101, lon: 11.002}, 'a1').quest;
   const before = validateQuest(q);
   assert.equal(before.ok, false);
   assert.ok(before.issues.some(i => i.code === 'task.title' && i.node === 't1'));
@@ -36,22 +41,22 @@ test('a constructor-built quest passes the validator once texts are written', ()
 });
 
 test('move and remove keep the chain correct; ids are reused only when free', () => {
-  let q = E.addFinish(E.createQuest('X', 'q-test'));
-  for (let i = 0; i < 3; i += 1) q = E.addTask(q, {lat: 50, lon: 11}).quest;
+  let q = world();
+  for (let i = 0; i < 3; i += 1) q = E.addTask(q, {lat: 50, lon: 11}, 'a1').quest;
   q = E.moveTask(q, 't3', -1);
   assert.deepEqual(E.tasksOf(q).map(t => t.id), ['t1', 't3', 't2']);
-  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t3', 't3>t2', 't2>end']);
+  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t3', 't3>t2', 't2>end1']);
   assert.deepEqual(E.tasksOf(E.moveTask(q, 't1', -1)).map(t => t.id), ['t1', 't3', 't2']); // edge: no move
   q = E.removeTask(q, 't3');
-  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t2', 't2>end']);
-  assert.equal(E.addTask(q).id, 't3');
+  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t2', 't2>end1']);
+  assert.equal(E.addTask(q, {}, 'a1').id, 't3');
   q = E.removeTask(E.removeTask(q, 't1'), 't2');
-  assert.equal(q.start, 'end');
+  assert.equal(q.activities[0].start, 'end1');
   assert.deepEqual(q.edges, []);
 });
 
 test('updateTask merges nested parts and never touches the input', () => {
-  const q0 = E.addTask(E.addFinish(E.createQuest('X', 'q-test')), {lat: 50, lon: 11}).quest;
+  const q0 = E.addTask(world(), {lat: 50, lon: 11}, 'a1').quest;
   const q1 = E.setCheck(E.updateTask(q0, 't1', {place: {radiusM: 15}}), 't1', 'gps', {confirm: 'Я тут'});
   const t = E.tasksOf(q1)[0];
   assert.equal(t.place.radiusM, 15);
@@ -63,7 +68,7 @@ test('updateTask merges nested parts and never touches the input', () => {
 });
 
 test('edits of a switched-on quest raise the task revision (live edits)', () => {
-  let q = E.addTask(E.addFinish(E.createQuest('X', 'q-test')), {lat: 50, lon: 11}).quest;
+  let q = E.addTask(world(), {lat: 50, lon: 11}, 'a1').quest;
   q = {...q, status: 'active'};
   q = E.updateTask(q, 't1', {text: 'Новый текст'});
   q = E.updateTask(q, 't1', {place: {lat: 50.0001}});
@@ -71,8 +76,8 @@ test('edits of a switched-on quest raise the task revision (live edits)', () => 
 });
 
 test('checks, hints, eggs and reserve tasks: the line skips eggs and reserve tasks', () => {
-  let q = E.addFinish(E.createQuest('X', 'q-test'));
-  for (let i = 0; i < 3; i += 1) q = E.addTask(q, {lat: 50, lon: 11}).quest;
+  let q = world();
+  for (let i = 0; i < 3; i += 1) q = E.addTask(q, {lat: 50, lon: 11}, 'a1').quest;
   q = E.setCheck(q, 't1', 'code', {value: 'Eiche 7'});
   q = E.setCheck(q, 't1', 'answer', {values: ['7', 'семь']});
   q = E.updateTask(q, 't1', {checks: {need: 'any'}});
@@ -85,11 +90,11 @@ test('checks, hints, eggs and reserve tasks: the line skips eggs and reserve tas
   q = E.setHints(q, 't1', []);
   assert.equal(E.tasksOf(q)[0].hints, undefined);
   q = E.updateTask(q, 't2', {hidden: true});
-  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t3', 't3>end']);
+  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t3', 't3>end1']);
   q = E.updateTask(q, 't2', {hidden: undefined, reserve: true});
-  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t3', 't3>end']);
+  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t3', 't3>end1']);
   q = E.updateTask(q, 't2', {reserve: undefined});
-  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t2', 't2>t3', 't3>end']);
+  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t2', 't2>t3', 't3>end1']);
   assert.match(E.newQrValue(), /^QG-[A-Z0-9]{6}$/);
   assert.equal(E.setSettings(q, {scoring: 'timed'}).settings.scoring, 'timed');
 });
@@ -129,15 +134,40 @@ test('deleting a quest: asks with the title, refuses a switched-on quest, report
   assert.match(said.at(-1), /permission-denied/);
 });
 
-test('Free Play: a new quest is an empty world; a line without a finish links its tasks; the finish comes and goes', () => {
+test('Free Play: a new quest is an empty world; an activity line without a finish links its tasks; the finish comes and goes', () => {
   let q = E.createQuest('Мир', 'q-w');
-  assert.deepEqual([q.nodes, q.edges, q.start], [[], [], undefined]);
-  q = E.addTask(q, {lat: 50, lon: 11}).quest;
-  q = E.addTask(q, {lat: 50.001, lon: 11}).quest;
-  assert.equal(q.start, 't1');
+  assert.deepEqual([q.nodes, q.edges, q.start, q.activities], [[], [], undefined, undefined]);
+  q = E.addActivity(q, 'Квест').quest;
+  assert.deepEqual(q.activities, [{id: 'a1', title: 'Квест', launch: 'auto'}]);
+  q = E.addTask(q, {lat: 50, lon: 11}, 'a1').quest;
+  q = E.addTask(q, {lat: 50.001, lon: 11}, 'a1').quest;
+  assert.equal(q.activities[0].start, 't1');
   assert.deepEqual(q.edges, [{from: 't1', to: 't2'}]);
-  q = E.addFinish(q);
-  assert.deepEqual(q.edges, [{from: 't1', to: 't2'}, {from: 't2', to: 'end'}]);
-  q = E.removeFinish(E.removeTask(E.removeTask(q, 't1'), 't2'));
-  assert.deepEqual([q.nodes, q.edges, q.start], [[], [], undefined]);
+  q = E.addFinish(q, 'a1');
+  assert.deepEqual(q.edges, [{from: 't1', to: 't2'}, {from: 't2', to: 'end1'}]);
+  q = E.updateFinish(q, 'a1', {result: 'failed', text: 'Не успели'});
+  assert.deepEqual([E.finishOf(q, 'a1').result, E.finishOf(q, 'a1').text], ['failed', 'Не успели']);
+  q = E.removeFinish(E.removeTask(E.removeTask(q, 't1'), 't2'), 'a1');
+  assert.deepEqual([q.nodes, q.edges, q.activities[0].start], [[], [], undefined]);
+});
+
+test('Free Play stage 2: two activities keep their own lines; a task moves between them; removing an activity removes its steps', () => {
+  let q = world();
+  q = E.addActivity(q, 'Соревнование').quest;
+  assert.equal(q.activities[1].id, 'a2');
+  for (const act of ['a1', 'a2', 'a1', 'a2']) q = E.addTask(q, {lat: 50, lon: 11}, act).quest;
+  q = E.addFinish(q, 'a2', 'Финиш');
+  assert.deepEqual(q.activities.map(a => a.start), ['t1', 't2']);
+  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t3', 't3>end1', 't2>t4', 't4>end2']);
+  q = E.moveTask(q, 't4', -1); // inside a2 only
+  assert.deepEqual(E.tasksOf(q, 'a2').map(t => t.id), ['t4', 't2']);
+  q = E.moveTaskTo(q, 't4', 'a1');
+  assert.deepEqual([E.tasksOf(q, 'a1').map(t => t.id), E.tasksOf(q, 'a2').map(t => t.id)], [['t1', 't3', 't4'], ['t2']]);
+  q = E.updateActivity(q, 'a2', {launch: 'block', title: 'Гонка'});
+  assert.deepEqual([q.activities[1].launch, q.activities[1].title], ['block', 'Гонка']);
+  q = E.updateTask(q, 't2', {hidden: true}); // an egg of a2 survives the removal of a2
+  q = E.removeActivity(q, 'a2');
+  assert.deepEqual(q.activities.map(a => a.id), ['a1']);
+  assert.deepEqual(q.nodes.map(n => n.id), ['t1', 't3', 't4', 'end1', 't2']);
+  assert.equal(q.nodes.find(n => n.id === 't2').activity, undefined);
 });

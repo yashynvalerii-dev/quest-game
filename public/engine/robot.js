@@ -4,6 +4,7 @@
 // endless paths. Pure and deterministic; tests: tests/robot.test.mjs.
 import {newGame, apply, viewOf, itemNear, itemIds} from './game.js';
 import {nodeOf} from './v2.js';
+import {upgraded} from '../quest/format.js';
 import {pointIn} from './shape.js';
 import {byContour} from './arrival.js';
 
@@ -74,15 +75,18 @@ const sig = (quest, st) => JSON.stringify([
   Object.entries(st.asks || {}).map(([k, q]) => [k, q.options, q.values ?? null]).sort(), st.items ?? null,
   Object.keys(st.zones || {}).filter(k => st.zones[k].inside).sort(), Object.keys(st.timers || {}).sort(),
   Object.entries(st.chars || {}).map(([k, c]) => [k, c.inside, c.shown ?? null, c.place ? [c.place.lat, c.place.lon] : null]).sort(), st.cmds ?? null,
-  itemIds(quest, st).filter(id => itemNear(quest, st, id)), (st.popups || []).map(m => m.name)]);
+  itemIds(quest, st).filter(id => itemNear(quest, st, id)), (st.popups || []).map(m => m.name),
+  Object.entries(st.acts || {}).map(([k, a]) => [k, a.state, a.runs]).sort()]);
 
 /**
  * explore(quest) → {paths, finishes: {reached: [id], never: [id]}, steps: {opened: [id], never: [id]},
  *   stuck: [{path}], scriptErrors: [{message, reason, path}], refused: [{reason, node, path}], limit: bool, states}
  */
 export function explore(quest, {limits = ROBOT_LIMITS} = {}) {
+  quest = upgraded(quest);
   const opened = new Set();
   const finished = new Set();
+  const started = new Set();
   const stuck = [], scriptErrors = [], refused = [];
   const seen = new Set();
   let states = 0, limit = false, waitCapped = 0;
@@ -92,6 +96,7 @@ export function explore(quest, {limits = ROBOT_LIMITS} = {}) {
     for (const n of notes) {
       if ((n.type === 'opened' || n.type === 'completed' || n.type === 'message') && n.node) opened.add(n.node);
       if (n.type === 'finished') finished.add(n.node);
+      if (n.type === 'activity-started') started.add(n.node);
       if (n.type === 'script-error') {
         const k = `${n.reason}|${n.message}`;
         if (!keyErr.has(k)) { keyErr.add(k); scriptErrors.push({reason: n.reason, message: n.message, path: [...path]}); }
@@ -114,9 +119,12 @@ export function explore(quest, {limits = ROBOT_LIMITS} = {}) {
     if (++states > limits.states) { limit = true; break; }
     if (path.length > limits.depth) { limit = true; continue; }
     const moves = movesOf(quest, st);
-    // stuck = the chain (from the start) is not finished, or a task / a wait is open, and nothing can be done;
-    // a finished chain or a quiet world without a start is not stuck
-    if (!moves.length) { if (!st.finished && (quest.start || Object.keys(st.active).length || Object.keys(st.waiting).length)) stuck.push({path}); continue; }
+    // stuck = an activity is still going, or a task / a wait is open, and nothing can be done;
+    // ended activities and a quiet world are not stuck (Free Play)
+    if (!moves.length) {
+      if (Object.values(st.acts || {}).some(a => a.state === 'running') || Object.keys(st.active).length || Object.keys(st.waiting).length) stuck.push({path});
+      continue;
+    }
     for (const m of moves.reverse()) {
       // a repeating timer (an anomaly's damage) is not a stuck game: stop waiting there, try the other moves
       // (scenario department 2026-12-02); a game with nothing else to do is still reported below
@@ -142,6 +150,8 @@ export function explore(quest, {limits = ROBOT_LIMITS} = {}) {
   const steps = all.filter(n => n.type !== 'finish' && !n.reserve).map(n => n.id);
   return {
     finishes: {reached: finishes.filter(f => finished.has(f)), never: finishes.filter(f => !finished.has(f))},
+    activities: {started: (quest.activities || []).map(a => a.id).filter(id => started.has(id)),
+      never: (quest.activities || []).map(a => a.id).filter(id => !started.has(id))},
     steps: {opened: steps.filter(s => opened.has(s)), never: steps.filter(s => !opened.has(s))},
     stuck: stuck.slice(0, 10), scriptErrors: scriptErrors.slice(0, 20), refused: refused.slice(0, 20), limit, states, waitCapped,
   };

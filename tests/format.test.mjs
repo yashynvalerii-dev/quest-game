@@ -36,7 +36,10 @@ test('the G1 example is valid; an active quest needs the organizer contact; old 
   assert.deepEqual(errors(F.validateQuest(noContact)), ['settings.contact-missing']);
   assert.deepEqual(codes(F.validateQuest({...clone(G1), formatVersion: 1})), ['quest.format-version']);
   assert.equal(F.toV2({...clone(G1), formatVersion: 1}), null);
-  assert.deepEqual(F.toV2(G1), G1);
+  const up = F.toV2(G1);
+  assert.deepEqual(up.activities, [{id: 'main', title: 'Основная', start: 't1'}]);
+  assert.ok(up.nodes.every(n => n.activity === 'main'));
+  assert.deepEqual(F.toV2(up), up);
 });
 
 test('newTask + newQuest build a quest that validates once filled in', () => {

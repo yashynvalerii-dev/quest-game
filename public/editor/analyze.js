@@ -181,6 +181,7 @@ export function buildReport(quest, code, {extra = [], robot = true, logic = true
     for (const e of run.scriptErrors) findings.push({level: 'error', kind: 'run', code: 'an.run-error', params: {message: e.message, path: e.path.join(' → ')}});
     for (const s of run.stuck) findings.push({level: 'error', kind: 'run', code: 'an.stuck', params: {path: s.path.join(' → ')}});
     for (const f of run.finishes.never) findings.push({level: 'warning', kind: 'run', code: 'an.finish-never', params: {step: f}});
+    for (const id of run.activities?.never || []) findings.push({level: 'warning', kind: 'run', code: 'an.activity-never', params: {id, title: (q.activities || []).find(x => x.id === id)?.title || id}});
     for (const s of run.steps.never) findings.push({level: 'warning', kind: 'run', code: 'an.step-never', params: {step: s}});
     for (const r of run.refused) findings.push({level: 'warning', kind: 'run', code: 'an.refused', params: {reason: r.reason, step: r.node ?? '', path: r.path.join(' → ')}});
     if (run.limit) findings.push({level: 'warning', kind: 'run', code: 'an.limit', params: {states: run.states}});
