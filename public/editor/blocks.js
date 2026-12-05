@@ -20,10 +20,12 @@ export const EVENT_BLOCKS = Object.freeze({
   qg_on_timer: {api: 'onTimer', timer: true},
   qg_on_command: {api: 'onCommand', command: true}, // K4: onCommand(obj, cmd, function (target) {…})
   qg_on_close: {api: 'onClose', popup: true},       // «сообщение на экране» closed by the player
+  qg_on_act_start: {api: 'onActivityStart', act: true}, // Free Play 2б: an activity started
+  qg_on_act_end: {api: 'onActivityEnd', act: true, result: true}, // …ended: any / done / failed
 });
 
 const ANY = '*';
-const COLOR = {event: 30, action: 160, data: 290, item: 45, zone: 200, char: 330};
+const COLOR = {event: 30, action: 160, data: 290, item: 45, zone: 200, char: 330, act: 260};
 
 /**
  * Register the game blocks and their JavaScript. ctx: {steps() → [[label, id]…], vars() → [[label, id]…]}
@@ -38,6 +40,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
   const varOptions = () => (ctx.vars().length ? ctx.vars() : [[t('blk.no-vars'), '']]);
   const itemOptions = () => (ctx.items?.().length ? ctx.items() : [[t('blk.no-items'), '']]);
   const zoneOptions = () => (ctx.zones?.().length ? ctx.zones() : [[t('blk.no-zones'), '']]);
+  const actOptions = () => (ctx.acts?.().length ? ctx.acts() : [[t('blk.no-acts'), '']]);
   const charOptions = () => (ctx.chars?.().length ? ctx.chars() : [[t('blk.no-chars'), '']]);
   const objOptions = () => { const l = [...(ctx.chars?.() || []), ...(ctx.items?.() || [])]; return l.length ? l : [[t('blk.no-chars'), '']]; };
   const placeOptions = () => { const l = [...ctx.steps(), ...(ctx.zones?.() || [])]; return l.length ? l : [[t('blk.no-steps'), '']]; };
@@ -53,6 +56,8 @@ export function defineGameBlocks(Blockly, js, ctx) {
         if (ev.ask) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.ask-name')), 'ASK');
         if (ev.zone) this.appendDummyInput().appendField(new Blockly.FieldDropdown(zoneOptions), 'ZONE');
         if (ev.timer) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.timer-name')), 'TIMER');
+        if (ev.act) this.appendDummyInput().appendField(new Blockly.FieldDropdown(actOptions), 'ACT');
+        if (ev.result) this.appendDummyInput().appendField(new Blockly.FieldDropdown([[t('blk.act.any'), ANY], [t('blk.act.done'), 'done'], [t('blk.act.failed'), 'failed']]), 'RESULT');
         if (ev.popup) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.popup-name')), 'POPUP');
         if (ev.command) this.appendDummyInput().appendField(new Blockly.FieldTextInput('talk'), 'CMD').appendField(t('blk.at')).appendField(new Blockly.FieldDropdown(objOptions), 'OBJ');
         this.appendStatementInput('DO').appendField(t('blk.do'));
@@ -61,6 +66,11 @@ export function defineGameBlocks(Blockly, js, ctx) {
       },
     };
     js.forBlock[type] = block => {
+      if (ev.act) {
+        const r = ev.result ? block.getFieldValue('RESULT') : ANY;
+        const inner = r && r !== ANY ? `  if (step === ${quote(r)}) {\n${body(block).replace(/^/gm, '  ')}  }\n` : body(block);
+        return `${ev.api}(${quote(block.getFieldValue('ACT'))}, function (step) {\n${inner}});\n`;
+      }
       if (ev.command) return `onCommand(${quote(block.getFieldValue('OBJ'))}, ${quote(block.getFieldValue('CMD'))}, function (step, obj) {\n${body(block)}});\n`;
       const key = ev.step ? 'STEP' : ev.item ? 'ITEM' : ev.ask ? 'ASK' : ev.zone ? 'ZONE' : ev.timer ? 'TIMER' : ev.popup ? 'POPUP' : null;
       const step = key ? block.getFieldValue(key) : null;
@@ -173,6 +183,22 @@ export function defineGameBlocks(Blockly, js, ctx) {
   charBlock('qg_command_obj', b => b.appendDummyInput().appendField(t('blk.qg_command_obj')), () => ['obj', js.ORDER_ATOMIC ?? 0], true, null);
   reporter('qg_answer', b => b.appendDummyInput().appendField(t('blk.qg_answer')), null, () => ['step', js.ORDER_ATOMIC ?? 0]);
 
+  // Free Play 2б — activities: start / finish / fail one, ask how it stands
+  const actBlock = (type, build, gen, isReporter = false, out = null) => {
+    (isReporter ? (tp, b, g) => reporter(tp, b, out, g) : action)(type, build, gen);
+    const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.act); };
+  };
+  for (const [type, api] of [['qg_act_start', 'startActivity'], ['qg_act_finish', 'finishActivity'], ['qg_act_fail', 'failActivity']]) {
+    actBlock(type, b => b.appendDummyInput().appendField(t(`blk.${type}`)).appendField(new Blockly.FieldDropdown(actOptions), 'ACT'),
+      b => `${api}(${quote(b.getFieldValue('ACT'))});\n`);
+  }
+  actBlock('qg_act_is', b => b.appendDummyInput().appendField(t('blk.qg_act_is')).appendField(new Blockly.FieldDropdown(actOptions), 'ACT')
+    .appendField(new Blockly.FieldDropdown([[t('blk.act.running'), 'running'], [t('blk.act.done'), 'done'], [t('blk.act.failed'), 'failed'], [t('blk.act.idle'), 'idle']]), 'STATE'),
+  b => [`activityState(${quote(b.getFieldValue('ACT'))}) === ${quote(b.getFieldValue('STATE'))}`, js.ORDER_EQUALITY ?? 9], true, 'Boolean');
+  for (const type of ['qg_on_act_start', 'qg_on_act_end']) {
+    const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.act); };
+  }
+
   // K2 — items: one block = one API command (give, take, place, has, prop, setProp, backpack). The item is a VALUE
   // (a shadow «предмет [▼]» by default), so any item fits in: one from the list, the loop's «элемент» over the
   // backpack, a variable (scenario department 30.11: «pass the chosen item to other blocks»).
@@ -232,6 +258,9 @@ export function toolbox() {
           inputs: {ADD0: shadowText(t('blk.ask-yes')), ADD1: shadowText(t('blk.ask-no'))}}}}},
       block('qg_on_answer'), block('qg_answer'), block('qg_unask'),
     ]},
+    {kind: 'category', name: t('blk.cat.acts'), colour: String(COLOR.act), contents: [
+      block('qg_act_start'), block('qg_act_finish'), block('qg_act_fail'), block('qg_act_is'), block('qg_on_act_start'), block('qg_on_act_end'),
+    ]},
     {kind: 'category', name: t('blk.cat.chars'), colour: String(COLOR.char), contents: [
       block('qg_on_command'), block('qg_target'), block('qg_command_obj'), block('qg_is_near'), block('qg_show'), block('qg_hide'), block('qg_move_to'),
       block('qg_enable_cmd'), block('qg_disable_cmd'),
@@ -263,6 +292,9 @@ export function stepChoices(quest) {
 }
 export function itemChoices(quest) {
   return (quest?.items || []).map(it => [`${it.icon || '📦'} ${it.title || it.id}`, it.id]);
+}
+export function actChoices(quest) {
+  return (quest?.activities || []).map(a => [`${a.title || a.id} (${a.id})`, a.id]);
 }
 export function charChoices(quest) {
   return (quest?.characters || []).map(c => [`${c.icon || '🧑'} ${c.title || c.id}`, c.id]);

@@ -26,13 +26,16 @@ export const SCRIPT_EVENTS = Object.freeze({
   onExit: 'zone-out',      // …and left it
   onTimer: 'timer',        // a timer of the script rang (the «step» is the timer's name)
   onCommand: 'command',
+  onActivityStart: 'activity-started', // Free Play 2б: an activity started (the «step» is the activity id)
+  onActivityEnd: 'activity-ended',     // …ended: the handler gets «done» or «failed»
   onClose: 'popup-closed', // the player closed a message on the screen (the «step» is its name)    // K4: a button of a character / item — onCommand(obj, command, function (target) {…})    // the player answered ask(name, …): the «step» is the question's name, the handler gets the answer
 });
 
 /** Actions the API offers inside handlers (see makeApi in game.js). */
 export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points', 'open', 'random', 'now',
   'give', 'take', 'place', 'has', 'whereIs', 'backpack', 'prop', 'setProp', 'itemTitle', 'ask', 'unask', 'inZone', 'timer', 'stopTimer', 'timeLeft',
-  'show', 'hide', 'moveTo', 'isNear', 'enableCommand', 'disableCommand', 'popup', 'closePopup', 'spawn', 'destroy', 'templateOf', 'endGame']);
+  'show', 'hide', 'moveTo', 'isNear', 'enableCommand', 'disableCommand', 'popup', 'closePopup', 'spawn', 'destroy', 'templateOf', 'endGame',
+  'startActivity', 'finishActivity', 'failActivity', 'activityState']);
 
 const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'onStart' || name === 'onFinish'
   ? `function ${name}(f) { __qgOn('${type}', null, f); }`

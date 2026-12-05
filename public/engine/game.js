@@ -451,6 +451,19 @@ export function apply(quest, prev, event) {
     if (act.start) enter(act.start);
     return true;
   }
+  function activityId(id) {
+    const key = String(id ?? '');
+    if (!(quest.activities || []).some(a => a.id === key)) throw new Error(`no activity «${key}»`);
+    return key;
+  }
+  // a block ends a running activity: like its finish, without a finish step
+  function endActivity(id, result) {
+    if (st.ended || st.acts?.[id]?.state !== 'running') return false;
+    if (result === 'done') st.finished ??= {node: null, at, activity: id};
+    const title = (quest.activities || []).find(a => a.id === id)?.title || id;
+    diary('finish', null, title, {result, activity: id});
+    return stopActivity(id, result);
+  }
   // done / failed: its open steps close (free tasks stay — they are the world's); a finish step names itself
   function stopActivity(id, result, node = null) {
     const ofIt = k => { const n = nodeOf(quest, k); return id === undefined ? !isFree(n) : n?.activity === id && !isFree(n); };
@@ -561,6 +574,11 @@ export function apply(quest, prev, event) {
         note({type: 'asked', node: key});
       },
       endGame: text => { endGame(text); },
+      // Free Play 2б: activities from blocks — start (once, unless «можно повторять»), end as done / failed, state
+      startActivity: id => startActivity(activityId(id)),
+      finishActivity: id => endActivity(activityId(id), 'done'),
+      failActivity: id => endActivity(activityId(id), 'failed'),
+      activityState: id => st.acts?.[activityId(id)]?.state ?? 'idle',
       unask: id => { if (st.asks) delete st.asks[String(id)]; },
       // «сообщение на экране» (scenario department 2026-12-02; Wherigo MessageBox): seconds > 0 — for that long,
       // otherwise until OK. The same name replaces the earlier one; a queue of at most 10; the diary unless diary: false.

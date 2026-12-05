@@ -81,3 +81,45 @@ test('a quest of the one-line days opens as a world with one activity', () => {
   const r = play(old, [[0, {type: 'start'}], [1000, submit('q1', '1')]]);
   assert.equal(r.st.finished.node, 'qEnd');
 });
+
+// --- 2б: blocks «начать / завершить / провалить активность», «когда завершилась активность» ---------------------
+const Z = {kind: 'circle', lat: 50, lon: 10, radiusM: 50, playerRadiusM: 10, exitBufferPct: 15};
+const walkIn = from => [0, 1, 2, 3].map(i => [from + i * 1000, {type: 'gps', lat: 50.0001, lon: 10, accuracy: 3}]);
+const scripted = code => world({vars: [{id: 'log', kind: 'text', initial: ''}, {id: 'n', kind: 'number', initial: 0}],
+  activities: [{id: 'quest', title: 'Квест', start: 'q1'}, {id: 'race', title: 'Гонка', start: 'r1', launch: 'block'}],
+  zones: [{id: 'gate', title: 'Ворота', place: Z}], script: {code}});
+
+test('2б: a zone starts the race; a timer fails it; onActivityEnd hears the result; the quest goes on', () => {
+  const q = scripted(`
+    onEnter("gate", function () { startActivity("race"); timer("race", 30); });
+    onActivityStart("race", function () { add("n", 1); });
+    onTimer("race", function () { if (activityState("race") === "running") failActivity("race"); });
+    onActivityEnd("race", function (result) { set("log", result); });`);
+  assert.deepEqual(validateQuest(q).issues.filter(i => i.level === 'error'), []);
+  let r = play(q, [[0, {type: 'start'}], ...walkIn(1000)]);
+  assert.deepEqual(r.view.activities.map(a => a.state), ['running', 'running']);
+  assert.equal(r.st.vars.n, 1);
+  r = play(q, [[0, {type: 'start'}], ...walkIn(1000), [40000, {type: 'tick'}]]);
+  assert.deepEqual(r.view.activities.map(a => a.state), ['running', 'failed']);
+  assert.equal(r.st.vars.log, 'failed');
+  assert.deepEqual(Object.keys(r.st.active), ['q1'], 'the race task closed, the quest task stays');
+  // a second start does nothing (no «можно повторять» yet); the robot sees the race start and end
+  r = play(q, [[0, {type: 'start'}], ...walkIn(1000), [40000, {type: 'tick'}], [41000, {type: 'gps', lat: 51, lon: 10, accuracy: 3}], ...walkIn(50000)]);
+  assert.equal(r.view.activities[1].state, 'failed');
+  const run = explore(q);
+  assert.deepEqual(run.activities.never, []);
+  assert.deepEqual(run.stuck, []);
+});
+
+test('2б: finishActivity is a result; blocks name only existing activities', () => {
+  const q = scripted('onActivityStart("quest", function () { finishActivity("quest"); });');
+  const r = play(q, [[0, {type: 'start'}]]);
+  assert.equal(r.view.activities[0].state, 'done');
+  assert.deepEqual([r.st.finished.node, r.st.finished.activity], [null, 'quest']);
+  assert.deepEqual(Object.keys(r.st.active), [], 'the quest task closed; the race was never started');
+  const bad = scripted('onStart(function () { startActivity("nope"); }); onActivityEnd("ghost", function () {});');
+  const rep = buildReport(bad, bad.script.code);
+  assert.deepEqual(rep.findings.filter(f => f.code === 'an.no-activity').map(f => f.params.id).sort(), ['ghost', 'nope']);
+  const run = play(bad, [[0, {type: 'start'}]]);
+  assert.ok(run.notes.some(n => n.type === 'script-error' && /nope/.test(n.message)));
+});
