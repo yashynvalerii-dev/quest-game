@@ -140,7 +140,7 @@
   "studio": {
     "vars": 1,
     "items": 1,
-    "help": 6,
+    "help": 7,
     "helpLink": "#help/items",
     "toolbox": 17,
     "library": 1,
@@ -172,7 +172,7 @@
   },
   "editor": {
     "codeChars": 267,
-    "blocks": 125,
+    "blocks": 127,
     "playing": "#lab",
     "findings": []
   },
@@ -183,7 +183,7 @@
     "pmap": {
       "normal": {
         "street": 3,
-        "place": 5
+        "place": 6
       },
       "me": 1,
       "large": {
