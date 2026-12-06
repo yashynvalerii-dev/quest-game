@@ -725,7 +725,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const refs = kind => kind === 'var' ? (quest.vars || []).map(v => [v.id, v.id])
       : kind === 'actPoints' || kind === 'actTime' ? E.activitiesOf(quest).map(a => [a.id, a.title || a.id])
       : kind === 'items' ? [['', t('ed.hud.any-item')], ...(quest.items || []).map(i => [i.id, i.of ? `${i.icon || '📦'} ${itemTitleOf(quest, i.id)}` : `${i.icon || '📦'} ${t('ed.hud.class', i.title || i.id)}`])]
-      : kind === 'prop' ? (quest.items || []).filter(i => i.of).map(i => [i.id, `${i.icon || '📦'} ${itemTitleOf(quest, i.id)}`]) : null;
+      : kind === 'prop' ? (quest.items || []).filter(i => i.of).map(i => [i.id, `${i.icon || '📦'} ${itemTitleOf(quest, i.id)}`])
+      : kind === 'distance' ? [...(quest.zones || []).map(z => [z.id, `◎ ${z.title || z.id}`]), ...(quest.characters || []).map(c => [c.id, `${c.icon || '🧑'} ${c.title || c.id}`]),
+        ...(quest.items || []).filter(i => i.of).map(i => [i.id, `${i.icon || '📦'} ${itemTitleOf(quest, i.id)}`]), ...quest.nodes.filter(n => n.place).map(n => [n.id, n.title || n.id])] : null;
     const card = (ind, i) => {
       const s = ind.source || {};
       const options = refs(s.kind);

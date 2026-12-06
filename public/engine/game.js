@@ -7,6 +7,7 @@
 // Notes (for the screen): opened · arrived · left · checked · wrong · completed · failed · message · finished ·
 // waiting · refused.
 import {arrivalStep, zoneDistance, zoneRadius} from './arrival.js';
+import {NAV_MODES, NAV_MARKERS, TREND_M, navLevel, goalDistance, bearingDeg, centreOf, areaMarker} from './nav.js';
 import {TALK, openDialog} from './dialog.js';
 import {SOUNDS} from './sounds.js';
 import {evaluate} from './conditions.js';
@@ -276,6 +277,13 @@ export function apply(quest, prev, event) {
     case 'gps': {
       st.pos = {lat: event.lat, lon: event.lon, accuracy: event.accuracy, at};
       if (st.fog?.on) fogVisit(st.fog, st.pos); // Free Play stage 3: the fog opens around the walked way
+      // navigation (owner 2026-12-06): «ближе / дальше» against the last distance that differed by TREND_M
+      if (st.nav) {
+        const d = goalDistance(goalPlace(quest, st, st.nav.target), st.pos);
+        if (d === null) st.nav.trend = null;
+        else if (!Number.isFinite(st.nav.last)) st.nav.last = d;
+        else if (Math.abs(d - st.nav.last) >= TREND_M) { st.nav.trend = d < st.nav.last ? 'closer' : 'farther'; st.nav.last = d; }
+      }
       for (const [id, a] of Object.entries(st.active)) {
         const node = task(id);
         if (!node || !checksOf(node).some(c => c.kind === 'gps') || a.checks.gps === 'ok' || !['circle', 'object'].includes(node.place?.kind)) continue;
@@ -685,6 +693,19 @@ export function apply(quest, prev, event) {
       // «сообщение на экране» (scenario department 2026-12-02; Wherigo MessageBox): seconds > 0 — for that long,
       // otherwise until OK. The same name replaces the earlier one; a queue of at most 10; the diary unless diary: false.
       // an interface sound on the phone (Kenney Interface Sounds): the engine only says which one
+      // navigation to a goal: a zone, a task, a character or a thing lying somewhere (owner 2026-12-06)
+      navigate: (target, mode = 'arrow', marker = 'none') => {
+        const t = String(target ?? '');
+        if (!NAV_MODES.includes(String(mode))) throw new Error(`navigate: mode ${mode}`);
+        if (!NAV_MARKERS.includes(String(marker))) throw new Error(`navigate: marker ${marker}`);
+        if (!isGoal(quest, st, t)) throw new Error(`navigate: no place ${t}`);
+        st.nav = {target: t, mode: String(mode), marker: String(marker), last: null, trend: null};
+        const d = goalDistance(goalPlace(quest, st, t), st.pos);
+        if (d !== null) st.nav.last = d;
+      },
+      navOff: () => { delete st.nav; },
+      distanceTo: target => { const t = String(target ?? ''); if (!isGoal(quest, st, t)) throw new Error(`distanceTo: no place ${t}`);
+        const d = goalDistance(goalPlace(quest, st, t), st.pos); return d === null ? null : Math.round(d); },
       // start the dialogue of a character (from a block or the code); the player need not be near
       talk: char => { const c = characterOf(quest, String(char)); if (!c?.dialog) throw new Error(`${char} has no dialogue`); startTalk(String(char)); },
       sound: name => { if (!SOUNDS.includes(String(name))) throw new Error(`no sound ${name}`); note({type: 'sound', node: String(name)}); },
@@ -812,6 +833,32 @@ export function itemIds(quest, st) {
 // --- K4: characters and commands (Wherigo Character / Commands), shared by the engine, the view and the robot ------
 /** The built-in command of an item lying at a step's place: «Взять» (owner 2026-11-30); a scenario may switch it off. */
 export const TAKE = 'take';
+/** A goal of navigation: a zone, a step, a character, or a thing lying at a place (its place now; null if carried). */
+export function isGoal(quest, st, id) {
+  return (quest.zones || []).some(z => z.id === id) || Boolean(nodeOf(quest, id)?.place) || Boolean(characterOf(quest, id)) || Boolean(st.items?.[id]);
+}
+export function goalPlace(quest, st, id) {
+  const z = (quest.zones || []).find(x => x.id === id);
+  if (z) return z.place;
+  const n = nodeOf(quest, id);
+  if (n?.place) return n.place;
+  if (characterOf(quest, id)) return charPlace(quest, st, id);
+  const at = st.items?.[id]?.at;
+  if (typeof at === 'string' && at.startsWith('step:')) return spotOf(quest, at.slice(5)) || null;
+  return null;
+}
+function navView(quest, st) {
+  const n = st.nav;
+  if (!n || st.ended) return null;
+  const place = goalPlace(quest, st, n.target);
+  const title = (quest.zones || []).find(z => z.id === n.target)?.title || nodeOf(quest, n.target)?.title || characterOf(quest, n.target)?.title
+    || itemDef(quest, st, n.target)?.title || n.target;
+  const d = goalDistance(place, st.pos);
+  const c = place ? centreOf(place) : null;
+  return {target: n.target, title, mode: n.mode, distance: d === null ? null : Math.round(d), level: d === null ? null : navLevel(d), trend: n.trend ?? null,
+    bearing: n.mode === 'arrow' && c && st.pos ? Math.round(bearingDeg(st.pos, c)) : null,
+    marker: !c || n.marker === 'none' ? null : n.marker === 'exact' ? {exact: true, lat: c.lat, lon: c.lon} : {exact: false, ...areaMarker(place, `${st.seed}|${n.target}`)}};
+}
 export const characterOf = (quest, id) => (quest.characters || []).find(c => c.id === String(id)) || null;
 export const charPlace = (quest, st, id) => st.chars?.[id]?.place || characterOf(quest, id)?.place;
 export const charShown = (quest, st, id) => st.chars?.[id]?.shown ?? (characterOf(quest, id)?.visible !== false);
@@ -897,7 +944,7 @@ export function viewOf(quest, st) {
     started: Boolean(st.startedAt), finished: st.finished ? {...st.finished, text: nodeOf(quest, st.finished.node)?.text || ''} : null,
     ended: st.ended ? {...st.ended} : null,
     // Free Play stage 4: «Панель игрока» — indicators with their values now
-    hud: st.ended ? [] : hudView(quest, st),
+    hud: st.ended ? [] : hudView(quest, st, {distanceTo: id => { const d = goalDistance(goalPlace(quest, st, id), st.pos); return d === null ? null : Math.round(d); }}),
     // Free Play stage 2: every activity and how it stands (idle = not started yet)
     activities: (quest.activities || []).map(a => {
       const s = st.acts?.[a.id] || {};
@@ -922,6 +969,7 @@ export function viewOf(quest, st) {
     ],
     // K3: zones the player sees on the map (the organizer chose «видна игроку»)
     zones: (quest.zones || []).filter(z => st.zones?.[z.id]?.shown ?? z.visible).map(z => ({id: z.id, title: z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside)})),
+    nav: navView(quest, st),
     // an Ink dialogue on the screen: the character, its lines, the player's answers (or «Закончить»)
     talk: st.ended || !st.talk ? null : (() => { const c = characterOf(quest, st.talk.char) || {};
       return {char: st.talk.char, title: c.title || st.talk.char, icon: c.icon || '🧑', lines: st.talk.lines, choices: st.talk.choices, ended: st.talk.ended}; })(),

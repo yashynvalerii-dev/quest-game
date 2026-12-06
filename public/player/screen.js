@@ -40,11 +40,14 @@ export function renderPlayerScreen(root, opts) {
     view.points !== null ? h('b', {}, t('play.points', view.points)) : null,
     h('span', {class: opts.online ? 'ph-online' : 'ph-offline'}, opts.online ? t('play.online') : t('play.offline', opts.queued || 0)));
   const hud = hudBar(view.hud || [], opts.now);
+  const nav = navBar(view.nav, opts.heading ?? null);
   // a message first; otherwise an open talk with a character (Ink) — both over any tab
   const popup = popupView(view, ev => opts.onAction?.(ev), opts.now) || talkView(view, ev => opts.onAction?.(ev));
   if (tab === 'map' && opts.mapHost && prevBody?.dataset.tab === 'map' && prevBody.contains(opts.mapHost)) {
     root.querySelector('.ph-status')?.replaceWith(status);
     root.querySelector('.ph-hud')?.remove();
+    root.querySelector('.ph-nav')?.remove();
+    if (nav) root.querySelector('.ph-status')?.after(nav);
     if (hud) root.querySelector('.ph-status')?.after(hud);
     root.querySelector('.ph-tabs')?.replaceWith(tabs);
     root.querySelector('.ph-popup')?.remove();
@@ -58,7 +61,7 @@ export function renderPlayerScreen(root, opts) {
   else if (tab === 'bag') body.append(bagView(view.bag || [], ev => opts.onAction?.(ev)));
   else if (tab === 'diary') body.append(...journalView(view.activities || [], opts.now), diaryView(opts.diary || []));
   else body.append(nowView(opts, kept));
-  root.append(...[status, hud, body, tabs].filter(Boolean));
+  root.append(...[status, hud, nav, body, tabs].filter(Boolean));
   if (popup) root.append(popup);
   if (tab === 'map') opts.onMapShown?.();
   if (scroll) body.scrollTop = scroll;
@@ -106,6 +109,26 @@ function popupView(view, act, now) {
         view.popups.length > 1 ? h('small', {}, t('play.popup.more', view.popups.length - 1)) : h('span'),
         left !== null ? h('small', {}, t('play.popup.left', left)) : null,
         h('button', {type: 'button', class: 'button primary', onclick: () => act({type: 'close-popup', name: m.name})}, m.timed ? '×' : t('play.popup.ok')))));
+}
+
+/**
+ * Navigation to a goal (owner 2026-12-06): an arrow with metres (turned by the compass; without one — north up),
+ * «горячо-холодно» (a coloured bar, a word, closer / farther), a detector (the same; it also beeps — the lab / phone).
+ */
+export function navBar(nav, heading) {
+  if (!nav) return null;
+  const metres = nav.distance === null ? t('play.nav.nogps') : nav.distance === 0 ? t('play.nav.here') : t('play.nav.m', nav.distance);
+  const trend = nav.trend ? h('small', {class: `ph-nav-trend is-${nav.trend}`}, t(`play.nav.${nav.trend}`)) : null;
+  if (nav.mode === 'arrow') {
+    const turn = nav.bearing === null ? 0 : nav.bearing - (heading ?? 0);
+    return h('div', {class: 'ph-nav is-arrow'},
+      h('span', {class: 'ph-nav-arrow', style: {transform: `rotate(${Math.round(turn)}deg)`}, 'aria-hidden': 'true'}, '⬆'),
+      h('span', {class: 'ph-nav-text'}, h('b', {}, nav.title), h('small', {}, metres, heading === null && nav.bearing !== null ? ` · ${t('play.nav.north')}` : '')), trend);
+  }
+  const level = nav.level || 'cold';
+  return h('div', {class: `ph-nav is-${nav.mode} is-${level}`},
+    h('span', {class: 'ph-nav-level'}, nav.mode === 'detector' ? '📡' : '🌡️', ' ', t(`play.nav.${level}`)),
+    h('span', {class: 'ph-nav-text'}, h('b', {}, nav.title)), trend);
 }
 
 /** A talk with a character (Ink dialogue): portrait, the lines, the player's answers — or «Закончить». */

@@ -640,3 +640,16 @@ body.ed-logic-full { overflow: hidden; }
 .ed-dialog-play .ed-dialog-fx { opacity: .7; font-size: 12px; }
 .ed-dialog-play .button { text-align: left; white-space: normal; }
 .ed-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+
+/* navigation to a goal (owner 2026-12-06) */
+.ph-nav { display: flex; align-items: center; gap: 10px; padding: 6px 10px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.ph-nav-arrow { font-size: 28px; line-height: 1; display: inline-block; transition: transform .3s ease; color: #f5b13d; }
+.ph-nav-text { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.ph-nav-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-nav-level { font-weight: 700; padding: 2px 10px; border-radius: 12px; white-space: nowrap; }
+.ph-nav.is-hot .ph-nav-level { background: #d9412b; color: #fff; }
+.ph-nav.is-warm .ph-nav-level { background: #f08c2e; color: #1b1b1b; }
+.ph-nav.is-cool .ph-nav-level { background: #6fa8dc; color: #1b1b1b; }
+.ph-nav.is-cold .ph-nav-level { background: #2f5d8a; color: #fff; }
+.ph-nav-trend.is-closer { color: #7fd37f; }
+.ph-nav-trend.is-farther { color: #ff9a8a; }

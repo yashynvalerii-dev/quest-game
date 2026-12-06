@@ -282,6 +282,17 @@ export function defineGameBlocks(Blockly, js, ctx) {
   const takeOfCode = b => `takeOf(${quote(b.getFieldValue('CLS'))}, ${value(b, 'N', '1')})`;
   reporter('qg_take_of', takeOfBuild, 'Boolean', b => [takeOfCode(b), js.ORDER_FUNCTION_CALL ?? 2]);
   action('qg_take_of_do', takeOfBuild, b => `${takeOfCode(b)};\n`);
+  // navigation to a goal (owner 2026-12-06): one block per use — the arrow / «горячо-холодно» / detector, a marker
+  const goalOptions = () => { const l = [...(ctx.zones?.() || []), ...(ctx.chars?.() || []), ...(ctx.items?.() || []), ...ctx.steps()]; return l.length ? l : [[t('blk.no-zones'), '']]; };
+  action('qg_navigate', b => { b.appendDummyInput().appendField(t('blk.qg_navigate')).appendField(new Blockly.FieldDropdown(goalOptions), 'GOAL');
+    b.appendDummyInput().appendField(new Blockly.FieldDropdown([[t('blk.nav.arrow'), 'arrow'], [t('blk.nav.hotcold'), 'hotcold'], [t('blk.nav.detector'), 'detector']]), 'MODE');
+    b.appendDummyInput().appendField(t('blk.nav.marker')).appendField(new Blockly.FieldDropdown([[t('blk.nav.marker.none'), 'none'], [t('blk.nav.marker.exact'), 'exact'], [t('blk.nav.marker.area'), 'area']]), 'MARKER');
+    b.setInputsInline(true); },
+  b => `navigate(${quote(b.getFieldValue('GOAL'))}, ${quote(b.getFieldValue('MODE'))}, ${quote(b.getFieldValue('MARKER'))});\n`);
+  action('qg_nav_off', b => b.appendDummyInput().appendField(t('blk.qg_nav_off')), () => 'navOff();\n');
+  reporter('qg_distance', b => b.appendDummyInput().appendField(t('blk.qg_distance')).appendField(new Blockly.FieldDropdown(goalOptions), 'GOAL'),
+    'Number', b => [`distanceTo(${quote(b.getFieldValue('GOAL'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  for (const type of ['qg_navigate', 'qg_nav_off', 'qg_distance']) { const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.zone); }; }
   // an interface sound (owner 2026-12-06): the list in words, choosing one plays it right in the studio
   const soundOptions = () => SOUNDS.map(n => { const [fam, num] = n.split('_'); return [`${t(`snd.${fam}`)} ${Number(num)}`, n]; });
   action('qg_sound', b => b.appendDummyInput().appendField(t('blk.qg_sound'))
@@ -347,6 +358,7 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.zones'), colour: String(COLOR.zone), contents: [
       block('qg_on_enter'), block('qg_on_exit'), block('qg_in_zone'),
       block('qg_zone_on'), block('qg_zone_off'), block('qg_zone_show'), block('qg_zone_hide'),
+      block('qg_navigate'), block('qg_nav_off'), block('qg_distance'),
       {kind: 'block', type: 'qg_timer', inputs: {SEC: shadowNum(60)}}, block('qg_on_timer'), block('qg_stop_timer'), block('qg_time_left'), block('qg_now'),
     ]},
     {kind: 'category', name: t('blk.cat.items'), colour: String(COLOR.item), contents: [

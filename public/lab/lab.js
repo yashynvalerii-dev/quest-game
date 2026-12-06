@@ -6,7 +6,8 @@
 import {h} from '../ui/h.js';
 import {cacheQuestEmoji, ASSET_CACHE} from '../ui/emoji.js';
 import {playSound, unlockOnTouch, soundOn, setSoundOn, cacheSounds} from '../ui/sounds.js';
-import {UI_SOUNDS} from '../engine/sounds.js';
+import {UI_SOUNDS, DETECTOR_SOUND} from '../engine/sounds.js';
+import {beepMs} from '../engine/nav.js';
 import {t} from '../i18n.js';
 import {record, errorData} from '../diagnostics.js';
 import {createAreaSource, BROKER_MIRRORS} from '../map/areas.js';
@@ -209,7 +210,18 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   }
 
   // --- movement loop --------------------------------------------------------------------------------------------------
+  // the detector (navigation, owner 2026-12-06): the phone shown in the lab beeps faster near the goal
+  let lastBeep = 0;
+  function detector() {
+    const p = P();
+    if (!p) return;
+    const nav = viewOf(quest, p.state).nav;
+    if (nav?.mode !== 'detector' || nav.distance === null) return;
+    const gap = beepMs(nav.distance);
+    if (performance.now() - lastBeep >= gap) { lastBeep = performance.now(); playSound(DETECTOR_SOUND); }
+  }
   function tick() {
+    detector();
     const now = clock.now();
     const dtS = Math.min(5, Math.max(0, (now - lastGame) / 1000));
     lastGame = now;
@@ -567,7 +579,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     if (!p) { ui.phone.textContent = ''; return; }
     renderPlayerScreen(ui.phone, {view: viewOf(quest, p.state), diary: p.state.diary, now: clock.now(), online: p.online,
       queued: p.outbox.items?.length || 0, tab: phoneTab, onTab: tab => { phoneTab = tab; paint(true); },
-      onAction: ev => dispatch(p, ev), mapHost: L ? ui.mapHost : null,
+      onAction: ev => dispatch(p, ev), mapHost: L ? ui.mapHost : null, heading: p.heading, // the virtual player's way = its compass
       onMapShown: () => { if (!pmap) pmap = createPlayerMap(L, ui.mapHost, {objects: pack.state === 'ready' ? objects : null, quest, storage}); pmap.resize(); },
       pack, onPack: downloadPack});
     // The phone's GPS: what the engine gets (noise in «real GPS» mode), not the true position.

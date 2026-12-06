@@ -3,14 +3,14 @@
 // and how (a number, a bar with a maximum, text, yes/no). The panel reads the game state itself: no block has to
 // «update» it. Blocks only show / hide an indicator and change its colour or maximum (st.hud). Pure; tests/hud.test.mjs.
 
-export const HUD_SOURCES = Object.freeze(['var', 'actPoints', 'actTime', 'timer', 'items', 'prop']);
+export const HUD_SOURCES = Object.freeze(['var', 'actPoints', 'actTime', 'timer', 'items', 'prop', 'distance']);
 export const HUD_SHOWS = Object.freeze(['number', 'bar', 'text', 'bool']);
 export const HUD_LIMITS = Object.freeze({indicators: 20, title: 40, icon: 16});
 
 const num = v => (typeof v === 'number' && Number.isFinite(v) ? v : Number(v));
 
 /** The value of one indicator now: {value} or, for a running clock, {from} / {until} (the screen ticks it). */
-export function hudValue(ind, st) {
+export function hudValue(ind, st, {distanceTo = () => null} = {}) {
   const s = ind.source || {};
   if (s.kind === 'var') return {value: st.vars?.[s.ref] ?? null};
   if (s.kind === 'actPoints') return {value: st.acts?.[s.ref]?.points ?? 0};
@@ -25,11 +25,12 @@ export function hudValue(ind, st) {
     return {value: s.ref ? all.filter(([id, it]) => id === s.ref || it.tpl === s.ref).length : all.length};
   }
   if (s.kind === 'prop') return {value: st.items?.[s.ref]?.props?.[s.prop] ?? null};
+  if (s.kind === 'distance') return {value: distanceTo(String(s.ref ?? ''))}; // metres to a zone / step / character / thing
   return {value: null};
 }
 
 /** The panel as the phone draws it: visible indicators in order, with the blocks' changes (shown, colour, max). */
-export function hudView(quest, st) {
+export function hudView(quest, st, opts = {}) {
   const out = [];
   for (const ind of quest.hud || []) {
     const over = st.hud?.[ind.id] || {};
@@ -37,7 +38,7 @@ export function hudView(quest, st) {
     const max = num(over.max ?? ind.max);
     out.push({id: ind.id, title: ind.title || '', icon: ind.icon || '', show: ind.show || 'number',
       clock: ['actTime', 'timer'].includes(ind.source?.kind),
-      ...hudValue(ind, st), ...(Number.isFinite(max) && max > 0 ? {max} : {}),
+      ...hudValue(ind, st, opts), ...(Number.isFinite(max) && max > 0 ? {max} : {}),
       ...(Number.isFinite(num(ind.low)) && ind.low !== undefined && ind.low !== null ? {low: num(ind.low)} : {}),
       ...(over.color || ind.color ? {color: over.color || ind.color} : {})});
   }
@@ -82,6 +83,10 @@ export function checkHud(quest, err) {
     if (s.kind === 'timer' && !(typeof s.ref === 'string' && s.ref.trim())) err('hud.ref', {id: name, ref: ''});
     if (s.kind === 'items' && s.ref && !items.has(s.ref)) err('hud.ref', {id: name, ref: String(s.ref)});
     if (s.kind === 'prop' && (!items.has(s.ref) || !(typeof s.prop === 'string' && s.prop.trim()))) err('hud.ref', {id: name, ref: `${s.ref ?? ''}.${s.prop ?? ''}`});
+    if (s.kind === 'distance') {
+      const goals = new Set([...(quest.zones || []), ...(quest.nodes || []).filter(n => n.place), ...(quest.characters || []), ...(quest.items || []).filter(i => i.of)].map(x => x.id));
+      if (!goals.has(s.ref)) err('hud.ref', {id: name, ref: String(s.ref ?? '')});
+    }
     if (ind.show === 'bar' && !(Number.isFinite(ind.max) && ind.max > 0)) err('hud.max', {id: name});
     if (ind.color !== undefined && !/^#[0-9a-fA-F]{6}$/.test(String(ind.color))) err('hud.color', {id: name});
   }

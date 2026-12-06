@@ -104,7 +104,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
 
   function drawPlaces(view, state) {
     const list = playerPlaces(quest, view, state);
-    const sig = JSON.stringify([list.map(p => [p.id, p.status]), (view?.onMap || []).map(i => i.id + i.at), (view?.zones || []).map(z => [z.id, z.inside]), (view?.chars || []).map(c => [c.id, c.near, c.place?.lat, c.place?.lon])]);
+    const sig = JSON.stringify([list.map(p => [p.id, p.status]), (view?.onMap || []).map(i => i.id + i.at), (view?.zones || []).map(z => [z.id, z.inside]), (view?.chars || []).map(c => [c.id, c.near, c.place?.lat, c.place?.lon]), view?.nav?.marker ?? null]);
     if (sig === placesSig) return;
     placesSig = sig;
     zones.clearLayers();
@@ -124,12 +124,16 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
         (sh.type === 'area' ? L.polygon(sh.rings, opts) : L.polyline(sh.path, {...opts, weight: opts.weight + 3})).addTo(zones);
       } else L.circle([z.place.lat, z.place.lon], {...opts, radius: z.place.radiusM || 20}).addTo(zones);
     }
+    // navigation (owner 2026-12-06): the goal's marker — a ring «примерно» (the goal is somewhere inside) or a 🎯 label
+    const mk = view?.nav?.marker;
+    if (mk && !mk.exact) L.circle([mk.lat, mk.lon], {pane: 'pmap-zones', radius: mk.radiusM, color: '#f08c2e', weight: 2, dashArray: '4 6', fillColor: '#f5b13d', fillOpacity: 0.12, interactive: false}).addTo(zones);
+    const goal = mk ? [{kind: 'label', text: view.nav.title, icon: '🎯', at: [mk.lat, mk.lon]}] : [];
     // the current tasks' titles go with the game texts: always shown, never hidden behind real names
     // K2: things lying at steps' places show with their emoji (always, like the scenario's own labels)
     const things = (view?.onMap || []).map(i => ({kind: 'label', text: i.title, icon: i.icon, at: [i.place.lat, i.place.lon]}));
     // K4: characters — their emoji and name where they stand
     const people = (view?.chars || []).filter(c => Number.isFinite(c.place?.lat)).map(c => ({kind: 'label', text: c.title, icon: c.icon, at: [c.place.lat, c.place.lon]}));
-    texts.setGame([...gameBase, ...things, ...people, ...(view?.zones || []).filter(z => z.title).map(z => ({kind: 'label', text: z.title, at: [z.place.lat, z.place.lon]})),
+    texts.setGame([...gameBase, ...goal, ...things, ...people, ...(view?.zones || []).filter(z => z.title).map(z => ({kind: 'label', text: z.title, at: [z.place.lat, z.place.lon]})),
       ...list.filter(p => p.status === 'active' && p.title)
       .map(p => ({kind: 'label', text: p.title, at: [p.place.lat, p.place.lon]}))]);
   }
