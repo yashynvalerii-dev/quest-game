@@ -94,7 +94,7 @@ export function inspectScript(code) {
 export function runScript(code, api, triggers, {more = () => []} = {}) {
   const meta = inspectScript(code);
   if (!meta.ok || !meta.handlers.length) return {runs: 0, error: meta.ok ? null : meta.error};
-  const matches = t => meta.handlers.map((h, i) => ({h, i})).filter(({h}) => h.type === t.type && (h.step === null || [t.step, plain(t.step)].some(x => h.step === x
+  const matches = t => meta.handlers.map((h, i) => ({h, i})).filter(({h}) => h.type === t.type && (h.step === null || [t.step, plain(t.step), t.alias].filter(x => x !== undefined).some(x => h.step === x
     || (h.step.endsWith('>') && String(x).startsWith(h.step))))); // onCommand(obj, f): every command of the object;
 // a copy «kit#3» answers to the handlers of its template «kit» too
   const queue = [...triggers];

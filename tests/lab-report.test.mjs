@@ -1,6 +1,7 @@
 // The full lab report for the scenarist (owner 2026-12-05): state of each player, Markdown, the build history,
 // the read-only link helpers, and the tracker reading every kept build.
 import test from 'node:test';
+import {asThings} from './things.mjs';
 import assert from 'node:assert/strict';
 import {buildLabReport, reportMarkdown, withBuild} from '../public/lab/report.js';
 import {newShareToken, SHARE_RE, shareUrl, withShared} from '../public/lab/share.js';
@@ -14,7 +15,7 @@ const Q = {format: 'quest-game/scenario', formatVersion: 2, id: 'q-a', title: '�
     {id: 'end', type: 'finish', text: 'Конец'}],
   edges: [{from: 't1', to: 'end'}],
   zones: [{id: 'swamp', title: 'Болото', place: at(50, 10)}],
-  items: [{id: 'kit', title: 'Аптечка', props: {charge: 3}, start: {where: 'player'}}],
+  items: asThings([{id: 'kit', title: 'Аптечка', props: {charge: 3}, start: {where: 'player'}}]),
   script: {code: 'onEnter("swamp", function () { timer("damage", 10); add("health", -5); });'}};
 
 test('the report tells each player\'s whole state in places, not coordinates; Markdown has every part', () => {
@@ -29,11 +30,11 @@ test('the report tells each player\'s whole state in places, not coordinates; Ma
   assert.deepEqual(p.at, ['в зоне «Болото»']);
   assert.equal(p.vars.health, 95);
   assert.deepEqual(p.timers, {damage: 6});
-  assert.deepEqual(p.bag, [{id: 'kit', title: 'Аптечка', icon: '📦', props: {charge: 3}}]);
+  assert.deepEqual(p.bag, [{id: 'kit', title: 'Аптечка', icon: '📦', template: 'kit-class', props: {charge: 3}}]);
   assert.equal(r.builds.length, 1);
   assert.doesNotMatch(JSON.stringify(r.players), /\d+\.\d{4,}/); // no coordinates
   const md = reportMarkdown(r);
-  for (const part of ['# Лаборатория: Аномалия', '## Сборки', 'Вопрос menu', '## Игрок «Игрок 1»', 'Где: в зоне «Болото»', 'health = 95', 'damage: 6', 'Аптечка (kit) {"charge":3}', '## Журнал лаборатории', 'вошёл в зону «Болото»', '## Код сценария', 'onEnter("swamp"']) {
+  for (const part of ['# Лаборатория: Аномалия', '## Сборки', 'Вопрос menu', '## Игрок «Игрок 1»', 'Где: в зоне «Болото»', 'health = 95', 'damage: 6', 'Аптечка (kit ← kit-class) {"charge":3}', '## Журнал лаборатории', 'вошёл в зону «Болото»', '## Код сценария', 'onEnter("swamp"']) {
     assert.ok(md.includes(part), part);
   }
 });

@@ -190,7 +190,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           h('button', {type: 'button', class: 'ed-add', onclick: () => addChar()}, t('ed.char.add')),
           h('h2', {}, t('ed.items')),
           ui.items,
-          h('button', {type: 'button', class: 'ed-add', onclick: () => addItem()}, t('ed.item.add')),
+          h('button', {type: 'button', class: 'ed-add', onclick: () => addClass()}, t('ed.item.add')),
           h('h2', {}, t('ed.acts')),
           h('p', {class: 'ed-note'}, t('ed.acts-note')),
           ui.list,
@@ -254,23 +254,32 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('b', {}, contour ? t('ed.menu.title-contour') : t('ed.menu.title')),
       h('button', {type: 'button', class: 'button', onclick: () => { close(); addZone({...at}); }}, t('ed.menu.zone')),
       h('button', {type: 'button', class: 'button', onclick: () => { close(); addChar(point); }}, t('ed.menu.char')),
-      h('button', {type: 'button', class: 'button', onclick: () => { close(); addItemAt(at); }}, t('ed.menu.item')),
+      h('button', {type: 'button', class: 'button', onclick: e => { e.stopPropagation(); classMenu(latlng, at); }}, t('ed.menu.item')),
       h('button', {type: 'button', class: 'button', onclick: () => { close(); apply(E.setSettings(quest, {labStart: point}), {props: true}); }}, t('ed.menu.lab-start')),
       ...(acts.length ? acts : [{id: null, title: t('ed.act.default', 1)}]).slice(0, 6).map(a =>
         h('button', {type: 'button', class: 'button', onclick: () => { close(); addTask(point, a.id, contour ? {...contour} : null); }},
           t('ed.menu.task', a.title || a.id))));
     window.L.popup({className: 'ed-place-popup', closeButton: true, maxWidth: 260}).setLatLng(latlng).setContent(box).openOn(map);
   }
-  // «Предмет здесь»: a thing needs a place to lie — a small zone for it, the item lying there
-  function addItemAt(place) {
-    const zones = quest.zones || [], items = quest.items || [];
-    let n = items.length + 1; while (items.some(i => i.id === `item${n}`)) n++;
+  // «Предмет здесь» (item classes, 2026-12-06): which class — or a new one; the thing lies in a small zone of its own
+  function classMenu(latlng, at) {
+    const close = () => map.closePopup();
+    const box = h('div', {class: 'ed-place-menu'}, h('b', {}, t('ed.menu.item-class')),
+      ...itemClasses().slice(0, 10).map(c => h('button', {type: 'button', class: 'button', onclick: () => { close(); addItemAt(at, c.id); }}, `${c.icon || '📦'} ${c.title || c.id}`)),
+      h('button', {type: 'button', class: 'button', onclick: () => { close(); addItemAt(at, null); }}, t('ed.menu.item-new-class')));
+    window.L.popup({className: 'ed-place-popup', closeButton: true, maxWidth: 260}).setLatLng(latlng).setContent(box).openOn(map);
+  }
+  function addItemAt(place, cls) {
+    const zones = quest.zones || [];
+    let q = quest;
+    if (!cls) { const r = newClass(q); q = r.quest; cls = r.id; }
     let z = zones.length + 1; while (zones.some(x => x.id === `zone${z}`)) z++;
-    const title = t('ed.item.new', n);
+    const r = newInstance(q, cls, null);
+    const title = itemTitleOf(r.quest, r.id);
     const zone = {id: `zone${z}`, title: t('ed.menu.item-zone', title), place: {...ZONE_DEFAULTS, radiusM: 15, ...place}};
-    const it = {id: `item${n}`, title, icon: '📦', props: {}, start: {where: 'step', step: zone.id}};
-    selected = `item:${it.id}`;
-    apply({...quest, zones: [...zones, zone], items: [...items, it]}, {props: true});
+    const items = r.quest.items.map(i => (i.id === r.id ? {...i, start: {where: 'step', step: zone.id}} : i));
+    selected = `item:${r.id}`;
+    apply({...r.quest, zones: [...zones, zone], items}, {props: true});
   }
   function addActivity() {
     const r = E.addActivity(quest, t('ed.act.default', E.activitiesOf(quest).length + 1));
@@ -369,55 +378,118 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     catch { ui.issues.append(h('pre', {class: 'se-code'}, text)); }
   }
 
-  // Items (K2): things with any properties and an emoji — universal, as Wherigo Item / RPG Maker items.
+  // Items (K2; classes and instances, owner 2026-12-06): a class is a kind of thing — title, icon, description,
+  // properties, buttons; an instance is one thing of a class with its own place and, if wanted, its own look and values.
+  // As in games: an item definition and the item instances in the world.
   const ICONS = ['📦', '🗝️', '💎', '🪙', '📜', '🧭', '🔦', '🧰', '🍎', '💊', '🔋', '🪼', '🧾', '🏺', '🗺️', '⚔️', '🛡️', '🎁', '🔮', '📷'];
+  const itemClasses = (q = quest) => (q.items || []).filter(i => !i.of);
+  const instancesOf = (cls, q = quest) => (q.items || []).filter(i => i.of === cls);
+  const freeId = (q, stem) => { let n = 1; while ([...(q.items || []), ...(q.characters || []), ...(q.zones || [])].some(i => i.id === `${stem}${n}`)) n++; return `${stem}${n}`; };
+  function itemTitleOf(q, id) {
+    const it = (q.items || []).find(i => i.id === id);
+    const cls = it?.of ? (q.items || []).find(i => i.id === it.of) : it;
+    return it?.title || cls?.title || id;
+  }
   function itemWhereText(it) {
     const w = it.start || {where: 'nowhere'};
-    if (w.where === 'step') { const n = quest.nodes.find(x => x.id === w.step); return t('ed.item.where.step-of', n?.title || w.step); }
+    if (w.where === 'step') { const n = quest.nodes.find(x => x.id === w.step) || (quest.zones || []).find(x => x.id === w.step); return t('ed.item.where.step-of', n?.title || w.step); }
     return t(`ed.item.where.${w.where}`);
   }
-  function addItem() {
-    const list = quest.items || [];
-    let n = list.length + 1; while (list.some(i => i.id === `item${n}`)) n++;
-    const it = {id: `item${n}`, title: t('ed.item.new', n), icon: '📦', props: {}, start: {where: 'nowhere'}};
-    selected = `item:${it.id}`;
-    apply({...quest, items: [...list, it]}, {props: true});
+  function newClass(q) {
+    const id = freeId(q, 'class');
+    return {id, quest: {...q, items: [...(q.items || []), {id, title: t('ed.item.new', itemClasses(q).length + 1), icon: '📦', props: {}}]}};
+  }
+  function newInstance(q, cls, start = {where: 'nowhere'}) {
+    const id = freeId(q, 'item');
+    return {id, quest: {...q, items: [...(q.items || []), {id, of: cls, ...(start ? {start} : {})}]}};
+  }
+  function addClass() {
+    const r = newClass(quest);
+    selected = `item:${r.id}`;
+    apply(r.quest, {props: true});
+  }
+  function addInstance(cls) {
+    const r = newInstance(quest, cls);
+    selected = `item:${r.id}`;
+    apply(r.quest, {props: true});
+  }
+  const parseValue = raw => { const v = String(raw).trim(); if (v === '') return ''; if (/^(да|true)$/i.test(v)) return true; if (/^(нет|false)$/i.test(v)) return false; return Number.isFinite(Number(v)) ? Number(v) : v; };
+  const showValue = v => (v === true ? t('play.yes') : v === false ? t('play.no') : String(v));
+  function iconField(value, onPick, own = true) {
+    return h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.icon')),
+      h('div', {class: 'ed-icons'}, ICONS.map(ic => h('button', {type: 'button', class: ic === value ? 'is-on' : '', 'aria-label': ic, onclick: () => onPick(ic)}, ic)),
+        h('input', {value: value || '', maxlength: '8', 'aria-label': t('ed.item.icon-own'), placeholder: t('ed.item.icon-own'), onchange: e => onPick(e.target.value.trim() || (own ? '📦' : undefined))})),
+      h('small', {}, own ? t('ed.item.icon-hint') : t('ed.inst.icon-hint')));
   }
   function itemPanel(id) {
-    const list = quest.items || [];
-    const it = list.find(i => i.id === id);
+    const it = (quest.items || []).find(i => i.id === id);
     if (!it) return [h('p', {class: 'ed-empty'}, t('ed.select'))];
+    return it.of ? instancePanel(it) : classPanel(it);
+  }
+  function classPanel(it) {
+    const list = quest.items || [];
+    const id = it.id;
     const up = (patch, props = false) => apply({...quest, items: list.map(i => (i.id === id ? {...i, ...patch} : i))}, {props});
-    const parse = raw => { const v = String(raw).trim(); if (v === '') return ''; if (/^(да|true)$/i.test(v)) return true; if (/^(нет|false)$/i.test(v)) return false; return Number.isFinite(Number(v)) ? Number(v) : v; };
     const props = Object.entries(it.props || {});
     const setProps = (entries, re = true) => up({props: Object.fromEntries(entries.filter(([k]) => k))}, re);
+    const mine = instancesOf(id);
+    return [
+      h('h2', {}, `${it.icon || '📦'} ${it.title || it.id}`),
+      h('p', {class: 'ed-note'}, t('ed.class.what')),
+      field(t('ed.item.title'), h('input', {value: it.title || '', maxlength: String(LIMITS.title), oninput: e => up({title: e.target.value})})),
+      field(t('ed.item.text'), h('textarea', {rows: 3, maxlength: String(LIMITS.text), value: it.text || '', oninput: e => up({text: e.target.value || undefined})}), t('ed.item.text-hint')),
+      iconField(it.icon, ic => up({icon: ic}, true)),
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.props')), h('small', {}, t('ed.item.props-hint')),
+        h('ol', {class: 'ed-vars'}, props.map(([k, v], i) => h('li', {class: 'ed-prop'},
+          h('input', {value: k, 'aria-label': t('ed.item.prop-name'), placeholder: 'weight', onchange: e => setProps(props.map((p, j) => (j === i ? [e.target.value.trim(), p[1]] : p)))}),
+          h('input', {value: showValue(v), 'aria-label': t('ed.item.prop-value'),
+            onchange: e => setProps(props.map((p, j) => (j === i ? [p[0], parseValue(e.target.value)] : p)), false)}),
+          h('button', {type: 'button', class: 'button', 'aria-label': t('ed.item.prop-delete'), onclick: () => setProps(props.filter((_, j) => j !== i))}, '×')))),
+        h('button', {type: 'button', class: 'ed-add', onclick: () => { let n = props.length + 1; while ((it.props || {})[`prop${n}`] !== undefined) n++; setProps([...props, [`prop${n}`, 0]]); }}, t('ed.item.prop-add'))),
+      h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: it.take !== false, onchange: e => up({take: e.target.checked ? undefined : false})}),
+        ' ', t('ed.item.take')),
+      commandsEditor(it.commands, (next, re) => up({commands: next}, re)),
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.class.instances', mine.length)),
+        h('small', {}, mine.length ? mine.map(i => `${i.title || it.title} — ${itemWhereText(i)}`).join('; ') : t('ed.class.none')),
+        h('button', {type: 'button', class: 'ed-add', onclick: () => addInstance(id)}, t('ed.inst.add'))),
+      field(t('ed.item.id'), h('input', {value: it.id, readonly: true}), t('ed.class.id-hint')),
+      h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
+        selected = null; apply({...quest, items: list.filter(i => i.id !== id && i.of !== id)}, {props: true});
+      }}, mine.length ? t('ed.class.delete-all', mine.length) : t('ed.class.delete'))),
+    ];
+  }
+  function instancePanel(it) {
+    const list = quest.items || [];
+    const id = it.id;
+    const cls = list.find(i => i.id === it.of) || {};
+    const up = (patch, props = false) => apply({...quest, items: list.map(i => (i.id === id ? Object.fromEntries(Object.entries({...i, ...patch}).filter(([, v]) => v !== undefined)) : i))}, {props});
+    const base = cls.props || {};
+    const own = it.props || {};
+    const setOwn = (k, v) => { const next = {...own}; if (v === undefined) delete next[k]; else next[k] = v; up({props: Object.keys(next).length ? next : undefined}, true); };
     const w = it.start || {where: 'nowhere'};
     // a thing lies in a zone or at a task's place (Free Play: zones first)
     const steps = [...(quest.zones || []).map(z => ({id: z.id, title: `◎ ${z.title || z.id}`})), ...quest.nodes.filter(n => n.type === 'task')];
     return [
-      h('h2', {}, `${it.icon || '📦'} ${it.title || it.id}`),
-      field(t('ed.item.title'), h('input', {value: it.title || '', maxlength: String(LIMITS.title), oninput: e => up({title: e.target.value})})),
-      field(t('ed.item.text'), h('textarea', {rows: 3, maxlength: String(LIMITS.text), value: it.text || '', oninput: e => up({text: e.target.value || undefined})}), t('ed.item.text-hint')),
-      h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.icon')),
-        h('div', {class: 'ed-icons'}, ICONS.map(ic => h('button', {type: 'button', class: ic === it.icon ? 'is-on' : '', 'aria-label': ic, onclick: () => up({icon: ic}, true)}, ic)),
-          h('input', {value: it.icon || '', maxlength: '8', 'aria-label': t('ed.item.icon-own'), placeholder: t('ed.item.icon-own'), onchange: e => up({icon: e.target.value.trim() || '📦'}, true)})),
-        h('small', {}, t('ed.item.icon-hint'))),
+      h('h2', {}, `${it.icon || cls.icon || '📦'} ${it.title || cls.title || it.id}`),
+      h('p', {class: 'ed-note'}, t('ed.inst.what', cls.title || it.of)),
+      field(t('ed.inst.class'), h('select', {onchange: e => up({of: e.target.value}, true)},
+        itemClasses().map(c => h('option', {value: c.id, selected: c.id === it.of}, `${c.icon || '📦'} ${c.title || c.id}`)))),
+      field(t('ed.inst.title'), h('input', {value: it.title || '', placeholder: cls.title || '', maxlength: String(LIMITS.title), oninput: e => up({title: e.target.value || undefined})}), t('ed.inst.own-hint')),
+      field(t('ed.inst.text'), h('textarea', {rows: 2, maxlength: String(LIMITS.text), placeholder: cls.text || '', value: it.text || '', oninput: e => up({text: e.target.value || undefined})})),
+      iconField(it.icon, ic => up({icon: ic}, true), false),
+      it.icon ? h('button', {type: 'button', class: 'button', onclick: () => up({icon: undefined}, true)}, t('ed.inst.icon-reset', cls.icon || '📦')) : null,
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.start')),
         choice(t('ed.item.start'), ['nowhere', 'player', 'step'].map(k => [k, t(`ed.item.where.${k}`)]), w.where,
           v => up({start: v === 'step' ? {where: 'step', step: w.step || steps[0]?.id} : {where: v}}, true)),
         w.where === 'step' ? h('select', {'aria-label': t('ed.item.where.step'), onchange: e => up({start: {where: 'step', step: e.target.value}}, true)},
           steps.map(n => h('option', {value: n.id, selected: n.id === w.step}, n.title || n.id))) : null,
         h('small', {}, t('ed.item.start-hint'))),
-      h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.props')), h('small', {}, t('ed.item.props-hint')),
-        h('ol', {class: 'ed-vars'}, props.map(([k, v], i) => h('li', {class: 'ed-prop'},
-          h('input', {value: k, 'aria-label': t('ed.item.prop-name'), placeholder: 'weight', onchange: e => setProps(props.map((p, j) => (j === i ? [e.target.value.trim(), p[1]] : p)))}),
-          h('input', {value: v === true ? t('play.yes') : v === false ? t('play.no') : String(v), 'aria-label': t('ed.item.prop-value'),
-            onchange: e => setProps(props.map((p, j) => (j === i ? [p[0], parse(e.target.value)] : p)), false)}),
-          h('button', {type: 'button', class: 'button', 'aria-label': t('ed.item.prop-delete'), onclick: () => setProps(props.filter((_, j) => j !== i))}, '×')))),
-        h('button', {type: 'button', class: 'ed-add', onclick: () => { let n = props.length + 1; while ((it.props || {})[`prop${n}`] !== undefined) n++; setProps([...props, [`prop${n}`, 0]]); }}, t('ed.item.prop-add'))),
-      w.where === 'step' ? h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: it.take !== false, onchange: e => up({take: e.target.checked ? undefined : false})}),
-        ' ', t('ed.item.take')) : null,
-      commandsEditor(it.commands, (next, re) => up({commands: next}, re)),
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.inst.props')), h('small', {}, t('ed.inst.props-hint')),
+        Object.keys(base).length ? h('ol', {class: 'ed-vars'}, Object.entries(base).map(([k, v]) => h('li', {class: 'ed-prop'},
+          h('input', {value: k, readonly: true, 'aria-label': t('ed.item.prop-name')}),
+          h('input', {value: k in own ? showValue(own[k]) : '', placeholder: showValue(v), 'aria-label': t('ed.item.prop-value'),
+            onchange: e => setOwn(k, e.target.value.trim() === '' ? undefined : parseValue(e.target.value))})))) : h('small', {}, t('ed.inst.no-props'))),
+      h('button', {type: 'button', class: 'button', onclick: () => { select(`item:${it.of}`); }}, t('ed.inst.open-class')),
       field(t('ed.item.id'), h('input', {value: it.id, readonly: true}), t('ed.item.id-hint')),
       h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
         selected = null; apply({...quest, items: list.filter(i => i.id !== id)}, {props: true});
@@ -575,8 +647,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const patch = (i, p) => setHud(list.map((x, j) => (j === i ? {...x, ...p} : x)));
     const refs = kind => kind === 'var' ? (quest.vars || []).map(v => [v.id, v.id])
       : kind === 'actPoints' || kind === 'actTime' ? E.activitiesOf(quest).map(a => [a.id, a.title || a.id])
-      : kind === 'items' ? [['', t('ed.hud.any-item')], ...(quest.items || []).map(i => [i.id, `${i.icon || '📦'} ${i.title || i.id}`])]
-      : kind === 'prop' ? (quest.items || []).map(i => [i.id, `${i.icon || '📦'} ${i.title || i.id}`]) : null;
+      : kind === 'items' ? [['', t('ed.hud.any-item')], ...(quest.items || []).map(i => [i.id, i.of ? `${i.icon || '📦'} ${itemTitleOf(quest, i.id)}` : `${i.icon || '📦'} ${t('ed.hud.class', i.title || i.id)}`])]
+      : kind === 'prop' ? (quest.items || []).filter(i => i.of).map(i => [i.id, `${i.icon || '📦'} ${itemTitleOf(quest, i.id)}`]) : null;
     const card = (ind, i) => {
       const s = ind.source || {};
       const options = refs(s.kind);
@@ -724,12 +796,17 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.hud.textContent = '';
     ui.hud.append(h('b', {}, t('ed.hud')), h('small', {}, (quest.hud || []).map(x => `${x.icon || ''}${x.title}`).join(', ') || t('ed.hud.none')));
     ui.items.textContent = '';
-    for (const it of quest.items || []) {
-      const key = `item:${it.id}`;
-      ui.items.append(h('li', {class: `ed-task${selected === key ? ' is-selected' : ''}`},
-        h('button', {type: 'button', class: 'ed-task-main', onclick: () => select(key), 'aria-current': selected === key ? 'true' : null},
-          h('span', {class: 'ed-num ed-icon'}, it.icon || '📦'),
-          h('span', {class: 'ed-task-text'}, h('b', {}, it.title || it.id), h('small', {}, itemWhereText(it))))));
+    // classes, each with its instances under it (item classes, 2026-12-06)
+    for (const c of itemClasses()) {
+      const row = (it, sub) => {
+        const key = `item:${it.id}`;
+        return h('li', {class: `ed-task${sub ? ' ed-inst' : ''}${selected === key ? ' is-selected' : ''}`},
+          h('button', {type: 'button', class: 'ed-task-main', onclick: () => select(key), 'aria-current': selected === key ? 'true' : null},
+            h('span', {class: 'ed-num ed-icon'}, it.icon || c.icon || '📦'),
+            h('span', {class: 'ed-task-text'}, h('b', {}, it.title || c.title || it.id),
+              h('small', {}, sub ? itemWhereText(it) : t('ed.class.short', instancesOf(c.id).length)))));
+      };
+      ui.items.append(row(c, false), ...instancesOf(c.id).map(i => row(i, true)));
     }
     ui.chars.textContent = '';
     for (const c of quest.characters || []) {

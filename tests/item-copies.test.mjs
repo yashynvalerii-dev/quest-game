@@ -65,12 +65,12 @@ test('two copies of one template: own titles, icons, descriptions and props; the
       setItemTitle(g, "Шестерёнка"); setItemIcon(g, "⚙️"); setItemText(g, "Зубчатое колесо"); setProp(g, "weight", 200); setProp(g, "price", 10); setProp(g, "wear", 75);
       setItemTitle(s, "Пружина"); setItemIcon(s, "🌀"); setProp(s, "weight", 50); setProp(s, "wear", 40);
       set("a", g); set("b", s);
-      set("look", itemTitle(g) + "|" + itemIcon(g) + "|" + itemText(g) + "|" + itemText(s) + "|" + templateOf(s) + "|" + itemTitle("mech"));
+      set("look", itemTitle(g) + "|" + itemIcon(g) + "|" + itemText(g) + "|" + itemText(s) + "|" + templateOf(s));
       setItemText(s, "");
     });`}};
   assert.deepEqual(validateQuest(q).issues.filter(i => i.level === 'error'), []);
   const st = apply(q, newGame(q, 'p'), {type: 'start', at: Date.UTC(2026, 0, 1)}).state;
-  assert.equal(st.vars.look, 'Шестерёнка|⚙️|Зубчатое колесо|Детали механизмов|mech|Механические детали');
+  assert.equal(st.vars.look, 'Шестерёнка|⚙️|Зубчатое колесо|Детали механизмов|mech');
   const bag = viewOf(q, st).bag;
   const g = bag.find(i => i.id === st.vars.a), s = bag.find(i => i.id === st.vars.b);
   assert.deepEqual([g.title, g.icon, g.text, g.props], ['Шестерёнка', '⚙️', 'Зубчатое колесо', {weight: 200, price: 10, wear: 75}]);

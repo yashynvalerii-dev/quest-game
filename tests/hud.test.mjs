@@ -1,5 +1,6 @@
 // «Панель игрока» (Free Play stage 4, owner «Согласен» 2026-12-05 23:58): indicators set up by the scenarist.
 import test from 'node:test';
+import {asThings} from './things.mjs';
 import assert from 'node:assert/strict';
 import {newGame, apply, viewOf} from '../public/engine/game.js';
 import {hudShown, hudView} from '../public/engine/hud.js';
@@ -9,7 +10,7 @@ const T = Date.UTC(2026, 0, 3, 10, 0);
 const quest = (hud, extra = {}) => ({format: 'quest-game/scenario', formatVersion: 2, id: 'q-h', title: 'Мир', status: 'draft',
   settings: {scoring: 'none', mode: 'self', contact: 'x'}, participants: [], nodes: [], edges: [],
   vars: [{id: 'health', kind: 'number', initial: 100}, {id: 'name', kind: 'text', initial: 'Сталкер'}, {id: 'key', kind: 'bool', initial: false}],
-  items: [{id: 'kit', title: 'Аптечка', start: {where: 'player'}}, {id: 'lamp', title: 'Фонарь', start: {where: 'player'}, props: {charge: 80}}],
+  items: asThings([{id: 'kit', title: 'Аптечка', start: {where: 'player'}}, {id: 'lamp', title: 'Фонарь', start: {where: 'player'}, props: {charge: 80}}]),
   activities: [{id: 'race', title: 'Гонка', launch: 'block'}], hud, ...extra});
 
 test('indicators read the game: variables, items, properties; bars and low thresholds; hidden ones are not drawn', () => {
@@ -20,7 +21,7 @@ test('indicators read the game: variables, items, properties; bars and low thres
     {id: 'bag', title: 'Вещей', source: {kind: 'items'}},
     {id: 'ch', title: 'Заряд', source: {kind: 'prop', ref: 'lamp', prop: 'charge'}, show: 'bar', max: 100},
     {id: 'rad', title: 'Радиация', source: {kind: 'var', ref: 'health'}, visible: false},
-  ], {script: {code: 'onStart(function () { set("health", 20); spawn("kit", "player"); });'}});
+  ], {script: {code: 'onStart(function () { set("health", 20); spawn("kit-class", "player"); });'}});
   assert.deepEqual(validateQuest(q).issues.filter(i => i.level === 'error'), []);
   const st = apply(q, newGame(q, 'p'), {type: 'start', at: T}).state;
   const hud = viewOf(q, st).hud;

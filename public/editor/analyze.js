@@ -41,7 +41,10 @@ export function logicFindings(quest, code) {
   const chars = new Set((quest.characters || []).map(c => c.id));
   const acts = new Set((quest.activities || []).map(a => a.id));
   const hud = new Set((quest.hud || []).map(x => x.id));
-  const objects = new Map([...(quest.items || []), ...(quest.characters || [])].map(o => [o.id, o]));
+  // items: a class carries the commands; its instances answer them too (item classes, 2026-12-06)
+  const classOf = new Map((quest.items || []).filter(i => !i.of).map(i => [i.id, i]));
+  const objects = new Map([...(quest.items || []).map(i => i.of ? [i.id, {...i, commands: classOf.get(i.of)?.commands}] : [i.id, i]),
+    ...(quest.characters || []).map(c => [c.id, c])]);
   const heard = new Set();
   let heardAny = false;
   const timers = new Set(), rung = new Set();
@@ -70,12 +73,16 @@ export function logicFindings(quest, code) {
       return;
     }
     const a0 = lit(n.arguments[0]);
+    if (name === 'spawn' && typeof a0 === 'string' && !(items.get(a0) && !items.get(a0).of)) add('error', 'an.no-class', {item: a0});
     const ITEM_CALLS = ['give', 'take', 'place', 'has', 'whereIs', 'prop', 'setProp', 'itemTitle', 'setItemTitle', 'setItemIcon', 'setItemText', 'itemIcon', 'itemText', 'onGet', 'onLose'];
     if (ITEM_CALLS.includes(name) && typeof a0 === 'string') {
       const item = items.get(a0);
       if (!item) add('error', 'an.no-item', {item: a0});
+      // a class is a kind of thing, not a thing: it lies nowhere; «когда получил / потерял» may still listen to a whole class
+      else if (!item.of && name !== 'onGet' && name !== 'onLose') add('error', 'an.class-as-thing', {item: a0});
       const pn = lit(n.arguments[1]);
-      if (item && (name === 'prop') && typeof pn === 'string' && !(pn in (item.props || {})) && !propsSet.has(`${a0}.${pn}`)) add('warning', 'an.no-prop', {item: a0, prop: pn});
+      const allProps = {...(items.get(item?.of)?.props || {}), ...(item?.props || {})};
+      if (item && (name === 'prop') && typeof pn === 'string' && !(pn in allProps) && !propsSet.has(`${a0}.${pn}`)) add('warning', 'an.no-prop', {item: a0, prop: pn});
       if (name === 'setProp' && typeof pn === 'string') propsSet.add(`${a0}.${pn}`);
       if (name === 'place' && typeof pn === 'string' && !nodes.has(pn) && !zones.has(pn)) add('error', 'an.open-no-step', {step: pn});
       if (name === 'onGet' || name === 'onLose') { handlers.push(`${name}|${a0}|${code.slice(n.arguments[1]?.start ?? 0, n.arguments[1]?.end ?? 0)}`); return; }
@@ -157,8 +164,12 @@ export function logicFindings(quest, code) {
   for (const v of sets.keys()) if (!gets.has(v) && !usedInQuest.has(v)) add('warning', 'an.var-never-read', {name: v});
   for (const v of gets) if (!sets.has(v) && !declared.has(v)) add('error', 'an.var-never-set', {name: v});
   // a button nobody listens to does nothing when pressed
-  if (!heardAny) for (const o of objects.values()) for (const c of o.commands || []) {
-    if (!heard.has(`${o.id}>${c.id}`) && !heard.has(`${o.id}>*`)) add('warning', 'an.command-no-handler', {obj: o.id, command: c.id});
+  if (!heardAny) for (const o of objects.values()) {
+    if (o.of) continue; // an instance shares its class's buttons
+    const who = [o.id, ...(quest.items || []).filter(i => i.of === o.id).map(i => i.id)];
+    for (const c of o.commands || []) {
+      if (!who.some(w => heard.has(`${w}>${c.id}`) || heard.has(`${w}>*`))) add('warning', 'an.command-no-handler', {obj: o.id, command: c.id});
+    }
   }
   if (!popupsAny) for (const a of closes) if (!popups.has(a)) add('warning', 'an.close-never-shown', {name: a});
   if (!timersAny) for (const a of rung) if (!timers.has(a)) add('warning', 'an.timer-never-set', {timer: a});

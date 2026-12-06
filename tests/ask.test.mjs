@@ -1,5 +1,6 @@
 // «Вопрос игроку с вариантами» (Wherigo Input / MultipleChoice): ask(name, text, options, values?), onAnswer(name, f).
 import test from 'node:test';
+import {asThings} from './things.mjs';
 import assert from 'node:assert/strict';
 import {newGame, apply, viewOf} from '../public/engine/game.js';
 import {explore} from '../public/engine/robot.js';
@@ -12,8 +13,8 @@ const quest = code => ({
   nodes: [{id: 't1', type: 'task', title: 'Торговец', text: 'Подойди', checks: {need: 'all', list: [{kind: 'code', value: '1'}]}, show: {mode: 'text'}},
     {id: 'end', type: 'finish', text: 'Конец', ends: true}],
   edges: [{from: 't1', to: 'end'}],
-  items: [{id: 'shell', title: 'Ракушка', icon: '🐚', props: {price: 60}, start: {where: 'player'}},
-    {id: 'stone', title: 'Камень', icon: '🪨', props: {price: 10}, start: {where: 'player'}}],
+  items: asThings([{id: 'shell', title: 'Ракушка', icon: '🐚', props: {price: 60}, start: {where: 'player'}},
+    {id: 'stone', title: 'Камень', icon: '🪨', props: {price: 10}, start: {where: 'player'}}]),
   script: {code},
 });
 

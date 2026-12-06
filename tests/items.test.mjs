@@ -1,5 +1,6 @@
 // K2 — items, where they are, the backpack (docs/SCENARIO_LANGUAGE.md): format, engine, API, analysis.
 import {test} from 'node:test';
+import {asThings} from './things.mjs';
 import assert from 'node:assert/strict';
 
 const {newGame, apply, viewOf} = await import('../public/engine/game.js');
@@ -11,11 +12,11 @@ const {explore} = await import('../public/engine/robot.js');
 const T0 = Date.UTC(2026, 10, 29, 10, 0);
 function pirate(code) {
   const q = demoQuest({south: 10, west: 20, north: 10.01, east: 20.015});
-  q.items = [
+  q.items = asThings([
     {id: 'key', title: 'Ключ', icon: '🗝️', props: {weight: 0.1}, start: {where: 'step', step: 't1'}},
     {id: 'chest', title: 'Сундук', icon: '🧰', props: {open: false, gold: 100}, start: {where: 'nowhere'}},
     {id: 'map', title: 'Карта-обрывок', icon: '🗺️', start: {where: 'player'}},
-  ];
+  ]);
   q.vars = [...q.vars, {id: 'gold', kind: 'number', initial: 0}];
   q.script = {code};
   return q;
@@ -84,13 +85,42 @@ test('a trader from elementary blocks (scenario department 30.11): sell the back
     "  if (get('gold') >= 100 && !has('key')) { add('gold', -100); give('key'); say('Вот ' + itemTitle('key')); }",
     "});",
   ].join('\n'));
-  q.items = [{id: 'shell', title: 'Ракушка', icon: '🐚', props: {price: 60}, start: {where: 'player'}},
+  q.items = asThings([{id: 'shell', title: 'Ракушка', icon: '🐚', props: {price: 60}, start: {where: 'player'}},
     {id: 'pearl', title: 'Жемчуг', icon: '⚪', props: {price: 70}, start: {where: 'player'}},
-    {id: 'key', title: 'Ключ', icon: '🗝️', start: {where: 'nowhere'}}];
+    {id: 'key', title: 'Ключ', icon: '🗝️', start: {where: 'nowhere'}}]);
   let st = apply(q, newGame(q, 'p1'), {type: 'start', at: T0}).state;
   const place = q.nodes.find(n => n.id === 't1').place;
   for (let i = 0; i < 4; i++) st = apply(q, st, {type: 'gps', lat: place.lat, lon: place.lon, accuracy: 3, at: T0 + 1000 * (i + 1)}).state;
   assert.deepEqual(viewOf(q, st).bag.map(i => i.id), ['key']);
   assert.equal(st.vars.gold, 30);
   assert.ok(st.diary.some(d => d.text === 'Купил за 130') && st.diary.some(d => d.text === 'Вот Ключ'));
+});
+
+test('item classes: a class is no thing for the blocks, spawn wants a class; instances take class values and own ones', async () => {
+  const {logicFindings} = await import('../public/editor/analyze.js');
+  const {newGame, itemDef} = await import('../public/engine/game.js');
+  const {validateQuest} = await import('../public/quest/format.js');
+  const q = {format: 'quest-game/scenario', formatVersion: 2, id: 'q-cl', title: 'c', status: 'draft', settings: {scoring: 'none', mode: 'self', contact: 'x'},
+    vars: [], participants: [], nodes: [{id: 'end', type: 'finish', text: 'Конец'}], edges: [], zones: [],
+    items: [{id: 'gear', title: 'Шестерёнка', icon: '⚙️', props: {size: 1, ok: true}},
+      {id: 'g1', of: 'gear', start: {where: 'player'}},
+      {id: 'g2', of: 'gear', title: 'Большая шестерёнка', props: {size: 3}, start: {where: 'nowhere'}}], script: {code: ''}};
+  const codes = c => logicFindings(q, c).map(f => f.code);
+  assert.ok(codes('onStart(function () { give("gear"); });').includes('an.class-as-thing'));
+  assert.ok(!codes('onStart(function () { give("g1"); });').includes('an.class-as-thing'));
+  assert.ok(codes('onStart(function () { spawn("g1", "player"); });').includes('an.no-class'));
+  assert.ok(!codes('onStart(function () { spawn("gear", "player"); });').includes('an.no-class'));
+  assert.ok(!codes('onGet("gear", function () {});').includes('an.class-as-thing'));
+  assert.ok(!codes('onStart(function () { set("x", prop("g1", "ok")); });').includes('an.no-prop'));
+  const st = newGame(q, 'p');
+  assert.deepEqual(Object.keys(st.items).sort(), ['g1', 'g2']); // the class lies nowhere
+  assert.deepEqual(st.items.g1.props, {size: 1, ok: true});
+  assert.deepEqual(st.items.g2.props, {size: 3, ok: true});
+  assert.equal(itemDef(q, st, 'g1').title, 'Шестерёнка');
+  assert.equal(itemDef(q, st, 'g2').title, 'Большая шестерёнка');
+  assert.equal(itemDef(q, st, 'g2').icon, '⚙️');
+  const bad = {...q, items: [...q.items, {id: 'g3', of: 'nope'}, {id: 'x', title: 'x', start: {where: 'player'}}]};
+  const issues = validateQuest(bad).issues.map(i => i.code);
+  assert.ok(issues.includes('item.of'));
+  assert.ok(issues.includes('item.class-start'));
 });
