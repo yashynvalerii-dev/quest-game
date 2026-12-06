@@ -29,7 +29,7 @@ export const EVENT_BLOCKS = Object.freeze({
 });
 
 const ANY = '*';
-const COLOR = {event: 30, action: 160, data: 290, item: 45, zone: 200, char: 330, act: 260, hud: 180, fog: 240};
+const COLOR = {event: 30, action: 160, data: 290, item: 45, zone: 200, char: 330, act: 260, hud: 180, fog: 240, table: 300};
 
 /**
  * Register the game blocks and their JavaScript. ctx: {steps() → [[label, id]…], vars() → [[label, id]…]}
@@ -105,7 +105,9 @@ export function defineGameBlocks(Blockly, js, ctx) {
   // a list element or a function's parameter fits in. Standard Blockly (shadow blocks).
   const slotCode = (b, name) => js.valueToCode(b, name, js.ORDER_NONE ?? 99) || "''";
   const pickers = {zone: zoneOptions, char: charOptions, act: actOptions, cls: () => classOptions(), goal: () => goalOptions(), where: () => whereOptions(),
-    place: placeOptions, step: () => stepOptions(false)(), obj: () => objOptions(), fog: () => fogPlaces(), ind: hudOptions};
+    place: placeOptions, step: () => stepOptions(false)(), obj: () => objOptions(), fog: () => fogPlaces(), ind: hudOptions,
+    // П2: any object that has properties — a thing, a zone, a character, an activity
+    thing: () => [...(ctx.items?.() || []), ...(ctx.zones?.() || []), ...(ctx.chars?.() || []), ...(ctx.acts?.() || [])]};
   for (const [kind, opts] of Object.entries(pickers)) {
     Blockly.Blocks[`qg_pick_${kind}`] = {init() { this.appendDummyInput().appendField(new Blockly.FieldDropdown(() => { const o = opts(); return o.length ? o : [['—', '']]; }), 'V');
       this.setOutput(true, 'String'); this.setColour(COLOR.data); this.setTooltip(t('blk.pick.tip')); }};
@@ -267,11 +269,11 @@ export function defineGameBlocks(Blockly, js, ctx) {
     b.appendValueInput('STEP').appendField(t('blk.qg_place.at')); b.setInputsInline(true); },
   b => `place(${item(b)}, ${slotCode(b, 'STEP')});\n`);
   action('qg_set_prop', b => { b.appendValueInput('PROP').appendField(t('blk.qg_set_prop'));
-    b.appendValueInput('ITEM').appendField(t('blk.of-item')); b.appendValueInput('VALUE').appendField('='); b.setInputsInline(true); },
+    b.appendValueInput('ITEM').appendField(t('blk.of-obj')); b.appendValueInput('VALUE').appendField('='); b.setInputsInline(true); },
   b => `setProp(${item(b)}, ${slotCode(b, 'PROP')}, ${value(b, 'VALUE', 'null')});\n`);
   reporter('qg_has', b => b.appendValueInput('ITEM').appendField(t('blk.qg_has')), 'Boolean', b => [`has(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_prop', b => { b.appendValueInput('PROP').appendField(t('blk.qg_prop'));
-    b.appendValueInput('ITEM').appendField(t('blk.of-item')); b.setInputsInline(true); }, null,
+    b.appendValueInput('ITEM').appendField(t('blk.of-obj')); b.setInputsInline(true); }, null,
   b => [`prop(${item(b)}, ${slotCode(b, 'PROP')})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_title', b => b.appendValueInput('ITEM').appendField(t('blk.qg_title')), 'String', b => [`itemTitle(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_backpack', b => b.appendDummyInput().appendField(t('blk.qg_backpack')), 'Array', () => ['backpack()', js.ORDER_FUNCTION_CALL ?? 2]);
@@ -328,6 +330,22 @@ export function defineGameBlocks(Blockly, js, ctx) {
   action('qg_spawn_do', spawnBuild, b => `${spawnCode(b)};\n`);
   action('qg_destroy', b => b.appendValueInput('ITEM').appendField(t('blk.qg_destroy')), b => `destroy(${item(b)});\n`);
   reporter('qg_template_of', b => b.appendValueInput('ITEM').appendField(t('blk.qg_template_of')), 'String', b => [`templateOf(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  // П2 — tables «ключ → значение» (a dictionary, as DataTable in Unreal): prices, loot tables, recipes; kept in a variable
+  const tbl = (type, build, gen, out) => { if (out === undefined) action(type, build, gen); else reporter(type, build, out, gen);
+    const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.table); }; };
+  const T = b => value(b, 'T', '{}', js.ORDER_MEMBER ?? 1.2);
+  const K = b => value(b, 'KEY', "''");
+  tbl('qg_table_new', b => b.appendDummyInput().appendField(t('blk.qg_table_new')), () => ['{}', js.ORDER_ATOMIC ?? 0], 'Object');
+  tbl('qg_table_from', b => b.appendValueInput('PAIRS').setCheck('Array').appendField(t('blk.qg_table_from')), b => [`__qgPairs(${value(b, 'PAIRS', '[]')})`, js.ORDER_FUNCTION_CALL ?? 2], 'Object');
+  tbl('qg_table_get', b => { b.appendValueInput('T').appendField(t('blk.qg_table_get')); b.appendValueInput('KEY').appendField(t('blk.qg_table_get.key')); b.setInputsInline(true); },
+    b => [`__qgGet(${value(b, 'T', '{}')}, ${K(b)})`, js.ORDER_FUNCTION_CALL ?? 2], null);
+  tbl('qg_table_set', b => { b.appendValueInput('T').appendField(t('blk.qg_table_set')); b.appendValueInput('KEY').appendField(t('blk.qg_table_set.key'));
+    b.appendValueInput('VALUE').appendField('='); b.setInputsInline(true); }, b => `${T(b)}[String(${K(b)})] = ${value(b, 'VALUE', 'null')};\n`);
+  tbl('qg_table_remove', b => { b.appendValueInput('T').appendField(t('blk.qg_table_remove')); b.appendValueInput('KEY').appendField(t('blk.qg_table_remove.key')); b.setInputsInline(true); },
+    b => `delete ${T(b)}[String(${K(b)})];\n`);
+  tbl('qg_table_has', b => { b.appendValueInput('T').appendField(t('blk.qg_table_has')); b.appendValueInput('KEY').appendField(t('blk.qg_table_has.key')); b.setInputsInline(true); },
+    b => [`Object.prototype.hasOwnProperty.call(${value(b, 'T', '{}')} || {}, String(${K(b)}))`, js.ORDER_FUNCTION_CALL ?? 2], 'Boolean');
+  tbl('qg_table_keys', b => b.appendValueInput('T').appendField(t('blk.qg_table_keys')), b => [`Object.keys(${value(b, 'T', '{}')} || {})`, js.ORDER_FUNCTION_CALL ?? 2], 'Array');
   // queries to the world and the journal (owner 2026-12-06, П1)
   reporter('qg_items_in', b => b.appendValueInput('WHERE').appendField(t('blk.qg_items_in')), 'Array', b => [`itemsIn(${slotCode(b, 'WHERE')})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_items_of', b => b.appendValueInput('CLS').appendField(t('blk.qg_items_of')), 'Array', b => [`itemsOf(${slotCode(b, 'CLS')})`, js.ORDER_FUNCTION_CALL ?? 2]);
@@ -353,7 +371,7 @@ export const SLOTS = Object.freeze({
   qg_act_start: {ACT: pick('act')}, qg_act_finish: {ACT: pick('act')}, qg_act_fail: {ACT: pick('act')}, qg_act_is: {ACT: pick('act')},
   qg_act_points: {ACT: pick('act')}, qg_act_score: {ACT: pick('act')}, qg_act_time: {ACT: pick('act')},
   qg_hud_show: {IND: pick('ind')}, qg_hud_hide: {IND: pick('ind')}, qg_hud_color: {IND: pick('ind')}, qg_hud_max: {IND: pick('ind')},
-  qg_place: {STEP: pick('step')}, qg_set_prop: {PROP: textPick('weight')}, qg_prop: {PROP: textPick('price')},
+  qg_place: {STEP: pick('step')}, qg_set_prop: {PROP: textPick('weight'), ITEM: pick('thing')}, qg_prop: {PROP: textPick('price'), ITEM: pick('thing')}, qg_prop_names: {ITEM: pick('thing')},
   qg_count_of: {CLS: pick('cls')}, qg_take_of: {CLS: pick('cls')}, qg_take_of_do: {CLS: pick('cls')},
   qg_navigate: {GOAL: pick('goal')}, qg_distance: {GOAL: pick('goal')},
   qg_spawn: {TPL: pick('cls'), WHERE: pick('where')}, qg_spawn_do: {TPL: pick('cls'), WHERE: pick('where')},
@@ -434,8 +452,8 @@ export function toolbox() {
       {kind: 'block', type: 'qg_timer', inputs: {SEC: shadowNum(60)}}, block('qg_on_timer'), block('qg_stop_timer'), block('qg_time_left'), block('qg_now'),
     ]},
     {kind: 'category', name: t('blk.cat.items'), colour: String(COLOR.item), contents: [
-      withItem('qg_give'), withItem('qg_take'), withItem('qg_place'), withItem('qg_set_prop', {VALUE: shadowNum(0)}),
-      withItem('qg_has'), withItem('qg_prop'), withItem('qg_title'), withItem('qg_set_look', {VALUE: shadowText('Шестерёнка')}), withItem('qg_look'), withItem('qg_item_hidden'), block('qg_count_of'), {kind: 'block', type: 'qg_take_of', inputs: {N: shadowNum(3)}}, {kind: 'block', type: 'qg_take_of_do', inputs: {N: shadowNum(3)}}, block('qg_item'), block('qg_backpack'), block('qg_items_in'), block('qg_items_of'), withItem('qg_prop_names'), block('qg_on_get'), block('qg_on_lose'),
+      withItem('qg_give'), withItem('qg_take'), withItem('qg_place'), {kind: 'block', type: 'qg_set_prop', inputs: {VALUE: shadowNum(0)}},
+      withItem('qg_has'), block('qg_prop'), withItem('qg_title'), withItem('qg_set_look', {VALUE: shadowText('Шестерёнка')}), withItem('qg_look'), withItem('qg_item_hidden'), block('qg_count_of'), {kind: 'block', type: 'qg_take_of', inputs: {N: shadowNum(3)}}, {kind: 'block', type: 'qg_take_of_do', inputs: {N: shadowNum(3)}}, block('qg_item'), block('qg_backpack'), block('qg_items_in'), block('qg_items_of'), block('qg_prop_names'), block('qg_on_get'), block('qg_on_lose'),
       block('qg_spawn'), block('qg_spawn_do'), withItem('qg_destroy'), withItem('qg_template_of'),
     ]},
     {kind: 'sep'},
@@ -445,6 +463,11 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.text'), categorystyle: 'text_category', contents: ['text', 'text_join', 'text_length', 'text_isEmpty', 'text_indexOf', 'text_charAt', 'text_getSubstring', 'text_changeCase', 'text_trim'].map(block)},
     {kind: 'category', name: t('blk.cat.lists'), categorystyle: 'list_category', contents: ['lists_create_with', 'lists_repeat', 'lists_length', 'lists_isEmpty', 'lists_indexOf', 'lists_getIndex', 'lists_setIndex', 'lists_getSublist', 'lists_sort'].map(block)},
     {kind: 'category', name: t('blk.cat.vars'), categorystyle: 'variable_category', custom: 'VARIABLE'},
+    {kind: 'category', name: t('blk.cat.tables'), colour: '300', contents: [block('qg_table_new'), block('qg_table_from'),
+      {kind: 'block', type: 'qg_table_get', inputs: {KEY: {shadow: {type: 'text', fields: {TEXT: 'аптечка'}}}}},
+      {kind: 'block', type: 'qg_table_set', inputs: {KEY: {shadow: {type: 'text', fields: {TEXT: 'аптечка'}}}, VALUE: {shadow: {type: 'math_number', fields: {NUM: 10}}}}},
+      {kind: 'block', type: 'qg_table_has', inputs: {KEY: {shadow: {type: 'text', fields: {TEXT: 'аптечка'}}}}},
+      {kind: 'block', type: 'qg_table_remove', inputs: {KEY: {shadow: {type: 'text', fields: {TEXT: 'аптечка'}}}}}, block('qg_table_keys')]},
     {kind: 'category', name: t('blk.cat.functions'), categorystyle: 'procedure_category', custom: 'PROCEDURE'},
     {kind: 'category', name: t('blk.cat.library'), colour: '20', custom: 'QG_LIBRARY'}, // K5 (public/editor/library.js)
   ]});

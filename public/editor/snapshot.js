@@ -55,13 +55,13 @@ export function placeText(p) {
 /** Every object with a place, its form, and its three nearest neighbours — how the world lies on the ground. */
 export function worldText(q) {
   const spots = [
-    ...(q.zones || []).map(z => ({id: z.id, name: `зона «${z.title || z.id}»`, place: z.place, extra: z.visible ? 'видна игроку' : 'не видна игроку'})),
-    ...(q.characters || []).map(c => ({id: c.id, name: `персонаж «${c.title || c.id}»`, place: c.place, extra: c.visible === false ? 'скрыт в начале' : ''})),
+    ...(q.zones || []).map(z => ({id: z.id, name: `зона «${z.title || z.id}»`, place: z.place, props: z.props, extra: z.visible ? 'видна игроку' : 'не видна игроку'})),
+    ...(q.characters || []).map(c => ({id: c.id, name: `персонаж «${c.title || c.id}»`, place: c.place, props: c.props, extra: c.visible === false ? 'скрыт в начале' : ''})),
     ...(q.nodes || []).filter(n => n.type === 'task' && Number.isFinite(n.place?.lat)).map(n => ({id: n.id, name: `задание «${n.title || n.id}»`, place: n.place, extra: n.activity ? `активность ${n.activity}` : ''})),
   ];
   const out = ['', '## Мир на местности (точные координаты — только для сценариста; в Git и письма dev-hub не класть)'];
   if (q.settings?.labStart) out.push(`🚩 старт игрока в лаборатории: ${ll(q.settings.labStart)}`);
-  for (const s of spots) out.push(`- ${s.id} — ${s.name}: ${placeText(s.place)}${s.extra ? ` · ${s.extra}` : ''}`);
+  for (const s of spots) out.push(`- ${s.id} — ${s.name}: ${placeText(s.place)}${s.extra ? ` · ${s.extra}` : ''}${Object.keys(s.props || {}).length ? ` · свойства ${JSON.stringify(s.props)}` : ''}`);
   const lying = (q.items || []).filter(i => i.of && i.start?.where === 'step').map(i => `${i.id} (${i.title || i.of}) лежит в ${i.start.step}`);
   if (lying.length) out.push(`Вещи на местах: ${lying.join('; ')}`);
   if (spots.length > 1) {

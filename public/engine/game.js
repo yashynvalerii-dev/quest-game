@@ -241,6 +241,14 @@ export function apply(quest, prev, event) {
     const s = value === null || value === undefined ? '' : String(value).slice(0, max);
     if (s.trim() === '') delete v[key]; else v[key] = s;
   }
+  // П2: a thing's properties, or a zone's / character's / activity's own (from the quest, then changed in play)
+  function propsOf(obj) {
+    const id = String(obj ?? '');
+    if (st.items?.[id]) return itemOf(id).props;
+    const def = (quest.zones || []).find(z => z.id === id) || (quest.characters || []).find(c => c.id === id) || (quest.activities || []).find(a => a.id === id);
+    if (!def) throw new Error(`no object ${id}`);
+    return ((st.oprops ??= {})[id] ??= structuredClone(def.props || {}));
+  }
   function classThings(cls) {
     const c = String(cls);
     if (!(quest.items || []).some(i => !i.of && i.id === c)) throw new Error(`no item class ${c}`);
@@ -646,7 +654,7 @@ export function apply(quest, prev, event) {
       itemsIn: where => { const w = String(where ?? ''); const at = w === 'player' || w === 'nowhere' ? w : `step:${w}`;
         return itemIds(quest, st).filter(id => st.items[id]?.at === at); },
       itemsOf: cls => itemIds(quest, st).filter(id => st.items[id]?.tpl === String(cls)),
-      propNames: item => Object.keys(itemOf(item).props || {}),
+      propNames: obj => Object.keys(propsOf(obj)),
       zones: () => (quest.zones || []).map(z => z.id),
       characters: () => (quest.characters || []).map(c => c.id),
       // the lab's journal (as print / console.log): what the scenario wants to see while it runs
@@ -672,8 +680,8 @@ export function apply(quest, prev, event) {
       setItemHidden: (item, hidden) => { itemOf(item).hidden = Boolean(hidden); },
       itemIcon: item => { itemOf(item); return itemDef(quest, st, item)?.icon || '📦'; },
       itemText: item => { itemOf(item); return itemDef(quest, st, item)?.text || ''; },
-      prop: (item, name) => itemOf(item).props[String(name)] ?? null,
-      setProp: (item, name, value) => { itemOf(item).props[String(name)] = value ?? null; },
+      prop: (obj, name) => propsOf(obj)[String(name)] ?? null,
+      setProp: (obj, name, value) => { propsOf(obj)[String(name)] = value ?? null; },
       ask: (id, text, options, values) => {
         if (st.ended) return;
         const key = String(id ?? '').trim();
@@ -819,7 +827,7 @@ export function apply(quest, prev, event) {
     };
     const triggers = [...(event?.type === 'start' && st.startedAt === at ? [{type: 'start', step: null}] : []), ...fresh()];
     const api = gameApi();
-    const r = runScript(quest.script.code, api, triggers, {more: fresh});
+    const r = runScript(quest.script.code, api, triggers, {more: fresh, memory: {load: () => st.mem ?? {}, save: m => { if (Object.keys(m).length) st.mem = m; else delete st.mem; }}});
     if (r.error) note({type: 'script-error', reason: r.error.code, message: r.error.message});
   }
 }

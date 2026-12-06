@@ -77,7 +77,7 @@ function movesOf(quest, st) {
 const sig = (quest, st) => JSON.stringify([
   Object.keys(st.active).sort().map(id => { const a = st.active[id]; return [id, a.attempts ?? 0, a.checks ?? null, a.answer ?? null, a.count ?? null, a.left ?? null]; }),
   Object.keys(st.done).sort(), Object.keys(st.waiting).sort(), st.vars, st.finished?.node ?? null, st.ended ? 1 : 0, st.closed,
-  Object.entries(st.asks || {}).map(([k, q]) => [k, q.options, q.values ?? null]).sort(), st.items ?? null, st.talk ?? null, // not st.talks: Ink's visit counts grow with every loop of a menu — endless «new» states
+  Object.entries(st.asks || {}).map(([k, q]) => [k, q.options, q.values ?? null]).sort(), st.items ?? null, st.talk ?? null, st.mem ?? null, // not st.talks: Ink's visit counts grow with every loop of a menu — endless «new» states
   Object.keys(st.zones || {}).filter(k => st.zones[k].inside).sort(), Object.entries(st.zones || {}).filter(([, z]) => z.off || z.shown !== undefined).map(([k, z]) => [k, Boolean(z.off), z.shown ?? null]).sort(), Object.keys(st.timers || {}).sort(),
   Object.entries(st.chars || {}).map(([k, c]) => [k, c.inside, c.shown ?? null, c.place ? [c.place.lat, c.place.lon] : null]).sort(), st.cmds ?? null,
   itemIds(quest, st).filter(id => itemNear(quest, st, id)), (st.popups || []).map(m => m.name),

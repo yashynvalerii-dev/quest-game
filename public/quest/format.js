@@ -266,6 +266,7 @@ function checkActivities(quest, nodes, err, warn) {
     const id = String(a?.id ?? '');
     if (!isObj(a) || !ID_RE.test(id) || ids.has(id)) { err('activity.id', undefined, {id}); continue; }
     ids.add(id);
+    if (badProps(a.props)) err('item.props', undefined, {id});
     if (!isText(a.title, LIMITS.title)) err('activity.title', undefined, {id});
     if (a.launch !== undefined && !SUPPORTED.launch.includes(a.launch)) err('activity.launch', undefined, {id});
     if (a.timeLimit !== undefined && !(Number.isInteger(a.timeLimit) && a.timeLimit >= 1 && a.timeLimit <= LIMITS.timerSeconds)) err('activity.time-limit', undefined, {id});
@@ -412,6 +413,9 @@ function clean(issue) {
 // Items (K2, docs/SCENARIO_LANGUAGE.md): a thing with any properties and an emoji — universal, as Wherigo Item /
 // RPG Maker items; where it is: nowhere, the player's backpack or a step's place on the map.
 export const ITEM_WHERE = ['nowhere', 'player', 'step'];
+// П2 (owner 2026-12-06): own properties of any object of the world — zones, characters, activities — as items have
+const badProps = props => props !== undefined && (!isObj(props) || Object.keys(props).length > LIMITS.itemProps
+  || Object.entries(props).some(([k, v]) => !ID_RE.test(k) || !(typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && v.length <= 200))));
 function checkItems(quest, err) {
   if (quest.items === undefined) return;
   if (!Array.isArray(quest.items) || quest.items.length > LIMITS.items) { err('quest.items'); return; }
@@ -454,6 +458,7 @@ function checkZones(quest, err) {
     if (!isObj(z) || !ID_RE.test(id) || seen.has(id)) { err('zone.id', undefined, {id}); continue; }
     seen.add(id);
     if (!isText(z.title, LIMITS.title)) err('zone.title', undefined, {id});
+    if (badProps(z.props)) err('item.props', undefined, {id});
     const p = z.place;
     const ok = isObj(p) && ['circle', 'object'].includes(p.kind) && num(p.lat, -90, 90) && num(p.lon, -180, 180)
       && num(p.radiusM, LIMITS.radiusMin, LIMITS.radiusMax) && num(p.playerRadiusM, 0, LIMITS.playerRadiusMax)
@@ -490,6 +495,7 @@ function checkCharacters(quest, err) {
     if (!isObj(c) || !ID_RE.test(id) || seen.has(id) || items.has(id)) { err('character.id', undefined, {id}); continue; }
     seen.add(id);
     if (!isText(c.title, LIMITS.title)) err('character.title', undefined, {id});
+    if (badProps(c.props)) err('item.props', undefined, {id});
     if (c.icon !== undefined && (typeof c.icon !== 'string' || c.icon.length > 16)) err('character.title', undefined, {id});
     if (c.text !== undefined && (typeof c.text !== 'string' || c.text.length > LIMITS.text)) err('character.title', undefined, {id});
     const p = c.place;

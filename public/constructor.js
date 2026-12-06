@@ -567,12 +567,21 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     if (!it) return [h('p', {class: 'ed-empty'}, t('ed.select'))];
     return it.of ? instancePanel(it) : classPanel(it);
   }
+  // properties — of a class, a zone, a character, an activity (П2, owner 2026-12-06): any name, number / text / да-нет
+  function propsEditor(current, save, hint) {
+    const props = Object.entries(current || {});
+    const setProps = entries => save(Object.fromEntries(entries.filter(([k]) => k)));
+    return h('div', {class: 'ed-field ed-props-editor'}, h('span', {}, t('ed.item.props')), h('small', {}, hint),
+      h('ol', {class: 'ed-vars'}, props.map(([k, v], i) => h('li', {class: 'ed-prop'},
+        h('input', {value: k, 'aria-label': t('ed.item.prop-name'), placeholder: 'weight', onchange: e => setProps(props.map((p, j) => (j === i ? [e.target.value.trim(), p[1]] : p)))}),
+        h('input', {value: showValue(v), 'aria-label': t('ed.item.prop-value'), onchange: e => setProps(props.map((p, j) => (j === i ? [p[0], parseValue(e.target.value)] : p)))}),
+        h('button', {type: 'button', class: 'button', 'aria-label': t('ed.item.prop-delete'), onclick: () => setProps(props.filter((_, j) => j !== i))}, '×')))),
+      h('button', {type: 'button', class: 'ed-add', onclick: () => { let n = props.length + 1; while ((current || {})[`prop${n}`] !== undefined) n++; setProps([...props, [`prop${n}`, 0]]); }}, t('ed.item.prop-add')));
+  }
   function classPanel(it) {
     const list = quest.items || [];
     const id = it.id;
     const up = (patch, props = false) => apply({...quest, items: (quest.items || []).map(i => (i.id === id ? {...i, ...patch} : i))}, {props}); // the current quest: typing does not redraw this panel
-    const props = Object.entries(it.props || {});
-    const setProps = entries => up({props: Object.fromEntries(entries.filter(([k]) => k))}, true);
     const mine = instancesOf(id);
     return [
       h('h2', {}, `${it.icon || '📦'} ${it.title || it.id}`),
@@ -580,13 +589,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       field(t('ed.item.title'), h('input', {value: it.title || '', maxlength: String(LIMITS.title), oninput: e => up({title: e.target.value})})),
       field(t('ed.item.text'), h('textarea', {rows: 3, maxlength: String(LIMITS.text), value: it.text || '', oninput: e => up({text: e.target.value || undefined})}), t('ed.item.text-hint')),
       iconField(it.icon, ic => up({icon: ic}, true)),
-      h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.props')), h('small', {}, t('ed.item.props-hint')),
-        h('ol', {class: 'ed-vars'}, props.map(([k, v], i) => h('li', {class: 'ed-prop'},
-          h('input', {value: k, 'aria-label': t('ed.item.prop-name'), placeholder: 'weight', onchange: e => setProps(props.map((p, j) => (j === i ? [e.target.value.trim(), p[1]] : p)))}),
-          h('input', {value: showValue(v), 'aria-label': t('ed.item.prop-value'),
-            onchange: e => setProps(props.map((p, j) => (j === i ? [p[0], parseValue(e.target.value)] : p)), false)}),
-          h('button', {type: 'button', class: 'button', 'aria-label': t('ed.item.prop-delete'), onclick: () => setProps(props.filter((_, j) => j !== i))}, '×')))),
-        h('button', {type: 'button', class: 'ed-add', onclick: () => { let n = props.length + 1; while ((it.props || {})[`prop${n}`] !== undefined) n++; setProps([...props, [`prop${n}`, 0]]); }}, t('ed.item.prop-add'))),
+      propsEditor(it.props, next => up({props: next}, true), t('ed.item.props-hint')),
       h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: it.take !== false, onchange: e => up({take: e.target.checked ? undefined : false})}),
         ' ', t('ed.item.take')),
       h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(it.hidden), onchange: e => up({hidden: e.target.checked || undefined}, true)}),
@@ -670,6 +673,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       placeBlock(`zone:${id}`, p, place => updateZone(id, {place})),
       h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(z.visible), onchange: e => updateZone(id, {visible: e.target.checked || undefined})}),
         ' ', t('ed.zone.visible')),
+      propsEditor(z.props, next => updateZone(id, {props: Object.keys(next).length ? next : undefined}), t('ed.obj.props-hint')),
       h('p', {class: 'ed-note'}, t('ed.zone.how')),
       field(t('ed.item.id'), h('input', {value: z.id, readonly: true}), t('ed.zone.id-hint')),
       h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
@@ -752,6 +756,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       field(t('ed.char.title'), h('input', {value: c.title || '', maxlength: String(LIMITS.title), oninput: e => updateChar(id, {title: e.target.value}, false)})),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.icon')), iconPicker(CHAR_ICONS, c.icon, ic => updateChar(id, {icon: ic}), '🧑')),
       placeBlock(`char:${id}`, p, place => updateChar(id, {place})),
+      propsEditor(c.props, next => updateChar(id, {props: Object.keys(next).length ? next : undefined}), t('ed.obj.props-hint')),
       field(t('ed.char.text'), h('textarea', {rows: 3, maxlength: String(LIMITS.text), value: c.text || '', oninput: e => updateChar(id, {text: e.target.value || undefined}, false)}), t('ed.char.text-hint')),
       dialogField(c),
       h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: c.visible !== false, onchange: e => updateChar(id, {visible: e.target.checked ? undefined : false})}),
@@ -1598,6 +1603,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('div', {class: 'ed-field', 'data-help': 'act-scoring'}, h('span', {}, t('ed.scoring')),
         choice(t('ed.scoring'), ['none', 'fixed'].map(k => [k, t(`ed.scoring.long.${k}`)]), a.scoring || 'none', v => up({scoring: v === 'none' ? undefined : v})),
         h('small', {}, t('ed.act.scoring-hint'))),
+      propsEditor(a.props, next => up({props: Object.keys(next).length ? next : undefined}), t('ed.obj.props-hint')),
       field(t('ed.act.limit'), h('input', {type: 'number', min: '0', max: String(LIMITS.timerSeconds / 60), step: '1',
         value: a.timeLimit ? String(Math.round(a.timeLimit / 6) / 10) : '',
         onchange: e => { const m = Number(e.target.value); up({timeLimit: m > 0 ? Math.min(LIMITS.timerSeconds, Math.max(1, Math.round(m * 60))) : undefined}); }}),

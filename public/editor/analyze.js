@@ -77,7 +77,14 @@ export function logicFindings(quest, code) {
     if (name === 'sound' && typeof a0 === 'string' && !SOUNDS.includes(a0)) add('error', 'an.no-sound', {name: a0});
     if (['spawn', 'countOf', 'takeOf', 'itemsOf'].includes(name) && typeof a0 === 'string' && !(items.get(a0) && !items.get(a0).of)) add('error', 'an.no-class', {item: a0});
     const ITEM_CALLS = ['give', 'take', 'place', 'has', 'whereIs', 'prop', 'setProp', 'itemTitle', 'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'onGet', 'onLose'];
-    if (ITEM_CALLS.includes(name) && typeof a0 === 'string') {
+    // П2: properties belong to zones, characters and activities too
+    const other = ['prop', 'setProp', 'propNames'].includes(name) && typeof a0 === 'string' && !items.has(a0)
+      ? [...(quest.zones || []), ...(quest.characters || []), ...(quest.activities || [])].find(o => o.id === a0) : null;
+    if (other) {
+      const pn = lit(n.arguments[1]);
+      if (name === 'prop' && typeof pn === 'string' && !(pn in (other.props || {})) && !propsSet.has(`${a0}.${pn}`)) add('warning', 'an.no-prop', {item: a0, prop: pn});
+      if (name === 'setProp' && typeof pn === 'string') propsSet.add(`${a0}.${pn}`);
+    } else if (ITEM_CALLS.includes(name) && typeof a0 === 'string') {
       const item = items.get(a0);
       if (!item) add('error', 'an.no-item', {item: a0});
       // a class is a kind of thing, not a thing: it lies nowhere; «когда получил / потерял» may still listen to a whole class

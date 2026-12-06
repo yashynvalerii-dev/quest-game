@@ -14,7 +14,7 @@ test('every event block is a handler of the game API; every game block has its t
   }
   const game = toolbox().contents.find(c => c.name === 'Игра').contents.map(b => b.type);
   for (const type of game) assert.ok(hasKey(`blk.${type}`) && hasKey(`blk.${type}.tip`), type);
-  assert.equal(toolbox().contents.filter(c => c.kind === 'category').length, 18); // + «Команда» (stage 5a)
+  assert.equal(toolbox().contents.filter(c => c.kind === 'category').length, 19); // + «Команда» (stage 5a), «Таблицы» (П2)
   const chars = toolbox().contents.find(c => c.name === 'Персонажи и команды').contents.map(b => b.type);
   for (const type of chars) assert.ok(hasKey(`blk.${type}`) && hasKey(`blk.${type}.tip`), type);
   const zones = toolbox().contents.find(c => c.name === 'Зоны и время').contents.map(b => b.type);
@@ -82,4 +82,30 @@ test('queries to the world and the journal (П1): items in a place / of a class,
   const r = apply(q, newGame(q, 'p'), {type: 'start', at: 1});
   assert.equal(r.state.vars.out, 'g1|2|weight,price,condition|75|z1');
   assert.ok(r.notes.some(n => n.type === 'log' && n.message === 'готово'));
+});
+
+test('П2: code variables remember between events; tables «ключ → значение»; properties of zones, characters, activities', async () => {
+  const {newGame, apply} = await import('../public/engine/game.js');
+  const {validateQuest} = await import('../public/quest/format.js');
+  const zone = {kind: 'circle', lat: 50, lon: 10, radiusM: 10, playerRadiusM: 5, exitBufferPct: 15};
+  const q = {format: 'quest-game/scenario', formatVersion: 2, id: 'q-p2', title: 'p', status: 'draft', settings: {scoring: 'none', mode: 'self', contact: 'x'},
+    vars: [{id: 'out', kind: 'text', initial: ''}], participants: [], nodes: [], edges: [], items: [],
+    activities: [{id: 'main', title: 'Главная', props: {stage: 1}}],
+    zones: [{id: 'z1', title: 'Подвал', place: zone, props: {danger: 3}}],
+    characters: [{id: 'm', title: 'Жмот', place: {...zone, lat: 50.01}, props: {friend: 0}}],
+    script: {code: `var visits = 0, prices;
+      onStart(function () { prices = __qgPairs([["аптечка", 10], ["патрон", 2]]); prices["бинт"] = 3; });
+      onEnter("z1", function () {
+        visits = visits + 1;
+        setProp("z1", "danger", prop("z1", "danger") + 1); setProp("m", "friend", 5); setProp("main", "stage", 2);
+        set("out", [visits, __qgGet(prices, "бинт"), __qgGet(prices, "нет"), Object.keys(prices).length, prop("z1", "danger"), prop("m", "friend"), prop("main", "stage"), propNames("z1").join(",")].join("|"));
+      });`}};
+  assert.deepEqual(validateQuest(q).issues.filter(i => i.level === 'error').map(i => i.code), []);
+  let st = apply(q, newGame(q, 'p'), {type: 'start', at: 1}).state;
+  for (const at of [2000, 5000, 8000]) st = apply(q, st, {type: 'gps', lat: 50, lon: 10, accuracy: 3, at}).state;
+  assert.equal(st.vars.out, '1|3||3|4|5|2|danger');
+  assert.deepEqual(st.mem.prices, {'аптечка': 10, 'патрон': 2, 'бинт': 3});
+  assert.equal(st.mem.visits, 1);
+  const bad = {...q, zones: [{...q.zones[0], props: {'не латиница': 1}}]};
+  assert.ok(validateQuest(bad).issues.some(i => i.code === 'item.props'));
 });
