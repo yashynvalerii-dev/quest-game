@@ -129,6 +129,18 @@ async function shots() {
   if (!studio.library) throw new Error('studio: the library category has no file button');
   await page.locator('.ed-logic .blocklyToolboxCategory, .ed-logic .blocklyTreeRow', {hasText: 'Библиотека'}).first().click();
   await shot('15-studio-logic');
+  // owner 2026-12-06: the blocks full screen (Esc leaves it) and «Скопировать для сценариста» (text instead of a screenshot)
+  await page.locator('.ed-logic-tools button', {hasText: 'Во весь экран'}).click();
+  studio.logicFull = await page.locator('.ed-logic.is-full').count();
+  await shot('15b-studio-logic-full');
+  await page.keyboard.press('Escape');
+  studio.logicFullAfterEsc = await page.locator('.ed-logic.is-full').count();
+  await page.evaluate(() => { window.__copied = ''; navigator.clipboard.writeText = async text => { window.__copied = text; }; }); // headless: no real clipboard
+  await page.locator('.ed-logic-tools button', {hasText: 'Скопировать для сценариста'}).click();
+  await page.waitForTimeout(500);
+  const copied = await page.evaluate(() => window.__copied || document.querySelector('.ed-issues textarea')?.value || '');
+  studio.logicCopy = /## Блоки на экране/.test(copied) && /## Объекты мира/.test(copied);
+  if (studio.logicFull !== 1 || studio.logicFullAfterEsc !== 0 || !studio.logicCopy) throw new Error(`studio logic tools: ${JSON.stringify({full: studio.logicFull, esc: studio.logicFullAfterEsc, copy: copied.slice(0, 120)})}`);
   await page.locator('.ed-tabs button', {hasText: 'Код JS'}).click();
   studio.codeTab = await page.locator('.ed-codetab pre').count();
   await page.locator('.ed-bar button', {hasText: 'Играть'}).click();

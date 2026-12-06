@@ -3,6 +3,7 @@
 // dropdowns read the quest's steps and variables live; every change gives quest.script = {code, blocks}.
 import {t} from '../i18n.js';
 import {attachLibrary} from './library.js';
+import {workspaceStacks} from './snapshot.js';
 import {defineGameBlocks, toolbox, stepChoices, varChoices, itemChoices, zoneChoices, charChoices, actChoices, hudChoices, EVENT_BLOCKS} from './blocks.js';
 
 /**
@@ -55,6 +56,8 @@ export function mountLogic(container, {Blockly: B, js, getQuest, onChange, onSel
       const m = ws.getMetrics(); b.moveBy(m.viewLeft + 40, m.viewTop + 40); b.select();
     },
     resize() { B.svgResize(ws); },
+    /** The block stacks as text, for «Скопировать для сценариста» (public/editor/snapshot.js). */
+    stacks() { return workspaceStacks(B, ws, b => Boolean(EVENT_BLOCKS[b.type]) || /^procedures_def/.test(b.type)); },
     dispose() { ws.dispose(); },
   };
 }

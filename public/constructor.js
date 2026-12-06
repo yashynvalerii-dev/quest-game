@@ -18,6 +18,7 @@ import {createTextLayer} from './map/textlayer.js';
 import {loadBlockly, BLOCKLY} from './editor/editor.js';
 import {mountLogic} from './editor/logic.js';
 import {buildReport, reportMarkdown} from './editor/analyze.js';
+import {snapshotText} from './editor/snapshot.js';
 import {renderReport} from './editor/report-view.js';
 import {displayVersion} from './version.js';
 import {decorateHelp} from './help.js';
@@ -306,7 +307,29 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       onChange: script => apply({...quest, script}),
       onSelectStep: id => { if (task(id)) select(id, {fromBlocks: true}); }});
     if (quest.script?.code && !quest.script?.blocks) ui.issues.prepend(h('p', {class: 'ed-note'}, t('se.code-only')));
+    // owner 2026-12-06: the blocks full screen, and the blocks as text for the scenarist (instead of a screenshot)
+    const full = h('button', {type: 'button', class: 'button', title: t('ed.logic.full-hint'), onclick: () => setLogicFull(!ui.logicBox.classList.contains('is-full'))}, t('ed.logic.full'));
+    ui.logicTools = h('div', {class: 'ed-logic-tools'}, full,
+      h('button', {type: 'button', class: 'button', title: t('ed.logic.copy-hint'), onclick: () => copyForScenarist()}, t('ed.logic.copy')));
+    ui.logicFullBtn = full;
+    ui.logicBox.append(ui.logicTools);
     return logic;
+  }
+  function setLogicFull(on) {
+    ui.logicBox.classList.toggle('is-full', on);
+    document.body.classList.toggle('ed-logic-full', on);
+    if (ui.logicFullBtn) ui.logicFullBtn.textContent = on ? t('ed.logic.unfull') : t('ed.logic.full');
+    setTimeout(() => logic?.resize(), 0);
+  }
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.logicBox?.classList.contains('is-full')) setLogicFull(false); });
+  async function copyForScenarist() {
+    if (!logic) return;
+    const code = currentCode();
+    const r = buildReport(quest, code, {extra: logic.findings(), robot: false});
+    const text = snapshotText({quest, stacks: logic.stacks(), code, build: displayVersion,
+      findings: r.findings.filter(f => f.level === 'error' || f.level === 'warning').map(f => ({level: f.level, text: t(f.code, f.params)}))});
+    try { await navigator.clipboard.writeText(text); showSave('copied-logic'); }
+    catch { ui.issues.textContent = ''; ui.issues.append(h('p', {class: 'ed-note'}, t('ed.logic.copy-manual')), h('textarea', {rows: 10, readonly: true, class: 'se-code'}, text)); }
   }
   const currentCode = () => (logic ? logic.code() : quest.script?.code || '');
 
