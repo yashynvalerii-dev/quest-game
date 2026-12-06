@@ -7,6 +7,7 @@
 // Notes (for the screen): opened · arrived · left · checked · wrong · completed · failed · message · finished ·
 // waiting · refused.
 import {arrivalStep, zoneDistance, zoneRadius} from './arrival.js';
+import {MATES_MODES, PING_KINDS} from '../party/team.js';
 import {NAV_MODES, NAV_MARKERS, TREND_M, navLevel, goalDistance, bearingDeg, centreOf, areaMarker} from './nav.js';
 import {TALK, openDialog} from './dialog.js';
 import {SOUNDS} from './sounds.js';
@@ -419,6 +420,12 @@ export function apply(quest, prev, event) {
       talkStep(st.talk.char, d => d.choose(i));
       break;
     }
+    // a teammate's (or own) ping reached this phone (stage 5a): the scenario hears it — onPing(kind, function (who) {…})
+    case 'ping': {
+      if (!PING_KINDS[String(event.kind)]) { refuse('no-such-ping'); break; }
+      note({type: 'pinged', node: String(event.kind), value: String(event.by ?? ''), subject: event.mine ? 'me' : 'mate'});
+      break;
+    }
     case 'talk-close': {
       if (!st.talk) { refuse('no-talk'); break; }
       const char = st.talk.char;
@@ -704,6 +711,9 @@ export function apply(quest, prev, event) {
         if (d !== null) st.nav.last = d;
       },
       navOff: () => { delete st.nav; },
+      // team (stage 5a): whom the player sees on the map, may the team put pings
+      showMates: mode => { if (!MATES_MODES.includes(String(mode))) throw new Error(`showMates: ${mode}`); (st.party ??= {}).mates = String(mode); },
+      allowPings: on => { (st.party ??= {}).pings = Boolean(on); },
       distanceTo: target => { const t = String(target ?? ''); if (!isGoal(quest, st, t)) throw new Error(`distanceTo: no place ${t}`);
         const d = goalDistance(goalPlace(quest, st, t), st.pos); return d === null ? null : Math.round(d); },
       // start the dialogue of a character (from a block or the code); the player need not be near
@@ -970,6 +980,8 @@ export function viewOf(quest, st) {
     // K3: zones the player sees on the map (the organizer chose «видна игроку»)
     zones: (quest.zones || []).filter(z => st.zones?.[z.id]?.shown ?? z.visible).map(z => ({id: z.id, title: z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside)})),
     nav: navView(quest, st),
+    // team (stage 5a): the scenario's choice — whom to show, may the team ping
+    party: {mates: st.party?.mates ?? 'team', pings: st.party?.pings ?? true},
     // an Ink dialogue on the screen: the character, its lines, the player's answers (or «Закончить»)
     talk: st.ended || !st.talk ? null : (() => { const c = characterOf(quest, st.talk.char) || {};
       return {char: st.talk.char, title: c.title || st.talk.char, icon: c.icon || '🧑', lines: st.talk.lines, choices: st.talk.choices, ended: st.talk.ended}; })(),
