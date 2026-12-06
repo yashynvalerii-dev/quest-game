@@ -196,10 +196,10 @@ async function shots() {
   await shot('17-studio-zones');
   console.log(`studio: ${JSON.stringify(studio)}`);
   if (studio.zones !== 2 || !/нарисованной форме/.test(studio.zoneCard)) throw new Error(`studio zones: ${JSON.stringify(studio)}`);
-  // K4: a character with its button
+  // K4: a character with its button (the first one came with the dialogue step)
   await page.locator('.ed-left button', {hasText: '+ Персонаж'}).click();
   studio.chars = await page.locator('.ed-left li', {hasText: 'Поговорить'}).count();
-  if (studio.chars !== 1) throw new Error(`studio chars: ${JSON.stringify(studio)}`);
+  if (studio.chars !== 2) throw new Error(`studio chars: ${JSON.stringify(studio)}`);
   // менеджер участков: connected cards, the catalogue with a search, connect one more
   await page.locator('.ed-left button', {hasText: 'Участок карты'}).click();
   studio.areaCards = await page.locator('.ed-props .ed-area-card').count();

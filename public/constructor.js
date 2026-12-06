@@ -469,7 +469,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       if (!v) return;
       play.append(...talkPreview.log.map(l => h('p', {class: l.startsWith('⚙') ? 'ed-dialog-fx' : ''}, l)),
         ...v.choices.map((x, i) => h('button', {type: 'button', class: 'button', onclick: () => step(d => d.choose(i), `» ${x}`)}, x)),
-        v.choices.length ? null : h('small', {}, t('ed.dialog.end')));
+        ...(v.choices.length ? [] : [h('small', {}, t('ed.dialog.end'))]));
     };
     const step = (fn, said = null) => {
       try {
