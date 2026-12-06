@@ -142,7 +142,7 @@ export function apply(quest, prev, event) {
     // K1: a value may be a formula ({"+": [{"var": "money"}, 300]}); each one sees the variables as they are now
     for (const [k, v] of Object.entries(effects.set || {})) st.vars[k] = calc(v, st.vars);
     for (const [k, v] of Object.entries(effects.add || {})) st.vars[k] = Number(st.vars[k] ?? 0) + (Number(calc(v, st.vars)) || 0);
-    if (Number.isFinite(effects.points) && settings.scoring !== 'none') {
+    if (Number.isFinite(effects.points) && scoringOf(nodeOf(quest, from)) !== 'none') {
       st.points += effects.points;
       actPoints(nodeOf(quest, from)?.activity, effects.points, `step:${from}`);
       diary('points', from, '', {points: effects.points});
@@ -150,12 +150,19 @@ export function apply(quest, prev, event) {
     if (effects.message) enter(effects.message);
   }
 
+  // Free Play (owner 2026-12-06): points are a property of an activity («Баллы» in its panel); the quest-wide
+  // settings.scoring is only the default for steps outside activities (engine tests keep using it)
+  function scoringOf(node) {
+    const act = node?.activity && (quest.activities || []).find(a => a.id === node.activity);
+    return act?.scoring || settings.scoring || 'none';
+  }
   function pointsFor(node, a) {
-    if (settings.scoring === 'none') return 0;
+    const scoring = scoringOf(node);
+    if (scoring === 'none') return 0;
     const p = node.points || {};
     let pts = Number(p.base) || 0;
     const norm = durationMs(p.norm);
-    if (settings.scoring === 'timed' && norm !== null) {
+    if (scoring === 'timed' && norm !== null) {
       const over = (at - a.since - norm) / 60000;
       if (over > 0 && Number(p.late)) pts += Number(p.late) * Math.ceil(over);
       if (over < 0 && Number(p.early)) pts += Number(p.early) * Math.floor(-over);
@@ -385,7 +392,7 @@ export function apply(quest, prev, event) {
       if (h.when && !Number.isFinite(h.cost)) { refuse('hint-not-yet'); break; } // a free hint that only time opens
       a.hints.push(event.index);
       const cost = Number(h.cost) || 0;
-      if (cost && settings.scoring !== 'none') { st.points -= cost; actPoints(node.activity, -cost, `hint:${event.node}`); }
+      if (cost && scoringOf(node) !== 'none') { st.points -= cost; actPoints(node.activity, -cost, `hint:${event.node}`); }
       diary('hint', event.node, h.text || '', {index: event.index, cost});
       note({type: 'hint', node: event.node, index: event.index, cost});
       break;
@@ -576,7 +583,8 @@ export function apply(quest, prev, event) {
       points: (n, act) => {
         if (!Number.isFinite(Number(n))) return;
         if (act !== undefined && act !== null) actPoints(activityId(act), Number(n), 'block');
-        if (settings.scoring === 'none') return;
+        const own = act !== undefined && act !== null ? (quest.activities || []).find(a => a.id === String(act))?.scoring : null;
+        if ((own || settings.scoring || 'none') === 'none') return;
         st.points += Number(n); diary('points', null, '', {points: Number(n)});
       },
       open: step => { if (st.ended) return; if (!nodeOf(quest, String(step))) throw new Error(`no step ${step}`); enter(String(step)); },
@@ -839,7 +847,7 @@ export function viewOf(quest, st) {
         best: bestOf(s), repeat: Boolean(a.repeat), reason: s.reason ?? null,
         kp: s.kp || [], log: s.log || [], history: s.history || []};
     }),
-    items, points: settings.scoring === 'none' ? null : st.points, startedAt: st.startedAt,
+    items, points: (settings.scoring || 'none') === 'none' && !(quest.activities || []).some(a => a.scoring && a.scoring !== 'none') ? null : st.points, startedAt: st.startedAt,
     eggs: hidden.length ? {found: hidden.filter(n => st.done[n.id]).length, total: hidden.length} : null,
     waiting: Object.keys(st.waiting).length > 0 && !items.length && !Object.keys(st.asks || {}).length,
     // K4: characters on the map (shown), and what is near the player with its buttons

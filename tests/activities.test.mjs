@@ -190,3 +190,17 @@ test('2г-1: a player already inside a zone when the game starts gets «вошё
   const r = play(q, [[0, {type: 'start'}], ...walkIn(0)]);
   assert.equal(r.view.activities[1].state, 'running');
 });
+
+test('Free Play: «Баллы» belong to an activity — its tasks score, another activity without points does not', () => {
+  const q = world({settings: {scoring: 'none', mode: 'self', contact: 'x'},
+    activities: [{id: 'quest', title: 'Квест', start: 'q1', scoring: 'fixed'}, {id: 'race', title: 'Гонка', start: 'r1'}],
+    nodes: [pts('q1', 'quest', '1', 10), {id: 'qEnd', type: 'finish', text: 'ok', activity: 'quest'}, pts('r1', 'race', '2', 5), {id: 'rEnd', type: 'finish', text: 'ok', activity: 'race'}]});
+  const issues = validateQuest(q).issues;
+  assert.deepEqual(issues.filter(i => i.level === 'error'), []);
+  assert.deepEqual(issues.filter(i => i.code === 'points.ignored').map(i => i.node), ['r1']);
+  const r = play(q, [[0, {type: 'start'}], [1000, submit('q1', '1')], [2000, submit('r1', '2')]]);
+  assert.deepEqual(r.view.activities.map(a => a.points), [10, 0]);
+  assert.equal(r.view.points, 10);
+  assert.ok(validateQuest(world({activities: [{id: 'quest', title: 'Квест', start: 'q1', scoring: 'lots'}, {id: 'race', title: 'Гонка', start: 'r1'}]}))
+    .issues.some(i => i.code === 'activity.scoring'));
+});
