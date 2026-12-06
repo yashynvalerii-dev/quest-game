@@ -1,14 +1,14 @@
-full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 124 ms
-full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 83 ms
-geraaue-0_55km2: 5819 elements → drawn 5762, in cards 57, lost 0; named 1724; 129 ms
+full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 138 ms
+full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 93 ms
+geraaue-0_55km2: 5819 elements → drawn 5762, in cards 57, lost 0; named 1724; 111 ms
 texts: {"15":{"game":1},"17":{"street":6,"place":16},"18":{"street":5,"place":5,"house":27}}
-studio: {"vars":1,"items":1,"help":6,"helpLink":"#help/items","toolbox":17,"library":1,"codeTab":1,"report":"Отчёт сборки: Ошибок: 0, предупреждений: 0. Робот прошёл 1 состояний; финалов достигнуто 0 из 0.","fullscreen":1,"zones":1,"zoneCard":"ОБЪЕКТ КАРТЫ Ortsteilzentrum Johannesplatz Стройка Площадь ≈ 15 452 м² Все свойства (3) landuse construction name Ortste"}
-file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:156
+studio: {"vars":1,"items":1,"help":6,"helpLink":"#help/items","toolbox":17,"library":1,"codeTab":1,"report":"Отчёт сборки: Ошибок: 2, предупреждений: 1. Сборка ❌ t1 · Укажите название задания. ❌ t1 · Напишите текст задания для игрока. ⚠️ t1 · После этого шага активност","fullscreen":1,"zones":1,"zoneCard":"◎ Зона 1 Название ? Радиус зоны, м ? Центр — метка ◎ на карте, её можно перетащить. Запас на GPS, м ? Добавляется к зоне"}
+file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:157
   if (studio.zones !== 2 || !/нарисованной форме/.test(studio.zoneCard)) throw new Error(`studio zones: ${JSON.stringify(studio)}`);
                                                                                ^
 
-Error: studio zones: {"vars":1,"items":1,"help":6,"helpLink":"#help/items","toolbox":17,"library":1,"codeTab":1,"report":"Отчёт сборки: Ошибок: 0, предупреждений: 0. Робот прошёл 1 состояний; финалов достигнуто 0 из 0.","fullscreen":1,"zones":1,"zoneCard":"ОБЪЕКТ КАРТЫ Ortsteilzentrum Johannesplatz Стройка Площадь ≈ 15 452 м² Все свойства (3) landuse construction name Ortste"}
-    at shots (file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:156:80)
-    at async file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:372:39
+Error: studio zones: {"vars":1,"items":1,"help":6,"helpLink":"#help/items","toolbox":17,"library":1,"codeTab":1,"report":"Отчёт сборки: Ошибок: 2, предупреждений: 1. Сборка ❌ t1 · Укажите название задания. ❌ t1 · Напишите текст задания для игрока. ⚠️ t1 · После этого шага активност","fullscreen":1,"zones":1,"zoneCard":"◎ Зона 1 Название ? Радиус зоны, м ? Центр — метка ◎ на карте, её можно перетащить. Запас на GPS, м ? Добавляется к зоне"}
+    at shots (file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:157:80)
+    at async file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:373:39
 
 Node.js v24.22.3
