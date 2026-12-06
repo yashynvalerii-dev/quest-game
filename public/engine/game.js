@@ -237,6 +237,13 @@ export function apply(quest, prev, event) {
     const s = value === null || value === undefined ? '' : String(value).slice(0, max);
     if (s.trim() === '') delete v[key]; else v[key] = s;
   }
+  function classThings(cls) {
+    const c = String(cls);
+    if (!(quest.items || []).some(i => !i.of && i.id === c)) throw new Error(`no item class ${c}`);
+    // copies first (made in play), then the declared instances: the backpack keeps its story items longest
+    const ids = itemIds(quest, st).filter(id => st.items[id]?.at === 'player' && st.items[id]?.tpl === c);
+    return [...ids.filter(id => id.includes('#')), ...ids.filter(id => !id.includes('#'))];
+  }
   function moveItem(item, to) {
     const v = itemOf(item);
     if (v.at === to) return;
@@ -591,6 +598,18 @@ export function apply(quest, prev, event) {
         delete st.items[id];
       },
       templateOf: item => { const v = itemOf(item); return v.tpl || String(item); },
+      // by kind, as in games (owner 2026-12-06, crafting): «сколько шестерёнок у игрока», «забрать 3 шестерёнки» — any of them
+      countOf: cls => classThings(cls).length,
+      takeOf: (cls, n = 1) => {
+        const want = Math.max(0, Math.floor(Number(n) || 0));
+        const list = classThings(cls);
+        if (list.length < want) return false; // all or nothing: a recipe never eats half of its components
+        for (const id of list.slice(0, want)) {
+          moveItem(id, 'nowhere');
+          if (id.includes('#')) delete st.items[id]; // a copy is used up; a declared instance only leaves the backpack
+        }
+        return true;
+      },
       itemTitle: item => { itemOf(item); return itemDef(quest, st, item)?.title || String(item); },
       // the instance's own title / icon / description; empty → back to the template's
       setItemTitle: (item, text) => { setOwn(item, 'title', text, LIMITS.title); },

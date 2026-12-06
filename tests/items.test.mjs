@@ -156,3 +156,29 @@ test('Blockly «случайное целое» (Math.random) is the game\'s rep
   assert.equal(roll(q('p')), roll(q('p')));
   assert.notEqual(roll(q('p')), roll(q('other')));
 });
+
+test('by kind: how many things of a class the player has; take N of them all or nothing, copies used up first', async () => {
+  const {newGame, apply} = await import('../public/engine/game.js');
+  const {logicFindings} = await import('../public/editor/analyze.js');
+  const q = code => ({format: 'quest-game/scenario', formatVersion: 2, id: 'q-k', title: 'k', status: 'draft', settings: {scoring: 'none', mode: 'self', contact: 'x'},
+    vars: [{id: 'n', kind: 'number', initial: 0}, {id: 'ok', kind: 'text', initial: ''}], participants: [], nodes: [], edges: [], zones: [],
+    items: [{id: 'gear', title: 'Шестерёнка', props: {}}, {id: 'spring', title: 'Пружина', props: {}}, {id: 'mech', title: 'Механизм', props: {}},
+      {id: 'g1', of: 'gear', start: {where: 'player'}}, {id: 's1', of: 'spring', start: {where: 'player'}}],
+    script: {code}});
+  const craft = `onStart(function () {
+    spawn("gear", "player"); spawn("gear", "player");
+    set("n", countOf("gear"));
+    set("ok", String(takeOf("gear", 5)));
+    if (countOf("gear") >= 3 && countOf("spring") >= 1) { takeOf("gear", 3); takeOf("spring", 1); spawn("mech", "player"); }
+  });`;
+  const st = apply(q(craft), newGame(q(craft), 'p'), {type: 'start', at: 1}).state;
+  assert.equal(st.vars.n, 3);
+  assert.equal(st.vars.ok, 'false'); // not enough: nothing taken
+  assert.equal(st.items.g1.at, 'nowhere'); // the declared instance leaves the backpack
+  assert.ok(!Object.keys(st.items).some(id => id.startsWith('gear#'))); // the copies are used up
+  assert.equal(st.items.s1.at, 'nowhere');
+  assert.ok(Object.entries(st.items).some(([id, v]) => id.startsWith('mech#') && v.at === 'player'));
+  const codes = c => logicFindings(q(c), c).map(f => f.code);
+  assert.ok(codes('onStart(function () { set("n", countOf("g1")); });').includes('an.no-class'));
+  assert.ok(!codes('onStart(function () { set("n", countOf("gear")); });').includes('an.no-class'));
+});
