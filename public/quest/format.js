@@ -21,6 +21,7 @@ export const SUPPORTED = Object.freeze({
   checks: ['gps', 'code', 'qr', 'answer'],
   scoring: ['none', 'fixed', 'timed'],
   mode: ['event', 'self'],
+  fog: ['off', 'on'], // Free Play stage 3: the fog of war from the start (blocks switch it any time)
   check: ['off', 'button', 'auto'], // Free Play: the robot check — off / on «▶ Играть» (default) / after every change
   launch: ['auto', 'block'], // Free Play stage 2: an activity starts with the game or by the block «начать активность»
   result: ['done', 'failed'], // a finish of an activity: «выполнена» / «провалена»
@@ -287,6 +288,7 @@ function checkSettings(quest, err, warn) {
   if (s.scoring !== undefined && !SUPPORTED.scoring.includes(s.scoring)) err('settings.scoring');
   if (s.mode !== undefined && !SUPPORTED.mode.includes(s.mode)) err('settings.mode');
   if (s.check !== undefined && !SUPPORTED.check.includes(s.check)) err('settings.mode');
+  if (s.fog !== undefined && !SUPPORTED.fog.includes(s.fog)) err('settings.mode');
   if (s.contact !== undefined && (typeof s.contact !== 'string' || s.contact.length > LIMITS.contact)) err('settings.contact');
   // Owner 2026-11-19: a player in trouble must have a way to reach the organizer — no switching on without it.
   if (!isText(s.contact ?? '', LIMITS.contact)) (quest.status === 'active' ? err : warn)('settings.contact-missing');

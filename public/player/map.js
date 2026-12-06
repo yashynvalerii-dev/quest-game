@@ -10,6 +10,7 @@ import {createTextLayer} from '../map/textlayer.js';
 import {realTexts, gameTexts} from '../map/text.js';
 import {byContour} from '../engine/arrival.js';
 import {playerPlaces, loadMapSettings, saveMapSettings, SIZES} from './mapdata.js';
+import {createFogLayer} from '../map/foglayer.js';
 
 const COLOR = {active: '#e67700', done: '#868e96'};
 
@@ -36,6 +37,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   const byKey = new Map((objects || []).map(o => [o.key, o]));
   if (!map.getPane('pmap-zones')) map.createPane('pmap-zones').style.zIndex = '420';
   const zones = L.layerGroup().addTo(map);
+  const fog = createFogLayer(L, map); // Free Play stage 3: under the game zones, over the map
   const texts = createTextLayer(L, map, {pane: 'pmap-texts', zIndex: 590, obstacles: () => meBox()});
   texts.setReal(objects ? realTexts(objects) : []);
   let me = null, acc = null, fix = null, heading = 0, follow = true, placesSig = '', gameBase = gameTexts(quest, byKey);
@@ -139,6 +141,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   return {
     /** view — engine viewOf; state — the player's state; gps — {lat, lon, accuracy} or null; dir — heading in degrees. */
     update({view, state, gps, dir = 0}) {
+      fog.set(state?.fog);
       drawPlaces(view, state);
       if (gps) {
         fix = gps; heading = dir;

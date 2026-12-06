@@ -25,7 +25,7 @@ export const EVENT_BLOCKS = Object.freeze({
 });
 
 const ANY = '*';
-const COLOR = {event: 30, action: 160, data: 290, item: 45, zone: 200, char: 330, act: 260, hud: 180};
+const COLOR = {event: 30, action: 160, data: 290, item: 45, zone: 200, char: 330, act: 260, hud: 180, fog: 240};
 
 /**
  * Register the game blocks and their JavaScript. ctx: {steps() → [[label, id]…], vars() → [[label, id]…]}
@@ -157,7 +157,24 @@ export function defineGameBlocks(Blockly, js, ctx) {
   reporter('qg_in_zone', b => b.appendDummyInput().appendField(t('blk.qg_in_zone')).appendField(new Blockly.FieldDropdown(zoneOptions), 'ZONE'), 'Boolean',
     b => [`inZone(${quote(b.getFieldValue('ZONE'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_now', b => b.appendDummyInput().appendField(t('blk.qg_now')), 'Number', () => ['now()', js.ORDER_FUNCTION_CALL ?? 2]);
-  for (const type of ['qg_timer', 'qg_stop_timer', 'qg_time_left', 'qg_in_zone', 'qg_now']) {
+  // «уровни» on one ground (owner 2026-12-06): switch a zone off / on, show / hide it on the player's map
+  for (const [type, api] of [['qg_zone_on', 'enableZone'], ['qg_zone_off', 'disableZone'], ['qg_zone_show', 'showZone'], ['qg_zone_hide', 'hideZone']]) {
+    action(type, b => b.appendDummyInput().appendField(t(`blk.${type}`)).appendField(new Blockly.FieldDropdown(zoneOptions), 'ZONE'),
+      b => `${api}(${quote(b.getFieldValue('ZONE'))});\n`);
+  }
+  // Туман войны (stage 3)
+  const fogPlaces = () => [[t('blk.fog.player'), 'player'], ...placeOptions().filter(([, v]) => v), ...(ctx.chars?.() || [])];
+  action('qg_fog_on', b => b.appendDummyInput().appendField(t('blk.qg_fog_on')), () => 'fogOn();\n');
+  action('qg_fog_off', b => b.appendDummyInput().appendField(t('blk.qg_fog_off')), () => 'fogOff();\n');
+  action('qg_fog_reveal', b => b.appendDummyInput().appendField(t('blk.qg_fog_reveal')).appendField(new Blockly.FieldDropdown(fogPlaces), 'PLACE'),
+    b => `fogReveal(${quote(b.getFieldValue('PLACE'))});\n`);
+  reporter('qg_fog_known', b => b.appendDummyInput().appendField(t('blk.qg_fog_known')).appendField(new Blockly.FieldDropdown(fogPlaces), 'PLACE')
+    .appendField(new Blockly.FieldDropdown([[t('blk.fog.explored'), 'explored'], [t('blk.fog.seen'), 'seen'], [t('blk.fog.inferred'), 'inferred'], [t('blk.fog.unknown'), 'unknown']]), 'RANK'), 'Boolean',
+  b => [`fogKnown(${quote(b.getFieldValue('PLACE'))}) === ${quote(b.getFieldValue('RANK'))}`, js.ORDER_EQUALITY ?? 9]);
+  for (const type of ['qg_fog_on', 'qg_fog_off', 'qg_fog_reveal', 'qg_fog_known']) {
+    const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.fog); };
+  }
+  for (const type of ['qg_timer', 'qg_stop_timer', 'qg_time_left', 'qg_in_zone', 'qg_now', 'qg_zone_on', 'qg_zone_off', 'qg_zone_show', 'qg_zone_hide']) {
     const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.zone); };
   }
   // K4 — characters and commands (Wherigo Character / Commands)
@@ -283,6 +300,9 @@ export function toolbox() {
       {kind: 'block', type: 'qg_act_points', inputs: {N: shadowNum(10)}}, block('qg_act_score'), block('qg_act_time'),
       block('qg_on_act_start'), block('qg_on_act_end'),
     ]},
+    {kind: 'category', name: t('blk.cat.fog'), colour: String(COLOR.fog), contents: [
+      block('qg_fog_on'), block('qg_fog_off'), block('qg_fog_reveal'), block('qg_fog_known'),
+    ]},
     {kind: 'category', name: t('blk.cat.hud'), colour: String(COLOR.hud), contents: [
       block('qg_hud_show'), block('qg_hud_hide'), block('qg_hud_color'), {kind: 'block', type: 'qg_hud_max', inputs: {N: shadowNum(100)}},
     ]},
@@ -292,6 +312,7 @@ export function toolbox() {
     ]},
     {kind: 'category', name: t('blk.cat.zones'), colour: String(COLOR.zone), contents: [
       block('qg_on_enter'), block('qg_on_exit'), block('qg_in_zone'),
+      block('qg_zone_on'), block('qg_zone_off'), block('qg_zone_show'), block('qg_zone_hide'),
       {kind: 'block', type: 'qg_timer', inputs: {SEC: shadowNum(60)}}, block('qg_on_timer'), block('qg_stop_timer'), block('qg_time_left'), block('qg_now'),
     ]},
     {kind: 'category', name: t('blk.cat.items'), colour: String(COLOR.item), contents: [
