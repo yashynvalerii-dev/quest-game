@@ -434,7 +434,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       grid.append(...found.map(([g, , name]) => h('button', {type: 'button', class: g === value ? 'is-on' : '', title: name, 'aria-label': name, onclick: () => onPick(g)}, pic(g))),
         found.length ? null : h('small', {}, t('ed.icon.none')));
     };
-    const load = () => import('./editor/emoji-iconCat.js').then(m => { iconCat.list = m.default; iconCat.groups = m.GROUPS; renderProps(); });
+    const load = () => import('./editor/emoji-catalog.js').then(m => { iconCat.list = m.default; iconCat.groups = m.GROUPS; renderProps(); });
     if (iconCat.open && !iconCat.list) load();
     const box = iconCat.open ? h('div', {class: 'ed-catalog-box'},
       h('input', {type: 'search', value: iconCat.query, placeholder: t('ed.icon.search'), 'aria-label': t('ed.icon.search'), oninput: e => { iconCat.query = e.target.value; fill(); }}),
