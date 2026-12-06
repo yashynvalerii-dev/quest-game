@@ -620,3 +620,14 @@ body.ed-logic-full { overflow: hidden; }
 .ph-bag-text { display: block; font-size: 13px; color: #36463c; white-space: pre-line; }
 .ed-items .ed-inst { margin-left: 22px; }
 .ed-items .ed-inst .ed-task-main { padding-top: 4px; padding-bottom: 4px; }
+
+/* Fluent Emoji pictures (owner 2026-12-06): inline with the text, a bigger one in the backpack */
+.qg-emoji { width: 1.25em; height: 1.25em; vertical-align: -0.25em; display: inline-block; }
+.qg-emoji.is-text { width: auto; height: auto; vertical-align: baseline; }
+.qg-emoji.is-big { width: 2em; height: 2em; vertical-align: middle; }
+.ed-icons .qg-emoji { width: 1.6em; height: 1.6em; vertical-align: middle; }
+.ed-catalog-box { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.ed-catalog-groups { display: flex; flex-wrap: wrap; gap: 4px; }
+.ed-catalog-groups .button { padding: 2px 8px; font-size: 12px; }
+.ed-catalog { max-height: 260px; overflow-y: auto; }
+.ed-catalog-toggle { margin-top: 6px; }

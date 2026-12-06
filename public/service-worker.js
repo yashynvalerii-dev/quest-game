@@ -2,7 +2,7 @@
 // Network-first keeps every phone on the newest build; Firebase reserved paths (/__/) always go to the network.
 // During a game (Э2 step 4, public/offline/update.js) the app comes from the cache and a new version waits until
 // the game ends: the page sends {type: 'qg-game', until}; the mark lives in the 'quest-game-flags' cache.
-const CACHE_NAME = 'quest-game-b0063';
+const CACHE_NAME = 'quest-game-b0064';
 const APP_SHELL = [
   '/', '/index.html', '/style.css', '/app.js', '/version.js', '/i18n.js', '/locales/ru.js',
   '/organizer.js', '/constructor.js', '/cloud.js', '/diagnostics.js', '/quest/format.js', '/quest/edit.js', '/quest/nodered.js', '/quest/store.js', '/quest/remove.js',
@@ -13,11 +13,12 @@ const APP_SHELL = [
   '/engine/v2.js', '/engine/logic.js', '/vendor/json-logic.js', '/engine/script.js', '/vendor/js-interpreter.js', '/engine/arrival.js', '/engine/shape.js', '/engine/conditions.js', '/engine/game.js', '/engine/hud.js', '/engine/fog.js', '/map/foglayer.js', '/engine/sync.js', '/engine/demo.js', '/engine/walker.js', '/engine/runner.js',
   '/offline/db.js', '/offline/pack.js', '/offline/update.js',
   '/editor/editor.js', '/editor/blocks.js', '/editor/analyze.js', '/editor/logic.js', '/editor/snapshot.js', '/editor/report-view.js', '/editor/place.js', '/editor/recipes.js', '/editor/library.js', '/engine/robot.js',
-  '/ui/h.js', '/player/screen.js', '/player/map.js', '/player/mapdata.js', '/import.js', '/lab/lab.js', '/lab/report.js', '/lab/share.js',
+  '/ui/h.js', '/ui/emoji.js', '/ui/emoji-map.js', '/editor/emoji-catalog.js', '/player/screen.js', '/player/map.js', '/player/mapdata.js', '/import.js', '/lab/lab.js', '/lab/report.js', '/lab/share.js',
   '/manifest.json', '/icon.svg',
 ];
 
 const FLAGS = 'quest-game-flags';
+const ASSETS = 'quest-game-assets'; // = public/ui/emoji.js ASSET_CACHE
 const MARK = '/__qg/game-mark';
 const markActive = (mark, now) => Boolean(mark && Number(mark.until) > now); // = public/offline/update.js
 async function gameMark() {
@@ -54,6 +55,18 @@ self.addEventListener('fetch', event => {
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/__/') || url.pathname.startsWith('/downloads/')) return; // files to save, not the app
+  // pictures of the free library (Fluent Emoji): they never change — the cache first, kept across app updates
+  if (url.pathname.startsWith('/assets/')) {
+    event.respondWith((async () => {
+      const cache = await caches.open(ASSETS);
+      const cached = await cache.match(url.pathname);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok) cache.put(url.pathname, response.clone());
+      return response;
+    })());
+    return;
+  }
   const isShell = request.mode === 'navigate' || APP_SHELL.includes(url.pathname);
   if (!isShell) return;
   event.respondWith((async () => {

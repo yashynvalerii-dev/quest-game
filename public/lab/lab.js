@@ -4,6 +4,7 @@
 // Nothing here touches real games: the lab keeps its own state in this browser (localStorage) and a local
 // "server" that stores synced events once.
 import {h} from '../ui/h.js';
+import {cacheQuestEmoji} from '../ui/emoji.js';
 import {t} from '../i18n.js';
 import {record, errorData} from '../diagnostics.js';
 import {createAreaSource, BROKER_MIRRORS} from '../map/areas.js';
@@ -192,6 +193,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
         if (performance.now() - packPaint > 150) { packPaint = performance.now(); paint(true); }
       }});
       await packs.set(quest.id, packRecord(quest, areaEntry, r.bytes, APP.version));
+      await cacheQuestEmoji(quest); // the quest's pictures go with the map: play without a connection
       pack = {state: 'ready', size: sizeText(r.bytes)};
       journal(null, t('lab.log.pack', sizeText(r.bytes)));
       pmap?.setObjects(objects);

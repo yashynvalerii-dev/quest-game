@@ -10,6 +10,7 @@
 | Leaflet 1.9.4 | BSD-2 | все карты (CDN unpkg) |
 | Firebase JS SDK 13.1.0 | Apache 2.0 | вход, облако (CDN Google) |
 | GameGIS Broker client 1.9.0 | свой (Broker) | `public/vendor/gamegis-client.js` |
+| Microsoft Fluent Emoji (Flat, 1595 SVG) | MIT | `public/assets/emoji/` + `public/ui/emoji-map.js`, каталог `public/editor/emoji-catalog.js` — значки картинками (владелец 2026-12-06) |
 | json-logic-js 2.0.5 | MIT | формулы К1 — `public/vendor/json-logic.js` |
 | JS-Interpreter (+ acorn) | Apache 2.0 | песочница сценария — `public/vendor/js-interpreter.js` |
 | Blockly 12.5.1 | Apache 2.0 | редактор блоков (CDN unpkg) |

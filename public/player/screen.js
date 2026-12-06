@@ -3,6 +3,7 @@
 // The same module draws the phone in the lab and (Э3) the real player's screen; it only reads the engine's view
 // (public/engine/game.js viewOf) and reports actions — it never changes the game itself.
 import {h} from '../ui/h.js';
+import {pic, withPic} from '../ui/emoji.js';
 import {t} from '../i18n.js';
 import {hudShown} from '../engine/hud.js';
 
@@ -85,7 +86,7 @@ export function hudBar(items, now) {
   return h('div', {class: 'ph-hud', role: 'status', 'aria-label': t('play.hud')}, items.map(it => {
     const s = hudShown(it, now);
     return h('div', {class: `ph-ind${s.low ? ' is-low' : ''}`, 'data-id': it.id, style: it.color && /^#[0-9a-fA-F]{6}$/.test(it.color) ? `--ind: ${it.color}` : null},
-      h('span', {class: 'ph-ind-name'}, `${it.icon ? `${it.icon} ` : ''}${it.title}`),
+      h('span', {class: 'ph-ind-name'}, withPic(it.icon, it.title)),
       h('b', {class: 'ph-ind-value'}, s.text),
       s.ratio !== undefined ? h('span', {class: 'ph-ind-bar'}, h('i', {style: {width: `${Math.round(s.ratio * 100)}%`}})) : null);
   }));
@@ -98,7 +99,7 @@ function popupView(view, act, now) {
   const left = m.timed && Number.isFinite(now) ? Math.max(0, Math.ceil((m.until - now) / 1000)) : null;
   return h('div', {class: 'ph-popup', role: 'alertdialog', 'aria-label': m.title || t('play.popup')},
     h('div', {class: 'ph-popup-card'},
-      m.title || m.icon ? h('h3', {}, `${m.icon ? `${m.icon} ` : ''}${m.title}`) : null,
+      m.title || m.icon ? h('h3', {}, withPic(m.icon, m.title)) : null,
       h('p', {}, m.text),
       h('div', {class: 'ph-popup-foot'},
         view.popups.length > 1 ? h('small', {}, t('play.popup.more', view.popups.length - 1)) : h('span'),
@@ -139,7 +140,7 @@ function nowView(opts, kept) {
   }
   // K4: who and what is near — with their buttons (a command «с чем» opens its list of targets)
   for (const o of view.near || []) {
-    out.push(h('div', {class: 'ph-card ph-near'}, h('h3', {}, `${o.icon} ${o.title}`), o.text ? h('p', {}, o.text) : null,
+    out.push(h('div', {class: 'ph-card ph-near'}, h('h3', {}, withPic(o.icon, o.title)), o.text ? h('p', {}, o.text) : null,
       o.commands.length ? commandButtons(o, act) : null));
   }
   if (!view.items.length && !(view.asks || []).length && !(view.near || []).length) out.push(h('div', {class: 'ph-card'}, h('p', {}, view.waiting ? t('play.waiting') : t('play.nothing'))));
@@ -213,7 +214,7 @@ function commandButtons(o, act) {
     if (!c.with) return h('button', {type: 'button', class: 'button', onclick: () => act({type: 'command', obj: o.id, command: c.id})}, title);
     return h('details', {class: 'ph-with'}, h('summary', {class: 'button'}, `${title} ▸`),
       c.targets.length ? h('div', {class: 'ph-options'}, c.targets.map(x => h('button', {type: 'button', class: 'button',
-        onclick: () => act({type: 'command', obj: o.id, command: c.id, with: x.id})}, `${x.icon} ${x.title}`))) : h('small', {}, t('play.no-targets')));
+        onclick: () => act({type: 'command', obj: o.id, command: c.id, with: x.id})}, withPic(x.icon, x.title)))) : h('small', {}, t('play.no-targets')));
   }));
 }
 
@@ -221,7 +222,7 @@ function commandButtons(o, act) {
 function bagView(bag, act) {
   if (!bag.length) return h('p', {class: 'ph-empty'}, t('play.bag.empty'));
   return h('ul', {class: 'ph-bag'}, bag.map(it => h('li', {},
-    h('span', {class: 'ph-bag-icon', 'aria-hidden': 'true'}, it.icon),
+    h('span', {class: 'ph-bag-icon', 'aria-hidden': 'true'}, pic(it.icon, 'qg-emoji is-big')),
     h('span', {}, h('b', {}, it.title),
       it.text ? h('span', {class: 'ph-bag-text'}, it.text) : null,
       Object.keys(it.props || {}).length ? h('small', {}, Object.entries(it.props).map(([k, v]) => `${k}: ${v === true ? t('play.yes') : v === false ? t('play.no') : v}`).join(' · ')) : null,

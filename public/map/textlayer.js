@@ -1,6 +1,7 @@
 // Leaflet glue for public/map/text.js: one canvas over the map, redrawn after every move and zoom.
 // Game texts: bold, larger, own colour; real names: smaller, quiet; all with a white halo so they read on any map.
 import {placeTexts} from './text.js';
+import {emojiUrl} from '../ui/emoji.js';
 
 const STYLE = {
   label: {size: 15, weight: '700', style: 'normal', color: '#6a1b86'},
@@ -25,10 +26,20 @@ export function createTextLayer(L, map, {pane = 'qg-texts', zIndex = 595, scale 
 
   const font = kind => { const s = STYLE[kind]; return `${s.style} ${s.weight} ${Math.round(s.size * scale)}px ${FONT}`; };
   const widths = new Map();
-  const width = (text, kind) => {
+  const width = (text, kind, icon) => {
     const k = `${kind}\u0000${text}`;
     if (!widths.has(k)) { ctx.font = font(kind); widths.set(k, ctx.measureText(text).width); }
-    return widths.get(k);
+    return widths.get(k) + (icon ? iconPx(kind) + 4 : 0);
+  };
+  // a label's emoji as its Fluent picture (owner 2026-12-06); until the picture has loaded — the emoji as text
+  const iconPx = kind => Math.round(STYLE[kind].size * scale * 1.35);
+  const pictures = new Map();
+  const picture = icon => {
+    const url = emojiUrl(icon);
+    if (!url) return null;
+    if (!pictures.has(url)) { const img = new Image(); img.onload = () => redraw(); img.src = url; pictures.set(url, img); }
+    const img = pictures.get(url);
+    return img.complete && img.naturalWidth ? img : null;
   };
 
   function draw() {
@@ -55,9 +66,18 @@ export function createTextLayer(L, map, {pane = 'qg-texts', zIndex = 595, scale 
       ctx.font = font(p.kind);
       ctx.lineWidth = p.kind === 'game' || p.kind === 'label' ? 4 : 3;
       ctx.strokeStyle = 'rgba(255,255,255,0.92)';
-      ctx.strokeText(p.text, 0, 0);
+      let dx = 0;
+      if (p.icon) {
+        const s = iconPx(p.kind);
+        const tw = width(p.text, p.kind);
+        dx = (s + 4) / 2;
+        const img = picture(p.icon);
+        if (img) ctx.drawImage(img, -tw / 2 - dx, -s / 2, s, s);
+        else { ctx.font = `${s}px ${FONT}`; ctx.fillText(p.icon, -tw / 2 - dx + s / 2, 0); ctx.font = font(p.kind); }
+      }
+      ctx.strokeText(p.text, dx, 0);
       ctx.fillStyle = STYLE[p.kind].color;
-      ctx.fillText(p.text, 0, 0);
+      ctx.fillText(p.text, dx, 0);
       ctx.restore();
     }
   }
