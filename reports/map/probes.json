@@ -4,103 +4,103 @@
   "probes": [
     {
       "cell": "1,1",
-      "hover": "Промзона",
-      "card": "Промзона"
+      "hover": "Дерево",
+      "card": "Дерево"
     },
     {
       "cell": "2,1",
-      "hover": "Жилой квартал",
-      "card": "Жилой квартал"
+      "hover": "Главный вход · Maximilian-Kolbe-Straße 43",
+      "card": "Главный вход"
     },
     {
       "cell": "3,1",
-      "hover": "Triftstraße — Жилая улица · покрытие: asphalt",
-      "card": "Triftstraße"
+      "hover": "Пешеходная дорожка · покрытие: paving_stones",
+      "card": "Пешеходная дорожка"
     },
     {
       "cell": "4,1",
       "hover": "",
-      "card": "Triftstraße"
+      "card": "Пешеходная дорожка"
     },
     {
       "cell": "5,1",
       "hover": "",
-      "card": "Triftstraße"
+      "card": "Пешеходная дорожка"
     },
     {
       "cell": "1,2",
-      "hover": "Жилой квартал",
-      "card": "Жилой квартал"
+      "hover": "Kabul-Asia Supermarkt — Магазин у дома · Magdeburger Allee 119",
+      "card": "Kabul-Asia Supermarkt"
     },
     {
       "cell": "2,2",
-      "hover": "Главный вход · Magdeburger Allee 131",
-      "card": "Главный вход"
+      "hover": "Johannesplatzkäfer — Детский сад · Wendenstraße 19",
+      "card": "Johannesplatzkäfer"
     },
     {
       "cell": "3,2",
-      "hover": "Главный вход · Lilo-Herrmann-Straße 5",
-      "card": "Главный вход"
+      "hover": "Bibliothek Johannesplatz — Библиотека · Wendenstraße 23",
+      "card": "Bibliothek Johannesplatz"
     },
     {
       "cell": "4,2",
       "hover": "",
-      "card": "Главный вход"
+      "card": "Bibliothek Johannesplatz"
     },
     {
       "cell": "5,2",
       "hover": "",
-      "card": "Главный вход"
+      "card": "Bibliothek Johannesplatz"
     },
     {
       "cell": "1,3",
-      "hover": "",
-      "card": "№1 · Без названия"
+      "hover": "Главный вход · Magdeburger Allee 66",
+      "card": "Главный вход"
     },
     {
       "cell": "2,3",
-      "hover": "Главный вход · Magdeburger Allee 58",
-      "card": "Главный вход"
+      "hover": "Проезд",
+      "card": "Проезд"
     },
     {
       "cell": "3,3",
-      "hover": "Главный вход · Eislebener Straße 14",
-      "card": "Главный вход"
+      "hover": "Проезд",
+      "card": "Проезд"
     },
     {
       "cell": "4,3",
-      "hover": "",
-      "card": "Главный вход"
+      "hover": "Пешеходная дорожка · покрытие: compacted",
+      "card": "Пешеходная дорожка"
     },
     {
       "cell": "5,3",
-      "hover": "",
-      "card": "Участок карты"
+      "hover": "Roßlauer Straße — Проезд · покрытие: unpaved",
+      "card": "Roßlauer Straße"
     },
     {
       "cell": "1,4",
       "hover": "",
-      "card": "Участок карты"
+      "card": "№1 · Без названия"
     },
     {
       "cell": "2,4",
-      "hover": "Лес",
-      "card": "Лес"
+      "hover": "Стрелка",
+      "card": "Стрелка"
     },
     {
       "cell": "3,4",
-      "hover": "Камера наблюдения",
-      "card": "Камера наблюдения"
+      "hover": "Жилой квартал",
+      "card": "Жилой квартал"
     },
     {
       "cell": "4,4",
-      "hover": "Луг",
-      "card": "Луг"
+      "hover": "Friedrich-Engels-Straße — Улица · покрытие: asphalt",
+      "card": "Friedrich-Engels-Straße"
     },
     {
       "cell": "5,4",
-      "hover": "Лес",
-      "card": "Лес"
+      "hover": "Dahlie — Садовые участки · Roßlauer Straße 1",
+      "card": "Dahlie"
     }
   ],
   "texts": {
@@ -109,12 +109,12 @@
     },
     "17": {
       "street": 6,
-      "place": 16
+      "place": 18
     },
     "18": {
-      "street": 3,
-      "place": 4,
-      "house": 27
+      "street": 5,
+      "place": 5,
+      "house": 28
     }
   },
   "studio": {
@@ -144,7 +144,7 @@
     "acts": 2,
     "actTasks": 1,
     "actFinish": "✖ Финал провалена · Готово!",
-    "areaPanel": "Площадь ≈ 0,05 км², в телефоне ≈ 94 КБ. Красный пунктир на карте — что Broker соберёт на самом деле (прямоугольник, края округлены наружу). Будет собран автоматически за несколько минут. Пересекается с уже готовыми участками — можно заказать новый, заменить ст"
+    "areaPanel": "Площадь ≈ 0,06 км², в телефоне ≈ 106 КБ. Красный пунктир на карте — что Broker соберёт на самом деле (прямоугольник, края округлены наружу). Будет собран автоматически за несколько минут. Пересекается с уже готовыми участками — можно заказать новый, заменить с"
   },
   "editor": {
     "codeChars": 267,
@@ -154,11 +154,11 @@
   },
   "lab": {
     "arrived": true,
-    "phone": "Две тропы\n\nСтражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков.\n\nЧитающая Дева\nХранилище Свитков\n\nНайдено тайников: 0 из 1",
+    "phone": "Две тропы\n\nСтражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков.\n\nЧитающая Дева\nХранилище Свитков",
     "players": "Игрок 1\nДве тропы\n10",
     "pmap": {
       "normal": {
-        "street": 2,
+        "street": 3,
         "place": 6
       },
       "me": 1,
@@ -173,7 +173,7 @@
       "players": "Игрок 1 Две тропы 10",
       "objects": 1,
       "packReady": 0,
-      "phone": "Две тропы Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков. Читающая Дева Хранилище Свитков Найдено тайн"
+      "phone": "Две тропы Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков. Читающая Дева Хранилище Свитков"
     }
   },
   "errors": []
