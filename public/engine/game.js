@@ -228,6 +228,11 @@ export function apply(quest, prev, event) {
     if (!v) throw new Error(`no item ${item}`);
     return v;
   }
+  function setOwn(item, key, value, max) {
+    const v = itemOf(item);
+    const s = value === null || value === undefined ? '' : String(value).slice(0, max);
+    if (s.trim() === '') delete v[key]; else v[key] = s;
+  }
   function moveItem(item, to) {
     const v = itemOf(item);
     if (v.at === to) return;
@@ -577,6 +582,12 @@ export function apply(quest, prev, event) {
       },
       templateOf: item => { const v = itemOf(item); return v.tpl || String(item); },
       itemTitle: item => { itemOf(item); return itemDef(quest, st, item)?.title || String(item); },
+      // the instance's own title / icon / description; empty → back to the template's
+      setItemTitle: (item, text) => { setOwn(item, 'title', text, LIMITS.title); },
+      setItemIcon: (item, icon) => { setOwn(item, 'icon', icon, 16); },
+      setItemText: (item, text) => { setOwn(item, 'text', text, LIMITS.text); },
+      itemIcon: item => { itemOf(item); return itemDef(quest, st, item)?.icon || '📦'; },
+      itemText: item => { itemOf(item); return itemDef(quest, st, item)?.text || ''; },
       prop: (item, name) => itemOf(item).props[String(name)] ?? null,
       setProp: (item, name, value) => { itemOf(item).props[String(name)] = value ?? null; },
       ask: (id, text, options, values) => {
@@ -690,12 +701,15 @@ export function apply(quest, prev, event) {
 // its own id «template#n», own properties and place; destroy() removes a copy. Everything that takes an item id works
 // with a copy; the template gives its title, icon, buttons. ---------------------------------------------------------
 export const COPY_LIMIT = 500;
+// A thing = its template (the class: «Механические детали») + what this one changed (the instance: «Шестерёнка»).
+// The instance keeps only its differences — title, icon, description (and its props); the rest comes from the
+// template, as items work in Minecraft, Diablo, RPG Maker (owner 2026-12-06).
 export function itemDef(quest, st, id) {
   const s = String(id);
-  const own = (quest.items || []).find(i => i.id === s);
-  if (own) return own;
-  const tpl = st?.items?.[s]?.tpl;
-  return tpl ? (quest.items || []).find(i => i.id === tpl) || null : null;
+  const v = st?.items?.[s];
+  const base = (quest.items || []).find(i => i.id === s) || (v?.tpl ? (quest.items || []).find(i => i.id === v.tpl) : null) || null;
+  if (!base || !v || (v.title === undefined && v.icon === undefined && v.text === undefined)) return base;
+  return {...base, ...(v.title !== undefined ? {title: v.title} : {}), ...(v.icon !== undefined ? {icon: v.icon} : {}), ...(v.text !== undefined ? {text: v.text} : {})};
 }
 /** Declared items, then the live copies, in the order they were made. */
 export function itemIds(quest, st) {
@@ -751,7 +765,7 @@ export function optionTitle(quest, choice, option) {
 function itemsWhere(quest, st, test) {
   return itemIds(quest, st).filter(id => test(st.items?.[id]?.at ?? 'nowhere')).map(id => {
     const it = itemDef(quest, st, id) || {};
-    return {id, title: it.title || id, icon: it.icon || '📦', props: st.items[id].props, at: st.items[id].at, ...(st.items[id].tpl ? {template: st.items[id].tpl} : {})};
+    return {id, title: it.title || id, icon: it.icon || '📦', ...(it.text ? {text: it.text} : {}), props: st.items[id].props, at: st.items[id].at, ...(st.items[id].tpl ? {template: st.items[id].tpl} : {})};
   });
 }
 

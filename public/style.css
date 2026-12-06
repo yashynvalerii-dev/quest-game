@@ -616,3 +616,5 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ed-logic-tools .button:hover { background: #eef3ee; }
 .ed-logic.is-full { position: fixed; inset: 0; z-index: 1500; height: 100vh; min-height: 0; background: #fff; }
 body.ed-logic-full { overflow: hidden; }
+
+.ph-bag-text { display: block; font-size: 13px; color: #36463c; white-space: pre-line; }

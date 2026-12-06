@@ -397,6 +397,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     return [
       h('h2', {}, `${it.icon || '📦'} ${it.title || it.id}`),
       field(t('ed.item.title'), h('input', {value: it.title || '', maxlength: String(LIMITS.title), oninput: e => up({title: e.target.value})})),
+      field(t('ed.item.text'), h('textarea', {rows: 3, maxlength: String(LIMITS.text), value: it.text || '', oninput: e => up({text: e.target.value || undefined})}), t('ed.item.text-hint')),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.icon')),
         h('div', {class: 'ed-icons'}, ICONS.map(ic => h('button', {type: 'button', class: ic === it.icon ? 'is-on' : '', 'aria-label': ic, onclick: () => up({icon: ic}, true)}, ic)),
           h('input', {value: it.icon || '', maxlength: '8', 'aria-label': t('ed.item.icon-own'), placeholder: t('ed.item.icon-own'), onchange: e => up({icon: e.target.value.trim() || '📦'}, true)})),
