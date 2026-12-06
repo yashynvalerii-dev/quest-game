@@ -175,7 +175,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         ui.tabs = h('div', {class: 'ed-tabs', role: 'tablist', 'aria-label': t('ed.tabs')},
           ['map', 'logic', 'code'].map(k => h('button', {type: 'button', role: 'tab', 'data-tab': k, onclick: () => setTab(k)}, t(`ed.tab.${k}`)))),
         h('button', {type: 'button', class: 'button primary', onclick: () => play()}, t('ed.play')),
-        h('button', {type: 'button', class: 'button', title: t('ed.party.hint'), onclick: () => partyDialog()}, t('ed.party')),
+        h('button', {type: 'button', class: 'button', title: t('ed.party.hint'), 'aria-label': t('ed.party.hint'), onclick: () => partyDialog()}, t('ed.party')),
         h('a', {class: 'ed-help-link', href: '#help', target: '_blank', rel: 'noopener', title: t('help.title')}, t('help.short'))),
       h('div', {class: 'ed-narrow'}, t('ed.narrow')),
       h('div', {class: 'ed-body'},
