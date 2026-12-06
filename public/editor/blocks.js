@@ -268,6 +268,14 @@ export function defineGameBlocks(Blockly, js, ctx) {
   reporter('qg_look', b => { b.appendDummyInput().appendField(new Blockly.FieldDropdown([[t('blk.look.icon'), 'icon'], [t('blk.look.text'), 'text']]), 'WHAT');
     b.appendValueInput('ITEM').appendField(t('blk.of-item')); b.setInputsInline(true); }, 'String',
   b => [`${b.getFieldValue('WHAT') === 'text' ? 'itemText' : 'itemIcon'}(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  // by kind (crafting, traders, «принеси 5»): how many things of a class the player has; take N of them, all or nothing
+  reporter('qg_count_of', b => b.appendDummyInput().appendField(t('blk.qg_count_of')).appendField(new Blockly.FieldDropdown(classOptions), 'CLS'),
+    'Number', b => [`countOf(${quote(b.getFieldValue('CLS'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  const takeOfBuild = b => { b.appendValueInput('N').setCheck('Number').appendField(t('blk.qg_take_of'));
+    b.appendDummyInput().appendField(t('blk.qg_take_of.of')).appendField(new Blockly.FieldDropdown(classOptions), 'CLS'); b.setInputsInline(true); };
+  const takeOfCode = b => `takeOf(${quote(b.getFieldValue('CLS'))}, ${value(b, 'N', '1')})`;
+  reporter('qg_take_of', takeOfBuild, 'Boolean', b => [takeOfCode(b), js.ORDER_FUNCTION_CALL ?? 2]);
+  action('qg_take_of_do', takeOfBuild, b => `${takeOfCode(b)};\n`);
   // hidden on the map (search spots, loot): found only nearby — «Рядом» with «Взять»
   action('qg_item_hidden', b => { b.appendValueInput('ITEM').appendField(t('blk.qg_item_hidden'));
     b.appendDummyInput().appendField(new Blockly.FieldDropdown([[t('blk.qg_item_hidden.hide'), 'true'], [t('blk.qg_item_hidden.show'), 'false']]), 'HOW'); b.setInputsInline(true); },
@@ -283,7 +291,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
   action('qg_destroy', b => b.appendValueInput('ITEM').appendField(t('blk.qg_destroy')), b => `destroy(${item(b)});\n`);
   reporter('qg_template_of', b => b.appendValueInput('ITEM').appendField(t('blk.qg_template_of')), 'String', b => [`templateOf(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
   for (const type of ['qg_item', 'qg_give', 'qg_take', 'qg_place', 'qg_set_prop', 'qg_has', 'qg_prop', 'qg_title', 'qg_backpack', 'qg_on_get', 'qg_on_lose',
-    'qg_spawn', 'qg_spawn_do', 'qg_destroy', 'qg_template_of', 'qg_set_look', 'qg_look', 'qg_item_hidden']) paint(type);
+    'qg_spawn', 'qg_spawn_do', 'qg_destroy', 'qg_template_of', 'qg_set_look', 'qg_look', 'qg_item_hidden', 'qg_count_of', 'qg_take_of', 'qg_take_of_do']) paint(type);
 }
 
 /** The toolbox: game blocks first, then Blockly's standard categories. */
@@ -332,7 +340,7 @@ export function toolbox() {
     ]},
     {kind: 'category', name: t('blk.cat.items'), colour: String(COLOR.item), contents: [
       withItem('qg_give'), withItem('qg_take'), withItem('qg_place'), withItem('qg_set_prop', {VALUE: shadowNum(0)}),
-      withItem('qg_has'), withItem('qg_prop'), withItem('qg_title'), withItem('qg_set_look', {VALUE: shadowText('Шестерёнка')}), withItem('qg_look'), withItem('qg_item_hidden'), block('qg_item'), block('qg_backpack'), block('qg_on_get'), block('qg_on_lose'),
+      withItem('qg_has'), withItem('qg_prop'), withItem('qg_title'), withItem('qg_set_look', {VALUE: shadowText('Шестерёнка')}), withItem('qg_look'), withItem('qg_item_hidden'), block('qg_count_of'), {kind: 'block', type: 'qg_take_of', inputs: {N: shadowNum(3)}}, {kind: 'block', type: 'qg_take_of_do', inputs: {N: shadowNum(3)}}, block('qg_item'), block('qg_backpack'), block('qg_on_get'), block('qg_on_lose'),
       block('qg_spawn'), block('qg_spawn_do'), withItem('qg_destroy'), withItem('qg_template_of'),
     ]},
     {kind: 'sep'},
