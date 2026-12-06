@@ -1483,7 +1483,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         const a = catalog.find(x => x.id === id);
         const info = areaInfo.get(id);
         return h('li', {class: `ed-area-card${hidden.has(id) ? ' is-hidden' : ''}`},
-          h('div', {class: 'ed-area-head'}, h('b', {}, aliases[id] || a?.name || id), h('small', {}, id)),
+          h('div', {class: 'ed-area-head'}, h('b', {}, aliases[id] || a?.name || id), (aliases[id] || a?.name || id) !== id ? h('small', {}, id) : null),
           h('small', {}, a ? [size(a), info ? t('ed.area.objects', info.count.toLocaleString('ru-RU')) : null,
             info?.dataTimestamp ? t('ed.area.data', String(info.dataTimestamp).slice(0, 10).split('-').reverse().join('.')) : null].filter(Boolean).join(' · ') : t('ed.area.gone')),
           h('input', {value: aliases[id] || '', maxlength: String(ORDER_LIMITS.alias), placeholder: t('ed.area.alias-ph'), 'aria-label': t('ed.area.alias'),
@@ -1499,9 +1499,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const fill = () => {
       list.textContent = '';
       const found = searchAreas(catalog, areaQuery, {aliases, connected: ids}).filter(a => !ids.includes(a.id));
-      if (!found.length) list.append(h('li', {class: 'ed-note'}, catalog.length ? t('ed.area.no-match') : t('ed.area.none')));
+      if (!found.length) list.append(h('li', {class: 'ed-note'}, !catalog.length ? t('ed.area.none') : areaQuery.trim() ? t('ed.area.no-match') : t('ed.area.all-connected')));
       for (const a of found.slice(0, 50)) list.append(h('li', {class: 'ed-area-card'},
-        h('div', {class: 'ed-area-head'}, h('b', {}, aliases[a.id] || a.name || a.id), h('small', {}, a.id)),
+        h('div', {class: 'ed-area-head'}, h('b', {}, aliases[a.id] || a.name || a.id), (aliases[a.id] || a.name || a.id) !== a.id ? h('small', {}, a.id) : null),
         h('small', {}, size(a)),
         h('div', {class: 'actions'},
           h('button', {type: 'button', class: 'button', onclick: () => fitArea(a, true)}, t('ed.area.show')),

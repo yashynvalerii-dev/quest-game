@@ -556,6 +556,7 @@ export default Object.freeze({
   'ed.area.catalog': 'Каталог Broker (всего {0})',
   'ed.area.search': 'Поиск: название или код участка',
   'ed.area.no-match': 'Ничего не нашлось.',
+  'ed.area.all-connected': 'Все участки Broker уже подключены к этому квесту.',
   'ed.area.connect': 'Подключить к квесту',
   'ed.area.none': 'участков Broker нет',
   'ed.area.open': 'заказов в работе: {0}',
