@@ -257,9 +257,18 @@ export function defineGameBlocks(Blockly, js, ctx) {
   b => [`prop(${item(b)}, ${quote(b.getFieldValue('PROP'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_title', b => b.appendValueInput('ITEM').appendField(t('blk.qg_title')), 'String', b => [`itemTitle(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_backpack', b => b.appendDummyInput().appendField(t('blk.qg_backpack')), 'Array', () => ['backpack()', js.ORDER_FUNCTION_CALL ?? 2]);
+  // the instance's own look (owner 2026-12-06, the template = a class): title / icon / description of this one thing
+  const LOOK = {title: 'setItemTitle', icon: 'setItemIcon', text: 'setItemText'};
+  action('qg_set_look', b => { b.appendDummyInput().appendField(t('blk.qg_set_look'))
+    .appendField(new Blockly.FieldDropdown([[t('blk.look.title'), 'title'], [t('blk.look.icon'), 'icon'], [t('blk.look.text'), 'text']]), 'WHAT');
+    b.appendValueInput('ITEM').appendField(t('blk.of-item')); b.appendValueInput('VALUE').appendField('='); b.setInputsInline(true); },
+  b => `${LOOK[b.getFieldValue('WHAT')] || 'setItemTitle'}(${item(b)}, ${value(b, 'VALUE', '""')});\n`);
+  reporter('qg_look', b => { b.appendDummyInput().appendField(new Blockly.FieldDropdown([[t('blk.look.icon'), 'icon'], [t('blk.look.text'), 'text']]), 'WHAT');
+    b.appendValueInput('ITEM').appendField(t('blk.of-item')); b.setInputsInline(true); }, 'String',
+  b => [`${b.getFieldValue('WHAT') === 'text' ? 'itemText' : 'itemIcon'}(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
   // copies of an item (scenario department 2026-12-02): «создать из шаблона» gives the new copy's id (as a value to
   // keep in a variable, or as a plain command); «уничтожить копию»; «шаблон предмета»
-  const whereOptions = () => [[t('blk.qg_spawn.player'), 'player'], [t('blk.qg_spawn.nowhere'), 'nowhere'], ...ctx.steps()];
+  const whereOptions = () => [[t('blk.qg_spawn.player'), 'player'], [t('blk.qg_spawn.nowhere'), 'nowhere'], ...(ctx.zones?.() || []), ...ctx.steps()];
   const spawnBuild = b => b.appendDummyInput().appendField(t('blk.qg_spawn')).appendField(new Blockly.FieldDropdown(itemOptions), 'TPL')
     .appendField(t('blk.qg_spawn.where')).appendField(new Blockly.FieldDropdown(whereOptions), 'WHERE');
   const spawnCode = b => `spawn(${quote(b.getFieldValue('TPL'))}, ${quote(b.getFieldValue('WHERE'))})`;
@@ -268,7 +277,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
   action('qg_destroy', b => b.appendValueInput('ITEM').appendField(t('blk.qg_destroy')), b => `destroy(${item(b)});\n`);
   reporter('qg_template_of', b => b.appendValueInput('ITEM').appendField(t('blk.qg_template_of')), 'String', b => [`templateOf(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
   for (const type of ['qg_item', 'qg_give', 'qg_take', 'qg_place', 'qg_set_prop', 'qg_has', 'qg_prop', 'qg_title', 'qg_backpack', 'qg_on_get', 'qg_on_lose',
-    'qg_spawn', 'qg_spawn_do', 'qg_destroy', 'qg_template_of']) paint(type);
+    'qg_spawn', 'qg_spawn_do', 'qg_destroy', 'qg_template_of', 'qg_set_look', 'qg_look']) paint(type);
 }
 
 /** The toolbox: game blocks first, then Blockly's standard categories. */
@@ -317,7 +326,7 @@ export function toolbox() {
     ]},
     {kind: 'category', name: t('blk.cat.items'), colour: String(COLOR.item), contents: [
       withItem('qg_give'), withItem('qg_take'), withItem('qg_place'), withItem('qg_set_prop', {VALUE: shadowNum(0)}),
-      withItem('qg_has'), withItem('qg_prop'), withItem('qg_title'), block('qg_item'), block('qg_backpack'), block('qg_on_get'), block('qg_on_lose'),
+      withItem('qg_has'), withItem('qg_prop'), withItem('qg_title'), withItem('qg_set_look', {VALUE: shadowText('Шестерёнка')}), withItem('qg_look'), block('qg_item'), block('qg_backpack'), block('qg_on_get'), block('qg_on_lose'),
       block('qg_spawn'), block('qg_spawn_do'), withItem('qg_destroy'), withItem('qg_template_of'),
     ]},
     {kind: 'sep'},

@@ -70,7 +70,7 @@ export function logicFindings(quest, code) {
       return;
     }
     const a0 = lit(n.arguments[0]);
-    const ITEM_CALLS = ['give', 'take', 'place', 'has', 'whereIs', 'prop', 'setProp', 'itemTitle', 'onGet', 'onLose'];
+    const ITEM_CALLS = ['give', 'take', 'place', 'has', 'whereIs', 'prop', 'setProp', 'itemTitle', 'setItemTitle', 'setItemIcon', 'setItemText', 'itemIcon', 'itemText', 'onGet', 'onLose'];
     if (ITEM_CALLS.includes(name) && typeof a0 === 'string') {
       const item = items.get(a0);
       if (!item) add('error', 'an.no-item', {item: a0});

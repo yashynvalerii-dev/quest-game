@@ -223,6 +223,7 @@ function bagView(bag, act) {
   return h('ul', {class: 'ph-bag'}, bag.map(it => h('li', {},
     h('span', {class: 'ph-bag-icon', 'aria-hidden': 'true'}, it.icon),
     h('span', {}, h('b', {}, it.title),
+      it.text ? h('span', {class: 'ph-bag-text'}, it.text) : null,
       Object.keys(it.props || {}).length ? h('small', {}, Object.entries(it.props).map(([k, v]) => `${k}: ${v === true ? t('play.yes') : v === false ? t('play.no') : v}`).join(' · ')) : null,
       it.commands?.length ? commandButtons(it, act) : null))));
 }

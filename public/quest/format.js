@@ -422,6 +422,7 @@ function checkItems(quest, err) {
     seen.add(id);
     if (!isText(it.title, LIMITS.title)) err('item.title', undefined, {id});
     if (it.icon !== undefined && (typeof it.icon !== 'string' || it.icon.length > 16)) err('item.icon', undefined, {id});
+    if (it.text !== undefined && !(typeof it.text === 'string' && it.text.length <= LIMITS.text)) err('item.text', undefined, {id});
     const props = it.props ?? {};
     if (!isObj(props) || Object.keys(props).length > LIMITS.itemProps
       || Object.entries(props).some(([k, v]) => !ID_RE.test(k) || !(typeof v === 'number' || typeof v === 'boolean' || (typeof v === 'string' && v.length <= 200)))) err('item.props', undefined, {id});

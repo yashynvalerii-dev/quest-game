@@ -29,7 +29,7 @@ test('the report tells each player\'s whole state in places, not coordinates; Ma
   assert.deepEqual(p.at, ['в зоне «Болото»']);
   assert.equal(p.vars.health, 95);
   assert.deepEqual(p.timers, {damage: 6});
-  assert.deepEqual(p.bag, [{id: 'kit', title: 'Аптечка', props: {charge: 3}}]);
+  assert.deepEqual(p.bag, [{id: 'kit', title: 'Аптечка', icon: '📦', props: {charge: 3}}]);
   assert.equal(r.builds.length, 1);
   assert.doesNotMatch(JSON.stringify(r.players), /\d+\.\d{4,}/); // no coordinates
   const md = reportMarkdown(r);

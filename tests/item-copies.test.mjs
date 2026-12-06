@@ -51,3 +51,32 @@ test('copies at a step, the limits, the declared item cannot be destroyed; the r
   assert.deepEqual(run.scriptErrors, []);
   assert.deepEqual(run.finishes.never, []);
 });
+
+// The template = a class of things, the copy = one thing with its own look (owner 2026-12-06, scenario department 12:26)
+test('two copies of one template: own titles, icons, descriptions and props; the template and the other copy stay', async () => {
+  const {newGame, apply, viewOf} = await import('../public/engine/game.js');
+  const {validateQuest} = await import('../public/quest/format.js');
+  const q = {format: 'quest-game/scenario', formatVersion: 2, id: 'q-parts', title: 'Детали', status: 'draft',
+    settings: {scoring: 'none', mode: 'self', contact: 'x'}, participants: [], nodes: [], edges: [],
+    vars: [{id: 'a', kind: 'text', initial: ''}, {id: 'b', kind: 'text', initial: ''}, {id: 'look', kind: 'text', initial: ''}],
+    items: [{id: 'mech', title: 'Механические детали', icon: '🔩', text: 'Детали механизмов', props: {weight: 0, price: 0, wear: 100}}],
+    script: {code: `onStart(function () {
+      var g = spawn("mech", "player"); var s = spawn("mech", "player");
+      setItemTitle(g, "Шестерёнка"); setItemIcon(g, "⚙️"); setItemText(g, "Зубчатое колесо"); setProp(g, "weight", 200); setProp(g, "price", 10); setProp(g, "wear", 75);
+      setItemTitle(s, "Пружина"); setItemIcon(s, "🌀"); setProp(s, "weight", 50); setProp(s, "wear", 40);
+      set("a", g); set("b", s);
+      set("look", itemTitle(g) + "|" + itemIcon(g) + "|" + itemText(g) + "|" + itemText(s) + "|" + templateOf(s) + "|" + itemTitle("mech"));
+      setItemText(s, "");
+    });`}};
+  assert.deepEqual(validateQuest(q).issues.filter(i => i.level === 'error'), []);
+  const st = apply(q, newGame(q, 'p'), {type: 'start', at: Date.UTC(2026, 0, 1)}).state;
+  assert.equal(st.vars.look, 'Шестерёнка|⚙️|Зубчатое колесо|Детали механизмов|mech|Механические детали');
+  const bag = viewOf(q, st).bag;
+  const g = bag.find(i => i.id === st.vars.a), s = bag.find(i => i.id === st.vars.b);
+  assert.deepEqual([g.title, g.icon, g.text, g.props], ['Шестерёнка', '⚙️', 'Зубчатое колесо', {weight: 200, price: 10, wear: 75}]);
+  assert.deepEqual([s.title, s.icon, s.text, s.props], ['Пружина', '🌀', 'Детали механизмов', {weight: 50, price: 0, wear: 40}]);
+  assert.equal(q.items[0].title, 'Механические детали', 'the template is untouched');
+  // the look survives saving and restoring (plain JSON state)
+  const again = viewOf(q, JSON.parse(JSON.stringify(st))).bag.find(i => i.id === st.vars.a);
+  assert.equal(again.title, 'Шестерёнка');
+});
