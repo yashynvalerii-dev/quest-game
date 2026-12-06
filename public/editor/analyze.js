@@ -74,7 +74,7 @@ export function logicFindings(quest, code) {
     }
     const a0 = lit(n.arguments[0]);
     if (name === 'spawn' && typeof a0 === 'string' && !(items.get(a0) && !items.get(a0).of)) add('error', 'an.no-class', {item: a0});
-    const ITEM_CALLS = ['give', 'take', 'place', 'has', 'whereIs', 'prop', 'setProp', 'itemTitle', 'setItemTitle', 'setItemIcon', 'setItemText', 'itemIcon', 'itemText', 'onGet', 'onLose'];
+    const ITEM_CALLS = ['give', 'take', 'place', 'has', 'whereIs', 'prop', 'setProp', 'itemTitle', 'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'onGet', 'onLose'];
     if (ITEM_CALLS.includes(name) && typeof a0 === 'string') {
       const item = items.get(a0);
       if (!item) add('error', 'an.no-item', {item: a0});
