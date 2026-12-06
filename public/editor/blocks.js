@@ -25,7 +25,7 @@ export const EVENT_BLOCKS = Object.freeze({
 });
 
 const ANY = '*';
-const COLOR = {event: 30, action: 160, data: 290, item: 45, zone: 200, char: 330, act: 260};
+const COLOR = {event: 30, action: 160, data: 290, item: 45, zone: 200, char: 330, act: 260, hud: 180};
 
 /**
  * Register the game blocks and their JavaScript. ctx: {steps() → [[label, id]…], vars() → [[label, id]…]}
@@ -40,6 +40,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
   const varOptions = () => (ctx.vars().length ? ctx.vars() : [[t('blk.no-vars'), '']]);
   const itemOptions = () => (ctx.items?.().length ? ctx.items() : [[t('blk.no-items'), '']]);
   const zoneOptions = () => (ctx.zones?.().length ? ctx.zones() : [[t('blk.no-zones'), '']]);
+  const hudOptions = () => (ctx.hud?.().length ? ctx.hud() : [[t('blk.no-hud'), '']]);
   const actOptions = () => (ctx.acts?.().length ? ctx.acts() : [[t('blk.no-acts'), '']]);
   const charOptions = () => (ctx.chars?.().length ? ctx.chars() : [[t('blk.no-chars'), '']]);
   const objOptions = () => { const l = [...(ctx.chars?.() || []), ...(ctx.items?.() || [])]; return l.length ? l : [[t('blk.no-chars'), '']]; };
@@ -206,6 +207,18 @@ export function defineGameBlocks(Blockly, js, ctx) {
     const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.act); };
   }
 
+  // Free Play stage 4 — «Панель игрока»: values come by themselves; blocks show / hide, colour, maximum
+  const hudBlock = (type, build, gen) => { action(type, build, gen); const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.hud); }; };
+  hudBlock('qg_hud_show', b => b.appendDummyInput().appendField(t('blk.qg_hud_show')).appendField(new Blockly.FieldDropdown(hudOptions), 'IND'),
+    b => `showIndicator(${quote(b.getFieldValue('IND'))});\n`);
+  hudBlock('qg_hud_hide', b => b.appendDummyInput().appendField(t('blk.qg_hud_hide')).appendField(new Blockly.FieldDropdown(hudOptions), 'IND'),
+    b => `hideIndicator(${quote(b.getFieldValue('IND'))});\n`);
+  hudBlock('qg_hud_color', b => b.appendDummyInput().appendField(t('blk.qg_hud_color')).appendField(new Blockly.FieldDropdown(hudOptions), 'IND')
+    .appendField(new Blockly.FieldDropdown([[t('blk.color.red'), '#e03131'], [t('blk.color.yellow'), '#f2b544'], [t('blk.color.green'), '#2f9e44'], [t('blk.color.blue'), '#1c7ed6'], [t('blk.color.violet'), '#7048e8'], [t('blk.color.grey'), '#868e96']]), 'COLOR'),
+  b => `indicatorColor(${quote(b.getFieldValue('IND'))}, ${quote(b.getFieldValue('COLOR'))});\n`);
+  hudBlock('qg_hud_max', b => { b.appendValueInput('N').setCheck('Number').appendField(t('blk.qg_hud_max')).appendField(new Blockly.FieldDropdown(hudOptions), 'IND'); },
+    b => `indicatorMax(${quote(b.getFieldValue('IND'))}, ${value(b, 'N', '100')});\n`);
+
   // K2 — items: one block = one API command (give, take, place, has, prop, setProp, backpack). The item is a VALUE
   // (a shadow «предмет [▼]» by default), so any item fits in: one from the list, the loop's «элемент» over the
   // backpack, a variable (scenario department 30.11: «pass the chosen item to other blocks»).
@@ -270,6 +283,9 @@ export function toolbox() {
       {kind: 'block', type: 'qg_act_points', inputs: {N: shadowNum(10)}}, block('qg_act_score'), block('qg_act_time'),
       block('qg_on_act_start'), block('qg_on_act_end'),
     ]},
+    {kind: 'category', name: t('blk.cat.hud'), colour: String(COLOR.hud), contents: [
+      block('qg_hud_show'), block('qg_hud_hide'), block('qg_hud_color'), {kind: 'block', type: 'qg_hud_max', inputs: {N: shadowNum(100)}},
+    ]},
     {kind: 'category', name: t('blk.cat.chars'), colour: String(COLOR.char), contents: [
       block('qg_on_command'), block('qg_target'), block('qg_command_obj'), block('qg_is_near'), block('qg_show'), block('qg_hide'), block('qg_move_to'),
       block('qg_enable_cmd'), block('qg_disable_cmd'),
@@ -301,6 +317,9 @@ export function stepChoices(quest) {
 }
 export function itemChoices(quest) {
   return (quest?.items || []).map(it => [`${it.icon || '📦'} ${it.title || it.id}`, it.id]);
+}
+export function hudChoices(quest) {
+  return (quest?.hud || []).map(x => [`${x.icon ? `${x.icon} ` : ''}${x.title || x.id} (${x.id})`, x.id]);
 }
 export function actChoices(quest) {
   return (quest?.activities || []).map(a => [`${a.title || a.id} (${a.id})`, a.id]);

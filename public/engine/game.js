@@ -12,6 +12,7 @@ import {calc} from './logic.js';
 import {runScript, SCRIPT_EVENTS} from './script.js';
 import {settingsOf, normalizeAnswer, nodeOf, edgesFrom, durationMs} from './v2.js';
 import {LIMITS, upgraded, isFree} from '../quest/format.js';
+import {hudView} from './hud.js';
 
 export const STATE_VERSION = 1;
 
@@ -19,7 +20,7 @@ export function newGame(quest, player = 'p1') {
   return {
     v: STATE_VERSION, questId: quest.id, player, startedAt: null, finished: null,
     active: {}, done: {}, waiting: {}, closed: [], vars: initialVars(quest), points: 0,
-    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {}, zones: {}, timers: {}, chars: {}, cmds: {}, popups: [], acts: {},
+    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {}, zones: {}, timers: {}, chars: {}, cmds: {}, popups: [], acts: {}, hud: {},
   };
 }
 
@@ -458,6 +459,12 @@ export function apply(quest, prev, event) {
     if (act.start) enter(act.start);
     return true;
   }
+  function hudOver(id) {
+    const key = String(id ?? '');
+    if (!(quest.hud || []).some(x => x.id === key)) throw new Error(`no indicator «${key}»`);
+    st.hud ??= {};
+    return (st.hud[key] ??= {});
+  }
   function activityId(id) {
     const key = String(id ?? '');
     if (!(quest.activities || []).some(a => a.id === key)) throw new Error(`no activity «${key}»`);
@@ -614,6 +621,11 @@ export function apply(quest, prev, event) {
       finishActivity: id => endActivity(activityId(id), 'done'),
       failActivity: id => endActivity(activityId(id), 'failed'),
       activityState: id => st.acts?.[activityId(id)]?.state ?? 'idle',
+      // «Панель игрока» (stage 4): show / hide an indicator, change its colour or maximum — values it reads itself
+      showIndicator: id => { hudOver(id).shown = true; },
+      hideIndicator: id => { hudOver(id).shown = false; },
+      indicatorColor: (id, color) => { if (!/^#[0-9a-fA-F]{6}$/.test(String(color))) throw new Error(`indicatorColor: a colour like #e03131, not «${color}»`); hudOver(id).color = String(color); },
+      indicatorMax: (id, n) => { if (!(Number(n) > 0)) throw new Error('indicatorMax: a number above 0'); hudOver(id).max = Number(n); },
       activityPoints: id => st.acts?.[activityId(id)]?.points ?? 0,
       // seconds: running — since its start; ended — how long it took; not started — 0
       activityTime: id => { const a = st.acts?.[activityId(id)]; return a ? Math.round(((a.state === 'running' ? at : a.at) - a.since) / 1000) : 0; },
@@ -790,6 +802,8 @@ export function viewOf(quest, st) {
   return {
     started: Boolean(st.startedAt), finished: st.finished ? {...st.finished, text: nodeOf(quest, st.finished.node)?.text || ''} : null,
     ended: st.ended ? {...st.ended} : null,
+    // Free Play stage 4: «Панель игрока» — indicators with their values now
+    hud: st.ended ? [] : hudView(quest, st),
     // Free Play stage 2: every activity and how it stands (idle = not started yet)
     activities: (quest.activities || []).map(a => {
       const s = st.acts?.[a.id] || {};

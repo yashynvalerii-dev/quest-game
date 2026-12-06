@@ -35,7 +35,8 @@ export const SCRIPT_EVENTS = Object.freeze({
 export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points', 'open', 'random', 'now',
   'give', 'take', 'place', 'has', 'whereIs', 'backpack', 'prop', 'setProp', 'itemTitle', 'ask', 'unask', 'inZone', 'timer', 'stopTimer', 'timeLeft',
   'show', 'hide', 'moveTo', 'isNear', 'enableCommand', 'disableCommand', 'popup', 'closePopup', 'spawn', 'destroy', 'templateOf', 'endGame',
-  'startActivity', 'finishActivity', 'failActivity', 'activityState', 'activityPoints', 'activityTime']);
+  'startActivity', 'finishActivity', 'failActivity', 'activityState', 'activityPoints', 'activityTime',
+  'showIndicator', 'hideIndicator', 'indicatorColor', 'indicatorMax']);
 
 const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'onStart' || name === 'onFinish'
   ? `function ${name}(f) { __qgOn('${type}', null, f); }`

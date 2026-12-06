@@ -40,6 +40,7 @@ export function logicFindings(quest, code) {
   const zones = new Set((quest.zones || []).map(z => z.id));
   const chars = new Set((quest.characters || []).map(c => c.id));
   const acts = new Set((quest.activities || []).map(a => a.id));
+  const hud = new Set((quest.hud || []).map(x => x.id));
   const objects = new Map([...(quest.items || []), ...(quest.characters || [])].map(o => [o.id, o]));
   const heard = new Set();
   let heardAny = false;
@@ -93,6 +94,7 @@ export function logicFindings(quest, code) {
       if (typeof a0 === 'string' && !acts.has(a0)) add('error', 'an.no-activity', {id: a0});
       if (name.startsWith('on')) { handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`); return; }
     }
+    if (['showIndicator', 'hideIndicator', 'indicatorColor', 'indicatorMax'].includes(name) && typeof a0 === 'string' && !hud.has(a0)) add('error', 'an.no-indicator', {id: a0});
     if (name === 'onCommand') {
       const cmd = lit(n.arguments[1]);
       if (typeof a0 === 'string') {
