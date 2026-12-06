@@ -423,29 +423,29 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   }
   // The icon picker (owner 2026-12-06): quick choices, any emoji typed in, and the whole free library (Fluent Emoji,
   // ~1600 pictures) with groups and a search — the phone shows the same picture
-  const catalog = {open: false, query: '', group: 'Предметы', list: null, groups: []};
+  const iconCat = {open: false, query: '', group: 'Предметы', list: null, groups: []};
   function iconPicker(quick, value, onPick, empty) {
     const grid = h('div', {class: 'ed-icons ed-catalog'});
     const fill = () => {
       grid.textContent = '';
-      if (!catalog.list) { grid.append(h('small', {}, t('ed.icon.loading'))); return; }
-      const q = catalog.query.trim().toLowerCase();
-      const found = catalog.list.filter(([g, grp, name, kw]) => (q ? `${name} ${kw} ${g}`.toLowerCase().includes(q) : grp === catalog.group)).slice(0, 240);
+      if (!iconCat.list) { grid.append(h('small', {}, t('ed.icon.loading'))); return; }
+      const q = iconCat.query.trim().toLowerCase();
+      const found = iconCat.list.filter(([g, grp, name, kw]) => (q ? `${name} ${kw} ${g}`.toLowerCase().includes(q) : grp === iconCat.group)).slice(0, 240);
       grid.append(...found.map(([g, , name]) => h('button', {type: 'button', class: g === value ? 'is-on' : '', title: name, 'aria-label': name, onclick: () => onPick(g)}, pic(g))),
         found.length ? null : h('small', {}, t('ed.icon.none')));
     };
-    const load = () => import('./editor/emoji-catalog.js').then(m => { catalog.list = m.default; catalog.groups = m.GROUPS; renderProps(); });
-    if (catalog.open && !catalog.list) load();
-    const box = catalog.open ? h('div', {class: 'ed-catalog-box'},
-      h('input', {type: 'search', value: catalog.query, placeholder: t('ed.icon.search'), 'aria-label': t('ed.icon.search'), oninput: e => { catalog.query = e.target.value; fill(); }}),
-      h('div', {class: 'ed-catalog-groups'}, (catalog.groups.length ? catalog.groups : [catalog.group]).map(g => h('button', {type: 'button', class: `button${g === catalog.group && !catalog.query ? ' primary' : ''}`,
-        onclick: () => { catalog.group = g; catalog.query = ''; renderProps(); }}, g))),
+    const load = () => import('./editor/emoji-iconCat.js').then(m => { iconCat.list = m.default; iconCat.groups = m.GROUPS; renderProps(); });
+    if (iconCat.open && !iconCat.list) load();
+    const box = iconCat.open ? h('div', {class: 'ed-catalog-box'},
+      h('input', {type: 'search', value: iconCat.query, placeholder: t('ed.icon.search'), 'aria-label': t('ed.icon.search'), oninput: e => { iconCat.query = e.target.value; fill(); }}),
+      h('div', {class: 'ed-catalog-groups'}, (iconCat.groups.length ? iconCat.groups : [iconCat.group]).map(g => h('button', {type: 'button', class: `button${g === iconCat.group && !iconCat.query ? ' primary' : ''}`,
+        onclick: () => { iconCat.group = g; iconCat.query = ''; renderProps(); }}, g))),
       grid) : null;
     if (box) fill();
     return h('div', {},
       h('div', {class: 'ed-icons'}, quick.map(ic => h('button', {type: 'button', class: ic === value ? 'is-on' : '', 'aria-label': ic, onclick: () => onPick(ic)}, pic(ic))),
         h('input', {value: value || '', maxlength: '8', 'aria-label': t('ed.item.icon-own'), placeholder: t('ed.item.icon-own'), onchange: e => onPick(e.target.value.trim() || empty)})),
-      h('button', {type: 'button', class: 'button ed-catalog-toggle', onclick: () => { catalog.open = !catalog.open; renderProps(); }}, t(catalog.open ? 'ed.icon.close' : 'ed.icon.all')),
+      h('button', {type: 'button', class: 'button ed-catalog-toggle', onclick: () => { iconCat.open = !iconCat.open; renderProps(); }}, t(iconCat.open ? 'ed.icon.close' : 'ed.icon.all')),
       box);
   }
   function itemPanel(id) {
