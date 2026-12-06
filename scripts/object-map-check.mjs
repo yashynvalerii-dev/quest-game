@@ -77,9 +77,15 @@ async function shots() {
     await page.mouse.click(x, y);
     await page.waitForTimeout(80);
     const card = await page.locator('.ed-props h2').first().innerText().catch(() => '');
-    probes.push({cell: `${ix},${iy}`, hover, card});
+    // Free Play: a click on an empty spot asks what to put there (zone / character / item / task)
+    const menu = await page.locator('.ed-place-menu').isVisible().catch(() => false);
+    probes.push({cell: `${ix},${iy}`, hover, card, menu});
   }
   await shot('2-card');
+  if (!probes.some(p => p.menu)) throw new Error('studio: a click on the map gives no «Что поставить здесь?» menu');
+  // «📍 Задание → …» from the menu: a task in the first activity
+  await page.locator('.ed-place-menu button', {hasText: 'Задание'}).first().click().catch(() => {});
+  await page.evaluate(() => window.__map.closePopup());
   await page.locator('.ed-layer', {hasText: 'OSM'}).locator('input[type=checkbox]').uncheck();
   await page.waitForTimeout(600);
   await shot('3-objects-only');
@@ -135,6 +141,7 @@ async function shots() {
   await page.waitForSelector('.ed-map .leaflet-control-minimap', {timeout: 30000});
   studio.fullscreen = await page.locator('.ed-map .leaflet-control-zoom-fullscreen, .ed-map .fullscreen-icon').count();
   if (!studio.fullscreen) throw new Error('studio: no full screen button');
+  await page.evaluate(() => window.__map.closePopup());
   await page.locator('.ed-left button', {hasText: '+ Зона'}).click();
   await page.locator('.ed-map .leaflet-pm-icon-rectangle').first().click();
   const mb = await page.locator('.ed-map').boundingBox();

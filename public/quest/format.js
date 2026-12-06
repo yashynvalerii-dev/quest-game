@@ -414,7 +414,7 @@ export const ITEM_WHERE = ['nowhere', 'player', 'step'];
 function checkItems(quest, err) {
   if (quest.items === undefined) return;
   if (!Array.isArray(quest.items) || quest.items.length > LIMITS.items) { err('quest.items'); return; }
-  const steps = new Set((quest.nodes || []).map(n => n?.id));
+  const steps = new Set([...(quest.nodes || []).map(n => n?.id), ...(Array.isArray(quest.zones) ? quest.zones.map(z => z?.id) : [])]); // a step or a zone (Free Play)
   const seen = new Set();
   for (const it of quest.items) {
     const id = String(it?.id ?? '');

@@ -77,7 +77,7 @@ export function logicFindings(quest, code) {
       const pn = lit(n.arguments[1]);
       if (item && (name === 'prop') && typeof pn === 'string' && !(pn in (item.props || {})) && !propsSet.has(`${a0}.${pn}`)) add('warning', 'an.no-prop', {item: a0, prop: pn});
       if (name === 'setProp' && typeof pn === 'string') propsSet.add(`${a0}.${pn}`);
-      if (name === 'place' && typeof pn === 'string' && !nodes.has(pn)) add('error', 'an.open-no-step', {step: pn});
+      if (name === 'place' && typeof pn === 'string' && !nodes.has(pn) && !zones.has(pn)) add('error', 'an.open-no-step', {step: pn});
       if (name === 'onGet' || name === 'onLose') { handlers.push(`${name}|${a0}|${code.slice(n.arguments[1]?.start ?? 0, n.arguments[1]?.end ?? 0)}`); return; }
     }
     if (name === 'onAnswer') {

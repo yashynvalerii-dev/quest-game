@@ -234,12 +234,40 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const acts = E.activitiesOf(quest);
     return acts.some(a => a.id === id) ? id : acts[0]?.id ?? null;
   }
-  function addTask(point, act = currentAct()) {
+  // place: a point {lat, lon} or a whole place (a contour of a map object)
+  function addTask(point, act = currentAct(), place = null) {
     let q = quest;
     if (!act) { const r = E.addActivity(q, t('ed.act.default', E.activitiesOf(q).length + 1)); q = r.quest; act = r.id; }
     const r = E.addTask(q, point, act);
     selected = r.id; lastAct = act;
-    apply(r.quest, {props: true});
+    apply(place ? E.updateTask(r.quest, r.id, {place}) : r.quest, {props: true});
+  }
+  // Free Play (owner 2026-12-06): a click on the map — or on a map object — asks what to put there
+  function placeMenu(latlng, contour = null) {
+    const point = {lat: E.round(latlng.lat), lon: E.round(latlng.lng)};
+    const close = () => map.closePopup();
+    const at = contour || {kind: 'circle', ...point};
+    const acts = E.activitiesOf(quest);
+    const box = h('div', {class: 'ed-place-menu'},
+      h('b', {}, contour ? t('ed.menu.title-contour') : t('ed.menu.title')),
+      h('button', {type: 'button', class: 'button', onclick: () => { close(); addZone({...at}); }}, t('ed.menu.zone')),
+      h('button', {type: 'button', class: 'button', onclick: () => { close(); addChar(point); }}, t('ed.menu.char')),
+      h('button', {type: 'button', class: 'button', onclick: () => { close(); addItemAt(at); }}, t('ed.menu.item')),
+      ...(acts.length ? acts : [{id: null, title: t('ed.act.default', 1)}]).slice(0, 6).map(a =>
+        h('button', {type: 'button', class: 'button', onclick: () => { close(); addTask(point, a.id, contour ? {...contour} : null); }},
+          t('ed.menu.task', a.title || a.id))));
+    window.L.popup({className: 'ed-place-popup', closeButton: true, maxWidth: 260}).setLatLng(latlng).setContent(box).openOn(map);
+  }
+  // «Предмет здесь»: a thing needs a place to lie — a small zone for it, the item lying there
+  function addItemAt(place) {
+    const zones = quest.zones || [], items = quest.items || [];
+    let n = items.length + 1; while (items.some(i => i.id === `item${n}`)) n++;
+    let z = zones.length + 1; while (zones.some(x => x.id === `zone${z}`)) z++;
+    const title = t('ed.item.new', n);
+    const zone = {id: `zone${z}`, title: t('ed.menu.item-zone', title), place: {...ZONE_DEFAULTS, radiusM: 15, ...place}};
+    const it = {id: `item${n}`, title, icon: '📦', props: {}, start: {where: 'step', step: zone.id}};
+    selected = `item:${it.id}`;
+    apply({...quest, zones: [...zones, zone], items: [...items, it]}, {props: true});
   }
   function addActivity() {
     const r = E.addActivity(quest, t('ed.act.default', E.activitiesOf(quest).length + 1));
@@ -339,7 +367,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const props = Object.entries(it.props || {});
     const setProps = (entries, re = true) => up({props: Object.fromEntries(entries.filter(([k]) => k))}, re);
     const w = it.start || {where: 'nowhere'};
-    const steps = quest.nodes.filter(n => n.type === 'task');
+    // a thing lies in a zone or at a task's place (Free Play: zones first)
+    const steps = [...(quest.zones || []).map(z => ({id: z.id, title: `◎ ${z.title || z.id}`})), ...quest.nodes.filter(n => n.type === 'task')];
     return [
       h('h2', {}, `${it.icon || '📦'} ${it.title || it.id}`),
       field(t('ed.item.title'), h('input', {value: it.title || '', maxlength: String(LIMITS.title), oninput: e => up({title: e.target.value})})),
@@ -438,13 +467,13 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         h('button', {type: 'button', class: 'button', 'aria-label': t('ed.cmd.delete'), onclick: () => set(cmds.filter((_, j) => j !== i))}, '×')))),
       cmds.length < LIMITS.commands ? h('button', {type: 'button', class: 'ed-add', onclick: () => set([...cmds, {id: nextId(), title: t('ed.cmd.new')}])}, t('ed.cmd.add')) : null);
   }
-  function addChar() {
+  function addChar(point = null) {
     const list = quest.characters || [];
     const taken = new Set([...list, ...(quest.items || [])].map(x => x.id));
     let n = list.length + 1; while (taken.has(`npc${n}`)) n++;
     const c = map ? map.getCenter() : null;
     const ch = {id: `npc${n}`, title: t('ed.char.new', n), icon: '🧑', place: {...ZONE_DEFAULTS, radiusM: 20, kind: 'circle',
-      lat: E.round(c?.lat ?? 50.97), lon: E.round(c?.lng ?? 11.03)}, commands: [{id: 'talk', title: t('ed.cmd.talk')}]};
+      lat: point?.lat ?? E.round(c?.lat ?? 50.97), lon: point?.lon ?? E.round(c?.lng ?? 11.03)}, commands: [{id: 'talk', title: t('ed.cmd.talk')}]};
     selected = `char:${ch.id}`;
     apply({...quest, characters: [...list, ch]}, {props: true});
   }
@@ -712,7 +741,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     if (picked) { picked = null; objects?.select(null); }
     const tk = task(selected);
     if (tk && !hasPoint(tk)) apply(E.updateTask(quest, tk.id, {place: point}), {props: true});
-    else addTask(point);
+    else placeMenu(e.latlng);
   }
 
   // Every layer of the panel has its own Leaflet pane: z-index = place in the panel, opacity, display.
@@ -1128,19 +1157,13 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const tk = task(selected);
     const n = tk ? E.tasksOf(quest).indexOf(tk) + 1 : 0;
     return [
-      contour ? h('button', {type: 'button', class: 'button primary', onclick: () => {
-        done();
-        const r = E.addTask(quest, point);
-        selected = r.id;
-        apply(E.updateTask(r.quest, r.id, {place: contour}), {props: true});
-      }}, t('ed.obj.task-contour')) : null,
-      h('button', {type: 'button', class: contour ? 'button' : 'button primary', onclick: () => { done(); addTask(point); }},
-        t(contour ? 'ed.obj.task-circle' : 'ed.obj.task-here')),
+      // Free Play: the same choice as a click on the map — zone, character, item, a task of an activity
+      h('button', {type: 'button', class: 'button primary', onclick: () => { done(); renderProps(); placeMenu(latlng, contour); }},
+        t(contour ? 'ed.obj.add-contour' : 'ed.obj.add-here')),
       contour && tk && hasPoint(tk) ? h('button', {type: 'button', class: 'button', onclick: () => {
         done();
         apply(E.updateTask(quest, tk.id, {place: contour}), {props: true});
       }}, t('ed.obj.task-n-contour', n)) : null,
-      contour ? h('button', {type: 'button', class: 'button', onclick: () => { done(); addZone({...contour}); }}, t('ed.obj.zone-contour')) : null,
       contour && String(selected).startsWith('zone:') ? h('button', {type: 'button', class: 'button', onclick: () => {
         const zid = selected.slice(5); done(); const z = (quest.zones || []).find(x => x.id === zid);
         if (z) updateZone(zid, {place: {...z.place, ...contour}});

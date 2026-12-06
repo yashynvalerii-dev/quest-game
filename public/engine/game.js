@@ -547,7 +547,8 @@ export function apply(quest, prev, event) {
       // K2 items: where a thing is — the backpack ('player'), a step's place, or nowhere
       give: item => moveItem(item, 'player'),
       take: item => moveItem(item, 'nowhere'),
-      place: (item, step) => { if (!nodeOf(quest, String(step))) throw new Error(`no step ${step}`); moveItem(item, `step:${step}`); },
+      // Free Play: a thing lies at a step's place or in a zone (owner 2026-12-06: «Предмет здесь» on the map)
+      place: (item, step) => { if (!spotOf(quest, String(step))) throw new Error(`no step ${step}`); moveItem(item, `step:${step}`); },
       has: item => itemOf(item).at === 'player',
       whereIs: item => itemOf(item).at,
       backpack: () => Object.entries(st.items || {}).filter(([, v]) => v.at === 'player').map(([k]) => k),
@@ -562,7 +563,7 @@ export function apply(quest, prev, event) {
         const w = where === undefined || where === null ? 'player' : String(where);
         if (w === 'player') moveItem(id, 'player');
         else if (w !== 'nowhere') {
-          if (!nodeOf(quest, w)) throw new Error(`spawn: no step ${w}`);
+          if (!spotOf(quest, w)) throw new Error(`spawn: no step ${w}`);
           moveItem(id, `step:${w}`);
         }
         return id;
@@ -714,11 +715,13 @@ export function commandOn(quest, st, obj, cmd) {
   const o = characterOf(quest, obj) || itemDef(quest, st, obj);
   return o?.commands?.find(c => c.id === cmd)?.on !== false;
 }
+/** The place a thing can lie at: a step's place or a zone (Free Play). */
+export const spotOf = (quest, id) => { const n = nodeOf(quest, id); return n ? n.place || {} : (quest.zones || []).find(z => z.id === id)?.place || null; };
 /** An item lying at a step's place, with the player inside that place (by the last GPS fix). */
 export function itemNear(quest, st, id) {
   const at = st.items?.[id]?.at;
   if (!at?.startsWith('step:') || !st.pos) return false;
-  const place = nodeOf(quest, at.slice(5))?.place;
+  const place = spotOf(quest, at.slice(5));
   return Number.isFinite(place?.lat) && zoneDistance(place, st.pos) <= zoneRadius(place);
 }
 const titled = (quest, st, id) => {
@@ -818,6 +821,6 @@ export function viewOf(quest, st) {
       .map(([id, q]) => ({id, text: q.text, options: q.options})),
     // K2: the backpack and the things lying at steps' places (for the phone's «Рюкзак» tab and map)
     bag: itemsWhere(quest, st, at => at === 'player').map(i => ({...i, commands: st.ended ? [] : commandsView(quest, st, i.id, itemDef(quest, st, i.id)?.commands)})),
-    onMap: itemsWhere(quest, st, at => at.startsWith('step:')).map(i => ({...i, place: nodeOf(quest, i.at.slice(5))?.place})).filter(i => Number.isFinite(i.place?.lat)),
+    onMap: itemsWhere(quest, st, at => at.startsWith('step:')).map(i => ({...i, place: spotOf(quest, i.at.slice(5))})).filter(i => Number.isFinite(i.place?.lat)),
   };
 }
