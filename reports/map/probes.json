@@ -141,7 +141,7 @@
     "vars": 1,
     "classTitle": "Механические детали",
     "classText": "Шестерёнки и пружины",
-    "help": 7,
+    "help": 8,
     "helpLink": "#help/items",
     "items": 1,
     "instance": 1,
@@ -175,7 +175,7 @@
   },
   "editor": {
     "codeChars": 267,
-    "blocks": 127,
+    "blocks": 128,
     "playing": "#lab",
     "findings": []
   },
