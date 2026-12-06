@@ -13,6 +13,7 @@ import {runScript, SCRIPT_EVENTS} from './script.js';
 import {settingsOf, normalizeAnswer, nodeOf, edgesFrom, durationMs} from './v2.js';
 import {LIMITS, upgraded, isFree} from '../quest/format.js';
 import {hudView} from './hud.js';
+import {newFog, fogVisit, fogReveal, fogRankAt} from './fog.js';
 
 export const STATE_VERSION = 1;
 
@@ -20,7 +21,7 @@ export function newGame(quest, player = 'p1') {
   return {
     v: STATE_VERSION, questId: quest.id, player, startedAt: null, finished: null,
     active: {}, done: {}, waiting: {}, closed: [], vars: initialVars(quest), points: 0,
-    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {}, zones: {}, timers: {}, chars: {}, cmds: {}, popups: [], acts: {}, hud: {},
+    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {}, zones: {}, timers: {}, chars: {}, cmds: {}, popups: [], acts: {}, hud: {}, fog: newFog(quest.settings?.fog === 'on'),
   };
 }
 
@@ -278,6 +279,7 @@ export function apply(quest, prev, event) {
 
     case 'gps': {
       st.pos = {lat: event.lat, lon: event.lon, accuracy: event.accuracy, at};
+      if (st.fog?.on) fogVisit(st.fog, st.pos); // Free Play stage 3: the fog opens around the walked way
       for (const [id, a] of Object.entries(st.active)) {
         const node = task(id);
         if (!node || !checksOf(node).some(c => c.kind === 'gps') || a.checks.gps === 'ok' || !['circle', 'object'].includes(node.place?.kind)) continue;
@@ -290,10 +292,11 @@ export function apply(quest, prev, event) {
       st.zones ??= {};
       for (const z of quest.zones || []) {
         const prevZ = st.zones[z.id] || {inside: false, goodSince: null};
+        if (prevZ.off) continue; // «выключить зону»: it does not fire even with the player inside
         const r = arrivalStep(z.place, st.pos, at, prevZ);
         if (r.inside && !prevZ.inside) note({type: 'zone-in', node: z.id});
         if (!r.inside && prevZ.inside) note({type: 'zone-out', node: z.id});
-        st.zones[z.id] = {inside: r.inside, goodSince: r.goodSince};
+        st.zones[z.id] = {...prevZ, inside: r.inside, goodSince: r.goodSince};
       }
       // K4 characters: «рядом» by the same arrival rules (their commands show only then)
       st.chars ??= {};
@@ -458,6 +461,19 @@ export function apply(quest, prev, event) {
     note({type: 'activity-started', node: id});
     if (act.start) enter(act.start);
     return true;
+  }
+  function zoneOf(zone) {
+    const id = String(zone ?? '');
+    if (!(quest.zones || []).some(z => z.id === id)) throw new Error(`no zone ${zone}`);
+    st.zones ??= {};
+    return (st.zones[id] ??= {inside: false, goodSince: null});
+  }
+  // a place for the fog: a zone, a step, a character — or the player («player»)
+  function placeOf(where) {
+    const w = String(where ?? '');
+    const place = w === 'player' ? st.pos : (quest.zones || []).find(z => z.id === w)?.place || nodeOf(quest, w)?.place || charPlace(quest, st, w);
+    if (!Number.isFinite(place?.lat)) throw new Error(`no place ${where}`);
+    return place;
   }
   function hudOver(id) {
     const key = String(id ?? '');
@@ -666,6 +682,16 @@ export function apply(quest, prev, event) {
       enableCommand: (o, c) => { checkCommand(o, c); (st.cmds ??= {})[`${o}>${c}`] = true; },
       disableCommand: (o, c) => { checkCommand(o, c); (st.cmds ??= {})[`${o}>${c}`] = false; },
       // K3 zones and time
+      // «уровни» on one ground (owner 2026-12-06): a zone switched off never fires; on again → the next fix decides
+      enableZone: zone => { zoneOf(zone).off = false; },
+      disableZone: zone => { Object.assign(zoneOf(zone), {off: true, inside: false, goodSince: null}); },
+      showZone: zone => { zoneOf(zone).shown = true; },
+      hideZone: zone => { zoneOf(zone).shown = false; },
+      // Туман войны (stage 3): on / off, open it around a place, how well a place is known
+      fogOn: () => { st.fog ??= newFog(); st.fog.on = true; if (st.pos) fogVisit(st.fog, st.pos); },
+      fogOff: () => { if (st.fog) st.fog.on = false; },
+      fogReveal: where => { st.fog ??= newFog(); fogReveal(st.fog, placeOf(where)); },
+      fogKnown: where => ['unknown', 'inferred', 'seen', 'explored'][fogRankAt(st.fog, placeOf(where))],
       inZone: zone => {
         if (!(quest.zones || []).some(z => z.id === String(zone))) throw new Error(`no zone ${zone}`);
         return Boolean(st.zones?.[String(zone)]?.inside);
@@ -827,7 +853,7 @@ export function viewOf(quest, st) {
           commands: commandOn(quest, st, id, TAKE) ? [{id: TAKE, title: null, with: null, targets: []}] : []})),
     ],
     // K3: zones the player sees on the map (the organizer chose «видна игроку»)
-    zones: (quest.zones || []).filter(z => z.visible).map(z => ({id: z.id, title: z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside)})),
+    zones: (quest.zones || []).filter(z => st.zones?.[z.id]?.shown ?? z.visible).map(z => ({id: z.id, title: z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside)})),
     // «сообщение на экране»: the queue, oldest first (the screen shows the first one)
     popups: st.ended ? [] : (st.popups || []).map(m => ({name: m.name, text: m.text, title: m.title || '', icon: m.icon || '', timed: Number.isFinite(m.until), until: m.until ?? null})),
     // «вопрос игроку с вариантами»: open questions, oldest first

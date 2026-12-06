@@ -51,6 +51,8 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
             missed: own.filter(id => !r.kp.some(k => k.step === id)).map(title),
             log: r.log.map(l => ({time: mmss(l.at - r.since), n: l.n, why: l.why}))}))};
         }),
+        fog: st.fog?.on || Object.keys(st.fog?.cells || {}).length ? {on: Boolean(st.fog.on), cells: Object.keys(st.fog.cells).length,
+          explored: Object.values(st.fog.cells).filter(r => r === 3).length} : null,
         ended: st.ended ? {text: st.ended.text, minutes: st.startedAt ? Math.round((st.ended.at - st.startedAt) / 6000) / 10 : null} : null,
         points: v.points, vars: st.vars,
         bag: (v.bag || []).map(i => ({id: i.id, title: i.title, props: st.items?.[i.id]?.props ?? i.props ?? {}})),

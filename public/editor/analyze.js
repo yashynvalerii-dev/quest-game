@@ -85,7 +85,7 @@ export function logicFindings(quest, code) {
       handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`);
       return;
     }
-    if (['onEnter', 'onExit', 'inZone'].includes(name)) {
+    if (['onEnter', 'onExit', 'inZone', 'enableZone', 'disableZone', 'showZone', 'hideZone'].includes(name)) {
       if (typeof a0 === 'string' && !zones.has(a0)) add('error', 'an.no-zone', {zone: a0});
       if (name !== 'inZone') { handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`); return; }
     }
@@ -95,6 +95,8 @@ export function logicFindings(quest, code) {
       if (name.startsWith('on')) { handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`); return; }
     }
     if (['showIndicator', 'hideIndicator', 'indicatorColor', 'indicatorMax'].includes(name) && typeof a0 === 'string' && !hud.has(a0)) add('error', 'an.no-indicator', {id: a0});
+    if (['fogReveal', 'fogKnown'].includes(name) && typeof a0 === 'string' && a0 !== 'player'
+      && !zones.has(a0) && !(quest.nodes || []).some(x => x.id === a0) && !(quest.characters || []).some(c => c.id === a0)) add('error', 'an.no-place', {id: a0});
     if (name === 'onCommand') {
       const cmd = lit(n.arguments[1]);
       if (typeof a0 === 'string') {

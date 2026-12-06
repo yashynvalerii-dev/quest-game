@@ -281,3 +281,14 @@ Scratch, расширения MakeCode. Слой «рецепты» из при�
 - Панель читает состояние сама (`public/engine/hud.js`: `hudView`, `hudShown`), часы (время активности, таймер) идут на
   экране. API: `showIndicator(id)`, `hideIndicator(id)`, `indicatorColor(id, '#RRGGBB')`, `indicatorMax(id, n)` —
   состояние `st.hud[id] = {shown, color, max}`. Неизвестный id — `an.no-indicator` и ошибка сценария.
+
+## 21. Free Play, этап 3 — туман войны и переключатели зон (2026-12-06)
+- `settings.fog`: `off` (по умолчанию) / `on`. Состояние `st.fog = {on, origin, cells: {"ix,iy": 1..3}, last}`;
+  модуль `public/engine/fog.js` — копия логики STALKER GPS `mapKnowledge.js` (b0162, cd18afa) с указанием источника:
+  клетка 10 м, explored 12 / seen 50 / inferred 85 м, визит не чаще 8 м; у нас: точность хуже 30 м — пропуск, отрезок
+  до 300 м заполняется, дальше — скачок; без линии взгляда (нет зданий в движке).
+- API: `fogOn()`, `fogOff()`, `fogReveal(place)` (зона — на её радиус; шаг; персонаж; `"player"`),
+  `fogKnown(place)` → `unknown|inferred|seen|explored`. Карта игрока (`public/map/foglayer.js`) рисует туман.
+- Зоны: `enableZone(z)`, `disableZone(z)` (выключенная не срабатывает и «игрок в зоне» = нет), `showZone(z)`,
+  `hideZone(z)` (видимость на карте игрока; начальная — флажок зоны «видна игроку»). Состояние `st.zones[z] = {inside,
+  goodSince, off?, shown?}`.

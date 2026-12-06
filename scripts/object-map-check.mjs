@@ -151,6 +151,27 @@ async function shots() {
   await page.locator('.ed-left button', {hasText: '+ Персонаж'}).click();
   studio.chars = await page.locator('.ed-left li', {hasText: 'Поговорить'}).count();
   if (studio.chars !== 1) throw new Error(`studio chars: ${JSON.stringify(studio)}`);
+  // Free Play stage 3: the fog layer draws canvas tiles with the explored cells cut out
+  studio.fog = await page.evaluate(async () => {
+    const {createFogLayer} = await import('/map/foglayer.js');
+    const {newFog, fogVisit} = await import('/engine/fog.js');
+    const div = document.createElement('div');
+    div.style.cssText = 'position:fixed;left:0;top:0;width:300px;height:300px;z-index:9999';
+    document.body.append(div);
+    const p = {lat: 50.98, lon: 11.03};
+    const m = window.L.map(div).setView([p.lat, p.lon], 17);
+    const fog = newFog(true); fogVisit(fog, p);
+    createFogLayer(window.L, m).set(fog);
+    await new Promise(r => setTimeout(r, 500));
+    const tiles = [...div.querySelectorAll('canvas')];
+    // the centre pixel of the visit is open (transparent), a far corner is dark
+    const c = tiles.map(t => t.getContext('2d'));
+    const alpha = (x, y) => { for (const t of tiles) { const r = t.getBoundingClientRect(); if (x >= r.left && x < r.right && y >= r.top && y < r.bottom) return t.getContext('2d').getImageData(x - r.left, y - r.top, 1, 1).data[3]; } return -1; };
+    const out = {tiles: c.length, centre: alpha(150, 150), corner: alpha(2, 2)};
+    m.remove(); div.remove();
+    return out;
+  });
+  if (!(studio.fog.tiles > 0 && studio.fog.centre === 0 && studio.fog.corner > 150)) throw new Error(`fog layer: ${JSON.stringify(studio.fog)}`);
   // Free Play stage 4: «Панель игрока» — a new indicator shows in the preview
   await page.locator('.ed-left button', {hasText: 'Панель игрока'}).click();
   await page.locator('.ed-props button', {hasText: '+ Показатель'}).click();
