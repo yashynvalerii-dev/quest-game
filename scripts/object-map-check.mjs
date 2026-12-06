@@ -144,11 +144,13 @@ async function shots() {
   if (!studio.fullscreen) throw new Error('studio: no full screen button');
   await page.evaluate(() => window.__map.closePopup());
   await page.locator('.ed-left button', {hasText: '+ Зона'}).click();
-  await page.locator('.ed-map .leaflet-pm-icon-rectangle').first().click();
-  const mb = await page.locator('.ed-map').boundingBox();
-  await page.mouse.click(mb.x + mb.width * 0.2, mb.y + mb.height * 0.25);
-  await page.waitForTimeout(200);
-  await page.mouse.click(mb.x + mb.width * 0.38, mb.y + mb.height * 0.45); // away from the centre: «+ Зона» stands there
+  // the rectangle tool is there; a drawn rectangle (Geoman «pm:create») becomes a zone of that form. Clicks of the tool
+  // land on whatever lies under them (objects, markers), so the shape is handed over the way Geoman hands it over.
+  studio.drawTool = await page.locator('.ed-map .leaflet-pm-icon-rectangle').count();
+  await page.evaluate(() => {
+    const m = window.__map, c = m.getCenter(), d = 0.0008;
+    m.fire('pm:create', {shape: 'Rectangle', layer: window.L.rectangle([[c.lat - d, c.lng - d * 1.5], [c.lat + d, c.lng + d * 1.5]])});
+  });
   await page.waitForTimeout(800);
   studio.zones = await page.locator('.ed-left li', {hasText: 'Зона'}).count();
   studio.zoneCard = (await page.locator('.ed-props').innerText()).replace(/\s+/g, ' ').slice(0, 120);
