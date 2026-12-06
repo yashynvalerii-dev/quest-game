@@ -351,7 +351,10 @@ async function labCheck(browser, base, shotOf, errors) {
   let lost = 0;
   for (let i = 0; i < 30; i++) {
     const want = i % 2 ? 'Сейчас' : 'Дневник';
-    const b = await page.locator('.phone .ph-tabs button', {hasText: want}).boundingBox();
+    // a redraw may replace the tab bar at this very moment: look again (the press itself is what is tested)
+    let b = null;
+    for (let k = 0; k < 20 && !b; k++) { b = await page.locator('.phone .ph-tabs button', {hasText: want}).boundingBox().catch(() => null); if (!b) await page.waitForTimeout(50); }
+    if (!b) throw new Error(`lost clicks: no tab «${want}»`);
     await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
     await page.mouse.down();
     await page.waitForTimeout(650);
