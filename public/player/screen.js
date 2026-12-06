@@ -50,6 +50,7 @@ export function renderPlayerScreen(root, opts) {
     return;
   }
   root.textContent = '';
+  holdPresses(root);
   const body = h('div', {class: `ph-body${tab === 'map' ? ' is-map' : ''}`, 'data-tab': tab});
   if (tab === 'map' && opts.mapHost) body.append(opts.mapHost);
   else if (tab === 'bag') body.append(bagView(view.bag || [], ev => opts.onAction?.(ev)));
@@ -60,6 +61,22 @@ export function renderPlayerScreen(root, opts) {
   if (tab === 'map') opts.onMapShown?.();
   if (scroll) body.scrollTop = scroll;
   if (focusKey) root.querySelector(`input[data-key="${CSS.escape(focusKey)}"]`)?.focus();
+}
+
+// One press — one action (scenario department 2026-12-06): a pressed button shows it at once and stays pressed (and
+// disabled) until the screen is redrawn with the result, so a second quick press cannot send the action twice.
+const HELD = new WeakSet();
+function holdPresses(root) {
+  if (HELD.has(root)) return;
+  HELD.add(root);
+  root.addEventListener('click', e => {
+    // not the map tab: it is never rebuilt (its own buttons switch layers, size, «ко мне»)
+    const b = e.target.closest?.('.ph-body:not(.is-map) button, .ph-popup button');
+    if (!b || b.disabled) return;
+    b.classList.add('is-pressed');
+    setTimeout(() => { if (b.isConnected) b.disabled = true; }, 0); // after its own handler ran
+    setTimeout(() => { if (b.isConnected) { b.disabled = false; b.classList.remove('is-pressed'); } }, 1500); // no redraw came
+  });
 }
 
 /** «Панель игрока» (Free Play stage 4): the scenarist's indicators — a number, a bar, text or yes/no — always in sight. */

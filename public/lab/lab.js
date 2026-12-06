@@ -43,6 +43,17 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   let phoneTab = 'now';
   let sideSig = '';
   let lastTest = null; // the last test-file run (docs/LAB_RUN_FORMAT.md), goes into the report
+  // Lost clicks (scenario department 2026-12-06): the lab redraws twice a second; a button rebuilt between pressing and
+  // releasing never gets its «click». While a button is held, redraws wait; the one they owe comes right after.
+  let pressing = 0, owedPaint = false;
+  const PRESS_MAX_MS = 1500; // a press that never ends (the pointer left the window) stops holding redraws
+  root.addEventListener('pointerdown', e => { if (e.target.closest?.('button, a, select, input, [role="tab"]')) pressing = performance.now(); }, true);
+  const release = () => {
+    if (!pressing) return;
+    pressing = 0;
+    setTimeout(() => { if (owedPaint && ui.players) { owedPaint = false; paint(true); } }, 0); // after the «click» itself
+  };
+  for (const type of ['pointerup', 'pointercancel']) root.addEventListener(type, release, true);
   let report = {dirty: false, cloud: undefined, last: 0, state: 'wait', at: null, busy: false};
   const noises = new Map();
   const markers = new Map();
@@ -447,6 +458,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
 
   function paint(force = false) {
     if (!ui.players) return;
+    if (pressing && performance.now() - pressing < PRESS_MAX_MS) { owedPaint = true; return; }
     lastPaint = performance.now();
     const now = clock.now();
     // time
