@@ -182,3 +182,18 @@ test('by kind: how many things of a class the player has; take N of them all or 
   assert.ok(codes('onStart(function () { set("n", countOf("g1")); });').includes('an.no-class'));
   assert.ok(!codes('onStart(function () { set("n", countOf("gear")); });').includes('an.no-class'));
 });
+
+test('interface sounds: the scenario names one, the engine passes it to the phone; an unknown one is an error', async () => {
+  const {newGame, apply} = await import('../public/engine/game.js');
+  const {logicFindings} = await import('../public/editor/analyze.js');
+  const {SOUNDS, UI_SOUNDS} = await import('../public/engine/sounds.js');
+  const {existsSync} = await import('node:fs');
+  assert.equal(SOUNDS.length, 100);
+  for (const n of Object.values(UI_SOUNDS)) assert.ok(SOUNDS.includes(n) && existsSync(new URL(`../public/assets/sounds/${n}.mp3`, import.meta.url)), n);
+  const q = code => ({format: 'quest-game/scenario', formatVersion: 2, id: 'q-s', title: 's', status: 'draft', settings: {scoring: 'none', mode: 'self', contact: 'x'},
+    vars: [], participants: [], nodes: [], edges: [], items: [], script: {code}});
+  const code = 'onStart(function () { sound("bong_001"); });';
+  const r = apply(q(code), newGame(q(code), 'p'), {type: 'start', at: 1});
+  assert.ok(r.notes.some(n => n.type === 'sound' && n.node === 'bong_001'));
+  assert.ok(logicFindings(q(''), 'onStart(function () { sound("bang"); });').some(f => f.code === 'an.no-sound'));
+});

@@ -3,6 +3,7 @@
 // JavaScript with the sandbox's own parser (acorn) and the quest. Plus the robot player (public/engine/robot.js).
 // Texts: public/locales/ru.js 'an.*'. Tests: tests/analyze.test.mjs.
 import '../vendor/js-interpreter.js'; // puts the acorn parser on globalThis
+import {SOUNDS} from '../engine/sounds.js';
 import {inspectScript, SCRIPT_EVENTS} from '../engine/script.js';
 import {validateQuest, upgraded} from '../quest/format.js';
 import {explore} from '../engine/robot.js';
@@ -73,6 +74,7 @@ export function logicFindings(quest, code) {
       return;
     }
     const a0 = lit(n.arguments[0]);
+    if (name === 'sound' && typeof a0 === 'string' && !SOUNDS.includes(a0)) add('error', 'an.no-sound', {name: a0});
     if (['spawn', 'countOf', 'takeOf'].includes(name) && typeof a0 === 'string' && !(items.get(a0) && !items.get(a0).of)) add('error', 'an.no-class', {item: a0});
     const ITEM_CALLS = ['give', 'take', 'place', 'has', 'whereIs', 'prop', 'setProp', 'itemTitle', 'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'onGet', 'onLose'];
     if (ITEM_CALLS.includes(name) && typeof a0 === 'string') {

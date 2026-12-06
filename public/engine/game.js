@@ -7,6 +7,7 @@
 // Notes (for the screen): opened · arrived · left · checked · wrong · completed · failed · message · finished ·
 // waiting · refused.
 import {arrivalStep, zoneDistance, zoneRadius} from './arrival.js';
+import {SOUNDS} from './sounds.js';
 import {evaluate} from './conditions.js';
 import {calc} from './logic.js';
 import {runScript, SCRIPT_EVENTS} from './script.js';
@@ -655,6 +656,8 @@ export function apply(quest, prev, event) {
       unask: id => { if (st.asks) delete st.asks[String(id)]; },
       // «сообщение на экране» (scenario department 2026-12-02; Wherigo MessageBox): seconds > 0 — for that long,
       // otherwise until OK. The same name replaces the earlier one; a queue of at most 10; the diary unless diary: false.
+      // an interface sound on the phone (Kenney Interface Sounds): the engine only says which one
+      sound: name => { if (!SOUNDS.includes(String(name))) throw new Error(`no sound ${name}`); note({type: 'sound', node: String(name)}); },
       popup: (name, text, opts = {}) => {
         if (st.ended) return;
         const key = String(name ?? '').trim();
