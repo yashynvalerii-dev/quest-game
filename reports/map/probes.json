@@ -139,9 +139,10 @@
   },
   "studio": {
     "vars": 1,
-    "items": 1,
     "help": 7,
     "helpLink": "#help/items",
+    "items": 1,
+    "instance": 1,
     "toolbox": 17,
     "library": 1,
     "logicFull": 1,
@@ -183,12 +184,12 @@
     "pmap": {
       "normal": {
         "street": 3,
-        "place": 6
+        "place": 5
       },
       "me": 1,
       "large": {
         "street": 3,
-        "place": 4
+        "place": 2
       },
       "scale": "1.3"
     },
