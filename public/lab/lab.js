@@ -666,6 +666,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     return h('details', {class: 'lab-state', open: true}, h('summary', {}, t('lab.state', p.name)),
       h('ul', {},
         row(t('lab.state.vars'), vars.length ? vars.map(([k, v]) => `${k} = ${typeof v === 'object' ? JSON.stringify(v) : v}`).join('; ') : '—'),
+        row(t('lab.state.mem'), Object.keys(p.state.mem || {}).length ? Object.entries(p.state.mem).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join('; ').slice(0, 600) : '—'),
         row(t('lab.state.timers'), timers.length ? timers.map(([k, due]) => `${k}: ${Math.max(0, Math.ceil((due - now) / 1000))} с`).join('; ') : '—'),
         row(t('lab.state.zones'), zones.length ? zones.join(', ') : '—'),
         row(t('lab.state.near'), near.length ? near.join(', ') : '—'),
