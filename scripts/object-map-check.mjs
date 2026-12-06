@@ -175,6 +175,20 @@ async function shots() {
   const copied = await page.evaluate(() => window.__copied || document.querySelector('.ed-issues textarea')?.value || '');
   studio.logicCopy = /## Блоки на экране/.test(copied) && /## Объекты мира/.test(copied) && /## Мир на местности/.test(copied); // the whole quest (owner 2026-12-06)
   if (studio.logicFull !== 1 || studio.logicFullAfterEsc !== 0 || !studio.logicCopy) throw new Error(`studio logic tools: ${JSON.stringify({full: studio.logicFull, esc: studio.logicFullAfterEsc, copy: copied.slice(0, 120)})}`);
+  // П3 (owner 2026-12-06): the quest may be written in code — switch, type, see the check, switch back
+  await page.evaluate(() => { window.confirm = () => true; });
+  await page.locator('.ed-tabs button', {hasText: 'Код JS'}).click();
+  await page.locator('.ed-codetab button', {hasText: 'Вести квест кодом'}).click();
+  await page.locator('.ed-code-edit').fill('onStart(function () { signal("alarm", 1); });\nonSignal("alarm", function (d) { log(d); });');
+  await page.waitForTimeout(800);
+  studio.codeStatus = await page.locator('.ed-code-status').innerText();
+  await shot('15c-studio-code-mode');
+  await page.locator('.ed-tabs button', {hasText: 'Логика'}).click();
+  studio.logicIsCode = await page.locator('.ed-code-only').count();
+  await page.locator('.ed-tabs button', {hasText: 'Код JS'}).click();
+  await page.locator('.ed-codetab button', {hasText: 'Вернуться к кубикам'}).click();
+  if (!/Код в порядке: обработчиков событий — 2/.test(studio.codeStatus) || studio.logicIsCode !== 1) throw new Error(`studio code mode: ${JSON.stringify({status: studio.codeStatus, logic: studio.logicIsCode})}`);
+  await page.locator('.ed-tabs button', {hasText: 'Логика'}).click();
   await page.locator('.ed-tabs button', {hasText: 'Код JS'}).click();
   studio.codeTab = await page.locator('.ed-codetab pre').count();
   await page.locator('.ed-bar button', {hasText: 'Играть'}).click();

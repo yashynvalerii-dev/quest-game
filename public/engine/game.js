@@ -657,6 +657,9 @@ export function apply(quest, prev, event) {
       propNames: obj => Object.keys(propsOf(obj)),
       zones: () => (quest.zones || []).map(z => z.id),
       characters: () => (quest.characters || []).map(c => c.id),
+      // П3 (owner 2026-12-06): the scenario's own events — one part tells, the others listen (broadcast / Godot signals)
+      signal: (name, data = null) => { const n = String(name ?? '').trim(); if (!n) throw new Error('signal: no name');
+        note({type: 'signal', node: n.slice(0, 40), value: data === undefined ? null : data}); },
       // the lab's journal (as print / console.log): what the scenario wants to see while it runs
       log: value => { note({type: 'log', message: typeof value === 'string' ? value.slice(0, 300) : JSON.stringify(value ?? null)?.slice(0, 300) ?? 'null'}); },
       // by kind, as in games (owner 2026-12-06, crafting): «сколько шестерёнок у игрока», «забрать 3 шестерёнки» — any of them

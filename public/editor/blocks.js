@@ -23,7 +23,8 @@ export const EVENT_BLOCKS = Object.freeze({
   qg_on_command: {api: 'onCommand', command: true}, // K4: onCommand(obj, cmd, function (target) {…})
   qg_on_close: {api: 'onClose', popup: true},       // «сообщение на экране» closed by the player
   qg_on_dialog_end: {api: 'onDialogEnd', char: true}, // an Ink talk with a character ended
-  qg_on_ping: {api: 'onPing', ping: true}, // stage 5a: a team ping arrived (the handler's step = who)
+  qg_on_ping: {api: 'onPing', ping: true},
+  qg_on_signal: {api: 'onSignal', signal: true}, // П3: «когда пришёл сигнал [имя]»; the data — «данные сигнала» // stage 5a: a team ping arrived (the handler's step = who)
   qg_on_act_start: {api: 'onActivityStart', act: true}, // Free Play 2б: an activity started
   qg_on_act_end: {api: 'onActivityEnd', act: true, result: true}, // …ended: any / done / failed
 });
@@ -67,6 +68,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
         if (ev.result) this.appendDummyInput().appendField(new Blockly.FieldDropdown([[t('blk.act.any'), ANY], [t('blk.act.done'), 'done'], [t('blk.act.failed'), 'failed']]), 'RESULT');
         if (ev.char) this.appendDummyInput().appendField(new Blockly.FieldDropdown(charOptions), 'CHAR');
         if (ev.ping) this.appendDummyInput().appendField(new Blockly.FieldDropdown([[t('blk.ping.any'), ANY], ...['here', 'danger', 'found', 'help'].map(k => [t(`play.ping.${k}`), k])]), 'PING');
+        if (ev.signal) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.signal-name')), 'SIGNAL');
         if (ev.popup) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.popup-name')), 'POPUP');
         if (ev.command) this.appendDummyInput().appendField(new Blockly.FieldTextInput('talk'), 'CMD').appendField(t('blk.at')).appendField(new Blockly.FieldDropdown(objOptions), 'OBJ');
         this.appendStatementInput('DO').appendField(t('blk.do'));
@@ -81,7 +83,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
         return `${ev.api}(${quote(block.getFieldValue('ACT'))}, function (step) {\n${inner}});\n`;
       }
       if (ev.command) return `onCommand(${quote(block.getFieldValue('OBJ'))}, ${quote(block.getFieldValue('CMD'))}, function (step, obj) {\n${body(block)}});\n`;
-      const key = ev.step ? 'STEP' : ev.item ? 'ITEM' : ev.ask ? 'ASK' : ev.zone ? 'ZONE' : ev.timer ? 'TIMER' : ev.popup ? 'POPUP' : ev.char ? 'CHAR' : ev.ping ? 'PING' : null;
+      const key = ev.step ? 'STEP' : ev.item ? 'ITEM' : ev.ask ? 'ASK' : ev.zone ? 'ZONE' : ev.timer ? 'TIMER' : ev.popup ? 'POPUP' : ev.char ? 'CHAR' : ev.ping ? 'PING' : ev.signal ? 'SIGNAL' : null;
       const step = key ? block.getFieldValue(key) : null;
       const head = key && step && step !== ANY ? `${ev.api}(${quote(step)}, function (step) {\n` : `${ev.api}(function (step) {\n`;
       return `${head}${body(block)}});\n`;
@@ -345,6 +347,10 @@ export function defineGameBlocks(Blockly, js, ctx) {
   tbl('qg_table_has', b => { b.appendValueInput('T').appendField(t('blk.qg_table_has')); b.appendValueInput('KEY').appendField(t('blk.qg_table_has.key')); b.setInputsInline(true); },
     b => [`Object.prototype.hasOwnProperty.call(${value(b, 'T', '{}')} || {}, String(${K(b)}))`, js.ORDER_FUNCTION_CALL ?? 2], 'Boolean');
   tbl('qg_table_keys', b => b.appendValueInput('T').appendField(t('blk.qg_table_keys')), b => [`Object.keys(${value(b, 'T', '{}')} || {})`, js.ORDER_FUNCTION_CALL ?? 2], 'Array');
+  // П3: send a signal with data; inside «когда пришёл сигнал» — its data
+  action('qg_signal', b => { b.appendValueInput('NAME').appendField(t('blk.qg_signal')); b.appendValueInput('DATA').appendField(t('blk.qg_signal.data')); b.setInputsInline(true); },
+    b => `signal(${value(b, 'NAME', "''")}${js.valueToCode(b, 'DATA', js.ORDER_NONE ?? 99) ? `, ${js.valueToCode(b, 'DATA', js.ORDER_NONE ?? 99)}` : ''});\n`);
+  reporter('qg_signal_data', b => b.appendDummyInput().appendField(t('blk.qg_signal_data')), null, () => ['step', js.ORDER_ATOMIC ?? 0]);
   // queries to the world and the journal (owner 2026-12-06, П1)
   reporter('qg_items_in', b => b.appendValueInput('WHERE').appendField(t('blk.qg_items_in')), 'Array', b => [`itemsIn(${slotCode(b, 'WHERE')})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_items_of', b => b.appendValueInput('CLS').appendField(t('blk.qg_items_of')), 'Array', b => [`itemsOf(${slotCode(b, 'CLS')})`, js.ORDER_FUNCTION_CALL ?? 2]);
@@ -415,6 +421,7 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.game'), colour: String(COLOR.action), contents: [
       {kind: 'block', type: 'qg_say', inputs: {TEXT: shadowText(t('blk.say-example'))}},
       {kind: 'block', type: 'qg_popup', inputs: {TEXT: shadowText(t('blk.say-example'))}}, block('qg_on_close'), block('qg_close_popup'), block('qg_sound'), {kind: 'block', type: 'qg_log', inputs: {VALUE: {shadow: {type: 'text', fields: {TEXT: 'проверка'}}}}}, block('qg_all'),
+      {kind: 'block', type: 'qg_signal', inputs: {NAME: {shadow: {type: 'text', fields: {TEXT: t('blk.signal-name')}}}}}, block('qg_on_signal'), block('qg_signal_data'),
       {kind: 'block', type: 'qg_end_game', inputs: {TEXT: shadowText(t('play.ended'))}},
       {kind: 'block', type: 'qg_points', inputs: {N: shadowNum(10)}},
       block('qg_open'),

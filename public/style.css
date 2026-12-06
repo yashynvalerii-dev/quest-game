@@ -691,3 +691,6 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .phone .button:not(.primary) { color: #14231c; background: #fff; border-color: #cfd6cf; }
 .phone .button.primary { color: #1a1408; background: #f2b544; border-color: #f2b544; }
 .phone .ph-popup-card { color: #14231c; }
+.ed-code-edit { width: 100%; min-height: 60vh; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; background: #0b120e; color: #e9efe9; border: 1px solid #2c3a32; border-radius: 6px; padding: 10px; tab-size: 2; }
+.ed-code-status.is-bad { color: #ffb4a8; }
+.ed-api p { margin: 4px 0; font-size: 12px; word-break: break-word; }

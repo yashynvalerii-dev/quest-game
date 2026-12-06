@@ -109,3 +109,20 @@ test('П2: code variables remember between events; tables «ключ → зна�
   const bad = {...q, zones: [{...q.zones[0], props: {'не латиница': 1}}]};
   assert.ok(validateQuest(bad).issues.some(i => i.code === 'item.props'));
 });
+
+test('П3: signals — one part tells, another listens with the data; the analyzer pairs senders and listeners; code mode is valid', async () => {
+  const {newGame, apply} = await import('../public/engine/game.js');
+  const {logicFindings} = await import('../public/editor/analyze.js');
+  const {validateQuest} = await import('../public/quest/format.js');
+  const q = code => ({format: 'quest-game/scenario', formatVersion: 2, id: 'q-p3', title: 'p', status: 'draft', settings: {scoring: 'none', mode: 'self', contact: 'x'},
+    vars: [{id: 'out', kind: 'text', initial: ''}], participants: [], nodes: [], edges: [], items: [], script: {mode: 'code', code}});
+  const code = 'onStart(function () { signal("alarm", {level: 3}); });\nonSignal("alarm", function (data) { set("out", "level " + data.level); });';
+  const r = apply(q(code), newGame(q(code), 'p'), {type: 'start', at: 1});
+  assert.equal(r.state.vars.out, 'level 3');
+  assert.ok(r.notes.some(n => n.type === 'signal' && n.node === 'alarm'));
+  const codes = c => logicFindings(q(c), c).map(f => f.code);
+  assert.ok(codes('onStart(function () { signal("x"); });').includes('an.signal-unheard'));
+  assert.ok(codes('onSignal("y", function () {});').includes('an.signal-never-sent'));
+  assert.ok(!validateQuest(q(code)).issues.some(i => i.code === 'quest.script'));
+  assert.ok(validateQuest({...q(code), script: {mode: 'magic', code}}).issues.some(i => i.code === 'quest.script'));
+});

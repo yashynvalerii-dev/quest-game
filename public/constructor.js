@@ -2,6 +2,7 @@
 // The screen edits the quest only through public/quest/edit.js and checks it with public/quest/format.js,
 // so what is saved is always the engine's own format. The map is Leaflet with OpenStreetMap tiles.
 import {t, issueText} from './i18n.js';
+import {inspectScript, SCRIPT_EVENTS, SCRIPT_ACTIONS} from './engine/script.js';
 import {validateQuest, toV2, RADIUS_PRESETS, DEFAULTS, LIMITS, ZONE_DEFAULTS} from './quest/format.js';
 import * as E from './quest/edit.js';
 import {removeQuest, canDelete} from './quest/remove.js';
@@ -17,7 +18,7 @@ import {realTexts, gameTexts} from './map/text.js';
 import {createTextLayer} from './map/textlayer.js';
 import {loadBlockly, BLOCKLY} from './editor/editor.js';
 import {mountLogic} from './editor/logic.js';
-import {buildReport, reportMarkdown} from './editor/analyze.js';
+import {buildReport, reportMarkdown, logicFindings} from './editor/analyze.js';
 import {snapshotText} from './editor/snapshot.js';
 import {renderReport} from './editor/report-view.js';
 import {displayVersion} from './version.js';
@@ -371,13 +372,54 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       try { await ensureLogic(); logic?.resize(); if (task(selected)) logic?.showStep(selected); }
       catch (error) { record('studio.blockly', errorData(error)); ui.logicBox.textContent = t('se.load-error', error?.code || 'unknown'); }
     }
-    if (tab === 'code') {
-      ui.codeBox.textContent = '';
-      ui.codeBox.append(h('p', {class: 'ed-note'}, t('se.code-note')), h('pre', {class: 'se-code'}, currentCode() || t('se.code-empty')));
+    if (tab === 'code') renderCode();
+  }
+  // П3 (owner 2026-12-06): the quest may be written in code — the same API as the blocks; one source at a time
+  const codeMode = () => quest.script?.mode === 'code';
+  function renderCode() {
+    ui.codeBox.textContent = '';
+    const api = h('details', {class: 'ed-api'}, h('summary', {}, t('se.api')),
+      h('p', {}, h('b', {}, t('se.api.events')), ' ', Object.keys(SCRIPT_EVENTS).join(', ')),
+      h('p', {}, h('b', {}, t('se.api.actions')), ' ', SCRIPT_ACTIONS.join(', ')),
+      h('small', {}, t('se.api.more')));
+    if (!codeMode()) {
+      ui.codeBox.append(h('p', {class: 'ed-note'}, t('se.code-note')),
+        h('button', {type: 'button', class: 'button', onclick: () => {
+          if (!confirm(t('se.to-code-confirm'))) return;
+          const code = currentCode();
+          logic?.dispose(); logic = null; ui.logicTools = null;
+          apply({...quest, script: {mode: 'code', code}});
+          renderCode();
+        }}, t('se.to-code')), api, h('pre', {class: 'se-code'}, currentCode() || t('se.code-empty')));
+      return;
     }
+    const status = h('p', {class: 'ed-code-status'});
+    const check = code => {
+      const r = inspectScript(code);
+      const f = r.ok ? logicFindings(quest, code).filter(x => x.level === 'error') : [];
+      status.textContent = !r.ok ? `⚠️ ${t('se.code-error', r.error.line ?? '?', r.error.message)}` : f.length ? `⚠️ ${t(f[0].code, f[0].params)}` : t('se.code-ok', r.handlers.length);
+      status.classList.toggle('is-bad', !r.ok || f.length > 0);
+    };
+    let timer = null;
+    const area = h('textarea', {class: 'se-code ed-code-edit', spellcheck: false, value: quest.script?.code || '', 'aria-label': t('ed.tab.code'),
+      oninput: e => { const code = e.target.value; check(code); clearTimeout(timer); timer = setTimeout(() => apply({...quest, script: {mode: 'code', code}}), 500); },
+      onkeydown: e => { if (e.key === 'Tab') { e.preventDefault(); const a = e.target, s = a.selectionStart; a.setRangeText('  ', s, a.selectionEnd, 'end'); a.dispatchEvent(new Event('input')); } }});
+    ui.codeBox.append(h('p', {class: 'ed-note'}, t('se.code-mode')), status, area, api,
+      h('button', {type: 'button', class: 'button', onclick: () => {
+        if (!confirm(t('se.to-blocks-confirm'))) return;
+        apply({...quest, script: {code: ''}});
+        renderCode();
+      }}, t('se.to-blocks')));
+    check(area.value);
   }
   async function ensureLogic() {
     if (logic) return logic;
+    if (codeMode()) { // the code is the source: the blocks would overwrite it
+      ui.logicBox.textContent = '';
+      ui.logicBox.append(h('div', {class: 'ed-note ed-code-only'}, h('p', {}, t('se.logic-is-code')),
+        h('button', {type: 'button', class: 'button', onclick: () => setTab('code')}, t('se.open-code'))));
+      return null;
+    }
     const lib = await loadBlockly();
     if (logic || !ui.logicBox.isConnected) return logic;
     ui.logicBox.textContent = '';
