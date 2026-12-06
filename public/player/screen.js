@@ -70,10 +70,12 @@ function holdPresses(root) {
   if (HELD.has(root)) return;
   HELD.add(root);
   root.addEventListener('click', e => {
-    const b = e.target.closest?.('.ph-body button, .ph-popup button');
+    // not the map tab: it is never rebuilt (its own buttons switch layers, size, «ко мне»)
+    const b = e.target.closest?.('.ph-body:not(.is-map) button, .ph-popup button');
     if (!b || b.disabled) return;
     b.classList.add('is-pressed');
     setTimeout(() => { if (b.isConnected) b.disabled = true; }, 0); // after its own handler ran
+    setTimeout(() => { if (b.isConnected) { b.disabled = false; b.classList.remove('is-pressed'); } }, 1500); // no redraw came
   });
 }
 
