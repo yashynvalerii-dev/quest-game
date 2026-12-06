@@ -322,6 +322,22 @@ async function labCheck(browser, base, shotOf, errors) {
   await page.locator('.lab-controls button', {hasText: 'GPS:'}).click();
   await page.waitForTimeout(3000);
   await shot('6-lab-choice');
+  // Lost clicks (scenario department 2026-12-06): 30 presses on the phone, each held over a redraw (the lab redraws
+  // twice a second, time ×60) — every press switches the tab exactly once
+  let lost = 0;
+  for (let i = 0; i < 30; i++) {
+    const want = i % 2 ? 'Сейчас' : 'Дневник';
+    const b = await page.locator('.phone .ph-tabs button', {hasText: want}).boundingBox();
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(650);
+    await page.mouse.up();
+    await page.waitForTimeout(120);
+    const on = await page.locator('.phone .ph-tabs button[aria-selected="true"]').innerText();
+    if (on.trim() !== want) lost++;
+  }
+  console.log(`lab presses: 30, lost ${lost}`);
+  if (lost) throw new Error(`lab: ${lost} of 30 held presses lost`);
   // 2026-12-05: the selected player's state and the scenarist's report tools are on the lab's right side
   const statePanel = (await page.locator('.lab-state').innerText().catch(() => '')).replace(/\s+/g, ' ');
   const shareTools = await page.locator('.lab-share button').count();

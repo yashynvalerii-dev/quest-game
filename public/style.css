@@ -381,6 +381,11 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-card p { margin: 0; }
 .ph-card .button, .ph-now .button { min-height: 40px; color: #14231c; border-color: #cfd6cf; }
 .ph-card .button.primary { background: #f2b544; border-color: #f2b544; color: #1a1408; }
+/* a press is seen at once: pressed / held / unavailable look different (scenario department 2026-12-06) */
+.phone button { transition: transform .06s, filter .06s, background-color .06s; touch-action: manipulation; }
+.phone button:not(:disabled):active, .phone button.is-pressed { transform: scale(.96); filter: brightness(.82); }
+.phone button.is-pressed { box-shadow: inset 0 0 0 2px rgba(20, 35, 28, .35); }
+.phone button:disabled:not(.is-pressed) { opacity: .45; cursor: not-allowed; filter: grayscale(.6); }
 .ph-group { padding: 8px 4px 0; color: #4b5a51; display: flex; flex-direction: column; gap: 2px; }
 .ph-distance { font-weight: 700; color: #1c6b46; }
 .ph-hint-line, .ph-need, .ph-eggs { color: #6b776f; font-size: 13px; }
