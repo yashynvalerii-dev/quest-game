@@ -123,6 +123,8 @@ test('П3: signals — one part tells, another listens with the data; the analyz
   const codes = c => logicFindings(q(c), c).map(f => f.code);
   assert.ok(codes('onStart(function () { signal("x"); });').includes('an.signal-unheard'));
   assert.ok(codes('onSignal("y", function () {});').includes('an.signal-never-sent'));
+  assert.deepEqual(codes(code).filter(c => c !== "an.var-never-read"), []); // a paired signal: no remarks about it
+  assert.ok(!codes('onPing("danger", function () {});').includes('an.no-step'));
   assert.ok(!validateQuest(q(code)).issues.some(i => i.code === 'quest.script'));
   assert.ok(validateQuest({...q(code), script: {mode: 'magic', code}}).issues.some(i => i.code === 'quest.script'));
 });

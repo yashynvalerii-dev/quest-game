@@ -127,8 +127,6 @@ export function logicFindings(quest, code) {
       handlers.push(`${name}|${typeof a0 === 'string' ? `${a0}>${cmd ?? '*'}` : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`);
       return;
     }
-    if (name === 'signal') { if (typeof a0 === 'string') sent.add(a0); else sentAny = true; }
-    if (name === 'onSignal') { if (typeof a0 === 'string') listened.add(a0); else listenedAny = true; }
     if (['show', 'hide', 'moveTo', 'talk'].includes(name) && typeof a0 === 'string' && !chars.has(a0)) add('error', 'an.no-character', {char: a0});
     if (name === 'talk' && typeof a0 === 'string' && chars.has(a0) && !(quest.characters || []).find(c => c.id === a0)?.dialog?.trim()) add('error', 'an.no-dialog', {char: a0});
     if (name === 'moveTo' && typeof lit(n.arguments[1]) === 'string' && !nodes.has(lit(n.arguments[1])) && !zones.has(lit(n.arguments[1]))) add('error', 'an.open-no-step', {step: lit(n.arguments[1])});
@@ -158,6 +156,13 @@ export function logicFindings(quest, code) {
       if (typeof a0 === 'string') asked.add(a0); else askedAny = true;
       const opts = n.arguments[2];
       if (opts?.type === 'ArrayExpression' && !opts.elements.length) add('warning', 'an.ask-empty', {ask: a0 ?? '?'});
+    }
+    // signals and pings: their first word is a name / a kind, not a step
+    if (name === 'signal') { if (typeof a0 === 'string') sent.add(a0); else sentAny = true; }
+    if (name === 'onSignal' || name === 'onPing') {
+      if (name === 'onSignal') { if (typeof a0 === 'string') listened.add(a0); else listenedAny = true; }
+      handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`);
+      return;
     }
     if (EVENTS.includes(name) && typeof a0 === 'string') {
       const step = nodes.get(a0);
