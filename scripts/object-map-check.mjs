@@ -190,12 +190,20 @@ async function shots() {
     const m = window.__map, c = m.getCenter(), d = 0.0008;
     m.fire('pm:create', {shape: 'Rectangle', layer: window.L.rectangle([[c.lat - d, c.lng - d * 1.5], [c.lat + d, c.lng + d * 1.5]])});
   });
+  // owner 2026-12-06: a drawn form asks what it is; the selected zone may take the form instead
+  await page.waitForSelector('.ed-place-menu', {timeout: 5000});
+  studio.drawMenu = await page.locator('.ed-place-menu b').innerText();
+  studio.replace = await page.locator('.ed-place-menu button', {hasText: 'Заменить форму'}).count();
+  await page.locator('.ed-place-menu button', {hasText: 'Зону'}).click();
   await page.waitForTimeout(800);
   studio.zones = await page.locator('.ed-left li', {hasText: 'Зона'}).count();
   studio.zoneCard = (await page.locator('.ed-props').innerText()).replace(/\s+/g, ' ').slice(0, 120);
   await shot('17-studio-zones');
   console.log(`studio: ${JSON.stringify(studio)}`);
-  if (studio.zones !== 2 || !/нарисованной форме/.test(studio.zoneCard)) throw new Error(`studio zones: ${JSON.stringify(studio)}`);
+  if (studio.zones !== 2 || !/нарисованной форме/.test(studio.zoneCard) || !/эту форму/.test(studio.drawMenu) || studio.replace !== 1) throw new Error(`studio zones: ${JSON.stringify(studio)}`);
+  // the same «Место» block everywhere: the zone has coordinates and «Править форму на карте»
+  studio.placeBlock = await page.locator('.ed-props .ed-place-block').count();
+  if (!studio.placeBlock) throw new Error(`studio: no «Место» block ${JSON.stringify(studio)}`);
   // K4: a character with its button (the first one came with the dialogue step)
   await page.locator('.ed-left button', {hasText: '+ Персонаж'}).click();
   studio.chars = await page.locator('.ed-left li', {hasText: 'Поговорить'}).count();
