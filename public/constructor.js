@@ -129,6 +129,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   let catalog = [];         // every area Broker has published — metadata only
   let areaInfo = new Map(); // id → {count, dataTimestamp} of a loaded area
   let areaQuery = '';
+  let drawingNow = false, drawnAt = 0; // Geoman drawing: map clicks belong to the tool
   let areaMark = null;      // the outline of an area shown on the map
   const hiddenKey = () => `qg.areaHidden.${quest?.id}`;
   const hiddenAreas = () => { try { return new Set(JSON.parse(localStorage.getItem(hiddenKey()) || '[]')); } catch { return new Set(); } };
@@ -734,7 +735,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
 
   function onMapClick(e) {
     // A click inside a control whose buttons were just redrawn (layer panel) arrives with a detached target: not a map click.
-    if (map.pm?.globalDrawModeEnabled?.()) return; // a click of the drawing tool, not «put a task here»
+    // a click of the drawing tool (or the one that just finished a shape), not «what to put here»
+    if (map.pm?.globalDrawModeEnabled?.() || drawingNow || Date.now() - drawnAt < 400) return;
     const target = e.originalEvent?.target;
     if (target && (!ui.mapBox.contains(target) || target.closest?.('.leaflet-control'))) return;
     const point = {lat: E.round(e.latlng.lat), lon: E.round(e.latlng.lng)};
@@ -906,6 +908,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       drawPolygon: true, drawRectangle: true, drawCircle: true, editMode: false, dragMode: false, cutPolygon: false,
       removalMode: false, rotateMode: false});
     map.pm.setGlobalOptions({snappable: true, snapDistance: 15, allowSelfIntersection: false});
+    map.on('pm:drawstart', () => { drawingNow = true; });
+    map.on('pm:drawend', () => { drawingNow = false; drawnAt = Date.now(); });
     map.on('pm:create', e => {
       if (drawingArea) { drawingArea = false; const b = bboxOf(e.layer.getBounds()); e.layer.remove(); if (b) estimateDraft(b); return; }
       const place = placeOfLayer(e.shape, e.layer);
