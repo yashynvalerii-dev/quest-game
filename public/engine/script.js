@@ -39,7 +39,7 @@ export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points
   'startActivity', 'finishActivity', 'failActivity', 'activityState', 'activityPoints', 'activityTime',
   'showIndicator', 'hideIndicator', 'indicatorColor', 'indicatorMax',
   'enableZone', 'disableZone', 'showZone', 'hideZone', 'fogOn', 'fogOff', 'fogReveal', 'fogKnown',
-  'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'countOf', 'takeOf', 'sound', 'talk']);
+  'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'countOf', 'takeOf', 'sound', 'talk', 'navigate', 'navOff', 'distanceTo']);
 
 const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'onStart' || name === 'onFinish'
   ? `function ${name}(f) { __qgOn('${type}', null, f); }`
