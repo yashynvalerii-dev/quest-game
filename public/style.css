@@ -609,3 +609,10 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-popup-card h3 { margin: 0 0 6px; }
 .ph-popup-card p { margin: 0 0 12px; white-space: pre-wrap; }
 .ph-popup-foot { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+
+/* «Логика»: full screen and the tools (owner 2026-12-06) */
+.ed-logic-tools { position: absolute; top: 8px; right: 70px; z-index: 60; display: flex; gap: 6px; }
+.ed-logic-tools .button { min-height: 34px; padding: 4px 10px; font-size: 14px; background: #fff; color: #14231c; border: 1px solid #b9c7bd; }
+.ed-logic-tools .button:hover { background: #eef3ee; }
+.ed-logic.is-full { position: fixed; inset: 0; z-index: 1500; height: 100vh; min-height: 0; background: #fff; }
+body.ed-logic-full { overflow: hidden; }
