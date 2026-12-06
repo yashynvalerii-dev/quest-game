@@ -175,7 +175,7 @@
   },
   "editor": {
     "codeChars": 267,
-    "blocks": 128,
+    "blocks": 131,
     "playing": "#lab",
     "findings": []
   },
@@ -186,7 +186,7 @@
     "pmap": {
       "normal": {
         "street": 3,
-        "place": 5
+        "place": 6
       },
       "me": 1,
       "large": {
