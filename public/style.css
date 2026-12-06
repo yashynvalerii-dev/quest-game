@@ -631,3 +631,12 @@ body.ed-logic-full { overflow: hidden; }
 .ed-catalog-groups .button { padding: 2px 8px; font-size: 12px; }
 .ed-catalog { max-height: 260px; overflow-y: auto; }
 .ed-catalog-toggle { margin-top: 6px; }
+.ph-talk .ph-talk-choices { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.ph-talk .ph-talk-choices .button { text-align: left; white-space: normal; }
+.ed-dialog .ed-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+.ed-dialog-status.is-bad { color: #ffb4a8; }
+.ed-dialog-play { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.ed-dialog-play p { margin: 0; }
+.ed-dialog-play .ed-dialog-fx { opacity: .7; font-size: 12px; }
+.ed-dialog-play .button { text-align: left; white-space: normal; }
+.ed-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }

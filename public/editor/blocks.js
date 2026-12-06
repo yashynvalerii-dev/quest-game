@@ -22,6 +22,7 @@ export const EVENT_BLOCKS = Object.freeze({
   qg_on_timer: {api: 'onTimer', timer: true},
   qg_on_command: {api: 'onCommand', command: true}, // K4: onCommand(obj, cmd, function (target) {…})
   qg_on_close: {api: 'onClose', popup: true},       // «сообщение на экране» closed by the player
+  qg_on_dialog_end: {api: 'onDialogEnd', char: true}, // an Ink talk with a character ended
   qg_on_act_start: {api: 'onActivityStart', act: true}, // Free Play 2б: an activity started
   qg_on_act_end: {api: 'onActivityEnd', act: true, result: true}, // …ended: any / done / failed
 });
@@ -63,6 +64,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
         if (ev.timer) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.timer-name')), 'TIMER');
         if (ev.act) this.appendDummyInput().appendField(new Blockly.FieldDropdown(actOptions), 'ACT');
         if (ev.result) this.appendDummyInput().appendField(new Blockly.FieldDropdown([[t('blk.act.any'), ANY], [t('blk.act.done'), 'done'], [t('blk.act.failed'), 'failed']]), 'RESULT');
+        if (ev.char) this.appendDummyInput().appendField(new Blockly.FieldDropdown(charOptions), 'CHAR');
         if (ev.popup) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.popup-name')), 'POPUP');
         if (ev.command) this.appendDummyInput().appendField(new Blockly.FieldTextInput('talk'), 'CMD').appendField(t('blk.at')).appendField(new Blockly.FieldDropdown(objOptions), 'OBJ');
         this.appendStatementInput('DO').appendField(t('blk.do'));
@@ -77,7 +79,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
         return `${ev.api}(${quote(block.getFieldValue('ACT'))}, function (step) {\n${inner}});\n`;
       }
       if (ev.command) return `onCommand(${quote(block.getFieldValue('OBJ'))}, ${quote(block.getFieldValue('CMD'))}, function (step, obj) {\n${body(block)}});\n`;
-      const key = ev.step ? 'STEP' : ev.item ? 'ITEM' : ev.ask ? 'ASK' : ev.zone ? 'ZONE' : ev.timer ? 'TIMER' : ev.popup ? 'POPUP' : null;
+      const key = ev.step ? 'STEP' : ev.item ? 'ITEM' : ev.ask ? 'ASK' : ev.zone ? 'ZONE' : ev.timer ? 'TIMER' : ev.popup ? 'POPUP' : ev.char ? 'CHAR' : null;
       const step = key ? block.getFieldValue(key) : null;
       const head = key && step && step !== ANY ? `${ev.api}(${quote(step)}, function (step) {\n` : `${ev.api}(function (step) {\n`;
       return `${head}${body(block)}});\n`;
@@ -188,6 +190,8 @@ export function defineGameBlocks(Blockly, js, ctx) {
   };
   charBlock('qg_show', b => b.appendDummyInput().appendField(t('blk.qg_show')).appendField(new Blockly.FieldDropdown(charOptions), 'CHAR'),
     b => `show(${quote(b.getFieldValue('CHAR'))});\n`);
+  charBlock('qg_talk', b => b.appendDummyInput().appendField(t('blk.qg_talk')).appendField(new Blockly.FieldDropdown(charOptions), 'CHAR'),
+    b => `talk(${quote(b.getFieldValue('CHAR'))});\n`);
   charBlock('qg_hide', b => b.appendDummyInput().appendField(t('blk.qg_hide')).appendField(new Blockly.FieldDropdown(charOptions), 'CHAR'),
     b => `hide(${quote(b.getFieldValue('CHAR'))});\n`);
   charBlock('qg_move_to', b => b.appendDummyInput().appendField(t('blk.qg_move_to')).appendField(new Blockly.FieldDropdown(charOptions), 'CHAR')
@@ -337,7 +341,7 @@ export function toolbox() {
       block('qg_hud_show'), block('qg_hud_hide'), block('qg_hud_color'), {kind: 'block', type: 'qg_hud_max', inputs: {N: shadowNum(100)}},
     ]},
     {kind: 'category', name: t('blk.cat.chars'), colour: String(COLOR.char), contents: [
-      block('qg_on_command'), block('qg_target'), block('qg_command_obj'), block('qg_is_near'), block('qg_show'), block('qg_hide'), block('qg_move_to'),
+      block('qg_on_command'), block('qg_target'), block('qg_command_obj'), block('qg_is_near'), block('qg_show'), block('qg_hide'), block('qg_move_to'), block('qg_talk'), block('qg_on_dialog_end'),
       block('qg_enable_cmd'), block('qg_disable_cmd'),
     ]},
     {kind: 'category', name: t('blk.cat.zones'), colour: String(COLOR.zone), contents: [

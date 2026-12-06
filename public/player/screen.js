@@ -40,7 +40,8 @@ export function renderPlayerScreen(root, opts) {
     view.points !== null ? h('b', {}, t('play.points', view.points)) : null,
     h('span', {class: opts.online ? 'ph-online' : 'ph-offline'}, opts.online ? t('play.online') : t('play.offline', opts.queued || 0)));
   const hud = hudBar(view.hud || [], opts.now);
-  const popup = popupView(view, ev => opts.onAction?.(ev), opts.now);
+  // a message first; otherwise an open talk with a character (Ink) — both over any tab
+  const popup = popupView(view, ev => opts.onAction?.(ev), opts.now) || talkView(view, ev => opts.onAction?.(ev));
   if (tab === 'map' && opts.mapHost && prevBody?.dataset.tab === 'map' && prevBody.contains(opts.mapHost)) {
     root.querySelector('.ph-status')?.replaceWith(status);
     root.querySelector('.ph-hud')?.remove();
@@ -105,6 +106,21 @@ function popupView(view, act, now) {
         view.popups.length > 1 ? h('small', {}, t('play.popup.more', view.popups.length - 1)) : h('span'),
         left !== null ? h('small', {}, t('play.popup.left', left)) : null,
         h('button', {type: 'button', class: 'button primary', onclick: () => act({type: 'close-popup', name: m.name})}, m.timed ? '×' : t('play.popup.ok')))));
+}
+
+/** A talk with a character (Ink dialogue): portrait, the lines, the player's answers — or «Закончить». */
+function talkView(view, act) {
+  const d = view.talk;
+  if (!d) return null;
+  return h('div', {class: 'ph-popup ph-talk', role: 'dialog', 'aria-label': d.title},
+    h('div', {class: 'ph-popup-card'},
+      h('h3', {}, pic(d.icon, 'qg-emoji is-big'), ' ', d.title),
+      ...d.lines.map(l => h('p', {}, l)),
+      d.choices.length
+        ? h('div', {class: 'ph-options ph-talk-choices'}, d.choices.map((c, i) => h('button', {type: 'button', class: 'button', onclick: () => act({type: 'talk-choice', option: i})}, c)))
+        : null,
+      h('div', {class: 'ph-popup-foot'}, h('span'),
+        h('button', {type: 'button', class: `button${d.ended ? ' primary' : ''}`, onclick: () => act({type: 'talk-close'})}, t(d.ended ? 'play.talk.end' : 'play.talk.leave')))));
 }
 
 function nowView(opts, kept) {
@@ -210,7 +226,7 @@ function taskCard(it, act, kept, opts) {
 /** K4: the buttons of a character or an item; «с чем» → a list of targets to tap. */
 function commandButtons(o, act) {
   return h('div', {class: 'ph-options ph-commands'}, o.commands.map(c => {
-    const title = c.title || t('play.take');
+    const title = c.title || (c.id === 'talk' ? t('play.talk') : t('play.take'));
     if (!c.with) return h('button', {type: 'button', class: 'button', onclick: () => act({type: 'command', obj: o.id, command: c.id})}, title);
     return h('details', {class: 'ph-with'}, h('summary', {class: 'button'}, `${title} ▸`),
       c.targets.length ? h('div', {class: 'ph-options'}, c.targets.map(x => h('button', {type: 'button', class: 'button',
@@ -249,6 +265,7 @@ function diaryView(diary) {
       h('small', {}, new Date(d.at).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'}), ' · ', t(`play.diary.${d.kind}`)),
       d.title ? h('b', {}, d.title) : null,
       d.kind === 'points' ? h('span', {}, t('play.points-delta', d.points > 0 ? `+${d.points}` : d.points))
-        : d.kind === 'item' ? h('span', {}, t(d.got ? 'play.item.got' : 'play.item.lost', d.text)) : h('span', {}, d.text))));
+        : d.kind === 'item' ? h('span', {}, t(d.got ? 'play.item.got' : 'play.item.lost', d.text))
+        : d.kind === 'talk' && d.me ? h('span', {}, t('play.talk.me', d.text)) : h('span', {}, d.text))));
 }
 

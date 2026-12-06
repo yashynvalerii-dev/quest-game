@@ -22,6 +22,7 @@ import {snapshotText} from './editor/snapshot.js';
 import {renderReport} from './editor/report-view.js';
 import {displayVersion} from './version.js';
 import {pic} from './ui/emoji.js';
+import {compileDialog, openDialog} from './engine/dialog.js';
 import {decorateHelp} from './help.js';
 import {withBuild} from './lab/report.js';
 import {HUD_SOURCES, HUD_SHOWS, HUD_LIMITS} from './engine/hud.js';
@@ -448,6 +449,51 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('button', {type: 'button', class: 'button ed-catalog-toggle', onclick: () => { iconCat.open = !iconCat.open; renderProps(); }}, t(iconCat.open ? 'ed.icon.close' : 'ed.icon.all')),
       box);
   }
+  // Ink dialogue of a character (owner 2026-12-06): plain text, checked as you type, «▶ Проиграть» right here
+  const talkPreview = {char: null, saved: null, view: null, log: []};
+  function dialogField(c) {
+    const status = h('small', {class: 'ed-dialog-status'});
+    const play = h('div', {class: 'ed-dialog-play'});
+    const check = src => {
+      const r = src.trim() ? compileDialog(src) : {errors: [], warnings: []};
+      status.textContent = !src.trim() ? t('ed.dialog.empty') : r.errors.length ? `⚠️ ${r.errors[0]}` : t('ed.dialog.ok', r.warnings.length);
+      status.classList.toggle('is-bad', r.errors.length > 0);
+      return r;
+    };
+    const vars = Object.fromEntries((quest.vars || []).map(v => [v.id, v.initial ?? null]));
+    const say = (name, args) => { talkPreview.log.push(`⚙ ${name}(${args.map(a => JSON.stringify(a)).join(', ')})`);
+      return name === 'has' ? false : name === 'countOf' ? 0 : name === 'get' ? (vars[args[0]] ?? null) : name === 'takeOf' ? true : null; };
+    const paintPlay = () => {
+      play.textContent = '';
+      const v = talkPreview.char === c.id ? talkPreview.view : null;
+      if (!v) return;
+      play.append(...talkPreview.log.map(l => h('p', {class: l.startsWith('⚙') ? 'ed-dialog-fx' : ''}, l)),
+        ...v.choices.map((x, i) => h('button', {type: 'button', class: 'button', onclick: () => step(d => d.choose(i), `» ${x}`)}, x)),
+        v.choices.length ? null : h('small', {}, t('ed.dialog.end')));
+    };
+    const step = (fn, said = null) => {
+      try {
+        if (said) talkPreview.log.push(said);
+        const src = (quest.characters || []).find(x => x.id === c.id)?.dialog || ''; // the text as typed now
+        const d = openDialog(src, {saved: talkPreview.saved, call: say, seed: 1});
+        const r = fn(d);
+        talkPreview.saved = r.state; talkPreview.view = r; talkPreview.log.push(...r.lines);
+      } catch (e) { talkPreview.log.push(`⚠️ ${String(e?.message || e).slice(0, 200)}`); talkPreview.view = {choices: []}; }
+      paintPlay();
+    };
+    const box = h('div', {class: 'ed-field ed-dialog'}, h('span', {}, t('ed.dialog')),
+      h('textarea', {class: 'ed-code', rows: 10, spellcheck: false, maxlength: '20000', value: c.dialog || '', placeholder: t('ed.dialog.placeholder'),
+        oninput: e => { check(e.target.value); updateChar(c.id, {dialog: e.target.value || undefined}, false); }}),
+      status,
+      h('div', {class: 'ed-row'},
+        h('button', {type: 'button', class: 'button', onclick: () => { Object.assign(talkPreview, {char: c.id, saved: null, view: null, log: []}); step(d => d.start()); }}, t('ed.dialog.play')),
+        h('button', {type: 'button', class: 'button', onclick: () => { if (talkPreview.char !== c.id || !talkPreview.saved) return; talkPreview.log.push('— ' + t('ed.dialog.again')); step(d => d.start()); }}, t('ed.dialog.again'))),
+      play,
+      h('small', {}, t('ed.dialog.hint')));
+    check(c.dialog || '');
+    paintPlay();
+    return box;
+  }
   function itemPanel(id) {
     const it = (quest.items || []).find(i => i.id === id);
     if (!it) return [h('p', {class: 'ed-empty'}, t('ed.select'))];
@@ -621,6 +667,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       field(t('ed.char.title'), h('input', {value: c.title || '', maxlength: String(LIMITS.title), oninput: e => updateChar(id, {title: e.target.value}, false)})),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.icon')), iconPicker(CHAR_ICONS, c.icon, ic => updateChar(id, {icon: ic}), '🧑')),
       field(t('ed.char.text'), h('textarea', {rows: 3, maxlength: String(LIMITS.text), value: c.text || '', oninput: e => updateChar(id, {text: e.target.value || undefined}, false)}), t('ed.char.text-hint')),
+      dialogField(c),
       byContour(p) ? h('div', {class: 'ed-field ed-contour'}, h('span', {}, t('ed.f.zone')),
         h('p', {}, p.osm ? t(p.shape.type === 'area' ? 'ed.f.zone-area' : 'ed.f.zone-line', p.osm) : t('ed.f.zone-drawn')),
         h('button', {type: 'button', class: 'button', onclick: () => upPlace({...circlePlace(p), radiusM: 20})}, t('ed.f.zone-to-circle')))
