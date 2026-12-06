@@ -1,10 +1,10 @@
-full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 190 ms
-full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 104 ms
-geraaue-0_55km2: 5819 elements → drawn 5762, in cards 57, lost 0; named 1724; 168 ms
+full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 141 ms
+full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 71 ms
+geraaue-0_55km2: 5819 elements → drawn 5762, in cards 57, lost 0; named 1724; 163 ms
 texts: {"15":{"game":1},"17":{"street":6,"place":16},"18":{"street":5,"place":5,"house":27}}
 studio: {"vars":1,"catalog":240,"pictures":260,"classTitle":"Механические детали","classText":"Шестерёнки и пружины","help":8,"helpLink":"#help/items","items":1,"instance":1,"dialog":"Страж: Стой!\n\nЯ свой\nУйти","toolbox":17,"library":1,"logicFull":1,"logicFullAfterEsc":0,"logicCopy":true,"codeTab":1,"report":"Отчёт сборки: Ошибок: 2, предупреждений: 2. Сборка ❌ t1 · Укажите название задания. ❌ t1 · Напишите текст задания для игрока. ⚠️ t1 · После этого шага активност","fullscreen":1,"drawTool":1,"zones":2,"zoneCard":"◎ Зона 2 Название ? Где засчитывается ? По нарисованной форме: игрок внутри или у края (с запасом на GPS). Сделать круго"}
 area panel: Площадь ≈ 0,05 км², в телефоне ≈ 94 КБ. Красный пунктир на карте — что Broker соберёт на самом деле (прямоугольник, края округлены наружу). Будет собран автоматически за несколько минут. Пересекается с уже готовыми участками — можно заказать новый, заменить ст
-editor: code 267 chars; blocks 135, not ES5: 0
+editor: code 267 chars; blocks 138, not ES5: 0
 pack: start button 0; journal has the pack: true
 lab presses: 30, lost 0
 lab state: Состояние: Игрок 1 Переменные: path = null; trust = 0 Таймеры (осталось): — В зонах: — Рядом с персонажами: — Рюкзак: — Открытые вопросы: — · share buttons: 2
