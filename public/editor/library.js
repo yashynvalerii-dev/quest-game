@@ -3,6 +3,7 @@
 // A recipe goes into the quest as a copy; a newer version is offered as «Обновить». The cloud part is optional:
 // the demo editor without sign-in works with files only. Texts: public/locales/ru.js ('lib.*').
 import {h} from '../ui/h.js';
+import {migrateSlots} from './blocks.js';
 import {t} from '../i18n.js';
 import {makeRecipe, fromFile, toFile, installPlan, blockForQuest, updateInWorkspace, byUniverse, origin, UNIVERSES, RECIPE_LIMITS} from './recipes.js';
 
@@ -39,11 +40,11 @@ export function attachLibrary(B, ws, {host, library = null, onInserted = () => {
     if (plan === 'clash') { say(t('lib.clash', recipe.name)); return; }
     if (plan === 'update') {
       const next = updateInWorkspace(B.serialization.workspaces.save(ws), recipe);
-      if (next) { ws.clear(); B.serialization.workspaces.load(next, ws); say(t('lib.updated', recipe.title, recipe.version)); onInserted(); }
+      if (next) { ws.clear(); B.serialization.workspaces.load(migrateSlots(structuredClone(next)), ws); say(t('lib.updated', recipe.title, recipe.version)); onInserted(); }
       return;
     }
     const m = ws.getMetrics();
-    const b = B.serialization.blocks.append(blockForQuest(recipe, {x: m.viewLeft + 60, y: m.viewTop + 60}), ws);
+    const b = B.serialization.blocks.append(migrateSlots({blocks: {blocks: [blockForQuest(recipe, {x: m.viewLeft + 60, y: m.viewTop + 60})]}}).blocks.blocks[0], ws);
     b.select();
     say(t('lib.inserted', recipe.title));
     onInserted();

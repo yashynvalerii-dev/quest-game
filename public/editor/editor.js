@@ -9,7 +9,7 @@ import {createAreaSource} from '../map/areas.js';
 import {createObjectLayer} from '../map/layer.js';
 import {demoQuest} from '../engine/demo.js';
 import {toV2} from '../engine/v2.js';
-import {defineGameBlocks, toolbox, stepChoices, varChoices, itemChoices, classChoices, zoneChoices, charChoices, actChoices, hudChoices, EVENT_BLOCKS} from './blocks.js';
+import {defineGameBlocks, migrateSlots, toolbox, stepChoices, varChoices, itemChoices, classChoices, zoneChoices, charChoices, actChoices, hudChoices, EVENT_BLOCKS} from './blocks.js';
 import {buildReport, reportMarkdown} from './analyze.js';
 import {attachLibrary} from './library.js';
 import {displayVersion} from '../version.js';
@@ -228,7 +228,7 @@ export function scriptEditorView(root, {ensureCloud, leaflet, areaSource = creat
     let saved = questId ? quest.script : null;
     if (!questId) { try { saved = JSON.parse(storage?.getItem(DEMO_KEY) || 'null'); } catch { saved = null; } }
     try {
-      if (saved?.blocks) B.serialization.workspaces.load(saved.blocks, ws);
+      if (saved?.blocks) B.serialization.workspaces.load(migrateSlots(structuredClone(saved.blocks)), ws);
       else if (!questId) B.serialization.workspaces.load(demoBlocks(), ws);
       else if (saved?.code) ui.panel.append(h('p', {class: 'ed-note'}, t('se.code-only')));
     } catch (error) { record('editor.blocks', errorData(error)); setStatus('se.blocks-error'); }
