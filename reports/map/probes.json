@@ -1,0 +1,209 @@
+{
+  "status": "Объектов: 10 030",
+  "credit": " Leaflet | © OpenStreetMap contributors (ODbL) · GameGIS Broker",
+  "probes": [
+    {
+      "cell": "1,1",
+      "hover": "Граница почтового индекса",
+      "card": "Граница почтового индекса",
+      "menu": false
+    },
+    {
+      "cell": "2,1",
+      "hover": "Многоквартирный дом · 5 эт.",
+      "card": "Многоквартирный дом",
+      "menu": false
+    },
+    {
+      "cell": "3,1",
+      "hover": "Пешеходная дорожка · покрытие: paving_stones",
+      "card": "Пешеходная дорожка",
+      "menu": false
+    },
+    {
+      "cell": "4,1",
+      "hover": "",
+      "card": "Пешеходная дорожка",
+      "menu": false
+    },
+    {
+      "cell": "5,1",
+      "hover": "",
+      "card": "Пешеходная дорожка",
+      "menu": false
+    },
+    {
+      "cell": "1,2",
+      "hover": "Al-Zahabi Nusswelt — Магазин: deli · Magdeburger Allee 117",
+      "card": "Al-Zahabi Nusswelt",
+      "menu": false
+    },
+    {
+      "cell": "2,2",
+      "hover": "Martin-Niemöller-Straße — Проезд · покрытие: paving_stones",
+      "card": "Martin-Niemöller-Straße",
+      "menu": false
+    },
+    {
+      "cell": "3,2",
+      "hover": "Bibliothek Johannesplatz — Библиотека · Wendenstraße 23",
+      "card": "Bibliothek Johannesplatz",
+      "menu": false
+    },
+    {
+      "cell": "4,2",
+      "hover": "",
+      "card": "Bibliothek Johannesplatz",
+      "menu": false
+    },
+    {
+      "cell": "5,2",
+      "hover": "",
+      "card": "Bibliothek Johannesplatz",
+      "menu": false
+    },
+    {
+      "cell": "1,3",
+      "hover": "Главный вход · Magdeburger Allee 64",
+      "card": "Главный вход",
+      "menu": false
+    },
+    {
+      "cell": "2,3",
+      "hover": "Проезд",
+      "card": "Проезд",
+      "menu": false
+    },
+    {
+      "cell": "3,3",
+      "hover": "Проезд",
+      "card": "Проезд",
+      "menu": false
+    },
+    {
+      "cell": "4,3",
+      "hover": "Административная граница",
+      "card": "Административная граница",
+      "menu": false
+    },
+    {
+      "cell": "5,3",
+      "hover": "Dahlie — Садовые участки · Roßlauer Straße 1",
+      "card": "Dahlie",
+      "menu": false
+    },
+    {
+      "cell": "1,4",
+      "hover": "",
+      "card": "Dahlie",
+      "menu": true
+    },
+    {
+      "cell": "2,4",
+      "hover": "Проезд",
+      "card": "Проезд",
+      "menu": false
+    },
+    {
+      "cell": "3,4",
+      "hover": "Скамейка",
+      "card": "Скамейка",
+      "menu": false
+    },
+    {
+      "cell": "4,4",
+      "hover": "Проезд · покрытие: cobblestone",
+      "card": "Проезд",
+      "menu": false
+    },
+    {
+      "cell": "5,4",
+      "hover": "Dahlie — Садовые участки · Roßlauer Straße 1",
+      "card": "Dahlie",
+      "menu": false
+    }
+  ],
+  "texts": {
+    "15": {
+      "game": 1
+    },
+    "17": {
+      "street": 6,
+      "place": 16
+    },
+    "18": {
+      "street": 5,
+      "place": 5,
+      "house": 27
+    }
+  },
+  "studio": {
+    "vars": 1,
+    "catalog": 240,
+    "pictures": 260,
+    "classTitle": "Механические детали",
+    "classText": "Шестерёнки и пружины",
+    "help": 8,
+    "helpLink": "#help/items",
+    "items": 1,
+    "instance": 1,
+    "toolbox": 17,
+    "library": 1,
+    "logicFull": 1,
+    "logicFullAfterEsc": 0,
+    "logicCopy": true,
+    "codeTab": 1,
+    "report": "Отчёт сборки: Ошибок: 2, предупреждений: 1. Сборка ❌ t1 · Укажите название задания. ❌ t1 · Напишите текст задания для игрока. ⚠️ t1 · После этого шага активност",
+    "fullscreen": 1,
+    "drawTool": 1,
+    "zones": 2,
+    "zoneCard": "◎ Зона 2 Название ? Где засчитывается ? По нарисованной форме: игрок внутри или у края (с запасом на GPS). Сделать круго",
+    "chars": 1,
+    "areaCards": 3,
+    "areaTotal": 3,
+    "areaNoMatch": 2,
+    "areaConnected": 3,
+    "fog": {
+      "tiles": 6,
+      "centre": 0,
+      "corner": 219
+    },
+    "hud": 1,
+    "actPanel": "Активность ?",
+    "acts": 2,
+    "actTasks": 1,
+    "actFinish": "✖ Финал провалена · Готово!",
+    "areaPanel": "Площадь ≈ 0,05 км², в телефоне ≈ 94 КБ. Красный пунктир на карте — что Broker соберёт на самом деле (прямоугольник, края округлены наружу). Будет собран автоматически за несколько минут. Пересекается с уже готовыми участками — можно заказать новый, заменить ст"
+  },
+  "editor": {
+    "codeChars": 267,
+    "blocks": 131,
+    "playing": "#lab",
+    "findings": []
+  },
+  "lab": {
+    "arrived": true,
+    "phone": "Две тропы\n\nСтражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков.\n\nЧитающая Дева\nХранилище Свитков",
+    "players": "Игрок 1\nДве тропы\n10",
+    "pmap": {
+      "normal": {
+        "street": 3,
+        "place": 5
+      },
+      "me": 1,
+      "large": {
+        "street": 3,
+        "place": 4
+      },
+      "scale": "1.3"
+    },
+    "offline": {
+      "sw": true,
+      "players": "Игрок 1 Две тропы 10",
+      "objects": 1,
+      "packReady": 0,
+      "phone": "Две тропы Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков. Читающая Дева Хранилище Свитков"
+    }
+  },
+  "errors": []
+}
