@@ -7,7 +7,7 @@ import {h} from '../ui/h.js';
 import {t} from '../i18n.js';
 import {record, errorData} from '../diagnostics.js';
 import {createAreaSource, BROKER_MIRRORS} from '../map/areas.js';
-import {connectedIds} from '../map/areaset.js';
+import {connectedIds, areaAt} from '../map/areaset.js';
 import {openStore} from '../offline/db.js';
 import {downloadArea, packRecord, packFits, sizeText, AREA_CACHE} from '../offline/pack.js';
 import {createUpdateGuard} from '../offline/update.js';
@@ -627,8 +627,8 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     if (id) areas = areas.filter(a => connectedIds(quest).includes(a.id)); // менеджер участков: only the quest's own
     const first = quest.nodes.find(n => Number.isFinite(n.place?.lat))?.place
       || (quest.zones || []).find(z => Number.isFinite(z.place?.lat))?.place;
-    const area = areas.find(a => first && first.lat >= a.bbox.south && first.lat <= a.bbox.north && first.lon >= a.bbox.west && first.lon <= a.bbox.east)
-      || (id ? null : areas[0]);
+    // the quest's area under its first place; an empty world (no places yet) plays on its first connected area
+    const area = areaAt(areas, first) || areas[0] || null;
     origin = area ? {lat: (area.bbox.south + area.bbox.north) / 2, lon: (area.bbox.west + area.bbox.east) / 2}
       : first ? {lat: first.lat, lon: first.lon} : {lat: 50.98, lon: 11.03};
     objects = null; obstacles = [];
