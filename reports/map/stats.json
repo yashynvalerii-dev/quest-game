@@ -1,12 +1,12 @@
 {
-  "checkedAt": "2026-12-06T10:12:13.128Z",
+  "checkedAt": "2026-12-06T11:17:12.712Z",
   "areas": [
     {
       "id": "full-erfurt-johannesplatz",
       "name": "full-erfurt-johannesplatz",
       "dataTimestamp": "2026-11-17T21:24:30.000Z",
       "license": "ODbL 1.0 — © OpenStreetMap contributors",
-      "loadMs": 217,
+      "loadMs": 162,
       "elements": 4804,
       "drawn": 4738,
       "covered": 66,
@@ -57,7 +57,7 @@
       "name": "full-forst-zinna",
       "dataTimestamp": "2026-11-22T21:20:48.000Z",
       "license": "ODbL 1.0 — © OpenStreetMap contributors",
-      "loadMs": 103,
+      "loadMs": 53,
       "elements": 330,
       "drawn": 300,
       "covered": 30,
@@ -105,7 +105,7 @@
       "name": "geraaue-0_55km2",
       "dataTimestamp": "2026-11-17T21:24:30.000Z",
       "license": "ODbL 1.0 — © OpenStreetMap contributors",
-      "loadMs": 170,
+      "loadMs": 141,
       "elements": 5819,
       "drawn": 5762,
       "covered": 57,
