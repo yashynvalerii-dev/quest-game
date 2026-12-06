@@ -6,8 +6,13 @@
 <script type="module">
 import {constructorView, loadLeaflet} from '/constructor.js';
 import {createQuest} from '/quest/edit.js';
+import {createAreaSource} from '/map/areas.js';
 try {
   const quest = createQuest('Проверка карты объектов', 'q-check');
+  // менеджер участков: the check quest connects every published area but the last (the catalogue keeps one to connect)
+  const all = await createAreaSource().list();
+  quest.settings.areas = all.slice(0, Math.max(1, all.length - 1)).map(a => a.id);
+  window.areaTotal = all.length;
   quest.names = [{osm: 'way/221602513', name: 'Каменный круг'}]; // a game name on a Broker object (no coordinates)
   const cloud = {loadQuest: async () => quest, saveQuest: async () => {}};
   const leaflet = async () => { const L = await loadLeaflet(); return {...L, map: (...a) => (window.__map = L.map(...a))}; };

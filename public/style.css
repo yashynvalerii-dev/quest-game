@@ -178,6 +178,12 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ed-act-head b { font-size: 15px; }
 .ed-act-head small { color: var(--muted); font-size: 13px; }
 .ed-act-head.is-selected { border: 2px solid var(--accent); background: #22382c; }
+.ed-area-cards { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.ed-area-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.ed-area-card.is-hidden { opacity: 0.6; }
+.ed-area-head { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.ed-area-head small { color: var(--muted); font-size: 12px; }
+.ed-area-card .actions { display: flex; gap: 6px; flex-wrap: wrap; }
 .ed-hud { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .ed-hud-item { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .ed-hud-row { display: flex; gap: 6px; align-items: end; flex-wrap: wrap; }

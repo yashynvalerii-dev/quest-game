@@ -2,11 +2,11 @@
 // Network-first keeps every phone on the newest build; Firebase reserved paths (/__/) always go to the network.
 // During a game (Э2 step 4, public/offline/update.js) the app comes from the cache and a new version waits until
 // the game ends: the page sends {type: 'qg-game', until}; the mark lives in the 'quest-game-flags' cache.
-const CACHE_NAME = 'quest-game-b0048';
+const CACHE_NAME = 'quest-game-b0049';
 const APP_SHELL = [
   '/', '/index.html', '/style.css', '/app.js', '/version.js', '/i18n.js', '/locales/ru.js',
   '/organizer.js', '/constructor.js', '/cloud.js', '/diagnostics.js', '/quest/format.js', '/quest/edit.js', '/quest/nodered.js', '/quest/store.js', '/quest/remove.js',
-  '/map/osm.js', '/map/labels.js', '/map/style.js', '/map/layer.js', '/map/areas.js', '/map/order.js', '/map/stack.js', '/map/text.js', '/map/textlayer.js', '/locales/ru-osm.js', '/locales/ru-plan.js', '/locales/ru-help.js', '/help.js', '/plan.js',
+  '/map/osm.js', '/map/labels.js', '/map/style.js', '/map/layer.js', '/map/areas.js', '/map/areaset.js', '/map/order.js', '/map/stack.js', '/map/text.js', '/map/textlayer.js', '/locales/ru-osm.js', '/locales/ru-plan.js', '/locales/ru-help.js', '/help.js', '/plan.js',
   '/vendor/gamegis-client.js',
   '/vendor/leaflet-plugins/fullscreen.js', '/vendor/leaflet-plugins/minimap.js', '/vendor/leaflet-plugins/polyline-decorator.js', '/vendor/leaflet-plugins/textpath.js',
   '/vendor/leaflet-plugins/fullscreen.css', '/vendor/leaflet-plugins/minimap.css', '/vendor/leaflet-plugins/images/toggle.svg',

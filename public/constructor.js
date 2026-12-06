@@ -11,6 +11,7 @@ import {zonePieces, zoneOutline} from './engine/shape.js';
 import {record, errorData} from './diagnostics.js';
 import {createObjectLayer, OBJECTS_MIN_ZOOM} from './map/layer.js';
 import {createAreaSource} from './map/areas.js';
+import {connectedIds, withArea, bboxKm2, searchAreas, AREA_LIMIT} from './map/areaset.js';
 import {titleText, typeText, detailsText} from './map/labels.js';
 import {realTexts, gameTexts} from './map/text.js';
 import {createTextLayer} from './map/textlayer.js';
@@ -125,7 +126,14 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   let objects = null;       // object layer (public/map/layer.js)
   let texts = null;         // names and labels on the map (public/map/textlayer.js)
   let world = null;         // {byKey, relations, count} of all loaded areas
-  let areas = [];           // Broker full-map areas [{id, name, bbox}]
+  let areas = [];           // Broker full-map areas connected to the quest [{id, name, bbox}] (менеджер участков)
+  let catalog = [];         // every area Broker has published — metadata only
+  let areaInfo = new Map(); // id → {count, dataTimestamp} of a loaded area
+  let areaQuery = '';
+  let areaMark = null;      // the outline of an area shown on the map
+  const hiddenKey = () => `qg.areaHidden.${quest?.id}`;
+  const hiddenAreas = () => { try { return new Set(JSON.parse(localStorage.getItem(hiddenKey()) || '[]')); } catch { return new Set(); } };
+  const setHidden = (id, hide) => { const s = hiddenAreas(); if (hide) s.add(id); else s.delete(id); try { localStorage.setItem(hiddenKey(), JSON.stringify([...s])); } catch {} };
   let areaState = 'idle';   // idle | loading | ready | none | error
   let areaError = '';
   let picked = null;        // {o, latlng}: object whose card is open
@@ -664,7 +672,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.areaBtn.className = `ed-finish ed-settings${selected === 'area' ? ' is-selected' : ''}`;
     ui.areaBtn.textContent = '';
     const open = (st.areaOrders || []).filter(o => !ORDER_DONE.includes(o.status)).length;
-    ui.areaBtn.append(h('b', {}, t('ed.area')), h('small', {}, [areas.length ? t('ed.area.count', areas.length) : t('ed.area.none'),
+    ui.areaBtn.append(h('b', {}, t('ed.area')), h('small', {}, [connectedIds(quest).length ? t('ed.area.count', connectedIds(quest).length) : t('ed.area.none-short'),
       open ? t('ed.area.open', open) : null].filter(Boolean).join(' · ')));
     ui.vars.className = `ed-finish ed-settings${selected === 'vars' ? ' is-selected' : ''}`;
     ui.vars.textContent = '';
@@ -1020,22 +1028,41 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     }
     ui.areaStatus.textContent = text;
     ui.areaList.textContent = '';
-    if (areas.length) {
-      ui.areaList.append(h('span', {}, t('ed.objects.areas')), ...areas.map(a =>
-        h('button', {type: 'button', class: 'linklike', onclick: () => fitArea(a)}, a.name)));
-    }
+    const aliases = quest.settings?.areaAliases || {};
+    ui.areaList.append(...(areas.length ? [h('span', {}, t('ed.objects.areas')), ...areas.map(a =>
+      h('button', {type: 'button', class: 'linklike', onclick: () => fitArea(a, true)}, aliases[a.id] || a.name))] : []),
+    h('button', {type: 'button', class: 'linklike', onclick: () => select('area')}, t('ed.area.all')));
   }
 
-  function fitArea(a) {
-    map.fitBounds([[a.bbox.south, a.bbox.west], [a.bbox.north, a.bbox.east]], {maxZoom: 17});
+  function fitArea(a, mark = false) {
+    const b = [[a.bbox.south, a.bbox.west], [a.bbox.north, a.bbox.east]];
+    map.fitBounds(b, {maxZoom: 17});
+    if (!mark) return;
+    areaMark?.remove();
+    areaMark = window.L.rectangle(b, {color: '#f2b544', weight: 3, dashArray: '10 6', fill: false, interactive: false}).addTo(map);
+    setTimeout(() => { areaMark?.remove(); areaMark = null; }, 6000);
+  }
+  // connect / disconnect an area: the quest keeps the list; Broker keeps the data
+  function connectArea(id, on = true) {
+    apply(withArea(quest, id, on), {props: true});
+    loadAreas();
   }
 
   async function loadAreas() {
     areaState = 'loading'; renderAreaStatus();
     try {
-      areas = await areaSource.list();
-      if (!areas.length) { areaState = 'none'; renderAreaStatus(); return; }
-      const loaded = await Promise.all(areas.map(a => areaSource.load(a.id)));
+      catalog = await areaSource.list();
+      const ids = connectedIds(quest);
+      areas = ids.map(id => catalog.find(a => a.id === id)).filter(Boolean);
+      const hidden = hiddenAreas();
+      const shown = areas.filter(a => !hidden.has(a.id));
+      if (!shown.length) {
+        world = {byKey: new Map(), relations: new Map(), count: 0};
+        objects.setObjects([]);
+        areaState = 'none'; renderAreaStatus(); renderProps(); return;
+      }
+      const loaded = await Promise.all(shown.map(a => areaSource.load(a.id)));
+      shown.forEach((a, i) => areaInfo.set(a.id, {count: loaded[i].objects.length, dataTimestamp: loaded[i].area?.dataTimestamp || null}));
       if (!map) return; // the screen was closed meanwhile
       const all = new Map();
       const relations = new Map();
@@ -1049,7 +1076,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       texts.setGame(gameTexts(quest, all));
       areaState = 'ready';
       // A fresh quest has no points yet: start where the objects are.
-      if (!E.tasksOf(quest).some(hasPoint)) { fitted = true; fitArea(areas[0]); }
+      if (!E.tasksOf(quest).some(hasPoint)) { fitted = true; fitArea(shown[0]); }
+      if (selected === 'area') renderProps();
     } catch (error) {
       record('map.areas', errorData(error));
       areaError = error?.code || error?.message?.split(':')[0] || 'unknown';
@@ -1421,6 +1449,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     if (r.status === 'READY' && r.areaId && o.alias && !(st.areaAliases || {})[r.areaId]) {
       next = E.setSettings(next, {areaAliases: {...(st.areaAliases || {}), [r.areaId]: o.alias}});
     }
+    if (r.status === 'READY' && r.areaId) next = withArea(next, r.areaId); // a ready order is this quest's area
     apply(next, {props: true});
     if (r.status === 'READY' && !areas.some(a => a.id === r.areaId)) loadAreas();
   }
@@ -1445,13 +1474,44 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const aliases = st.areaAliases || {};
     const orders = st.areaOrders || [];
     const out = [h('h2', {}, t('ed.area')), h('p', {class: 'ed-note'}, t('ed.area.lead'))];
-    // the areas Broker has, with the organizer's own names
-    out.push(h('div', {class: 'ed-field'}, h('span', {}, t('ed.area.list')),
-      areas.length ? h('ol', {class: 'ed-vars ed-area-rows'}, areas.map(a => h('li', {},
-        h('button', {type: 'button', class: 'linklike', onclick: () => fitArea(a)}, a.id),
-        h('input', {value: aliases[a.id] || '', maxlength: String(ORDER_LIMITS.alias), placeholder: t('ed.area.alias-ph'), 'aria-label': t('ed.area.alias'),
-          onchange: e => setSettingsKey('areaAliases', {...aliases, [a.id]: e.target.value.trim() || undefined})})))) : h('small', {}, t('ed.area.none')),
-      h('small', {}, t('ed.area.alias-hint'))));
+    const ids = connectedIds(quest);
+    const hidden = hiddenAreas();
+    const size = a => `${String(bboxKm2(a.bbox)).replace('.', ',')} км²`;
+    // 1. the areas of this quest: card, show, visibility, own name, disconnect
+    out.push(h('div', {class: 'ed-field'}, h('span', {}, t('ed.area.connected', ids.length, AREA_LIMIT)),
+      ids.length ? h('ol', {class: 'ed-area-cards'}, ids.map(id => {
+        const a = catalog.find(x => x.id === id);
+        const info = areaInfo.get(id);
+        return h('li', {class: `ed-area-card${hidden.has(id) ? ' is-hidden' : ''}`},
+          h('div', {class: 'ed-area-head'}, h('b', {}, aliases[id] || a?.name || id), h('small', {}, id)),
+          h('small', {}, a ? [size(a), info ? t('ed.area.objects', info.count.toLocaleString('ru-RU')) : null,
+            info?.dataTimestamp ? t('ed.area.data', String(info.dataTimestamp).slice(0, 10).split('-').reverse().join('.')) : null].filter(Boolean).join(' · ') : t('ed.area.gone')),
+          h('input', {value: aliases[id] || '', maxlength: String(ORDER_LIMITS.alias), placeholder: t('ed.area.alias-ph'), 'aria-label': t('ed.area.alias'),
+            onchange: e => setSettingsKey('areaAliases', {...aliases, [id]: e.target.value.trim() || undefined})}),
+          h('div', {class: 'actions'},
+            a ? h('button', {type: 'button', class: 'button', onclick: () => fitArea(a, true)}, t('ed.area.show')) : null,
+            a ? h('button', {type: 'button', class: 'button', 'aria-pressed': String(!hidden.has(id)),
+              onclick: () => { setHidden(id, !hidden.has(id)); loadAreas(); renderProps(); }}, hidden.has(id) ? t('ed.area.visible-off') : t('ed.area.visible-on')) : null,
+            h('button', {type: 'button', class: 'button danger', onclick: () => connectArea(id, false)}, t('ed.area.disconnect'))));
+      })) : h('p', {class: 'ed-note'}, t('ed.area.none-connected'))));
+    // 2. the Broker catalogue: search by name / id / own name; connect
+    const list = h('ol', {class: 'ed-area-cards'});
+    const fill = () => {
+      list.textContent = '';
+      const found = searchAreas(catalog, areaQuery, {aliases, connected: ids}).filter(a => !ids.includes(a.id));
+      if (!found.length) list.append(h('li', {class: 'ed-note'}, catalog.length ? t('ed.area.no-match') : t('ed.area.none')));
+      for (const a of found.slice(0, 50)) list.append(h('li', {class: 'ed-area-card'},
+        h('div', {class: 'ed-area-head'}, h('b', {}, aliases[a.id] || a.name || a.id), h('small', {}, a.id)),
+        h('small', {}, size(a)),
+        h('div', {class: 'actions'},
+          h('button', {type: 'button', class: 'button', onclick: () => fitArea(a, true)}, t('ed.area.show')),
+          h('button', {type: 'button', class: 'button primary', disabled: ids.length >= AREA_LIMIT, onclick: () => connectArea(a.id)}, t('ed.area.connect')))));
+    };
+    fill();
+    out.push(h('div', {class: 'ed-field'}, h('span', {}, t('ed.area.catalog', catalog.length)),
+      h('input', {type: 'search', value: areaQuery, placeholder: t('ed.area.search'), 'aria-label': t('ed.area.search'),
+        oninput: e => { areaQuery = e.target.value; fill(); }}),
+      list));
     // a new order
     const box = [h('span', {}, t('ed.area.new'))];
     box.push(h('div', {class: 'actions'},
