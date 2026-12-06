@@ -151,6 +151,21 @@ async function shots() {
   await page.locator('.ed-left button', {hasText: '+ Персонаж'}).click();
   studio.chars = await page.locator('.ed-left li', {hasText: 'Поговорить'}).count();
   if (studio.chars !== 1) throw new Error(`studio chars: ${JSON.stringify(studio)}`);
+  // менеджер участков: connected cards, the catalogue with a search, connect one more
+  await page.locator('.ed-left button', {hasText: 'Участок карты'}).click();
+  studio.areaCards = await page.locator('.ed-props .ed-area-card').count();
+  studio.areaTotal = await page.evaluate(() => window.areaTotal);
+  await page.locator('.ed-props input[type=search]').fill('zzzz-nothing');
+  studio.areaNoMatch = await page.locator('.ed-props .ed-area-card').count();
+  await page.locator('.ed-props input[type=search]').fill('');
+  if (studio.areaTotal > 1) {
+    await page.locator('.ed-props button', {hasText: 'Подключить к квесту'}).first().click();
+    await page.waitForTimeout(1500);
+    studio.areaConnected = await page.locator('.ed-props button', {hasText: 'Отключить'}).count();
+  }
+  await shot('20-studio-areas');
+  if (studio.areaCards !== studio.areaTotal || studio.areaNoMatch !== Math.max(1, studio.areaTotal - 1)
+    || (studio.areaTotal > 1 && studio.areaConnected !== studio.areaTotal)) throw new Error(`area manager: ${JSON.stringify(studio)}`);
   // Free Play stage 3: the fog layer draws canvas tiles with the explored cells cut out
   studio.fog = await page.evaluate(async () => {
     const {createFogLayer} = await import('/map/foglayer.js');
