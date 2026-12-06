@@ -301,18 +301,13 @@ async function labCheck(browser, base, shotOf, errors) {
   await page.waitForSelector('.phone', {timeout: 60000});
   await page.waitForTimeout(2500);
   const shot = name => page.screenshot({path: join(OUT, `${name}.png`)});
-  // Э2 step 4: the game pack first — size, progress, «в телефоне»; only then the quest starts.
-  const startBtn = page.locator('.phone button', {hasText: 'Начать квест'});
-  const lockedBefore = await startBtn.isDisabled();
-  const packBtn = page.locator('.phone .ph-pack button');
-  const packLabel = (await packBtn.innerText().catch(() => '')).trim();
-  await packBtn.click();
-  await page.locator('.phone .ph-pack-ok').waitFor({timeout: 60000});
-  const packReady = (await page.locator('.phone .ph-pack-ok').innerText()).trim();
+  // Free Play (owner 2026-12-06): no «Начать квест» — the world starts by itself, the game map loads in the background
+  const startBtn = await page.locator('.phone button', {hasText: 'Начать квест'}).count();
+  await page.locator('.phone .ph-packline').waitFor({state: 'detached', timeout: 60000});
+  const packJournal = await page.locator('.lab-log').innerText();
   await shot('10-pack-ready');
-  console.log(`pack: locked before ${lockedBefore}; button «${packLabel}»; ${packReady}`);
-  if (!lockedBefore || !/МБ|КБ/.test(packReady)) throw new Error(`pack: ${lockedBefore} ${packReady}`);
-  await startBtn.click();
+  console.log(`pack: start button ${startBtn}; journal has the pack: ${/КБ|МБ/.test(packJournal)}`);
+  if (startBtn || !/КБ|МБ/.test(packJournal)) throw new Error(`pack: start button ${startBtn}, journal ${packJournal.slice(0, 200)}`);
   const label = page.locator('.lab-zone-label', {hasText: 'Сбор у Каменного'}).first();
   await label.waitFor({timeout: 10000});
   const b = await label.boundingBox();

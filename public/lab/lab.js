@@ -68,6 +68,9 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
 
   // --- players -------------------------------------------------------------------------------------------------------
   function startPoint(i) {
+    // «🚩 Старт игрока» of the studio (lab only, owner 2026-12-06): right there, players a few metres apart
+    const flag = quest.settings?.labStart;
+    if (Number.isFinite(flag?.lat) && Number.isFinite(flag?.lon)) return toLatLon(flag, {x: (i % 4) * 3, y: -Math.floor(i / 4) * 3});
     const first = nodeOf(quest, quest.activities?.find(a => a.start)?.start)?.place || quest.zones?.[0]?.place || quest.characters?.[0]?.place;
     const c = Number.isFinite(first?.lat) ? first : origin;
     return toLatLon(c, {x: -60 + i * 25, y: -140}); // a short walk south-west of the first place
@@ -82,6 +85,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     players.push(p);
     selected = p.id;
     journal(p, t('lab.log.joined'));
+    dispatch(p, {type: 'start'}); // Free Play (owner 2026-12-06): the world starts by itself — «когда игра началась»
     paint(true);
     save();
   }
@@ -90,6 +94,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     Object.assign(p, {pos: startPoint(players.indexOf(p)), walking: false, target: null, state: newGame(quest, p.id), outbox: {}});
     noises.delete(p.id);
     journal(p, t('lab.log.reset'));
+    dispatch(p, {type: 'start'});
     paint(true);
   }
 
@@ -650,7 +655,9 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       journal(null, t('lab.log.restored'));
     } else clock = createClock();
     build();
+    for (const p of players) if (!p.state?.startedAt) dispatch(p, {type: 'start'}); // saved before the world started by itself
     if (!players.length) addPlayer();
+    if (pack.state === 'none' || pack.state === 'changed') downloadPack(); // the game map comes by itself, in the background
     lastGame = clock.now();
     paint(true);
     try { await startMap(); } catch (error) { record('lab.map', errorData(error)); ui.map.textContent = t('ed.map-error'); }
