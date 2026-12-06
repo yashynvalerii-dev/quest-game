@@ -150,6 +150,7 @@
     "dialog": "Страж: Стой!\n\nЯ свой\nУйти",
     "toolbox": 18,
     "library": 1,
+    "itemFlyout": 53,
     "logicFull": 1,
     "logicFullAfterEsc": 0,
     "logicCopy": true,
@@ -193,7 +194,7 @@
     "pmap": {
       "normal": {
         "street": 3,
-        "place": 5
+        "place": 4
       },
       "me": 1,
       "large": {
