@@ -1,1 +1,1 @@
-feature/b0072-ink-qa 4494dfc status=0
+feature/b0073-full-snapshot 7d1a141 status=0
