@@ -121,7 +121,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   let drawn = [];           // task and route shapes currently on the map
   let geoman = false;       // K3.2 drawing tools loaded
   let plugins = false;      // K3.2 map helpers (arrows, text along lines) loaded
-  let editingZone = null;   // zone whose form is being edited on the map
+  let editing = null;       // «zone:<id>» / «char:<id>» / <task id> — the object whose form is being edited on the map
   const panes = {};         // layer id → {pane name, svg renderer}
   // Object map (owner decisions 2026-11-19): the organizer sees the truth; every object of the area is clickable.
   let osmTiles = null;
@@ -248,21 +248,33 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     apply(place ? E.updateTask(r.quest, r.id, {place}) : r.quest, {props: true});
   }
   // Free Play (owner 2026-12-06): a click on the map — or on a map object — asks what to put there
-  function placeMenu(latlng, contour = null) {
+  // a form first, then what it is (owner 2026-12-06): a click → a circle, an object's contour, or a drawn form → the menu;
+  // with an object selected the first choice puts the new form on it
+  function placeMenu(latlng, contour = null, drawn = false) {
     const point = {lat: E.round(latlng.lat), lon: E.round(latlng.lng)};
     const close = () => map.closePopup();
     const at = contour || {kind: 'circle', ...point};
     const acts = E.activitiesOf(quest);
+    const owner = contour ? formOwner() : null;
     const box = h('div', {class: 'ed-place-menu'},
-      h('b', {}, contour ? t('ed.menu.title-contour') : t('ed.menu.title')),
+      h('b', {}, drawn ? t('ed.menu.title-drawn') : contour ? t('ed.menu.title-contour') : t('ed.menu.title')),
+      owner ? h('button', {type: 'button', class: 'button primary', onclick: () => { close(); owner.set({...owner.place, ...contour}); }}, t('ed.menu.replace', owner.title)) : null,
       h('button', {type: 'button', class: 'button', onclick: () => { close(); addZone({...at}); }}, t('ed.menu.zone')),
-      h('button', {type: 'button', class: 'button', onclick: () => { close(); addChar(point); }}, t('ed.menu.char')),
+      h('button', {type: 'button', class: 'button', onclick: () => { close(); addChar(point, contour ? {...contour} : null); }}, t('ed.menu.char')),
       h('button', {type: 'button', class: 'button', onclick: e => { e.stopPropagation(); classMenu(latlng, at); }}, t('ed.menu.item')),
       h('button', {type: 'button', class: 'button', onclick: () => { close(); apply(E.setSettings(quest, {labStart: point}), {props: true}); }}, t('ed.menu.lab-start')),
       ...(acts.length ? acts : [{id: null, title: t('ed.act.default', 1)}]).slice(0, 6).map(a =>
         h('button', {type: 'button', class: 'button', onclick: () => { close(); addTask(point, a.id, contour ? {...contour} : null); }},
           t('ed.menu.task', a.title || a.id))));
     window.L.popup({className: 'ed-place-popup', closeButton: true, maxWidth: 260}).setLatLng(latlng).setContent(box).openOn(map);
+  }
+  /** The selected object that has a place (a zone, a character, a task): {title, place, set(place)} or null. */
+  function formOwner() {
+    const key = String(selected ?? '');
+    if (key.startsWith('zone:')) { const z = (quest.zones || []).find(x => `zone:${x.id}` === key); return z ? {title: z.title || z.id, place: z.place, set: place => updateZone(z.id, {place})} : null; }
+    if (key.startsWith('char:')) { const c = (quest.characters || []).find(x => `char:${x.id}` === key); return c ? {title: c.title || c.id, place: c.place, set: place => updateChar(c.id, {place})} : null; }
+    const tk = task(key);
+    return tk && hasPoint(tk) ? {title: tk.title || t('ed.untitled'), place: tk.place, set: place => apply(E.updateTask(quest, tk.id, {place}), {props: true})} : null;
   }
   // «Предмет здесь» (item classes, 2026-12-06): which class — or a new one; the thing lies in a small zone of its own
   function classMenu(latlng, at) {
@@ -651,25 +663,12 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const z = list.find(x => x.id === id);
     if (!z) return [h('p', {class: 'ed-empty'}, t('ed.select'))];
     const p = z.place;
-    const upPlace = patch => updateZone(id, {place: {...p, ...patch}});
     return [
       h('h2', {}, `◎ ${z.title || z.id}`),
       field(t('ed.zone.title'), h('input', {value: z.title || '', maxlength: String(LIMITS.title), oninput: e => updateZone(id, {title: e.target.value}, false)})),
-      byContour(p) ? h('div', {class: 'ed-field ed-contour'}, h('span', {}, t('ed.f.zone')),
-        h('p', {}, p.osm ? t(p.shape.type === 'area' ? 'ed.f.zone-area' : 'ed.f.zone-line', p.osm) : t('ed.f.zone-drawn')),
-        h('button', {type: 'button', class: 'button', onclick: () => upPlace({...circlePlace(p), radiusM: ZONE_DEFAULTS.radiusM})}, t('ed.f.zone-to-circle')))
-        : field(t('ed.zone.radius'), h('input', {type: 'number', min: String(LIMITS.radiusMin), max: String(LIMITS.radiusMax), value: String(p.radiusM),
-          onchange: e => upPlace({radiusM: Number(e.target.value)})}), t('ed.zone.radius-hint')),
-      field(t('ed.f.player-radius'), h('input', {type: 'number', min: '0', max: String(LIMITS.playerRadiusMax), value: String(p.playerRadiusM),
-        onchange: e => upPlace({playerRadiusM: Number(e.target.value)})}), t('ed.zone.margin-hint')),
+      placeBlock(`zone:${id}`, p, place => updateZone(id, {place})),
       h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(z.visible), onchange: e => updateZone(id, {visible: e.target.checked || undefined})}),
         ' ', t('ed.zone.visible')),
-      geoman ? h('div', {class: 'ed-field'}, h('span', {}, t('ed.zone.shape')),
-        (!byContour(p) || (p.shape.type === 'area' && p.shape.rings.length === 1))
-          ? h('button', {type: 'button', class: `button${editingZone === id ? ' primary' : ''}`, onclick: () => {
-            editingZone = editingZone === id ? null : id; renderMap(); renderProps();
-          }}, t(editingZone === id ? 'ed.zone.edit-done' : 'ed.zone.edit')) : h('small', {}, t('ed.zone.edit-complex')),
-        h('small', {}, t('ed.zone.draw-hint'))) : null,
       h('p', {class: 'ed-note'}, t('ed.zone.how')),
       field(t('ed.item.id'), h('input', {value: z.id, readonly: true}), t('ed.zone.id-hint')),
       h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
@@ -698,12 +697,13 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         h('button', {type: 'button', class: 'button', 'aria-label': t('ed.cmd.delete'), onclick: () => set(cmds.filter((_, j) => j !== i))}, '×')))),
       cmds.length < LIMITS.commands ? h('button', {type: 'button', class: 'ed-add', onclick: () => set([...cmds, {id: nextId(), title: t('ed.cmd.new')}])}, t('ed.cmd.add')) : null);
   }
-  function addChar(point = null) {
+  function addChar(point = null, place = null) {
     const list = quest.characters || [];
     const taken = new Set([...list, ...(quest.items || [])].map(x => x.id));
     let n = list.length + 1; while (taken.has(`npc${n}`)) n++;
     const c = map ? map.getCenter() : null;
-    const ch = {id: `npc${n}`, title: t('ed.char.new', n), icon: '🧑', place: {...ZONE_DEFAULTS, radiusM: 20, kind: 'circle',
+    // a character keeps the form it was put by: an object's contour or a drawn form (owner 2026-12-06), else a 20 m circle
+    const ch = {id: `npc${n}`, title: t('ed.char.new', n), icon: '🧑', place: place ? {...ZONE_DEFAULTS, ...place} : {...ZONE_DEFAULTS, radiusM: 20, kind: 'circle',
       lat: point?.lat ?? E.round(c?.lat ?? 50.97), lon: point?.lon ?? E.round(c?.lng ?? 11.03)}, commands: [{id: 'talk', title: t('ed.cmd.talk')}]};
     selected = `char:${ch.id}`;
     apply({...quest, characters: [...list, ch]}, {props: true});
@@ -711,25 +711,48 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   function updateChar(id, patch, props = true) {
     apply({...quest, characters: (quest.characters || []).map(c => (c.id === id ? {...c, ...patch} : c))}, {props});
   }
+  // «Место» (owner 2026-12-06): one block for every object of the world — a circle, a drawn form or an object's contour;
+  // the GPS margin, the exit margin, coordinates, «Править форму на карте». As a collider in game engines: the object
+  // does not care which form it has, «вошёл / рядом» is the same. key — the selection key of the object.
+  function placeBlock(key, p, setPlace) {
+    const up = patch => setPlace({...p, ...patch});
+    const contour = byContour(p);
+    const editable = geoman && (!contour || (p.shape.type === 'area' && p.shape.rings.length === 1));
+    const coords = h('input', {value: `${p.lat}, ${p.lon}`, placeholder: '50.97, 11.02', 'aria-label': t('ed.f.coords'), onchange: e => {
+      const pt = E.parseCoordinates(e.target.value);
+      if (!pt) { coordsMsg.textContent = t('ed.f.coords-bad'); return; }
+      setPlace({...p, ...(contour ? {...circlePlace(p), radiusM: 20} : {}), lat: pt.lat, lon: pt.lon});
+      if (map) map.setView([pt.lat, pt.lon], Math.max(map.getZoom(), 17));
+    }});
+    const coordsMsg = h('small', {}, t('ed.f.coords-hint'));
+    return h('div', {class: 'ed-field ed-place-block'}, h('span', {}, t('ed.place')),
+      contour
+        ? h('div', {class: 'ed-contour'}, h('p', {}, p.osm ? t(p.shape.type === 'area' ? 'ed.f.zone-area' : 'ed.f.zone-line', p.osm) : t('ed.f.zone-drawn')),
+          h('button', {type: 'button', class: 'button', onclick: () => setPlace({...p, ...circlePlace(p), radiusM: 20})}, t('ed.f.zone-to-circle')))
+        : field(t('ed.place.radius'), h('input', {type: 'number', min: String(LIMITS.radiusMin), max: String(LIMITS.radiusMax), value: String(p.radiusM),
+          onchange: e => up({radiusM: Number(e.target.value)})})),
+      field(t('ed.f.player-radius'), h('input', {type: 'number', min: '0', max: String(LIMITS.playerRadiusMax), value: String(p.playerRadiusM ?? 0),
+        onchange: e => up({playerRadiusM: Number(e.target.value)})}), t('ed.zone.margin-hint')),
+      field(t('ed.f.exit'), h('input', {type: 'number', min: '0', max: String(LIMITS.exitBufferMax), value: String(p.exitBufferPct ?? 15),
+        onchange: e => up({exitBufferPct: Number(e.target.value)})}), t('ed.f.exit-hint')),
+      h('label', {class: 'ed-field'}, h('span', {}, t('ed.f.coords')), coords, coordsMsg),
+      editable ? h('button', {type: 'button', class: `button${editing === key ? ' primary' : ''}`, onclick: () => {
+        editing = editing === key ? null : key; renderMap(); renderProps();
+      }}, t(editing === key ? 'ed.zone.edit-done' : 'ed.zone.edit')) : h('small', {}, t('ed.zone.edit-complex')),
+      h('small', {}, t('ed.place.how')));
+  }
   function charPanel(id) {
     const list = quest.characters || [];
     const c = list.find(x => x.id === id);
     if (!c) return [h('p', {class: 'ed-empty'}, t('ed.select'))];
     const p = c.place;
-    const upPlace = patch => updateChar(id, {place: {...p, ...patch}});
     return [
       h('h2', {}, `${c.icon || '🧑'} ${c.title || c.id}`),
       field(t('ed.char.title'), h('input', {value: c.title || '', maxlength: String(LIMITS.title), oninput: e => updateChar(id, {title: e.target.value}, false)})),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.icon')), iconPicker(CHAR_ICONS, c.icon, ic => updateChar(id, {icon: ic}), '🧑')),
+      placeBlock(`char:${id}`, p, place => updateChar(id, {place})),
       field(t('ed.char.text'), h('textarea', {rows: 3, maxlength: String(LIMITS.text), value: c.text || '', oninput: e => updateChar(id, {text: e.target.value || undefined}, false)}), t('ed.char.text-hint')),
       dialogField(c),
-      byContour(p) ? h('div', {class: 'ed-field ed-contour'}, h('span', {}, t('ed.f.zone')),
-        h('p', {}, p.osm ? t(p.shape.type === 'area' ? 'ed.f.zone-area' : 'ed.f.zone-line', p.osm) : t('ed.f.zone-drawn')),
-        h('button', {type: 'button', class: 'button', onclick: () => upPlace({...circlePlace(p), radiusM: 20})}, t('ed.f.zone-to-circle')))
-        : field(t('ed.char.radius'), h('input', {type: 'number', min: String(LIMITS.radiusMin), max: String(LIMITS.radiusMax), value: String(p.radiusM),
-          onchange: e => upPlace({radiusM: Number(e.target.value)})}), t('ed.char.radius-hint')),
-      field(t('ed.f.player-radius'), h('input', {type: 'number', min: '0', max: String(LIMITS.playerRadiusMax), value: String(p.playerRadiusM),
-        onchange: e => upPlace({playerRadiusM: Number(e.target.value)})}), t('ed.zone.margin-hint')),
       h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: c.visible !== false, onchange: e => updateChar(id, {visible: e.target.checked ? undefined : false})}),
         ' ', t('ed.char.visible')),
       commandsEditor(c.commands, (next, re) => updateChar(id, {commands: next}, re)),
@@ -1019,12 +1042,14 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         const sh = tk.place.shape;
         add(L.polygon(zonePieces(sh, zoneRadius(tk.place)), {pane, renderer, stroke: false, fillColor: '#f2b544', fillOpacity: 0.12, fillRule: 'nonzero', interactive: false}));
         add(L.polyline(zoneOutline(sh, zoneRadius(tk.place)), {pane, renderer, color: '#9a6a0e', weight: 1.5, dashArray: '4 6', interactive: false}));
-        add(sh.type === 'area'
+        const tshape = add(sh.type === 'area'
           ? L.polygon(sh.rings, {pane, renderer, color: '#c98a12', weight: isSel ? 3 : 2, fillColor: '#f2b544', fillOpacity: isSel ? 0.3 : 0.18, interactive: false})
           : L.polyline(sh.path, {pane, renderer, color: '#c98a12', weight: isSel ? 4 : 3, interactive: false}));
+        if (isSel && sh.type === 'area') editForm(tk.id, tk.place, null, tshape, place => apply(E.updateTask(quest, tk.id, {place}), {props: true}));
       } else {
         add(L.circle(at, {pane, renderer, radius: tk.place.radiusM + tk.place.playerRadiusM, color: '#9a6a0e', weight: 1.5, dashArray: '4 6', fill: false, interactive: false}));
-        add(L.circle(at, {pane, renderer, radius: tk.place.radiusM, color: '#c98a12', weight: isSel ? 3 : 2, fillColor: '#f2b544', fillOpacity: isSel ? 0.3 : 0.18, interactive: false}));
+        const tbody = add(L.circle(at, {pane, renderer, radius: tk.place.radiusM, color: '#c98a12', weight: isSel ? 3 : 2, fillColor: '#f2b544', fillOpacity: isSel ? 0.3 : 0.18, interactive: false}));
+        if (isSel) editForm(tk.id, tk.place, tbody, null, place => apply(E.updateTask(quest, tk.id, {place}), {props: true}));
       }
       const marker = add(L.marker(at, {
         pane, draggable: true, keyboard: true, title: tk.title || t('ed.untitled'), alt: `${i + 1}`,
@@ -1046,12 +1071,13 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         dashArray: c.visible === false ? '3 5' : null, interactive: false};
       // the place itself + the GPS margin, dashed — like zones and tasks; a character may stand by an object's contour too
       if (byContour(cp)) {
-        add(cp.shape.type === 'area' ? L.polygon(cp.shape.rings, cstyle) : L.polyline(cp.shape.path, {...cstyle, weight: cstyle.weight + 2}));
+        if (editing !== `char:${c.id}` || cp.shape.type !== 'area') add(cp.shape.type === 'area' ? L.polygon(cp.shape.rings, cstyle) : L.polyline(cp.shape.path, {...cstyle, weight: cstyle.weight + 2}));
         add(L.polyline(zoneOutline(cp.shape, zoneRadius(cp)), {pane, renderer, color: '#a61e4d', weight: 1.5, dashArray: '4 6', interactive: false}));
       } else {
-        add(L.circle([cp.lat, cp.lon], {...cstyle, radius: cp.radiusM}));
         add(L.circle([cp.lat, cp.lon], {pane, renderer, radius: zoneRadius(cp), color: '#a61e4d', weight: 1.5, dashArray: '4 6', fill: false, interactive: false}));
       }
+      const cbody = byContour(cp) ? null : add(L.circle([cp.lat, cp.lon], {...cstyle, radius: cp.radiusM}));
+      editForm(`char:${c.id}`, cp, cbody, editing === `char:${c.id}` && cp.shape?.type === 'area' ? add(L.polygon(cp.shape.rings, {...cstyle, fillOpacity: 0})) : null, place => updateChar(c.id, {place}));
       const cm = add(L.marker([cp.lat, cp.lon], {pane, draggable: true, keyboard: true, title: c.title || c.id,
         icon: L.divIcon({className: '', html: `<span class="ed-char-pin${isSel ? ' is-selected' : ''}">${c.icon || '🧑'}</span>`, iconSize: [30, 30], iconAnchor: [15, 15]})}));
       cm.on('click', () => select(`char:${c.id}`));
@@ -1077,13 +1103,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         body = add(pick(L.circle([zp.lat, zp.lon], {...style, radius: zp.radiusM})));
       }
       // «Править форму»: the corners (or the radius) of the selected zone move; one outer ring, no holes
-      if (geoman && isSel && editingZone === z.id && body.pm && (!byContour(zp) || (zp.shape.type === 'area' && zp.shape.rings.length === 1))) {
-        body.pm.enable({allowSelfIntersection: false, snappable: true});
-        body.on('pm:edit', () => {
-          const next = placeOfLayer(byContour(zp) ? 'Polygon' : 'Circle', body);
-          if (next) updateZone(z.id, {place: {...zp, ...next, ...(byContour(zp) ? {} : {radiusM: next.radiusM})}});
-        });
-      }
+      if (isSel) editForm(`zone:${z.id}`, zp, byContour(zp) ? null : body, byContour(zp) ? body : null, place => updateZone(z.id, {place}));
       const zm = add(L.marker([zp.lat, zp.lon], {pane, draggable: true, keyboard: true, title: z.title || z.id,
         icon: L.divIcon({className: '', html: `<span class="ed-zone-pin${isSel ? ' is-selected' : ''}">◎</span>`, iconSize: [26, 26], iconAnchor: [13, 13]})}));
       zm.on('click', () => select(`zone:${z.id}`));
@@ -1164,8 +1184,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     map.on('pm:create', e => {
       if (drawingArea) { drawingArea = false; const b = bboxOf(e.layer.getBounds()); e.layer.remove(); if (b) estimateDraft(b); return; }
       const place = placeOfLayer(e.shape, e.layer);
+      const centre = e.layer.getBounds?.().getCenter?.() || e.layer.getLatLng?.();
       e.layer.remove();
-      if (place) addZone(place);
+      // a drawn form asks what it is — like a click on the map (owner 2026-12-06)
+      if (place && centre) placeMenu(centre, place, true);
     });
     ui.mapBox.dataset.draw = '1';
   }
@@ -1184,6 +1206,18 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     renderMap();
   }
 
+  // «Править форму на карте» for any object (owner 2026-12-06): the circle's radius / centre or the one-ring form's corners
+  function editForm(key, p, circle, polygon, setPlace) {
+    if (!geoman || editing !== key) return;
+    const layer = circle || polygon;
+    if (!layer?.pm || (polygon && !(p.shape?.type === 'area' && p.shape.rings.length === 1))) return;
+    layer.setStyle?.({interactive: true});
+    layer.pm.enable({allowSelfIntersection: false, snappable: true});
+    layer.on('pm:edit', () => {
+      const next = placeOfLayer(circle ? 'Circle' : 'Polygon', layer);
+      if (next) setPlace({...p, ...next, ...(circle ? {radiusM: next.radiusM, kind: 'circle', shape: undefined} : {})});
+    });
+  }
   function placeOfLayer(shape, layer) {
     if (shape === 'Circle') { const c = layer.getLatLng(); return drawnCircle(c.lat, c.lng, layer.getRadius()); }
     const ring = layer.getLatLngs?.()[0];
@@ -1533,7 +1567,12 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         field(t('ed.f.player-radius'), h('input', {type: 'number', min: '0', max: String(LIMITS.playerRadiusMax), value: String(p.playerRadiusM),
           onchange: e => upProps({place: {playerRadiusM: Number(e.target.value)}})}), t('ed.f.player-radius-hint')),
         field(t('ed.f.exit'), h('input', {type: 'number', min: '0', max: String(LIMITS.exitBufferMax), value: String(p.exitBufferPct),
-          onchange: e => upProps({place: {exitBufferPct: Number(e.target.value)}})}), t('ed.f.exit-hint'))),
+          onchange: e => upProps({place: {exitBufferPct: Number(e.target.value)}})}), t('ed.f.exit-hint')),
+        // the same «Править форму на карте» as every object of the world (owner 2026-12-06)
+        geoman && hasPoint(tk) && (!byContour(p) || (p.shape.type === 'area' && p.shape.rings.length === 1))
+          ? h('button', {type: 'button', class: `button${editing === tk.id ? ' primary' : ''}`, onclick: () => { editing = editing === tk.id ? null : tk.id; renderMap(); renderProps(); }},
+            t(editing === tk.id ? 'ed.zone.edit-done' : 'ed.zone.edit')) : null,
+        h('small', {}, t('ed.place.how'))),
       E.activitiesOf(quest).length > 1 ? h('div', {class: 'ed-field', 'data-help': 'task-activity'}, h('span', {}, t('ed.act')),
         h('select', {onchange: e => { lastAct = e.target.value; apply(E.moveTaskTo(quest, tk.id, e.target.value), {props: true}); }},
           E.activitiesOf(quest).map(a => h('option', {value: a.id, selected: a.id === tk.activity}, a.title || a.id)))) : null,
