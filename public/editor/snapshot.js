@@ -46,7 +46,7 @@ export function snapshotText({quest, stacks, code, findings = [], build = '', no
     '',
     '## Объекты мира (id «название»)',
     ...list('Зоны', (q.zones || []).map(z => `${z.id} «${z.title || ''}»`)),
-    ...list('Персонажи', (q.characters || []).map(c => `${c.id} «${c.title || ''}»${(c.commands || []).length ? ` [кнопки: ${c.commands.map(x => `${x.id} «${x.title || ''}»`).join(', ')}]` : ''}${c.visible === false ? ' (скрыт)' : ''}`)),
+    ...list('Персонажи', (q.characters || []).map(c => `${c.id} «${c.title || ''}»${(c.commands || []).length ? ` [кнопки: ${c.commands.map(x => `${x.id} «${x.title || ''}»`).join(', ')}]` : ''}${c.visible === false ? ' (скрыт)' : ''}${c.dialog?.trim() ? ' [диалог Ink]' : ''}`)),
     ...list('Классы предметов', (q.items || []).filter(i => !i.of).map(i => `${i.id} «${i.title || ''}»${i.hidden ? ' [спрятан]' : ''}${Object.keys(i.props || {}).length ? ` ${JSON.stringify(i.props)}` : ''}`)),
     ...list('Экземпляры', (q.items || []).filter(i => i.of).map(i => `${i.id} — ${i.of}${i.title ? ` «${i.title}»` : ''}${typeof i.hidden === 'boolean' ? (i.hidden ? ' [спрятан]' : ' [виден]') : ''}${i.props ? ` ${JSON.stringify(i.props)}` : ''}${i.start?.where && i.start.where !== 'nowhere' ? ` (${i.start.where === 'step' ? `в ${i.start.step}` : 'в рюкзаке'})` : ''}`)),
     ...list('Активности', (q.activities || []).map(a => `${a.id} «${a.title || ''}» (${a.launch === 'block' ? 'кубиком' : 'сразу'})`)),
@@ -61,6 +61,8 @@ export function snapshotText({quest, stacks, code, findings = [], build = '', no
     out.push('', `${i + 1}. (x ${s.x}, y ${s.y})${s.loose ? ' ⚠ НЕ подключено к событию — не выполняется' : ''}`);
     for (const line of s.lines) out.push(`   ${line}`);
   });
+  // Ink dialogues: the scenarist reads them as text
+  for (const c of (q.characters || []).filter(x => x.dialog?.trim())) out.push('', `## Диалог «${c.title || c.id}» (${c.id}), Ink`, '```ink', c.dialog.trim(), '```');
   out.push('', '## Код JS, который выполняет движок', '```js', (code || '').trim() || '// пусто', '```');
   out.push('', '## Проверка');
   if (!findings.length) out.push('— замечаний нет');

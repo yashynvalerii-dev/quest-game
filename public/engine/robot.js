@@ -42,6 +42,11 @@ function movesOf(quest, st) {
     if (asked.length && (st.active[id]?.attempts ?? 0) < maxWrong) moves.push({label: `задание ${id}: неверно`, events: [...at, ...asked.map(c => ({type: 'submit', node: id, kind: c.kind, value: WRONG}))]});
   }
   // «сообщение на экране»: close the first one (as the player does)
+  // an open talk: each answer, or leave it
+  if (view.talk) {
+    view.talk.choices.forEach((c, i) => moves.push({label: `разговор ${view.talk.char} → ${c}`, events: [{type: 'talk-choice', option: i}]}));
+    moves.push({label: `закончить разговор ${view.talk.char}`, events: [{type: 'talk-close'}]});
+  }
   if (view.popups?.length) moves.push({label: `закрыть сообщение ${view.popups[0].name}`, events: [{type: 'close-popup', name: view.popups[0].name}]});
   // «вопрос игроку с вариантами»: every button
   for (const q of view.asks || []) q.options.forEach((o, i) => moves.push({label: `вопрос ${q.id} → ${o}`, events: [{type: 'answer', ask: q.id, option: i}]}));
@@ -72,7 +77,7 @@ function movesOf(quest, st) {
 const sig = (quest, st) => JSON.stringify([
   Object.keys(st.active).sort().map(id => { const a = st.active[id]; return [id, a.attempts ?? 0, a.checks ?? null, a.answer ?? null, a.count ?? null, a.left ?? null]; }),
   Object.keys(st.done).sort(), Object.keys(st.waiting).sort(), st.vars, st.finished?.node ?? null, st.ended ? 1 : 0, st.closed,
-  Object.entries(st.asks || {}).map(([k, q]) => [k, q.options, q.values ?? null]).sort(), st.items ?? null,
+  Object.entries(st.asks || {}).map(([k, q]) => [k, q.options, q.values ?? null]).sort(), st.items ?? null, st.talk ?? null, st.talks ?? null,
   Object.keys(st.zones || {}).filter(k => st.zones[k].inside).sort(), Object.entries(st.zones || {}).filter(([, z]) => z.off || z.shown !== undefined).map(([k, z]) => [k, Boolean(z.off), z.shown ?? null]).sort(), Object.keys(st.timers || {}).sort(),
   Object.entries(st.chars || {}).map(([k, c]) => [k, c.inside, c.shown ?? null, c.place ? [c.place.lat, c.place.lon] : null]).sort(), st.cmds ?? null,
   itemIds(quest, st).filter(id => itemNear(quest, st, id)), (st.popups || []).map(m => m.name),

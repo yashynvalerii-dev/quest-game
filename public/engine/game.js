@@ -7,6 +7,7 @@
 // Notes (for the screen): opened · arrived · left · checked · wrong · completed · failed · message · finished ·
 // waiting · refused.
 import {arrivalStep, zoneDistance, zoneRadius} from './arrival.js';
+import {TALK, openDialog} from './dialog.js';
 import {SOUNDS} from './sounds.js';
 import {evaluate} from './conditions.js';
 import {calc} from './logic.js';
@@ -312,6 +313,12 @@ export function apply(quest, prev, event) {
       const char = characterOf(quest, obj);
       const item = st.items?.[obj] ? itemDef(quest, st, obj) : null;
       if (!char && !item) { refuse('no-such-object'); break; }
+      // «Поговорить» (Ink dialogue, owner 2026-12-06): a character with a dialogue, the player near
+      if (char && cmdId === TALK && char.dialog) {
+        if (!(charShown(quest, st, obj) && st.chars?.[obj]?.inside)) { refuse('not-near'); break; }
+        startTalk(obj);
+        break;
+      }
       if (item && cmdId === TAKE) {
         if (!itemNear(quest, st, obj) || !commandOn(quest, st, obj, TAKE)) { refuse('not-near'); break; }
         moveItem(obj, 'player');
@@ -394,6 +401,21 @@ export function apply(quest, prev, event) {
       if (i < 0) { refuse('no-such-popup'); break; }
       const [m] = st.popups.splice(i, 1);
       note({type: 'popup-closed', node: m.name});
+      break;
+    }
+
+    case 'talk-choice': {
+      const i = Number(event.option);
+      if (!st.talk || !Number.isInteger(i) || i < 0 || i >= st.talk.choices.length) { refuse('no-such-answer'); break; }
+      diary('talk', null, st.talk.choices[i], {char: st.talk.char, me: true});
+      talkStep(st.talk.char, d => d.choose(i));
+      break;
+    }
+    case 'talk-close': {
+      if (!st.talk) { refuse('no-talk'); break; }
+      const char = st.talk.char;
+      delete st.talk;
+      note({type: 'dialog-ended', node: char});
       break;
     }
 
@@ -533,25 +555,31 @@ export function apply(quest, prev, event) {
     for (const [name] of due) { delete st.timers[name]; note({type: 'timer', node: name}); }
   }
 
-  // --- the scenario script (docs/SCENARIO_LANGUAGE.md): handlers for what just happened ---------------------------
-  function scriptStep() {
-    const TYPES = new Set(Object.values(SCRIPT_EVENTS));
-    let seen = 0;
-    const fresh = () => {
-      const out = [];
-      for (; seen < notes.length; seen++) {
-        const n = notes[seen];
-        if (!TYPES.has(n.type)) continue;
-        // a thing answers to the handlers of its class too: «gear1>use» → «mech>use», onGet(gear1) → onGet(mech)
-        const step = n.node ?? null;
-        const [obj, cmd] = String(step ?? '').split('>');
-        const cls = step !== null ? st.items?.[obj]?.tpl : null;
-        out.push({type: n.type, step, ...(cls ? {alias: cmd !== undefined ? `${cls}>${cmd}` : cls} : {}),
-          ...('value' in n ? {arg: n.value} : {}), ...('subject' in n ? {arg2: n.subject} : {})});
-      }
-      return out;
-    };
-    const triggers = [...(event?.type === 'start' && st.startedAt === at ? [{type: 'start', step: null}] : []), ...fresh()];
+  // --- Ink dialogues: start, a step (choice), the lines into the diary; an error stops the talk ------------------------
+  function startTalk(char) {
+    if (st.ended) return;
+    if (st.talk && st.talk.char !== char) note({type: 'dialog-ended', node: st.talk.char});
+    note({type: 'dialog-started', node: char});
+    talkStep(char, d => d.start());
+  }
+  function talkStep(char, step) {
+    const c = characterOf(quest, char);
+    const api = gameApi();
+    try {
+      const d = openDialog(c.dialog, {saved: st.talks?.[char] ?? null, seed: (st.seed ?? 1) + (st.rand ?? 0),
+        call: (name, args) => { const v = api[name](...args); return v === undefined ? null : v; }});
+      const r = step(d);
+      (st.talks ??= {})[char] = r.state;
+      for (const l of r.lines) diary('talk', null, l, {char});
+      st.talk = {char, lines: r.lines, choices: r.choices, ended: !r.choices.length};
+    } catch (e) {
+      delete st.talk;
+      note({type: 'script-error', reason: e?.code || 'dialog/run', message: `${char}: ${String(e?.message || e).slice(0, 200)}`});
+    }
+  }
+
+  // the game's functions — for the scenario script and for Ink dialogues (the same API)
+  function gameApi() {
     const api = {
       get: name => st.vars[String(name)] ?? null,
       set: (name, value) => { st.vars[String(name)] = value ?? null; },
@@ -657,6 +685,8 @@ export function apply(quest, prev, event) {
       // «сообщение на экране» (scenario department 2026-12-02; Wherigo MessageBox): seconds > 0 — for that long,
       // otherwise until OK. The same name replaces the earlier one; a queue of at most 10; the diary unless diary: false.
       // an interface sound on the phone (Kenney Interface Sounds): the engine only says which one
+      // start the dialogue of a character (from a block or the code); the player need not be near
+      talk: char => { const c = characterOf(quest, String(char)); if (!c?.dialog) throw new Error(`${char} has no dialogue`); startTalk(String(char)); },
       sound: name => { if (!SOUNDS.includes(String(name))) throw new Error(`no sound ${name}`); note({type: 'sound', node: String(name)}); },
       popup: (name, text, opts = {}) => {
         if (st.ended) return;
@@ -726,6 +756,29 @@ export function apply(quest, prev, event) {
       if (!obj) throw new Error(`no character or item ${o}`);
       if (String(c) !== TAKE && !obj.commands?.some(x => x.id === String(c))) throw new Error(`${o} has no command ${c}`);
     }
+    return api;
+  }
+
+  // --- the scenario script (docs/SCENARIO_LANGUAGE.md): handlers for what just happened ---------------------------
+  function scriptStep() {
+    const TYPES = new Set(Object.values(SCRIPT_EVENTS));
+    let seen = 0;
+    const fresh = () => {
+      const out = [];
+      for (; seen < notes.length; seen++) {
+        const n = notes[seen];
+        if (!TYPES.has(n.type)) continue;
+        // a thing answers to the handlers of its class too: «gear1>use» → «mech>use», onGet(gear1) → onGet(mech)
+        const step = n.node ?? null;
+        const [obj, cmd] = String(step ?? '').split('>');
+        const cls = step !== null ? st.items?.[obj]?.tpl : null;
+        out.push({type: n.type, step, ...(cls ? {alias: cmd !== undefined ? `${cls}>${cmd}` : cls} : {}),
+          ...('value' in n ? {arg: n.value} : {}), ...('subject' in n ? {arg2: n.subject} : {})});
+      }
+      return out;
+    };
+    const triggers = [...(event?.type === 'start' && st.startedAt === at ? [{type: 'start', step: null}] : []), ...fresh()];
+    const api = gameApi();
     const r = runScript(quest.script.code, api, triggers, {more: fresh});
     if (r.error) note({type: 'script-error', reason: r.error.code, message: r.error.message});
   }
@@ -861,13 +914,17 @@ export function viewOf(quest, st) {
       place: charPlace(quest, st, c.id), near: Boolean(st.chars?.[c.id]?.inside)})),
     near: st.ended ? [] : [
       ...(quest.characters || []).filter(c => charShown(quest, st, c.id) && st.chars?.[c.id]?.inside)
-        .map(c => ({id: c.id, kind: 'char', title: c.title, icon: c.icon || '🧑', text: c.text || '', commands: commandsView(quest, st, c.id, c.commands)})),
+        .map(c => ({id: c.id, kind: 'char', title: c.title, icon: c.icon || '🧑', text: c.text || '',
+          commands: [...(c.dialog ? [{id: TALK, title: null, with: null, targets: []}] : []), ...commandsView(quest, st, c.id, c.commands).filter(x => !(c.dialog && x.id === TALK))]})),
       ...itemIds(quest, st).filter(id => itemNear(quest, st, id)).map(id => ({id, def: itemDef(quest, st, id) || {}}))
         .map(({id, def: i}) => ({id, kind: 'item', title: i.title || id, icon: i.icon || '📦', text: '',
           commands: commandOn(quest, st, id, TAKE) ? [{id: TAKE, title: null, with: null, targets: []}] : []})),
     ],
     // K3: zones the player sees on the map (the organizer chose «видна игроку»)
     zones: (quest.zones || []).filter(z => st.zones?.[z.id]?.shown ?? z.visible).map(z => ({id: z.id, title: z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside)})),
+    // an Ink dialogue on the screen: the character, its lines, the player's answers (or «Закончить»)
+    talk: st.ended || !st.talk ? null : (() => { const c = characterOf(quest, st.talk.char) || {};
+      return {char: st.talk.char, title: c.title || st.talk.char, icon: c.icon || '🧑', lines: st.talk.lines, choices: st.talk.choices, ended: st.talk.ended}; })(),
     // «сообщение на экране»: the queue, oldest first (the screen shows the first one)
     popups: st.ended ? [] : (st.popups || []).map(m => ({name: m.name, text: m.text, title: m.title || '', icon: m.icon || '', timed: Number.isFinite(m.until), until: m.until ?? null})),
     // «вопрос игроку с вариантами»: open questions, oldest first

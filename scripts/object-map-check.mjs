@@ -137,6 +137,13 @@ async function shots() {
   studio.instance = await page.locator('.ed-items li.ed-inst').count();
   if (studio.instance !== 1) throw new Error(`studio: no instance under its class ${JSON.stringify(studio)}`);
   await shot('14b-item-class');
+  // Ink dialogue (owner 2026-12-06): a character, its dialogue typed, «▶ Проиграть» shows the answers
+  await page.locator('.ed-left button', {hasText: '+ Персонаж'}).click();
+  await page.locator('.ed-dialog textarea').fill('Страж: Стой!\n* [Я свой] Проходи.\n+ [Уйти]');
+  await page.locator('.ed-dialog button', {hasText: 'Проиграть диалог'}).click();
+  studio.dialog = await page.locator('.ed-dialog-play').innerText();
+  await shot('14c-dialog');
+  if (!/Стой!/.test(studio.dialog) || !/Я свой/.test(studio.dialog)) throw new Error(`studio dialog: ${JSON.stringify(studio.dialog)}`);
   if (studio.help < 3 || !/^#help\/[a-z-]+$/.test(studio.helpLink || '')) throw new Error(`studio help: ${JSON.stringify(studio)}`);
   await page.locator('.ed-tabs button', {hasText: 'Логика'}).click();
   await page.waitForSelector('.ed-logic .blocklySvg', {timeout: 60000});
@@ -189,10 +196,10 @@ async function shots() {
   await shot('17-studio-zones');
   console.log(`studio: ${JSON.stringify(studio)}`);
   if (studio.zones !== 2 || !/нарисованной форме/.test(studio.zoneCard)) throw new Error(`studio zones: ${JSON.stringify(studio)}`);
-  // K4: a character with its button
+  // K4: a character with its button (the first one came with the dialogue step)
   await page.locator('.ed-left button', {hasText: '+ Персонаж'}).click();
   studio.chars = await page.locator('.ed-left li', {hasText: 'Поговорить'}).count();
-  if (studio.chars !== 1) throw new Error(`studio chars: ${JSON.stringify(studio)}`);
+  if (studio.chars !== 2) throw new Error(`studio chars: ${JSON.stringify(studio)}`);
   // менеджер участков: connected cards, the catalogue with a search, connect one more
   await page.locator('.ed-left button', {hasText: 'Участок карты'}).click();
   studio.areaCards = await page.locator('.ed-props .ed-area-card').count();
