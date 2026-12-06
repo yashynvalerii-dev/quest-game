@@ -116,8 +116,16 @@ async function shots() {
   // owner 2026-12-06: a typed title and description survive picking icons
   await page.locator('.ed-props input').first().fill('Механические детали');
   await page.locator('.ed-props textarea').first().fill('Шестерёнки и пружины');
-  await page.locator('.ed-icons button', {hasText: '💎'}).click();
-  await page.locator('.ed-icons button', {hasText: '🗝️'}).click();
+  await page.locator('.ed-icons button[aria-label="💎"]').click();
+  await page.locator('.ed-icons button[aria-label="🗝️"]').click();
+  // the free picture library (Fluent Emoji): the catalogue opens, the pictures load
+  await page.locator('.ed-props button', {hasText: 'Все картинки'}).click();
+  await page.waitForFunction(() => document.querySelectorAll('.ed-catalog button').length > 50, null, {timeout: 15000});
+  studio.catalog = await page.locator('.ed-catalog button').count();
+  studio.pictures = await page.evaluate(() => [...document.querySelectorAll('.ed-icons img.qg-emoji')].filter(i => i.complete && i.naturalWidth > 0).length);
+  await shot('14a-emoji-catalog');
+  if (studio.pictures < 5) throw new Error(`studio: emoji pictures did not load ${JSON.stringify(studio)}`);
+  await page.locator('.ed-props button', {hasText: 'Свернуть картинки'}).click();
   studio.classTitle = await page.locator('.ed-props input').first().inputValue();
   studio.classText = await page.locator('.ed-props textarea').first().inputValue();
   if (studio.classTitle !== 'Механические детали' || studio.classText !== 'Шестерёнки и пружины') throw new Error(`studio: typing lost after an icon ${JSON.stringify(studio)}`);

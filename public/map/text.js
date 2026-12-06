@@ -131,7 +131,7 @@ export function placeTexts(cands, view) {
 
   for (const c of list) {
     const isGame = c.kind === 'game' || c.kind === 'label';
-    const tw = width(c.text, c.kind), th = height(c.kind);
+    const tw = width(c.text, c.kind, c.icon), th = height(c.kind);
     const tries = [];
     if (c.path) {
       // along the line: the longest nearly straight on-screen stretch (several OSM segments in a row, the line
@@ -170,7 +170,7 @@ export function placeTexts(cands, view) {
     const spot = tries.find(free) || (isGame ? tries[0] : null);
     if (!spot) continue;
     taken.push({...spot, game: isGame});
-    placed.push({text: c.text, kind: c.kind, x: spot.x, y: spot.y, angle: spot.a});
+    placed.push({text: c.text, kind: c.kind, x: spot.x, y: spot.y, angle: spot.a, ...(c.icon ? {icon: c.icon} : {})});
     seenText.set(tag, [...(seenText.get(tag) || []), spot]);
   }
   return placed;

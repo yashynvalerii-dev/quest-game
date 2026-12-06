@@ -21,6 +21,7 @@ import {buildReport, reportMarkdown} from './editor/analyze.js';
 import {snapshotText} from './editor/snapshot.js';
 import {renderReport} from './editor/report-view.js';
 import {displayVersion} from './version.js';
+import {pic} from './ui/emoji.js';
 import {decorateHelp} from './help.js';
 import {withBuild} from './lab/report.js';
 import {HUD_SOURCES, HUD_SHOWS, HUD_LIMITS} from './engine/hud.js';
@@ -417,9 +418,35 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   const showValue = v => (v === true ? t('play.yes') : v === false ? t('play.no') : String(v));
   function iconField(value, onPick, own = true) {
     return h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.icon')),
-      h('div', {class: 'ed-icons'}, ICONS.map(ic => h('button', {type: 'button', class: ic === value ? 'is-on' : '', 'aria-label': ic, onclick: () => onPick(ic)}, ic)),
-        h('input', {value: value || '', maxlength: '8', 'aria-label': t('ed.item.icon-own'), placeholder: t('ed.item.icon-own'), onchange: e => onPick(e.target.value.trim() || (own ? '📦' : undefined))})),
+      iconPicker(ICONS, value, onPick, own ? '📦' : undefined),
       h('small', {}, own ? t('ed.item.icon-hint') : t('ed.inst.icon-hint')));
+  }
+  // The icon picker (owner 2026-12-06): quick choices, any emoji typed in, and the whole free library (Fluent Emoji,
+  // ~1600 pictures) with groups and a search — the phone shows the same picture
+  const catalog = {open: false, query: '', group: 'Предметы', list: null, groups: []};
+  function iconPicker(quick, value, onPick, empty) {
+    const grid = h('div', {class: 'ed-icons ed-catalog'});
+    const fill = () => {
+      grid.textContent = '';
+      if (!catalog.list) { grid.append(h('small', {}, t('ed.icon.loading'))); return; }
+      const q = catalog.query.trim().toLowerCase();
+      const found = catalog.list.filter(([g, grp, name, kw]) => (q ? `${name} ${kw} ${g}`.toLowerCase().includes(q) : grp === catalog.group)).slice(0, 240);
+      grid.append(...found.map(([g, , name]) => h('button', {type: 'button', class: g === value ? 'is-on' : '', title: name, 'aria-label': name, onclick: () => onPick(g)}, pic(g))),
+        found.length ? null : h('small', {}, t('ed.icon.none')));
+    };
+    const load = () => import('./editor/emoji-catalog.js').then(m => { catalog.list = m.default; catalog.groups = m.GROUPS; renderProps(); });
+    if (catalog.open && !catalog.list) load();
+    const box = catalog.open ? h('div', {class: 'ed-catalog-box'},
+      h('input', {type: 'search', value: catalog.query, placeholder: t('ed.icon.search'), 'aria-label': t('ed.icon.search'), oninput: e => { catalog.query = e.target.value; fill(); }}),
+      h('div', {class: 'ed-catalog-groups'}, (catalog.groups.length ? catalog.groups : [catalog.group]).map(g => h('button', {type: 'button', class: `button${g === catalog.group && !catalog.query ? ' primary' : ''}`,
+        onclick: () => { catalog.group = g; catalog.query = ''; renderProps(); }}, g))),
+      grid) : null;
+    if (box) fill();
+    return h('div', {},
+      h('div', {class: 'ed-icons'}, quick.map(ic => h('button', {type: 'button', class: ic === value ? 'is-on' : '', 'aria-label': ic, onclick: () => onPick(ic)}, pic(ic))),
+        h('input', {value: value || '', maxlength: '8', 'aria-label': t('ed.item.icon-own'), placeholder: t('ed.item.icon-own'), onchange: e => onPick(e.target.value.trim() || empty)})),
+      h('button', {type: 'button', class: 'button ed-catalog-toggle', onclick: () => { catalog.open = !catalog.open; renderProps(); }}, t(catalog.open ? 'ed.icon.close' : 'ed.icon.all')),
+      box);
   }
   function itemPanel(id) {
     const it = (quest.items || []).find(i => i.id === id);
@@ -592,9 +619,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     return [
       h('h2', {}, `${c.icon || '🧑'} ${c.title || c.id}`),
       field(t('ed.char.title'), h('input', {value: c.title || '', maxlength: String(LIMITS.title), oninput: e => updateChar(id, {title: e.target.value}, false)})),
-      h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.icon')),
-        h('div', {class: 'ed-icons'}, CHAR_ICONS.map(ic => h('button', {type: 'button', class: ic === c.icon ? 'is-on' : '', 'aria-label': ic, onclick: () => updateChar(id, {icon: ic})}, ic)),
-          h('input', {value: c.icon || '', maxlength: '8', 'aria-label': t('ed.item.icon-own'), placeholder: t('ed.item.icon-own'), onchange: e => updateChar(id, {icon: e.target.value.trim() || '🧑'})}))),
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.icon')), iconPicker(CHAR_ICONS, c.icon, ic => updateChar(id, {icon: ic}), '🧑')),
       field(t('ed.char.text'), h('textarea', {rows: 3, maxlength: String(LIMITS.text), value: c.text || '', oninput: e => updateChar(id, {text: e.target.value || undefined}, false)}), t('ed.char.text-hint')),
       byContour(p) ? h('div', {class: 'ed-field ed-contour'}, h('span', {}, t('ed.f.zone')),
         h('p', {}, p.osm ? t(p.shape.type === 'area' ? 'ed.f.zone-area' : 'ed.f.zone-line', p.osm) : t('ed.f.zone-drawn')),

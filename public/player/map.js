@@ -126,9 +126,9 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     }
     // the current tasks' titles go with the game texts: always shown, never hidden behind real names
     // K2: things lying at steps' places show with their emoji (always, like the scenario's own labels)
-    const things = (view?.onMap || []).map(i => ({kind: 'label', text: `${i.icon} ${i.title}`, at: [i.place.lat, i.place.lon]}));
+    const things = (view?.onMap || []).map(i => ({kind: 'label', text: i.title, icon: i.icon, at: [i.place.lat, i.place.lon]}));
     // K4: characters — their emoji and name where they stand
-    const people = (view?.chars || []).filter(c => Number.isFinite(c.place?.lat)).map(c => ({kind: 'label', text: `${c.icon} ${c.title}`, at: [c.place.lat, c.place.lon]}));
+    const people = (view?.chars || []).filter(c => Number.isFinite(c.place?.lat)).map(c => ({kind: 'label', text: c.title, icon: c.icon, at: [c.place.lat, c.place.lon]}));
     texts.setGame([...gameBase, ...things, ...people, ...(view?.zones || []).filter(z => z.title).map(z => ({kind: 'label', text: z.title, at: [z.place.lat, z.place.lon]})),
       ...list.filter(p => p.status === 'active' && p.title)
       .map(p => ({kind: 'label', text: p.title, at: [p.place.lat, p.place.lon]}))]);

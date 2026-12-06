@@ -38,3 +38,16 @@ test('dropdowns: steps and game variables of the quest', () => {
   assert.deepEqual(varChoices(q), [['path', 'path'], ['trust', 'trust']]);
   assert.deepEqual(stepChoices({}), []);
 });
+
+test('emoji pictures: an icon maps to its Fluent Emoji file, which exists; a quest lists the pictures it needs', async () => {
+  const {emojiUrl, questEmoji} = await import('../public/ui/emoji.js');
+  const {existsSync} = await import('node:fs');
+  for (const e of ['📦', '🗝️', '🗝', '🧙', '❤️', '⚙️']) {
+    const url = emojiUrl(e);
+    assert.ok(url, e);
+    assert.ok(existsSync(new URL(`../public${url}`, import.meta.url)), url);
+  }
+  assert.equal(emojiUrl('A'), null);
+  const urls = questEmoji({items: [{icon: '🗝️'}], characters: [{icon: '🧙'}], hud: [{icon: '❤️'}], script: {code: 'setItemIcon("x", "⚙️");'}});
+  assert.equal(urls.length, 4);
+});
