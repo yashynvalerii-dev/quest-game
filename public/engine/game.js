@@ -3,15 +3,15 @@
 // phone after every step and survives reloads; the same engine runs in the lab, on players' phones and for checks.
 // Time is always the event's `at` (game time from the game clock), never Date.now() inside the engine.
 //
-// Events: start · gps · confirm · submit · hint · choose · tick · organizer.
-// Notes (for the screen): opened · arrived · left · checked · wrong · hint · completed · failed · message · finished ·
+// Events: start · gps · confirm · submit · choose · tick · organizer.
+// Notes (for the screen): opened · arrived · left · checked · wrong · completed · failed · message · finished ·
 // waiting · refused.
 import {arrivalStep, zoneDistance, zoneRadius} from './arrival.js';
 import {evaluate} from './conditions.js';
 import {calc} from './logic.js';
 import {runScript, SCRIPT_EVENTS} from './script.js';
-import {settingsOf, normalizeAnswer, nodeOf, edgesFrom, durationMs} from './v2.js';
-import {LIMITS, upgraded, isFree} from '../quest/format.js';
+import {settingsOf, normalizeAnswer, nodeOf, edgesFrom} from './v2.js';
+import {LIMITS, upgraded} from '../quest/format.js';
 import {hudView} from './hud.js';
 import {newFog, fogVisit, fogReveal, fogRankAt} from './fog.js';
 
@@ -110,8 +110,8 @@ export function apply(quest, prev, event) {
     if (node.type === 'gather') { route(id, {}, depth + 1); return; } // team gathering comes with teams (Э4)
     st.active[id] = {type: node.type, since: at, progressAt: at, rev: node.revision ?? 1};
     if (node.type === 'task') {
-      Object.assign(st.active[id], {checks: {}, answer: null, attempts: 0, hints: [], inside: false, goodSince: null, distance: null});
-      if (!node.hidden) diary('task', id, node.text || '', {title: node.title || ''});
+      Object.assign(st.active[id], {checks: {}, answer: null, attempts: 0, inside: false, goodSince: null, distance: null});
+      diary('task', id, node.text || '', {title: node.title || ''});
     } else if (node.type === 'choice') {
       st.active[id].left = (node.options || []).filter(o => !st.closed.includes(`${id}>${o}`));
       if (node.text) diary('task', id, node.text, {title: node.title || ''});
@@ -121,7 +121,6 @@ export function apply(quest, prev, event) {
       for (const t of node.tasks || []) enter(t, depth + 1);
     }
     note({type: 'opened', node: id});
-    autoHints();
   }
 
   function route(id, result, depth = 0) {
@@ -156,19 +155,10 @@ export function apply(quest, prev, event) {
     const act = node?.activity && (quest.activities || []).find(a => a.id === node.activity);
     return act?.scoring || settings.scoring || 'none';
   }
-  function pointsFor(node, a) {
-    const scoring = scoringOf(node);
-    if (scoring === 'none') return 0;
-    const p = node.points || {};
-    let pts = Number(p.base) || 0;
-    const norm = durationMs(p.norm);
-    if (scoring === 'timed' && norm !== null) {
-      const over = (at - a.since - norm) / 60000;
-      if (over > 0 && Number(p.late)) pts += Number(p.late) * Math.ceil(over);
-      if (over < 0 && Number(p.early)) pts += Number(p.early) * Math.floor(-over);
-      if (Number.isFinite(p.min)) pts = Math.max(p.min, pts);
-    }
-    return pts;
+  // Free Play (owner 2026-12-06): a task gives its base points; time bonuses and penalties are blocks now
+  function pointsFor(node) {
+    if (scoringOf(node) === 'none') return 0;
+    return Number(node.points?.base) || 0;
   }
 
   function leave(id, result) {
@@ -188,7 +178,6 @@ export function apply(quest, prev, event) {
       }
       return;
     }
-    if (node?.type === 'task' && node.reserve && !edgesFrom(quest, id).length) return; // a given extra task ends here
     route(id, result);
     void a;
   }
@@ -196,7 +185,7 @@ export function apply(quest, prev, event) {
   function complete(id) {
     const node = nodeOf(quest, id);
     const a = st.active[id];
-    const pts = pointsFor(node, a);
+    const pts = pointsFor(node);
     st.points += pts;
     actPoints(node?.activity, pts, `task:${id}`);
     // a check point of the protocol: which step, when, with which checks
@@ -217,20 +206,6 @@ export function apply(quest, prev, event) {
   function progress(id) {
     st.active[id].progressAt = at;
     if (satisfied(id)) complete(id);
-  }
-
-  function autoHints() {
-    for (const [id, a] of Object.entries(st.active)) {
-      if (a.type !== 'task') continue;
-      const hints = nodeOf(quest, id)?.hints || [];
-      const next = a.hints.length;
-      const h = hints[next];
-      if (h?.when && evaluate(h.when, ctxFor(id, {checks: a.checks, answer: a.answer}))) {
-        a.hints.push(next);
-        diary('hint', id, h.text || '', {index: next});
-        note({type: 'hint', node: id, index: next, free: true});
-      }
-    }
   }
 
   function retryWaiting() {
@@ -278,10 +253,6 @@ export function apply(quest, prev, event) {
       st.startedAt = at;
       // Free Play stage 2: activities «сразу» start with the game; «кубиком» ones wait for startActivity
       for (const a of quest.activities || []) if (a.launch !== 'block') startActivity(a.id);
-      // Easter eggs: hidden tasks nobody leads to are waiting silently from the start (owner 2026-11-19).
-      for (const n of quest.nodes) {
-        if (n.type === 'task' && n.hidden && !n.reserve && !(quest.edges || []).some(e => e.to === n.id) && !st.active[n.id]) enter(n.id);
-      }
       break;
 
     case 'gps': {
@@ -384,20 +355,6 @@ export function apply(quest, prev, event) {
       break;
     }
 
-    case 'hint': {
-      const node = task(event.node);
-      const a = st.active[event.node];
-      const h = node?.hints?.[event.index];
-      if (!h || event.index !== a.hints.length) { refuse('no-such-hint'); break; }
-      if (h.when && !Number.isFinite(h.cost)) { refuse('hint-not-yet'); break; } // a free hint that only time opens
-      a.hints.push(event.index);
-      const cost = Number(h.cost) || 0;
-      if (cost && scoringOf(node) !== 'none') { st.points -= cost; actPoints(node.activity, -cost, `hint:${event.node}`); }
-      diary('hint', event.node, h.text || '', {index: event.index, cost});
-      note({type: 'hint', node: event.node, index: event.index, cost});
-      break;
-    }
-
     case 'choose': {
       const node = nodeOf(quest, event.node);
       const a = st.active[event.node];
@@ -436,8 +393,7 @@ export function apply(quest, prev, event) {
     }
 
     case 'organizer':
-      if (event.action === 'give') { enter(event.node); diary('organizer', event.node, '', {action: 'give'}); }
-      else if (event.action === 'end') { endGame(String(event.text || '')); diary('organizer', null, '', {action: 'end'}); }
+      if (event.action === 'end') { endGame(String(event.text || '')); diary('organizer', null, '', {action: 'end'}); }
       else if (event.action === 'message') { diary('message', null, String(event.text || ''), {from: 'organizer'}); note({type: 'message', node: null}); }
       else refuse('unknown-action');
       break;
@@ -449,7 +405,7 @@ export function apply(quest, prev, event) {
       refuse('unknown-event');
   }
 
-  if (!st.ended) { retryWaiting(); autoHints(); fireTimers(); expirePopups(); expireActivities(); }
+  if (!st.ended) { retryWaiting(); fireTimers(); expirePopups(); expireActivities(); }
   if (quest.script?.code) scriptStep();
   st.seq += 1;
   return {state: st, notes};
@@ -523,7 +479,7 @@ export function apply(quest, prev, event) {
   }
   // done / failed: its open steps close (free tasks stay — they are the world's); a finish step names itself
   function stopActivity(id, result, node = null, reason = 'finish') {
-    const ofIt = k => { const n = nodeOf(quest, k); return id === undefined ? !isFree(n) : n?.activity === id && !isFree(n); };
+    const ofIt = k => id === undefined || nodeOf(quest, k)?.activity === id;
     for (const k of Object.keys(st.active)) if (ofIt(k)) delete st.active[k];
     for (const k of Object.keys(st.waiting)) if (ofIt(k)) delete st.waiting[k];
     const cur = st.acts?.[id];
@@ -813,16 +769,11 @@ export function viewOf(quest, st) {
     const node = nodeOf(quest, id);
     if (!node) continue;
     if (a.type === 'task') {
-      if (node.hidden && !a.inside && !Object.keys(a.checks).length) continue; // an egg shows itself only on the spot
-      const hints = node.hints || [];
-      const next = hints[a.hints.length];
       items.push({
         id, kind: 'task', title: node.title || '', text: node.text || '', show: node.show?.mode || 'text', place: node.place,
         checks: checksOf(node).map(c => ({kind: c.kind, state: a.checks[c.kind] || null, confirm: c.confirm})),
         need: need(node), inside: a.inside, distance: a.distance, attempts: a.attempts,
-        hints: a.hints.map(i => hints[i]?.text || ''),
-        nextHint: next && Number.isFinite(next.cost) ? {index: a.hints.length, cost: next.cost} : next && !next.when ? {index: a.hints.length, cost: 0} : null,
-        since: a.since, hidden: Boolean(node.hidden),
+        since: a.since,
       });
     } else if (a.type === 'choice') {
       items.push({id, kind: 'choice', title: node.title || '', text: node.text || '',
@@ -832,7 +783,6 @@ export function viewOf(quest, st) {
       items.push({id, kind: 'parallel', title: node.title || '', text: node.text || '', count: a.count, target});
     }
   }
-  const hidden = quest.nodes.filter(n => n.type === 'task' && n.hidden);
   return {
     started: Boolean(st.startedAt), finished: st.finished ? {...st.finished, text: nodeOf(quest, st.finished.node)?.text || ''} : null,
     ended: st.ended ? {...st.ended} : null,
@@ -848,7 +798,6 @@ export function viewOf(quest, st) {
         kp: s.kp || [], log: s.log || [], history: s.history || []};
     }),
     items, points: (settings.scoring || 'none') === 'none' && !(quest.activities || []).some(a => a.scoring && a.scoring !== 'none') ? null : st.points, startedAt: st.startedAt,
-    eggs: hidden.length ? {found: hidden.filter(n => st.done[n.id]).length, total: hidden.length} : null,
     waiting: Object.keys(st.waiting).length > 0 && !items.length && !Object.keys(st.asks || {}).length,
     // K4: characters on the map (shown), and what is near the player with its buttons
     chars: (quest.characters || []).filter(c => charShown(quest, st, c.id)).map(c => ({id: c.id, title: c.title, icon: c.icon || '🧑',

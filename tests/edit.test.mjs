@@ -75,7 +75,7 @@ test('edits of a switched-on quest raise the task revision (live edits)', () => 
   assert.equal(E.tasksOf(q)[0].revision, 3);
 });
 
-test('checks, hints, eggs and reserve tasks: the line skips eggs and reserve tasks', () => {
+test('checks and points of a task', () => {
   let q = world();
   for (let i = 0; i < 3; i += 1) q = E.addTask(q, {lat: 50, lon: 11}, 'a1').quest;
   q = E.setCheck(q, 't1', 'code', {value: 'Eiche 7'});
@@ -85,18 +85,10 @@ test('checks, hints, eggs and reserve tasks: the line skips eggs and reserve tas
   assert.equal(E.tasksOf(q)[0].checks.list[2].attempts, 3);
   q = E.setCheck(q, 't1', 'gps', null);
   assert.equal(E.tasksOf(q)[0].checks.need, 'any');
-  q = E.setHints(q, 't1', [{text: 'a', when: {idle: '5m'}}, {text: 'b', cost: 5}]);
-  assert.equal(E.tasksOf(q)[0].hints.length, 2);
-  q = E.setHints(q, 't1', []);
-  assert.equal(E.tasksOf(q)[0].hints, undefined);
-  q = E.updateTask(q, 't2', {hidden: true});
-  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t3', 't3>end1']);
-  q = E.updateTask(q, 't2', {hidden: undefined, reserve: true});
-  assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t3', 't3>end1']);
-  q = E.updateTask(q, 't2', {reserve: undefined});
+  assert.equal(E.setHints, undefined, 'the hint ladder is gone (Free Play, owner 2026-12-06)');
   assert.deepEqual(q.edges.map(e => `${e.from}>${e.to}`), ['t1>t2', 't2>t3', 't3>end1']);
   assert.match(E.newQrValue(), /^QG-[A-Z0-9]{6}$/);
-  assert.equal(E.setSettings(q, {scoring: 'timed'}).settings.scoring, 'timed');
+  assert.equal(E.updateTask(q, 't1', {points: {base: 5}}).nodes[0].points.base, 5);
 });
 
 test('coordinates as people paste them', () => {
@@ -165,9 +157,7 @@ test('Free Play stage 2: two activities keep their own lines; a task moves betwe
   assert.deepEqual([E.tasksOf(q, 'a1').map(t => t.id), E.tasksOf(q, 'a2').map(t => t.id)], [['t1', 't3', 't4'], ['t2']]);
   q = E.updateActivity(q, 'a2', {launch: 'block', title: 'Гонка'});
   assert.deepEqual([q.activities[1].launch, q.activities[1].title], ['block', 'Гонка']);
-  q = E.updateTask(q, 't2', {hidden: true}); // an egg of a2 survives the removal of a2
   q = E.removeActivity(q, 'a2');
   assert.deepEqual(q.activities.map(a => a.id), ['a1']);
-  assert.deepEqual(q.nodes.map(n => n.id), ['t1', 't3', 't4', 'end1', 't2']);
-  assert.equal(q.nodes.find(n => n.id === 't2').activity, undefined);
+  assert.deepEqual(q.nodes.map(n => n.id), ['t1', 't3', 't4', 'end1']);
 });

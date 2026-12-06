@@ -14,7 +14,7 @@ const fmtTime = ms => {
 const roundDistance = d => (d < 100 ? Math.round(d / 5) * 5 : Math.round(d / 10) * 10);
 
 /**
- * opts: {view, diary, ranking, now, online, queued, onAction(event), tab, onTab(tab), mapHost?, onMapShown?()}
+ * opts: {view, diary, now, online, queued, onAction(event), tab, onTab(tab), mapHost?, onMapShown?()}
  * mapHost — the player's map (public/player/map.js) lives in it; given → a «Карта» tab. The map is never rebuilt:
  * while the tab stays open only the status line and the tabs are redrawn (a drag on the map is not interrupted).
  * Re-rendering keeps what the player is typing (inputs carry data-key).
@@ -30,7 +30,7 @@ export function renderPlayerScreen(root, opts) {
   const prevBody = root.querySelector('.ph-body');
   const scroll = prevBody && prevBody.dataset.tab === (opts.tab || 'now') ? prevBody.scrollTop : 0;
   const {view, tab = 'now'} = opts;
-  const names = [...(opts.mapHost ? ['now', 'map'] : ['now']), ...(view.bag ? ['bag'] : []), 'diary', 'rating'];
+  const names = [...(opts.mapHost ? ['now', 'map'] : ['now']), ...(view.bag ? ['bag'] : []), 'diary'];
   const tabs = h('nav', {class: 'ph-tabs', role: 'tablist', style: {gridTemplateColumns: `repeat(${names.length}, 1fr)`}},
     names.map(k => h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k),
       class: tab === k ? 'is-on' : '', onclick: () => opts.onTab?.(k)}, t(`play.tab.${k}`))));
@@ -54,7 +54,6 @@ export function renderPlayerScreen(root, opts) {
   if (tab === 'map' && opts.mapHost) body.append(opts.mapHost);
   else if (tab === 'bag') body.append(bagView(view.bag || [], ev => opts.onAction?.(ev)));
   else if (tab === 'diary') body.append(...journalView(view.activities || [], opts.now), diaryView(opts.diary || []));
-  else if (tab === 'rating') body.append(ratingView(opts.ranking || []));
   else body.append(nowView(opts, kept));
   root.append(...[status, hud, body, tabs].filter(Boolean));
   if (popup) root.append(popup);
@@ -146,7 +145,6 @@ function nowView(opts, kept) {
     }
     out.push(taskCard(it, act, kept, opts));
   }
-  if (view.eggs) out.push(h('p', {class: 'ph-eggs'}, t('play.eggs', view.eggs.found, view.eggs.total)));
   return h('div', {class: 'ph-now'}, out);
 }
 
@@ -199,12 +197,7 @@ function taskCard(it, act, kept, opts) {
       done ? t('play.check.done') : [h('div', {class: 'ph-row'}, input, h('button', {type: 'button', class: 'button', onclick: send}, t('play.send'))),
         c.state === 'wrong' ? h('small', {class: 'ph-wrong'}, t('play.wrong', it.attempts)) : null]));
   }
-  if (it.hints.length) parts.push(h('ol', {class: 'ph-hints'}, it.hints.map(text => h('li', {}, text))));
-  if (it.nextHint) {
-    parts.push(h('button', {type: 'button', class: 'button ph-hint-btn', onclick: () => act({type: 'hint', node: it.id, index: it.nextHint.index})},
-      it.nextHint.cost ? t('play.hint-cost', it.nextHint.cost) : t('play.hint')));
-  }
-  return h('div', {class: `ph-card${it.inside ? ' is-here' : ''}${it.hidden ? ' is-egg' : ''}`}, parts);
+  return h('div', {class: `ph-card${it.inside ? ' is-here' : ''}`}, parts);
 }
 
 /** K4: the buttons of a character or an item; «с чем» → a list of targets to tap. */
@@ -251,14 +244,3 @@ function diaryView(diary) {
         : d.kind === 'item' ? h('span', {}, t(d.got ? 'play.item.got' : 'play.item.lost', d.text)) : h('span', {}, d.text))));
 }
 
-function ratingView(ranking) {
-  if (!ranking.length) return h('p', {class: 'ph-empty'}, t('play.rating.empty'));
-  return h('ol', {class: 'ph-rating'}, ranking.map((r, i) => h('li', {class: r.me ? 'is-me' : ''},
-    h('b', {}, `${i + 1}.`), h('span', {}, r.name), h('span', {}, r.points ?? '—'),
-    h('small', {}, r.finished ? t('play.rating.finished', fmtTime(r.ms)) : t('play.rating.playing')))));
-}
-
-/** Points first, then the shorter total time (owner 2026-11-19). */
-export function rank(players) {
-  return [...players].sort((a, b) => (b.points ?? 0) - (a.points ?? 0) || (a.ms ?? Infinity) - (b.ms ?? Infinity));
-}

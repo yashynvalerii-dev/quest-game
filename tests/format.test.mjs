@@ -107,28 +107,25 @@ test('things the format names but this engine cannot play are reported, not igno
     'checks.kind-unsupported', 'edge.condition-unsupported', 'show.mode-unsupported', 'task.who-unsupported']);
 });
 
-test('v2 bricks: checks, points, hints, eggs, reserve tasks, choice, parallel, conditions, flags', () => {
+test('v2 bricks: checks, points, choice, parallel, conditions, flags; hints, eggs, reserve and time norms are gone', () => {
   const q = clone(G1);
-  q.settings.scoring = 'timed';
+  q.settings.scoring = 'fixed';
   q.vars = [{id: 'trust', kind: 'counter', initial: 0}];
   Object.assign(q.nodes[1], {
     checks: {need: 'any', list: [{kind: 'gps', confirm: 'Тут'}, {kind: 'code', value: 'Eiche 7'}, {kind: 'answer', values: ['7'], attempts: 3}]},
-    points: {base: 10, norm: '15m', late: -1, min: 3},
-    hints: [{when: {idle: '5m'}, text: 'Ищите табличку'}, {cost: 5, text: 'Ответ: 7'}],
+    points: {base: 10},
   });
-  q.nodes.splice(2, 0,
-    {id: 'egg', type: 'task', title: 'Тайник', text: 'Нашли!', revision: 1, hidden: true, place: clone(G1.nodes[0].place), show: {mode: 'text'}, checks: {need: 'all', list: [{kind: 'gps', confirm: 'Взять'}]}},
-    {id: 'r1', type: 'task', title: 'Запас', text: 'Запасное.', revision: 1, reserve: true, show: {mode: 'text'}, checks: {need: 'all', list: [{kind: 'code', value: 'A1'}]}});
   q.edges = [{from: 't1', to: 't2'}, {from: 't2', to: 'end', when: {counter: 'trust', '>=': 0}, do: {add: {trust: 1}}}, {from: 't2', to: 'end'}];
   assert.deepEqual(F.validateQuest(q).issues, []);
 
   const bad = clone(q);
   bad.nodes[1].checks = {need: 5, list: [{kind: 'code', value: ''}, {kind: 'answer', values: []}, {kind: 'answer', values: ['x']}]};
-  bad.nodes[1].hints = [{text: ''}];
-  bad.nodes[3].hidden = true; // reserve and hidden at once
   bad.edges[1].when = {flag: 'nope'};
-  assert.deepEqual(errors(F.validateQuest(bad)).sort(), ['checks.answer-values', 'checks.code-value', 'checks.duplicate',
-    'checks.need', 'hints.text', 'task.hidden-reserve', 'var.unknown']);
+  assert.deepEqual(errors(F.validateQuest(bad)).sort(), ['checks.answer-values', 'checks.code-value', 'checks.duplicate', 'checks.need', 'var.unknown']);
+  const old = clone(q);
+  Object.assign(old.nodes[1], {hints: [{text: 'x'}], hidden: true, reserve: true, points: {base: 10, norm: '15m'}});
+  old.settings.scoring = 'timed';
+  assert.deepEqual(errors(F.validateQuest(old)).sort(), ['points.bad', 'settings.scoring', 'task.removed', 'task.removed', 'task.removed']);
 
   const graph = clone(G1);
   graph.nodes.splice(2, 0, {id: 'c1', type: 'choice', options: ['end', 'p1']},

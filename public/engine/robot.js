@@ -18,7 +18,7 @@ const checksOf = node => (Array.isArray(node?.checks?.list) ? node.checks.list :
 function movesOf(quest, st) {
   const view = viewOf(quest, st);
   const moves = [];
-  const ids = new Set([...view.items.map(i => i.id), ...Object.keys(st.active)]); // eggs are active but not shown
+  const ids = new Set([...view.items.map(i => i.id), ...Object.keys(st.active)]); // active steps the screen does not list
   for (const id of ids) {
     const node = nodeOf(quest, id);
     if (!node) continue;
@@ -146,8 +146,7 @@ export function explore(quest, {limits = ROBOT_LIMITS} = {}) {
   }
   const all = quest.nodes || [];
   const finishes = all.filter(n => n.type === 'finish').map(n => n.id);
-  // a reserve task is given by the organizer — the robot does not count it as «never reached»
-  const steps = all.filter(n => n.type !== 'finish' && !n.reserve).map(n => n.id);
+  const steps = all.filter(n => n.type !== 'finish').map(n => n.id);
   return {
     finishes: {reached: finishes.filter(f => finished.has(f)), never: finishes.filter(f => !finished.has(f))},
     activities: {started: (quest.activities || []).map(a => a.id).filter(id => started.has(id)),

@@ -1,7 +1,7 @@
 // Editing a quest in the constructor (G1 step 2.3, Э1б). Pure functions over format v2 (public/quest/format.js):
 // every function takes a quest and returns a NEW quest, so the screen can compare, undo or save safely.
 // Until the graph editor, tasks stand in one line: the order of tasks in `nodes` is the order of play and edges are
-// derived from it. Hidden tasks (easter eggs) and reserve tasks live outside that line.
+// derived from it.
 import {newTask, newQuest, LIMITS} from './format.js';
 
 // Free Play stage 2 (owner 2026-12-05): the world holds activities — each is its own line of tasks with its own finish.
@@ -23,7 +23,6 @@ export const activitiesOf = quest => quest.activities || [];
 /** The finish of an activity's line (without an activity: the first finish of the world). */
 export const finishOf = (quest, act) => quest.nodes.find(n => n.type === 'finish' && (act === undefined || n.activity === act));
 
-export const inLine = t => !t.hidden && !t.reserve;
 
 // Rebuilds every activity's start and the edges from the order of its tasks: t1 -> t2 -> ... -> finish.
 // Free Play: a line and its finish are optional — an activity without steps has no start.
@@ -33,7 +32,7 @@ export function relink(quest) {
   q.activities = activitiesOf(q);
   q.edges = [];
   for (const a of q.activities) {
-    const order = tasksOf(q, a.id).filter(inLine).map(t => t.id);
+    const order = tasksOf(q, a.id).map(t => t.id);
     const end = finishOf(q, a.id)?.id;
     const chain = end ? [...order, end] : order;
     if (chain.length) a.start = chain[0]; else delete a.start;
@@ -64,12 +63,11 @@ export function updateActivity(quest, id, patch) {
   for (const [key, value] of Object.entries(patch)) if (value === undefined) delete a[key]; else a[key] = value;
   return relink(q);
 }
-/** Removes the activity with its steps (eggs and reserve tasks of it stay in the world). */
+/** Removes the activity with its steps. */
 export function removeActivity(quest, id) {
   const q = structuredClone(quest);
   q.activities = activitiesOf(q).filter(a => a.id !== id);
-  q.nodes = q.nodes.filter(n => n.activity !== id || (n.type === 'task' && !inLine(n)));
-  for (const n of q.nodes) if (n.activity === id) delete n.activity;
+  q.nodes = q.nodes.filter(n => n.activity !== id);
   return relink(q);
 }
 /** Moves a task into another activity (to the end of its line). */
@@ -145,9 +143,8 @@ export function moveTask(quest, id, delta) {
 
 // Patch of a task: plain fields, and nested place / show / checks / points merged key by key; `undefined` removes a
 // field. A switched-on quest counts edits (revision), so players and the journal see that a task changed (live edits).
-// Switching hidden / reserve on or off moves the task out of or into the line.
 export function updateTask(quest, id, patch) {
-  let q = structuredClone(quest);
+  const q = structuredClone(quest);
   const task = q.nodes.find(n => n.id === id && n.type === 'task');
   if (!task) return q;
   for (const [key, value] of Object.entries(patch)) {
@@ -156,7 +153,6 @@ export function updateTask(quest, id, patch) {
     else task[key] = value;
   }
   if (q.status !== 'draft') task.revision = (task.revision || 1) + 1;
-  if ('hidden' in patch || 'reserve' in patch) q = relink(q);
   return q;
 }
 
@@ -177,11 +173,6 @@ export function setCheck(quest, id, kind, patch) {
 /** A QR text nobody guesses: QG- and 6 symbols. */
 export const newQrValue = () => `QG-${randomId('', 6).toUpperCase()}`;
 const CHECK_DEFAULTS = {gps: {confirm: 'Отметиться'}, code: {value: ''}, qr: {value: ''}, answer: {values: [], attempts: 3}};
-
-/** Hints ladder: replace the whole list (the screen edits rows). */
-export function setHints(quest, id, hints) {
-  return updateTask(quest, id, {hints: hints.length ? hints : undefined});
-}
 
 export function setSettings(quest, patch) {
   const q = structuredClone(quest);

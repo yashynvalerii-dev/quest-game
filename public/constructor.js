@@ -108,7 +108,6 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   let cloud = null;
   let quest = null;
   let selected = null;
-  let mode = 'simple';
   let saveTimer = null;
   let saving = Promise.resolve();
   let dirty = false;
@@ -149,8 +148,6 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.title = h('input', {class: 'ed-title', 'aria-label': t('ed.quest-title'), maxlength: String(LIMITS.title),
       oninput: e => apply(E.setTitle(quest, e.target.value))});
     ui.save = h('span', {class: 'ed-save', role: 'status', 'aria-live': 'polite'});
-    ui.modeSimple = h('button', {type: 'button', onclick: () => setMode('simple')}, t('ed.mode.simple'));
-    ui.modeAdv = h('button', {type: 'button', onclick: () => setMode('advanced')}, t('ed.mode.advanced'));
     ui.list = h('div', {class: 'ed-acts'}); // Free Play stage 2: activities, each with its tasks and finish
     ui.settings = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('settings')});
     ui.areaBtn = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('area')});
@@ -174,8 +171,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         ui.tabs = h('div', {class: 'ed-tabs', role: 'tablist', 'aria-label': t('ed.tabs')},
           ['map', 'logic', 'code'].map(k => h('button', {type: 'button', role: 'tab', 'data-tab': k, onclick: () => setTab(k)}, t(`ed.tab.${k}`)))),
         h('button', {type: 'button', class: 'button primary', onclick: () => play()}, t('ed.play')),
-        h('a', {class: 'ed-help-link', href: '#help', target: '_blank', rel: 'noopener', title: t('help.title')}, t('help.short')),
-        h('div', {class: 'ed-mode', role: 'group', 'aria-label': t('ed.mode')}, ui.modeSimple, ui.modeAdv)),
+        h('a', {class: 'ed-help-link', href: '#help', target: '_blank', rel: 'noopener', title: t('help.title')}, t('help.short'))),
       h('div', {class: 'ed-narrow'}, t('ed.narrow')),
       h('div', {class: 'ed-body'},
         h('nav', {class: 'ed-left', 'aria-label': t('ed.tasks')},
@@ -228,13 +224,6 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     if (picked) { picked = null; objects?.select(null); }
     renderList(); renderMap(); renderProps(); renderHint();
     if (!fromBlocks && tab === 'logic' && logic && task(id)) logic.showStep(id);
-  }
-
-  function setMode(next) {
-    mode = next;
-    ui.modeSimple.setAttribute('aria-pressed', String(mode === 'simple'));
-    ui.modeAdv.setAttribute('aria-pressed', String(mode === 'advanced'));
-    renderProps();
   }
 
   // The activity new tasks go to: the one being edited, else the last used, else the first; none → a new one.
@@ -633,8 +622,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const taskRow = (tk, list) => {
       const i = tasks.indexOf(tk), k = list.indexOf(tk);
       const kinds = (tk.checks?.list || []).filter(c => c.kind !== 'gps').map(c => t(`ed.check.short.${c.kind}`));
-      const sub = [tk.hidden ? t('ed.flag.egg') : tk.reserve ? t('ed.flag.reserve') : null,
-        hasPoint(tk) ? `${t(`show.${tk.show.mode}`)} · ${tk.place.radiusM} ${t('unit.m')}` : t('ed.no-point'), ...kinds].filter(Boolean).join(' · ');
+      const sub = [hasPoint(tk) ? `${t(`show.${tk.show.mode}`)} · ${tk.place.radiusM} ${t('unit.m')}` : t('ed.no-point'), ...kinds].filter(Boolean).join(' · ');
       const row = h('li', {class: `ed-task${tk.id === selected ? ' is-selected' : ''}`},
         h('button', {type: 'button', class: 'ed-task-main', onclick: () => select(tk.id), 'aria-current': tk.id === selected ? 'true' : null},
           h('span', {class: 'ed-num'}, String(i + 1)),
@@ -751,7 +739,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const {name: pane, renderer} = paneOf(taskLayer(tk.id));
       const at = [tk.place.lat, tk.place.lon];
       line.push(at);
-      if (E.inLine(tk) && tk.activity) routes.set(tk.activity, [...(routes.get(tk.activity) || []), at]);
+      if (tk.activity) routes.set(tk.activity, [...(routes.get(tk.activity) || []), at]);
       const isSel = tk.id === selected;
       if (byContour(tk.place)) {
         const sh = tk.place.shape;
@@ -1259,18 +1247,15 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           v => upProps({show: {mode: v}}))),
       checksSection(tk),
       pointsSection(tk, upProps),
-      hintsSection(tk),
-      mode === 'advanced' ? h('fieldset', {class: 'ed-adv'},
-        h('legend', {}, t('ed.mode.advanced')),
+      // Free Play (owner 2026-12-06): no «Простой / Расширенный» — the rare place fields fold here, remembered
+      h('details', {class: 'ed-adv', open: localStorage.getItem('qg.placeDetails') === 'open',
+        ontoggle: e => { try { localStorage.setItem('qg.placeDetails', e.target.open ? 'open' : ''); } catch {} }},
+        h('summary', {}, t('ed.place-details')),
         coordField(tk, upProps),
         field(t('ed.f.player-radius'), h('input', {type: 'number', min: '0', max: String(LIMITS.playerRadiusMax), value: String(p.playerRadiusM),
           onchange: e => upProps({place: {playerRadiusM: Number(e.target.value)}})}), t('ed.f.player-radius-hint')),
         field(t('ed.f.exit'), h('input', {type: 'number', min: '0', max: String(LIMITS.exitBufferMax), value: String(p.exitBufferPct),
-          onchange: e => upProps({place: {exitBufferPct: Number(e.target.value)}})}), t('ed.f.exit-hint')),
-        h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(tk.hidden),
-          onchange: e => upProps({hidden: e.target.checked || undefined, reserve: e.target.checked ? undefined : tk.reserve})}), ' ', t('ed.flag.egg-long')),
-        h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(tk.reserve),
-          onchange: e => upProps({reserve: e.target.checked || undefined, hidden: e.target.checked ? undefined : tk.hidden})}), ' ', t('ed.flag.reserve-long'))) : null,
+          onchange: e => upProps({place: {exitBufferPct: Number(e.target.value)}})}), t('ed.f.exit-hint'))),
       E.activitiesOf(quest).length > 1 ? h('div', {class: 'ed-field', 'data-help': 'task-activity'}, h('span', {}, t('ed.act')),
         h('select', {onchange: e => { lastAct = e.target.value; apply(E.moveTaskTo(quest, tk.id, e.target.value), {props: true}); }},
           E.activitiesOf(quest).map(a => h('option', {value: a.id, selected: a.id === tk.activity}, a.title || a.id)))) : null,
@@ -1293,7 +1278,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         choice(t('ed.act.launch'), ['auto', 'block'].map(k => [k, t(`ed.act.launch.${k}`)]), a.launch || 'auto', v => up({launch: v})),
         h('small', {}, t(`ed.act.launch-hint.${a.launch || 'auto'}`))),
       h('div', {class: 'ed-field', 'data-help': 'act-scoring'}, h('span', {}, t('ed.scoring')),
-        choice(t('ed.scoring'), ['none', 'fixed', 'timed'].map(k => [k, t(`ed.scoring.long.${k}`)]), a.scoring || 'none', v => up({scoring: v === 'none' ? undefined : v})),
+        choice(t('ed.scoring'), ['none', 'fixed'].map(k => [k, t(`ed.scoring.long.${k}`)]), a.scoring || 'none', v => up({scoring: v === 'none' ? undefined : v})),
         h('small', {}, t('ed.act.scoring-hint'))),
       field(t('ed.act.limit'), h('input', {type: 'number', min: '0', max: String(LIMITS.timerSeconds / 60), step: '1',
         value: a.timeLimit ? String(Math.round(a.timeLimit / 6) / 10) : '',
@@ -1365,44 +1350,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const scoring = scoringOf(tk);
     if (scoring === 'none') return h('p', {class: 'ed-note'}, t('ed.points.off'));
     const pt = tk.points || {};
-    const numField = (key, label, hint, sign = 1) => field(label, h('input', {type: 'number', step: '1',
-      value: pt[key] === undefined ? '' : String(pt[key] * sign),
-      onchange: e => { const v = e.target.value.trim(); upProps({points: {[key]: v === '' ? undefined : Number(v) * sign}}); }}), hint);
     return h('fieldset', {class: 'ed-group'}, h('legend', {}, t('ed.points')),
-      numField('base', t('ed.points.base')),
-      scoring === 'timed' ? [
-        field(t('ed.points.norm'), h('input', {type: 'number', min: '0', step: '1', value: pt.norm ? String(parseFloat(pt.norm)) : '',
-          onchange: e => { const v = e.target.value.trim(); upProps({points: {norm: v === '' ? undefined : `${Number(v)}m`}}); }}), t('ed.points.norm-hint')),
-        numField('late', t('ed.points.late'), t('ed.points.late-hint'), -1),
-        numField('early', t('ed.points.early'), t('ed.points.early-hint')),
-        numField('min', t('ed.points.min'), t('ed.points.min-hint'))] : null);
-  }
-
-  function hintsSection(tk) {
-    const hints = tk.hints || [];
-    const save = (list, props = false) => apply(E.setHints(quest, tk.id, list), {props});
-    const scoring = scoringOf(tk);
-    const kindOf = hnt => (hnt.when ? 'time' : Number.isFinite(hnt.cost) && hnt.cost > 0 ? 'cost' : 'button');
-    const rows = hints.map((hnt, i) => {
-      const kind = kindOf(hnt);
-      // Read the hints again at the moment of the change: typing saves without redrawing this panel.
-      const change = patch => { const list = structuredClone(task(tk.id)?.hints || []); list[i] = {...list[i], ...patch}; for (const k of Object.keys(list[i])) if (list[i][k] === undefined) delete list[i][k]; return list; };
-      return h('div', {class: 'ed-brick'},
-        h('div', {class: 'ed-brick-head'}, h('b', {}, t('ed.hint.n', i + 1)),
-          h('button', {type: 'button', class: 'ed-x', title: t('ed.hint.remove'), 'aria-label': t('ed.hint.remove'),
-            onclick: () => save((task(tk.id)?.hints || []).filter((_, j) => j !== i), true)}, '×')),
-        h('textarea', {rows: 2, maxlength: String(LIMITS.text), value: hnt.text || '', 'aria-label': t('ed.hint.text'),
-          oninput: e => save(change({text: e.target.value}))}),
-        choice(t('ed.hint.kind'), [['button', t('ed.hint.kind.button')], ...(scoring !== 'none' ? [['cost', t('ed.hint.kind.cost')]] : []), ['time', t('ed.hint.kind.time')]],
-          kind, v => save(change({when: v === 'time' ? {idle: '10m'} : undefined, cost: v === 'cost' ? 5 : undefined}), true)),
-        kind === 'cost' ? field(t('ed.hint.cost'), h('input', {type: 'number', min: '0', value: String(hnt.cost),
-          onchange: e => save(change({cost: Math.max(0, Number(e.target.value) || 0)}), true)})) : null,
-        kind === 'time' ? field(t('ed.hint.idle'), h('input', {type: 'number', min: '1', value: String(parseFloat(hnt.when.idle) || 10),
-          onchange: e => save(change({when: {idle: `${Math.max(1, Number(e.target.value) || 1)}m`}}), true)}), t('ed.hint.idle-hint')) : null);
-    });
-    return h('fieldset', {class: 'ed-group'}, h('legend', {}, t('ed.hints')),
-      rows.length ? rows : h('p', {class: 'ed-note'}, t('ed.hints.none')),
-      hints.length < LIMITS.hints ? h('button', {type: 'button', class: 'button', onclick: () => save([...(task(tk.id)?.hints || []), {text: ''}], true)}, t('ed.hint.add')) : null);
+      field(t('ed.points.base'), h('input', {type: 'number', step: '1', value: pt.base === undefined ? '' : String(pt.base),
+        onchange: e => { const v = e.target.value.trim(); upProps({points: v === '' ? undefined : {base: Number(v)}}); }})));
   }
 
   // --- K3.3: areas of Broker — the organizer's own names, a new order (draw or the visible map → estimate → order),
@@ -1587,9 +1537,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   }
 
   function nextLabel(tk) {
-    if (tk.hidden || tk.reserve) return t('ed.next.none');
     const all = E.tasksOf(quest);
-    const line = all.filter(x => E.inLine(x) && x.activity === tk.activity);
+    const line = all.filter(x => x.activity === tk.activity);
     const i = line.indexOf(tk);
     const next = line[i + 1];
     return next ? `${t('ed.task-n', all.indexOf(next) + 1)} · «${next.title || t('ed.untitled')}»`
@@ -1628,7 +1577,6 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     stack = loadStack(quest.id) || []; drawn = [];
     for (const k of Object.keys(panes)) delete panes[k];
     build();
-    setMode(mode);
     renderList(); renderIssues(); renderHint(); renderProps();
     showSave('saved');
     offerBackup();

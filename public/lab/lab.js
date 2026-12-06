@@ -20,7 +20,7 @@ import {enqueue, flush, receive, createClock} from '../engine/sync.js';
 import {WALK, toLocal, toLatLon, walk, obstaclesFromObjects, createGpsNoise, bearing} from '../engine/walker.js';
 import {zoneRadius, byContour} from '../engine/arrival.js';
 import {zonePieces, zoneOutline} from '../engine/shape.js';
-import {renderPlayerScreen, rank} from '../player/screen.js';
+import {renderPlayerScreen} from '../player/screen.js';
 import {createPlayerMap} from '../player/map.js';
 import {buildLabReport, reportMarkdown} from './report.js';
 import {displayVersion} from '../version.js';
@@ -310,7 +310,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   // and directions, never as coordinates.
   const metresBetween = (a, b) => { const x = toLocal(origin, a), y = toLocal(origin, b); return Math.round(Math.hypot(y.x - x.x, y.y - x.y)); };
   function toTask(p) {
-    const id = Object.keys(p.state.active).find(k => Number.isFinite(nodeOf(quest, k)?.place?.lat) && !nodeOf(quest, k).hidden);
+    const id = Object.keys(p.state.active).find(k => Number.isFinite(nodeOf(quest, k)?.place?.lat));
     const n = id && nodeOf(quest, id);
     return n ? t('lab.log.to-task', {title: n.title || n.id, m: metresBetween(p.pos, n.place)}) : '';
   }
@@ -358,18 +358,18 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       if (n.type !== 'task' || !Number.isFinite(n.place?.lat)) continue;
       const active = Boolean(p?.state.active[n.id]);
       const done = Boolean(p?.state.done[n.id]);
-      const color = done ? '#2f9e44' : active ? '#e67700' : n.hidden ? '#9c4dcc' : '#6c757d';
+      const color = done ? '#2f9e44' : active ? '#e67700' : '#6c757d';
       if (byContour(n.place)) {
         // Э2: the object's outline + the zone that counts (object + GPS margin), the same geometry as the engine.
         const sh = n.place.shape;
         const outline = sh.type === 'area' ? L.polygon(sh.rings, {fillOpacity: active ? 0.2 : 0.06}) : L.polyline(sh.path, {});
-        outline.setStyle({color, weight: active ? 3 : 1.5, dashArray: n.hidden || n.reserve ? '4 5' : null, interactive: false});
+        outline.setStyle({color, weight: active ? 3 : 1.5, interactive: false});
         outline.addTo(zoneLayer);
         L.polygon(zonePieces(sh, zoneRadius(n.place)), {stroke: false, fillColor: color, fillOpacity: 0.08, fillRule: 'nonzero', interactive: false}).addTo(zoneLayer);
         L.polyline(zoneOutline(sh, zoneRadius(n.place)), {color, weight: 1, dashArray: '2 6', interactive: false}).addTo(zoneLayer);
       } else {
         L.circle([n.place.lat, n.place.lon], {radius: n.place.radiusM || 0, color, weight: active ? 3 : 1.5, fillOpacity: active ? 0.2 : 0.06,
-          dashArray: n.hidden || n.reserve ? '4 5' : null, interactive: false}).addTo(zoneLayer);
+          interactive: false}).addTo(zoneLayer);
         L.circle([n.place.lat, n.place.lon], {radius: zoneRadius(n.place), color, weight: 1, fill: false, dashArray: '2 6', interactive: false}).addTo(zoneLayer);
       }
       if (map.getZoom() >= 15) {
@@ -511,12 +511,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   function paintPhone() {
     const p = P();
     if (!p) { ui.phone.textContent = ''; return; }
-    const ranking = rank(players.map(x => {
-      const v = viewOf(quest, x.state);
-      return {name: x.name, points: v.points, finished: Boolean(x.state.finished), me: x === p,
-        ms: x.state.finished && x.state.startedAt ? x.state.finished.at - x.state.startedAt : null};
-    }));
-    renderPlayerScreen(ui.phone, {view: viewOf(quest, p.state), diary: p.state.diary, ranking, now: clock.now(), online: p.online,
+    renderPlayerScreen(ui.phone, {view: viewOf(quest, p.state), diary: p.state.diary, now: clock.now(), online: p.online,
       queued: p.outbox.items?.length || 0, tab: phoneTab, onTab: tab => { phoneTab = tab; paint(true); },
       onAction: ev => dispatch(p, ev), mapHost: L ? ui.mapHost : null,
       onMapShown: () => { if (!pmap) pmap = createPlayerMap(L, ui.mapHost, {objects: pack.state === 'ready' ? objects : null, quest, storage}); pmap.resize(); },
@@ -529,18 +524,12 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   function paintSide() {
     const p = P();
     const keep = ui.side.querySelector('.lab-msg')?.value || '';
-    const keepTask = ui.side.querySelector('select')?.value;
     ui.side.textContent = '';
-    // organizer console (simple): give a task, send a message
-    const tasks = quest.nodes.filter(n => n.type === 'task').sort((a, b) => Number(Boolean(b.reserve)) - Number(Boolean(a.reserve)));
-    const pick = h('select', {'aria-label': t('lab.pult.task')}, tasks.map(n => h('option', {value: n.id}, `${n.reserve ? '★ ' : ''}${n.title || n.id}`)));
-    if (keepTask) pick.value = keepTask;
+    // organizer console (simple): send a message, end the game for a player
     const msg = h('input', {class: 'lab-msg', type: 'text', value: keep, placeholder: t('lab.pult.message'), 'aria-label': t('lab.pult.message')});
     const send = all => { if (!msg.value.trim()) return; for (const x of all ? players : [p]) dispatch(x, {type: 'organizer', action: 'message', text: msg.value}); msg.value = ''; };
     ui.side.append(
       h('details', {class: 'lab-pult', open: true}, h('summary', {}, t('lab.pult')),
-        h('div', {class: 'ph-row'}, pick, h('button', {type: 'button', class: 'button', disabled: !p?.state.startedAt,
-          onclick: () => dispatch(p, {type: 'organizer', action: 'give', node: pick.value})}, t('lab.pult.give'))),
         h('div', {class: 'ph-row'}, msg, h('button', {type: 'button', class: 'button', onclick: () => send(false)}, t('lab.pult.to-one')),
           h('button', {type: 'button', class: 'button', onclick: () => send(true)}, t('lab.pult.to-all'))),
         h('div', {class: 'ph-row'}, h('button', {type: 'button', class: 'button danger', disabled: !p?.state.startedAt || Boolean(p?.state.ended),

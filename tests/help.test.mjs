@@ -19,7 +19,7 @@ test('field labels find their topic; unknown labels find nothing', async () => {
   const {helpIndex, topicOf} = await import('../public/help.js');
   const index = helpIndex(tr);
   assert.equal(topicOf(tr('ed.f.radius'), index), 'radius');
-  assert.equal(topicOf(`${tr('ed.flag.egg-long')}`, index), 'egg');
+  assert.equal(topicOf(tr('ed.act.limit'), index), 'activity');
   assert.equal(topicOf(tr('ed.item.take'), index), 'take');
   assert.equal(topicOf('Что-то совсем другое', index), null);
 });

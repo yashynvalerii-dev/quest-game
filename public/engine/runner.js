@@ -7,7 +7,7 @@ import {pointIn} from './shape.js';
 import {byContour} from './arrival.js';
 
 export const RUN_FORMAT = 'quest-game/lab-run';
-const ACTIONS = ['start', 'at', 'away', 'confirm', 'submit', 'hint', 'choose', 'give', 'wait'];
+const ACTIONS = ['start', 'at', 'away', 'confirm', 'submit', 'choose', 'wait'];
 const EXPECT_KEYS = ['open', 'closed', 'done', 'finished', 'points', 'vars', 'refused'];
 
 /** Shape check of a run file → list of problems (empty = fine). */
@@ -76,9 +76,7 @@ export function runLab(quest, file, {startAt = Date.UTC(2026, 0, 3, 10, 0)} = {}
       const ev = s.do === 'start' ? {type: 'start'}
         : s.do === 'confirm' ? {type: 'confirm', node: s.node}
         : s.do === 'submit' ? {type: 'submit', node: s.node, kind: s.kind, value: s.value}
-        : s.do === 'hint' ? {type: 'hint', node: s.node, index: states[id].active[s.node]?.hints?.length ?? 0}
-        : s.do === 'choose' ? {type: 'choose', node: s.node, option: s.option}
-        : {type: 'organizer', action: 'give', node: s.node};
+        : {type: 'choose', node: s.node, option: s.option};
       const notes = step(id, ev);
       const refused = notes.find(x => x.type === 'refused');
       // An action that was refused is a result in itself; the file says with "expect.refused" when that is wanted.

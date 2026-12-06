@@ -26,7 +26,7 @@
     "qid": "demo-stone-forest",
     "title": "Демо: Каменный лес",
     "mode": "event",
-    "scoring": "timed",
+    "scoring": "fixed",
     "contact": "Организатор: в чате игры",
     "vars": [
       {
@@ -65,22 +65,11 @@
     "answer": "",
     "attempts": "",
     "points": 10,
-    "norm": "10m",
-    "late": -1,
+    "norm": "",
+    "late": "",
     "early": "",
-    "min": 3,
-    "hints": [
-      {
-        "idle": 3,
-        "cost": "",
-        "text": "Центр участка — на пересечении больших улиц."
-      },
-      {
-        "idle": "",
-        "cost": 5,
-        "text": "Смотрите на точку на карте: она в середине."
-      }
-    ],
+    "min": "",
+    "hints": [],
     "hidden": false,
     "reserve": false,
     "rules": [
@@ -148,16 +137,7 @@
     "late": "",
     "early": "",
     "min": "",
-    "hints": [
-      {
-        "cost": 5,
-        "text": "Число меньше десяти."
-      },
-      {
-        "cost": 10,
-        "text": "Ответ: 7."
-      }
-    ],
+    "hints": [],
     "hidden": false,
     "reserve": false,
     "rules": [
@@ -393,64 +373,6 @@
     "y": 300,
     "qid": "endBad",
     "text": "Стражи не поверили вам. Лес остался закрыт — попробуйте другую тропу.",
-    "outputs": 0,
-    "wires": []
-  },
-  {
-    "id": "9f0000000000000f",
-    "type": "qg-task",
-    "z": "a1b2c3d4e5f60001",
-    "x": 459,
-    "y": 300,
-    "qid": "egg",
-    "title": "Тайник",
-    "text": "Вы нашли тайник стражей! +20",
-    "show": "text",
-    "need": "all",
-    "gps": true,
-    "confirm": "Забрать",
-    "code": "",
-    "qr": false,
-    "answer": "",
-    "attempts": "",
-    "points": 20,
-    "norm": "",
-    "late": "",
-    "early": "",
-    "min": "",
-    "hints": [],
-    "hidden": true,
-    "reserve": false,
-    "rules": [],
-    "outputs": 0,
-    "wires": []
-  },
-  {
-    "id": "9f00000000000010",
-    "type": "qg-task",
-    "z": "a1b2c3d4e5f60001",
-    "x": 459,
-    "y": 380,
-    "qid": "r1",
-    "title": "Запасное задание",
-    "text": "Организатор дал запасное задание: дойдите до южной точки.",
-    "show": "map-point",
-    "need": "all",
-    "gps": true,
-    "confirm": "Я на месте",
-    "code": "",
-    "qr": false,
-    "answer": "",
-    "attempts": "",
-    "points": 5,
-    "norm": "",
-    "late": "",
-    "early": "",
-    "min": "",
-    "hints": [],
-    "hidden": false,
-    "reserve": true,
-    "rules": [],
     "outputs": 0,
     "wires": []
   },
