@@ -1,1 +1,1 @@
-feature/b0047-fog-zones 50075c4 status=0
+feature/b0048-settings-cleanup 6404ba1 status=0
