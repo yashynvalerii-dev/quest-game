@@ -660,7 +660,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const st = quest.settings || {};
     ui.settings.className = `ed-finish ed-settings${selected === 'settings' ? ' is-selected' : ''}`;
     ui.settings.textContent = '';
-    ui.settings.append(h('b', {}, t('ed.settings')), h('small', {}, `${t(`ed.scoring.${st.scoring || 'none'}`)} · ${st.contact ? t('ed.contact-set') : t('ed.contact-missing')}`));
+    ui.settings.append(h('b', {}, t('ed.settings')), h('small', {}, [st.fog === 'on' ? t('ed.fog.short') : null, st.contact ? t('ed.contact-set') : t('ed.contact-missing')].filter(Boolean).join(' · ')));
     ui.areaBtn.className = `ed-finish ed-settings${selected === 'area' ? ' is-selected' : ''}`;
     ui.areaBtn.textContent = '';
     const open = (st.areaOrders || []).filter(o => !ORDER_DONE.includes(o.status)).length;
@@ -1264,6 +1264,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('div', {class: 'ed-field', 'data-help': 'act-launch'}, h('span', {}, t('ed.act.launch')),
         choice(t('ed.act.launch'), ['auto', 'block'].map(k => [k, t(`ed.act.launch.${k}`)]), a.launch || 'auto', v => up({launch: v})),
         h('small', {}, t(`ed.act.launch-hint.${a.launch || 'auto'}`))),
+      h('div', {class: 'ed-field', 'data-help': 'act-scoring'}, h('span', {}, t('ed.scoring')),
+        choice(t('ed.scoring'), ['none', 'fixed', 'timed'].map(k => [k, t(`ed.scoring.long.${k}`)]), a.scoring || 'none', v => up({scoring: v === 'none' ? undefined : v})),
+        h('small', {}, t('ed.act.scoring-hint'))),
       field(t('ed.act.limit'), h('input', {type: 'number', min: '0', max: String(LIMITS.timerSeconds / 60), step: '1',
         value: a.timeLimit ? String(Math.round(a.timeLimit / 6) / 10) : '',
         onchange: e => { const m = Number(e.target.value); up({timeLimit: m > 0 ? Math.min(LIMITS.timerSeconds, Math.max(1, Math.round(m * 60))) : undefined}); }}),
@@ -1328,8 +1331,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         onclick: () => set(k, k === 'qr' ? {value: E.newQrValue()} : {}, true)}, t(`ed.check.add.${k}`)))) : null);
   }
 
+  // Free Play (owner 2026-12-06): «Баллы» is chosen per activity
+  const scoringOf = tk => (E.activitiesOf(quest).find(a => a.id === tk?.activity)?.scoring) || 'none';
   function pointsSection(tk, upProps) {
-    const scoring = quest.settings?.scoring || 'none';
+    const scoring = scoringOf(tk);
     if (scoring === 'none') return h('p', {class: 'ed-note'}, t('ed.points.off'));
     const pt = tk.points || {};
     const numField = (key, label, hint, sign = 1) => field(label, h('input', {type: 'number', step: '1',
@@ -1348,7 +1353,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   function hintsSection(tk) {
     const hints = tk.hints || [];
     const save = (list, props = false) => apply(E.setHints(quest, tk.id, list), {props});
-    const scoring = quest.settings?.scoring || 'none';
+    const scoring = scoringOf(tk);
     const kindOf = hnt => (hnt.when ? 'time' : Number.isFinite(hnt.cost) && hnt.cost > 0 ? 'cost' : 'button');
     const rows = hints.map((hnt, i) => {
       const kind = kindOf(hnt);
@@ -1493,17 +1498,12 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const set = (patch, props = true) => apply(E.setSettings(quest, patch), {props});
     return [
       h('h2', {}, t('ed.settings')),
-      h('div', {class: 'ed-field'}, h('span', {}, t('ed.scoring')),
-        choice(t('ed.scoring'), ['none', 'fixed', 'timed'].map(k => [k, t(`ed.scoring.long.${k}`)]), st.scoring || 'none', v => set({scoring: v}))),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.check-mode')),
         choice(t('ed.check-mode'), ['off', 'button', 'auto'].map(k => [k, t(`ed.check-mode.${k}`)]), st.check || 'button', v => set({check: v})),
         h('small', {}, t('ed.check-mode.hint'))),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.fog')),
         choice(t('ed.fog'), ['off', 'on'].map(k => [k, t(`ed.fog.${k}`)]), st.fog || 'off', v => set({fog: v})),
         h('small', {}, t('ed.fog.hint'))),
-      h('div', {class: 'ed-field'}, h('span', {}, t('ed.quest-mode')),
-        choice(t('ed.quest-mode'), ['event', 'self'].map(k => [k, t(`ed.quest-mode.${k}`)]), st.mode || 'event', v => set({mode: v})),
-        h('small', {}, t('ed.quest-mode.hint'))),
       field(t('ed.contact'), h('input', {value: st.contact || '', maxlength: String(LIMITS.contact), placeholder: t('ed.contact.placeholder'),
         oninput: e => set({contact: e.target.value}, false)}), t('ed.contact.hint')),
       h('div', {class: 'ed-field ed-danger'},

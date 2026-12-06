@@ -272,6 +272,7 @@ function checkActivities(quest, nodes, err, warn) {
     if (a.launch !== undefined && !SUPPORTED.launch.includes(a.launch)) err('activity.launch', undefined, {id});
     if (a.timeLimit !== undefined && !(Number.isInteger(a.timeLimit) && a.timeLimit >= 1 && a.timeLimit <= LIMITS.timerSeconds)) err('activity.time-limit', undefined, {id});
     if (a.repeat !== undefined && typeof a.repeat !== 'boolean') err('activity.repeat', undefined, {id});
+    if (a.scoring !== undefined && !SUPPORTED.scoring.includes(a.scoring)) err('activity.scoring', undefined, {id});
     if (a.start !== undefined && (nodes.get(a.start)?.activity !== id)) err('activity.start', undefined, {id});
     if (a.start === undefined) warn('activity.empty', undefined, {id, title: a.title || id});
     list.push(a);
@@ -377,7 +378,7 @@ function checkTask(task, quest, err, warn) {
     const ok = isObj(pt) && ['base', 'late', 'early', 'min'].every(k => pt[k] === undefined || num(pt[k], -LIMITS.points, LIMITS.points))
       && (pt.norm === undefined || DURATION_RE.test(String(pt.norm)) || num(pt.norm, 0, 100000));
     if (!ok) err('points.bad', id);
-    else if ((quest.settings?.scoring ?? 'none') === 'none' && Number(pt.base)) warn('points.ignored', id);
+    else if (((quest.activities || []).find(a => a.id === task.activity)?.scoring || quest.settings?.scoring || 'none') === 'none' && Number(pt.base)) warn('points.ignored', id);
   }
   const hints = task.hints;
   if (hints !== undefined) {
