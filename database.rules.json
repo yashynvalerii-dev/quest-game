@@ -1,0 +1,127 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "access": {
+      ".read": false,
+      ".write": false
+    },
+    "parties": {
+      "$code": {
+        ".validate": "$code.matches(/^[A-HJ-NP-Z2-9]{6}$/)",
+        "meta": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.token.firebase.sign_in_provider === 'google.com' && root.child('access').child('organizers').child(auth.uid).val() === true && (!data.exists() || data.child('owner').val() === auth.uid)",
+          ".validate": "newData.hasChildren(['owner', 'questId', 'title', 'created', 'open']) && newData.child('owner').val() === auth.uid",
+          "owner": {
+            ".validate": "newData.isString()"
+          },
+          "questId": {
+            ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9_-]{1,40}$/)"
+          },
+          "title": {
+            ".validate": "newData.isString() && newData.val().length <= 120"
+          },
+          "created": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "open": {
+            ".validate": "newData.isBoolean()"
+          },
+          "teams": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 4"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "quest": {
+          ".read": "auth != null",
+          ".write": "auth != null && root.child('parties').child($code).child('meta').child('owner').val() === auth.uid",
+          ".validate": "newData.isString() && newData.val().length <= 900000"
+        },
+        "mem": {
+          ".read": "auth != null && (data.child(auth.uid).exists() || root.child('parties').child($code).child('meta').child('owner').val() === auth.uid)",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('parties').child($code).child('meta').child('open').val() === true",
+            ".validate": "newData.hasChildren(['name', 'team', 't']) && newData.child('name').isString() && newData.child('name').val().length >= 1 && newData.child('name').val().length <= 24 && newData.child('team').isString() && newData.child('team').val().matches(/^[A-D]$/) && newData.child('t').isNumber() && newData.child('t').val() <= now + 60000",
+            "name": {
+              ".validate": true
+            },
+            "team": {
+              ".validate": true
+            },
+            "t": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "pos": {
+          ".read": "auth != null && (root.child('parties').child($code).child('mem').child(auth.uid).exists() || root.child('parties').child($code).child('meta').child('owner').val() === auth.uid)",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && root.child('parties').child($code).child('mem').child(auth.uid).exists()",
+            ".validate": "newData.hasChildren(['lat', 'lng', 't']) && newData.child('lat').isNumber() && newData.child('lat').val() >= -90 && newData.child('lat').val() <= 90 && newData.child('lng').isNumber() && newData.child('lng').val() >= -180 && newData.child('lng').val() <= 180 && newData.child('t').isNumber() && newData.child('t').val() <= now + 60000",
+            "acc": {
+              ".validate": "newData.isNumber()"
+            },
+            "lat": {
+              ".validate": true
+            },
+            "lng": {
+              ".validate": true
+            },
+            "t": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "ping": {
+          ".read": "auth != null && (root.child('parties').child($code).child('mem').child(auth.uid).exists() || root.child('parties').child($code).child('meta').child('owner').val() === auth.uid)",
+          "$id": {
+            ".write": "auth != null && root.child('parties').child($code).child('mem').child(auth.uid).exists() && !data.exists()",
+            ".validate": "newData.hasChildren(['by', 'team', 'kind', 'lat', 'lng', 't']) && newData.child('by').val() === auth.uid && newData.child('team').val() === root.child('parties').child($code).child('mem').child(auth.uid).child('team').val() && newData.child('kind').isString() && newData.child('kind').val().matches(/^(here|danger|found|help)$/) && newData.child('lat').isNumber() && newData.child('lng').isNumber() && newData.child('t').isNumber() && newData.child('t').val() <= now + 60000",
+            "by": {
+              ".validate": true
+            },
+            "team": {
+              ".validate": true
+            },
+            "kind": {
+              ".validate": true
+            },
+            "lat": {
+              ".validate": true
+            },
+            "lng": {
+              ".validate": true
+            },
+            "t": {
+              ".validate": true
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "seen": {
+          ".read": "auth != null && (root.child('parties').child($code).child('mem').child(auth.uid).exists() || root.child('parties').child($code).child('meta').child('owner').val() === auth.uid)",
+          "$ping": {
+            "$uid": {
+              ".write": "auth != null && auth.uid === $uid && root.child('parties').child($code).child('mem').child(auth.uid).exists()",
+              ".validate": "newData.val() === true && root.child('parties').child($code).child('ping').child($ping).exists()"
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

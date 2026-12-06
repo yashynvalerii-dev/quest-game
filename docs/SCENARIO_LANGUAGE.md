@@ -395,3 +395,9 @@ Scratch, расширения MakeCode. Слой «рецепты» из при�
   `public/party/team.js` — живут 90 с, не чаще раза в 10 с у игрока, видит только своя команда, «👍 Вижу». Движок: событие `ping`
   → `onPing(kind, fn(who))`; `showMates('team'|'all'|'none')`, `allowPings(bool)`; `view.party`.
 - 5а-2: партия в облаке — ждёт от владельца: Realtime Database (europe-west1, locked) и Anonymous в Authentication; правила — по инструкции.
+- 5а-2 (сделано): Realtime Database `quest-game-city-default-rtdb` (europe-west1; владелец и сценарист включили 06.12, Anonymous и Google
+  включены). Правила — `database.rules.json` (вставляет владелец: Realtime Database → Rules). Создавать игры может только аккаунт из
+  `access/organizers/<uid> = true` (запись вручную в консоли; uid не в Git). Пути `parties/<КОД>/{meta, quest, mem, pos, ping, seen}`.
+  Студия: «👥 Игра вживую» (код из 6 знаков без похожих букв, ссылка, QR — qrcode-generator 1.4.4, MIT, как в Trip Group).
+  Игрок: `#play/<КОД>` — аноним + имя + команда; движок на телефоне (состояние в localStorage), GPS watchPosition, компас; позиция
+  раз в 5 с при движении (≥ 5 м) или раз в 30 с; пинги через облако. Видимость соперников фильтрует телефон (правила её не прячут).

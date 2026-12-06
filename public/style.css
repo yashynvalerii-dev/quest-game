@@ -666,3 +666,19 @@ body.ed-logic-full { overflow: hidden; }
 .pmap-mate.is-stale { opacity: .45; filter: grayscale(1); }
 .ph-team .button { color: #14231c; border-color: #cfd6cf; background: #fff; min-height: 40px; }
 .ph-ping-banner .button { min-height: 32px; padding: 2px 10px; }
+
+/* the player's page (stage 5a-2): the phone screen full height on a real phone */
+.play-screen { min-height: 100vh; display: flex; justify-content: center; align-items: flex-start; }
+.play { width: 100%; max-width: 520px; }
+.play-frame { border-width: 0; border-radius: 0; }
+.play-frame .phone { height: 100vh; max-height: none; }
+.play-card { max-width: 420px; margin: 40px auto; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.play-card label { display: flex; flex-direction: column; gap: 4px; }
+.play-code { font-size: 28px; letter-spacing: .2em; text-transform: uppercase; text-align: center; }
+.play-wait { text-align: center; margin-top: 40px; }
+@media (min-width: 700px) { .play-frame { border-width: 10px; border-radius: 26px; margin-top: 20px; } .play-frame .phone { height: 760px; } }
+.ed-dialog-party { max-width: 520px; border: 0; border-radius: 12px; padding: 20px; background: #16221c; color: #e9efe9; }
+.ed-dialog-party::backdrop { background: rgba(0,0,0,.6); }
+.ed-party-code { font-size: 40px; letter-spacing: .2em; font-weight: 800; margin: 0; }
+.ed-party-qr svg { background: #fff; border-radius: 8px; }
+.ed-party-uid { user-select: all; white-space: pre-wrap; background: #0b120e; padding: 8px; border-radius: 6px; }

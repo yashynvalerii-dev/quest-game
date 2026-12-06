@@ -22,14 +22,21 @@ export async function loadConfig(fetchImpl = globalThis.fetch) {
 }
 
 export async function loadSdk() {
-  const [app, auth, store] = await Promise.all([
-    import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'), import(SDK + 'firebase-firestore.js')]);
-  return {...app, ...auth, ...store};
+  const [app, auth, store, rt] = await Promise.all([
+    import(SDK + 'firebase-app.js'), import(SDK + 'firebase-auth.js'), import(SDK + 'firebase-firestore.js'), import(SDK + 'firebase-database.js')]);
+  // Realtime Database exports names Firestore has too (ref-like helpers, serverTimestamp): kept apart in sdk.rt
+  return {...app, ...auth, ...store, rt};
 }
+// stage 5a (owner and the scenario department set it up 2026-12-06): the live party lives in Realtime Database
+export const RTDB_URL = 'https://quest-game-city-default-rtdb.europe-west1.firebasedatabase.app';
 
 export function cloudError(code, message) {
   return Object.assign(new Error(message || code), {code});
 }
+
+// One Firebase app per page: the organizer screens and the player's page share it.
+let shared = null;
+export function sharedCloud() { return (shared ??= createCloud().catch(e => { shared = null; throw e; })); }
 
 // sdk/config are injectable for tests.
 export async function createCloud({sdk, config} = {}) {
@@ -45,6 +52,7 @@ export async function createCloud({sdk, config} = {}) {
   await auth.authStateReady?.();
 
   const user = () => auth.currentUser;
+  let rtdb = null;
   const google = () => Boolean(user()?.providerData?.some(p => p.providerId === 'google.com'));
 
   return {
@@ -139,6 +147,12 @@ export async function createCloud({sdk, config} = {}) {
         report: toStore(JSON.parse(JSON.stringify(report))), ownerUid: uid, updatedAt: sdk.serverTimestamp()});
     },
 
+    // --- Stage 5a: the live party in Realtime Database (database.rules.json; the owner pastes it in the console) -------
+    // Players come in without Google: an anonymous account and a nickname (as in Trip Group).
+    uid: () => user()?.uid ?? null,
+    async ensureUser() { if (!user()) await sdk.signInAnonymously(auth); return user().uid; },
+    party: partyApi(() => (rtdb ??= sdk.rt.getDatabase(app, config.databaseURL || RTDB_URL)), sdk.rt, () => user()?.uid),
+
     // Organizer = the account written in the console-only document access/owner. The page cannot read that
     // document; it asks the server for the organizer-only quest list instead. Server reads only: a cached answer is
     // not checked by the rules (lesson from Radar Fox b0041). permission-denied = not an organizer.
@@ -151,6 +165,56 @@ export async function createCloud({sdk, config} = {}) {
         if (error?.code === 'permission-denied') return false;
         throw error;
       }
+    },
+  };
+}
+
+// --- the party (stage 5a). Paths: parties/<CODE>/{meta, quest, mem/<uid>, pos/<uid>, ping/<id>, seen/<ping>/<uid>} ----
+export const PARTY_CODE_RE = /^[A-HJ-NP-Z2-9]{6}$/;
+export function newPartyCode(rnd = Math.random) {
+  const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return Array.from({length: 6}, () => abc[Math.floor(rnd() * abc.length)]).join('');
+}
+function partyApi(db, rt, uid) {
+  const at = path => rt.ref(db(), path);
+  return {
+    /** The organizer starts a party of a quest: a code; the quest goes with it (players cannot read Firestore). */
+    async create(quest, teams = 2) {
+      const me = uid();
+      if (!me) throw cloudError('auth/not-signed-in', 'not signed in');
+      for (let i = 0; i < 5; i++) {
+        const code = newPartyCode();
+        const taken = await rt.get(at(`parties/${code}/meta`)).then(s => s.exists()).catch(() => false);
+        if (taken) continue;
+        await rt.set(at(`parties/${code}/meta`), {owner: me, questId: quest.id, title: String(quest.title || '').slice(0, 120), created: Date.now(), open: true, teams});
+        await rt.set(at(`parties/${code}/quest`), JSON.stringify(quest));
+        return code;
+      }
+      throw cloudError('party/no-code', 'no free code');
+    },
+    async setOpen(code, open) { await rt.set(at(`parties/${code}/meta/open`), Boolean(open)); },
+    async republish(code, quest) { await rt.set(at(`parties/${code}/quest`), JSON.stringify(quest)); },
+    /** {meta, quest} or null. */
+    async read(code) {
+      const [m, q] = await Promise.all([rt.get(at(`parties/${code}/meta`)), rt.get(at(`parties/${code}/quest`))]);
+      if (!m.exists()) return null;
+      return {meta: m.val(), quest: q.exists() ? JSON.parse(q.val()) : null};
+    },
+    async join(code, name, team) {
+      await rt.set(at(`parties/${code}/mem/${uid()}`), {name: String(name).trim().slice(0, 24), team, t: Date.now()});
+    },
+    async position(code, fix) {
+      await rt.set(at(`parties/${code}/pos/${uid()}`), {lat: fix.lat, lng: fix.lon, acc: Math.round(fix.accuracy || 0), t: Date.now()});
+    },
+    async ping(code, {team, kind, lat, lon}) {
+      await rt.push(at(`parties/${code}/ping`), {by: uid(), team, kind, lat, lng: lon, t: Date.now()});
+    },
+    async see(code, pingId) { await rt.set(at(`parties/${code}/seen/${pingId}/${uid()}`), true); },
+    /** Live: cb({mem, pos, ping, seen}) on every change; returns stop(). */
+    watch(code, cb) {
+      const now = {mem: {}, pos: {}, ping: {}, seen: {}};
+      const stops = ['mem', 'pos', 'ping', 'seen'].map(k => rt.onValue(at(`parties/${code}/${k}`), s => { now[k] = s.val() || {}; cb({...now}); }, () => {}));
+      return () => stops.forEach(f => f());
     },
   };
 }

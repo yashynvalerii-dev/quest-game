@@ -367,6 +367,10 @@ async function labCheck(browser, base, shotOf, errors) {
   const sound = await page.evaluate(async () => ({toggle: Boolean(document.querySelector('.lab-sound')),
     file: (await fetch('/assets/sounds/select_001.mp3')).ok, picture: (await fetch('/assets/emoji/1f4e6.svg')).ok}));
   if (!sound.toggle || !sound.file || !sound.picture) throw new Error(`lab sound: ${JSON.stringify(sound)}`);
+  // stage 5a-2: the player's page loads in a browser (its whole module graph) and shows the code form
+  const playPage = await page.evaluate(async () => { const m = await import('/play.js'); const box = document.createElement('div');
+    m.playView(box, {leaflet: null}).open(''); return {view: typeof m.playView, form: Boolean(box.querySelector('.play-code'))}; });
+  if (playPage.view !== 'function' || !playPage.form) throw new Error(`play page: ${JSON.stringify(playPage)}`);
   // stage 5a: a team ping from the phone — the banner «пока никто не видел» shows on the phone
   await page.locator('.phone .ph-tabs button', {hasText: 'Сейчас'}).click();
   await page.locator('.phone .ph-pingbar button[title="сюда"]').click();

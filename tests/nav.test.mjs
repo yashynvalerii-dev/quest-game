@@ -76,3 +76,17 @@ test('team (stage 5a): pings live 90 s, once per 10 s, seen by the team only; ma
   assert.equal(st.vars.d, 1);
   assert.deepEqual(viewOf(q, st).party, {mates: 'none', pings: false});
 });
+
+test('party (stage 5a-2): codes without look-alike letters; the database rules cover every path the page writes', async () => {
+  const {newPartyCode, PARTY_CODE_RE} = await import('../public/cloud.js');
+  const {readFileSync} = await import('node:fs');
+  for (let i = 0; i < 50; i++) assert.match(newPartyCode(), PARTY_CODE_RE);
+  assert.ok(!/[IO01]/.test(Array.from({length: 200}, () => newPartyCode()).join('')));
+  const rules = JSON.parse(readFileSync(new URL('../database.rules.json', import.meta.url), 'utf8')).rules;
+  assert.equal(rules['.read'], false);
+  assert.equal(rules['.write'], false);
+  const party = rules.parties.$code;
+  for (const k of ['meta', 'quest', 'mem', 'pos', 'ping', 'seen']) assert.ok(party[k], k);
+  assert.match(party.meta['.write'], /organizers/); // only organizers start a party
+  assert.match(party.ping.$id['.write'], /!data\.exists\(\)/); // a ping is never rewritten
+});

@@ -6,6 +6,7 @@ import {constructorView, loadLeaflet} from './constructor.js';
 import {helpView} from './help.js';
 import {labView} from './lab/lab.js';
 import {scriptEditorView} from './editor/editor.js';
+import {playView} from './play.js';
 
 const screens = {
   home: document.getElementById('home'),
@@ -14,12 +15,14 @@ const screens = {
   help: document.getElementById('help'),
   lab: document.getElementById('lab'),
   script: document.getElementById('script'),
+  play: document.getElementById('play'),
 };
 let organizer = null;
 let editor = null;
 let lab = null;
 let scriptEditor = null;
 let help = null;
+let play = null;
 
 // #organizer — sign-in and quest list; #edit/<quest id> — the constructor (made for a computer);
 // #lab — the test lab with the demo quest, #lab/<quest id> — the lab with an organizer's quest.
@@ -30,14 +33,17 @@ function route() {
   const scriptMatch = hash.match(/^#script(?:\/([a-z0-9_-]{1,40}))?$/); // the block editor (docs/SCENARIO_LANGUAGE.md)
   // a quest's blocks live in the studio now (#edit/<id>/logic); #script stays the demo editor without sign-in
   if (scriptMatch?.[1]) { location.replace(`#edit/${scriptMatch[1]}/logic`); return; }
+  const playMatch = hash.match(/^#play(?:\/([A-Za-z0-9]{1,8}))?$/); // stage 5a: a player's phone joins a party
   const helpMatch = hash.match(/^#help(?:\/([a-z0-9-]{1,40}))?$/); // «Справочник» (public/help.js)
-  const name = edit ? 'editor' : labMatch ? 'lab' : scriptMatch ? 'script' : helpMatch ? 'help' : hash === '#organizer' ? 'organizer' : 'home';
+  const name = playMatch ? 'play' : edit ? 'editor' : labMatch ? 'lab' : scriptMatch ? 'script' : helpMatch ? 'help' : hash === '#organizer' ? 'organizer' : 'home';
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
   document.body.classList.toggle('is-editor', name === 'editor' || name === 'lab' || name === 'script');
   organizer ??= organizerView(screens.organizer);
   if (name !== 'editor') editor?.close();
   if (name !== 'lab') lab?.close();
   if (name !== 'script') scriptEditor?.close();
+  if (name !== 'play') play?.close();
+  if (name === 'play') { play ??= playView(screens.play, {leaflet: loadLeaflet}); play.open(playMatch[1] || ''); }
   if (name === 'script') {
     scriptEditor ??= scriptEditorView(screens.script, {ensureCloud: () => organizer.ensure(), leaflet: loadLeaflet});
     scriptEditor.open(scriptMatch[1] || null);
