@@ -429,9 +429,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   function classPanel(it) {
     const list = quest.items || [];
     const id = it.id;
-    const up = (patch, props = false) => apply({...quest, items: list.map(i => (i.id === id ? {...i, ...patch} : i))}, {props});
+    const up = (patch, props = false) => apply({...quest, items: (quest.items || []).map(i => (i.id === id ? {...i, ...patch} : i))}, {props}); // the current quest: typing does not redraw this panel
     const props = Object.entries(it.props || {});
-    const setProps = (entries, re = true) => up({props: Object.fromEntries(entries.filter(([k]) => k))}, re);
+    const setProps = entries => up({props: Object.fromEntries(entries.filter(([k]) => k))}, true);
     const mine = instancesOf(id);
     return [
       h('h2', {}, `${it.icon || '📦'} ${it.title || it.id}`),
@@ -462,7 +462,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const list = quest.items || [];
     const id = it.id;
     const cls = list.find(i => i.id === it.of) || {};
-    const up = (patch, props = false) => apply({...quest, items: list.map(i => (i.id === id ? Object.fromEntries(Object.entries({...i, ...patch}).filter(([, v]) => v !== undefined)) : i))}, {props});
+    const up = (patch, props = false) => apply({...quest, items: (quest.items || []).map(i => (i.id === id ? Object.fromEntries(Object.entries({...i, ...patch}).filter(([, v]) => v !== undefined)) : i))}, {props});
     const base = cls.props || {};
     const own = it.props || {};
     const setOwn = (k, v) => { const next = {...own}; if (v === undefined) delete next[k]; else next[k] = v; up({props: Object.keys(next).length ? next : undefined}, true); };
@@ -644,7 +644,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   function hudPanel() {
     const list = quest.hud || [];
     const setHud = (next, props = true) => apply({...quest, hud: next}, {props});
-    const patch = (i, p) => setHud(list.map((x, j) => (j === i ? {...x, ...p} : x)));
+    const patch = (i, p) => setHud((quest.hud || []).map((x, j) => (j === i ? {...x, ...p} : x)));
     const refs = kind => kind === 'var' ? (quest.vars || []).map(v => [v.id, v.id])
       : kind === 'actPoints' || kind === 'actTime' ? E.activitiesOf(quest).map(a => [a.id, a.title || a.id])
       : kind === 'items' ? [['', t('ed.hud.any-item')], ...(quest.items || []).map(i => [i.id, i.of ? `${i.icon || '📦'} ${itemTitleOf(quest, i.id)}` : `${i.icon || '📦'} ${t('ed.hud.class', i.title || i.id)}`])]

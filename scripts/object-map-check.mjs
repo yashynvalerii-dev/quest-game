@@ -113,7 +113,14 @@ async function shots() {
   studio.vars = await page.locator('.ed-vars li').count();
   // item classes (2026-12-06): «+ Класс предметов», then «+ Экземпляр» in the class card — the instance sits under its class
   await page.locator('.ed-left button', {hasText: '+ Класс предметов'}).click();
+  // owner 2026-12-06: a typed title and description survive picking icons
+  await page.locator('.ed-props input').first().fill('Механические детали');
+  await page.locator('.ed-props textarea').first().fill('Шестерёнки и пружины');
+  await page.locator('.ed-icons button', {hasText: '💎'}).click();
   await page.locator('.ed-icons button', {hasText: '🗝️'}).click();
+  studio.classTitle = await page.locator('.ed-props input').first().inputValue();
+  studio.classText = await page.locator('.ed-props textarea').first().inputValue();
+  if (studio.classTitle !== 'Механические детали' || studio.classText !== 'Шестерёнки и пружины') throw new Error(`studio: typing lost after an icon ${JSON.stringify(studio)}`);
   // «Справочник»: the item panel has «?» next to its fields, a short tip on hover, a link to #help/<topic>
   studio.help = await page.locator('.ed-props .help-q').count();
   studio.helpLink = await page.locator('.ed-props .help-q').first().getAttribute('href');
