@@ -254,6 +254,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('button', {type: 'button', class: 'button', onclick: () => { close(); addZone({...at}); }}, t('ed.menu.zone')),
       h('button', {type: 'button', class: 'button', onclick: () => { close(); addChar(point); }}, t('ed.menu.char')),
       h('button', {type: 'button', class: 'button', onclick: () => { close(); addItemAt(at); }}, t('ed.menu.item')),
+      h('button', {type: 'button', class: 'button', onclick: () => { close(); apply(E.setSettings(quest, {labStart: point}), {props: true}); }}, t('ed.menu.lab-start')),
       ...(acts.length ? acts : [{id: null, title: t('ed.act.default', 1)}]).slice(0, 6).map(a =>
         h('button', {type: 'button', class: 'button', onclick: () => { close(); addTask(point, a.id, contour ? {...contour} : null); }},
           t('ed.menu.task', a.title || a.id))));
@@ -762,6 +763,13 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     for (const layer of drawn) layer.remove();
     drawn = [];
     const add = layer => { drawn.push(layer.addTo(map)); return layer; };
+    // «🚩 Старт игрока» — where the lab puts its virtual players (lab only: a real player appears anywhere)
+    const flag = quest.settings?.labStart;
+    if (Number.isFinite(flag?.lat)) {
+      const fm = add(L.marker([flag.lat, flag.lon], {draggable: true, title: t('ed.lab-start'),
+        icon: L.divIcon({className: 'ed-flag', html: '🚩', iconSize: [28, 28], iconAnchor: [6, 26]})}));
+      fm.on('dragend', () => { const ll = fm.getLatLng(); apply(E.setSettings(quest, {labStart: {lat: E.round(ll.lat), lon: E.round(ll.lng)}}), {props: true}); });
+    }
     const tasks = E.tasksOf(quest);
     const line = [];          // every task point (to fit the map)
     const routes = new Map(); // Free Play stage 2: one route per activity
@@ -1541,6 +1549,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.fog')),
         choice(t('ed.fog'), ['off', 'on'].map(k => [k, t(`ed.fog.${k}`)]), st.fog || 'off', v => set({fog: v})),
         h('small', {}, t('ed.fog.hint'))),
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.lab-start')),
+        st.labStart ? h('div', {class: 'actions'}, h('button', {type: 'button', class: 'button', onclick: () => map?.setView([st.labStart.lat, st.labStart.lon], 17)}, t('ed.lab-start.show')),
+          h('button', {type: 'button', class: 'button danger', onclick: () => set({labStart: null})}, t('ed.lab-start.remove'))) : null,
+        h('small', {}, st.labStart ? t('ed.lab-start.hint') : t('ed.lab-start.none'))),
       field(t('ed.contact'), h('input', {value: st.contact || '', maxlength: String(LIMITS.contact), placeholder: t('ed.contact.placeholder'),
         oninput: e => set({contact: e.target.value}, false)}), t('ed.contact.hint')),
       h('div', {class: 'ed-field ed-danger'},

@@ -92,20 +92,15 @@ function popupView(view, act, now) {
 function nowView(opts, kept) {
   const {view} = opts;
   const act = ev => opts.onAction?.(ev);
-  if (!view.started) {
-    // Э2 step 4: the game pack first — the quest starts when the map is in the phone (or the quest has no map).
-    const pk = opts.pack;
-    const ready = !pk || pk.state === 'ready' || pk.state === 'no-area';
-    return h('div', {class: 'ph-now'}, pk ? packCard(pk, opts) : null,
-      h('div', {class: 'ph-card'}, h('p', {}, t('play.not-started')),
-        h('button', {type: 'button', class: 'button primary', disabled: !ready, onclick: () => act({type: 'start'})}, t('play.start'))));
-  }
+  // Free Play (owner 2026-12-06): no «Начать квест» — the world starts by itself; the game map loads in the background
+  const packInfo = opts.pack ? packLine(opts.pack, opts) : null;
+  if (!view.started) return h('div', {class: 'ph-now'}, packInfo, h('p', {class: 'ph-empty'}, t('play.entering')));
   // Free Play: the game is over only when it was ended (block, organizer, a finish marked «ends»)
   if (view.ended) {
     return h('div', {class: 'ph-card ph-finish'}, h('h3', {}, t('play.ended')), h('p', {}, view.ended.text || view.finished?.text || ''),
       view.points !== null ? h('p', {class: 'ph-big'}, t('play.points', view.points)) : null);
   }
-  const out = [];
+  const out = packInfo ? [packInfo] : [];
   // …an ended activity (Free Play stage 2): «выполнена» / «провалена»; the world and the other activities go on
   // fresh ones (2 minutes) on «Сейчас»; all of them stay in the journal («Дневник»)
   const over = (view.activities || []).filter(a => (a.state === 'done' || a.state === 'failed') && !(opts.now - a.at > 120000))
@@ -148,24 +143,18 @@ function nowView(opts, kept) {
   return h('div', {class: 'ph-now'}, out);
 }
 
-/** pack: {state: 'none'|'changed'|'loading'|'ready'|'error'|'no-area', size, done, total, error} */
-function packCard(pk, opts) {
-  const parts = [h('h3', {}, t('pack.title'))];
-  if (pk.state === 'ready') parts.push(h('p', {class: 'ph-pack-ok'}, t('pack.ready', pk.size)));
-  else if (pk.state === 'no-area') parts.push(h('p', {}, t('pack.no-area')));
-  else if (pk.state === 'loading') {
-    const pct = pk.total ? Math.round(100 * pk.done / pk.total) : null;
-    parts.push(h('p', {}, t('pack.loading', pk.total ? t('pack.loading-of', pk.doneText, pk.totalText) : pk.doneText || '')),
-      h('div', {class: `ph-progress${pct === null ? ' is-unknown' : ''}`, role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100',
-        'aria-valuenow': pct === null ? null : String(pct)}, h('i', {style: {width: pct === null ? '40%' : `${pct}%`}})),
-      h('small', {}, t('pack.while')));
-  } else {
-    parts.push(h('p', {}, t(pk.state === 'changed' ? 'pack.changed' : 'pack.lead')));
-    if (pk.state === 'error') parts.push(h('small', {class: 'ph-wrong'}, t('pack.error', pk.error || '')));
-    parts.push(h('button', {type: 'button', class: 'button primary', onclick: () => opts.onPack?.()},
-      pk.size ? t('pack.download-size', pk.size) : t('pack.download')));
+/** The game map in the background — pack: {state: 'none'|'changed'|'loading'|'ready'|'error'|'no-area', size, done, total, error}.
+ * A thin line while it loads or fails; nothing once it is in the phone. */
+function packLine(pk, opts) {
+  if (pk.state === 'ready' || pk.state === 'no-area') return null;
+  if (pk.state === 'error') {
+    return h('div', {class: 'ph-packline is-error'}, h('span', {}, t('pack.error', pk.error || '')),
+      h('button', {type: 'button', class: 'button', onclick: () => opts.onPack?.()}, t('pack.retry')));
   }
-  return h('div', {class: 'ph-card ph-pack'}, parts);
+  const pct = pk.total ? Math.round(100 * pk.done / pk.total) : null;
+  return h('div', {class: 'ph-packline'}, h('span', {}, pct === null ? t('pack.loading-short') : t('pack.loading-pct', pct)),
+    h('div', {class: `ph-progress${pct === null ? ' is-unknown' : ''}`, role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100',
+      'aria-valuenow': pct === null ? null : String(pct)}, h('i', {style: {width: pct === null ? '40%' : `${pct}%`}})));
 }
 
 function taskCard(it, act, kept, opts) {
