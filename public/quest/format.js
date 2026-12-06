@@ -146,7 +146,7 @@ export function validateQuest(input) {
   // The scenario script (docs/SCENARIO_LANGUAGE.md): JavaScript for the sandbox + its Blockly blocks. Syntax is
   // checked by the editor and the lab (public/engine/script.js inspectScript); here — the shape.
   if (quest.script !== undefined && (!isObj(quest.script) || typeof quest.script.code !== 'string' || quest.script.code.length > 50000
-    || (quest.script.blocks !== undefined && !isObj(quest.script.blocks)))) err('quest.script');
+    || (quest.script.blocks !== undefined && !isObj(quest.script.blocks)) || (quest.script.mode !== undefined && quest.script.mode !== 'code'))) err('quest.script');
   // Player names of map objects and map labels (owner 2026-11-22, drawn in Node-RED): shown on the player's map (Э3).
   if (quest.names !== undefined && (!Array.isArray(quest.names) || quest.names.length > LIMITS.names
     || quest.names.some(n => !isObj(n) || !/^(node|way|relation)\/\d+$/.test(String(n.osm)) || !isText(n.name, LIMITS.title)))) err('quest.names');

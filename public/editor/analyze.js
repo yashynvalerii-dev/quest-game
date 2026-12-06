@@ -48,6 +48,7 @@ export function logicFindings(quest, code) {
     ...(quest.characters || []).map(c => [c.id, c])]);
   const heard = new Set();
   let heardAny = false;
+  const sent = new Set(), listened = new Set(); let sentAny = false, listenedAny = false; // П3 signals
   const timers = new Set(), rung = new Set();
   const popups = new Set(), closes = new Set();
   let popupsAny = false;
@@ -156,6 +157,13 @@ export function logicFindings(quest, code) {
       const opts = n.arguments[2];
       if (opts?.type === 'ArrayExpression' && !opts.elements.length) add('warning', 'an.ask-empty', {ask: a0 ?? '?'});
     }
+    // signals and pings: their first word is a name / a kind, not a step
+    if (name === 'signal') { if (typeof a0 === 'string') sent.add(a0); else sentAny = true; }
+    if (name === 'onSignal' || name === 'onPing') {
+      if (name === 'onSignal') { if (typeof a0 === 'string') listened.add(a0); else listenedAny = true; }
+      handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`);
+      return;
+    }
     if (EVENTS.includes(name) && typeof a0 === 'string') {
       const step = nodes.get(a0);
       handlers.push(`${name}|${a0}|${code.slice(n.arguments[1]?.start ?? 0, n.arguments[1]?.end ?? 0)}`);
@@ -184,6 +192,8 @@ export function logicFindings(quest, code) {
       if (!who.some(w => heard.has(`${w}>${c.id}`) || heard.has(`${w}>*`))) add('warning', 'an.command-no-handler', {obj: o.id, command: c.id});
     }
   }
+  if (!listenedAny) for (const a of sent) if (!listened.has(a)) add('warning', 'an.signal-unheard', {name: a});
+  if (!sentAny) for (const a of listened) if (!sent.has(a)) add('warning', 'an.signal-never-sent', {name: a});
   if (!popupsAny) for (const a of closes) if (!popups.has(a)) add('warning', 'an.close-never-shown', {name: a});
   if (!timersAny) for (const a of rung) if (!timers.has(a)) add('warning', 'an.timer-never-set', {timer: a});
   if (!rungAny) for (const a of timers) if (!rung.has(a)) add('warning', 'an.timer-no-handler', {timer: a});
