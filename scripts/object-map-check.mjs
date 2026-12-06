@@ -204,9 +204,11 @@ async function shots() {
   // the same «Место» block everywhere: the zone has coordinates and «Править форму на карте»
   studio.placeBlock = await page.locator('.ed-props .ed-place-block').count();
   if (!studio.placeBlock) throw new Error(`studio: no «Место» block ${JSON.stringify(studio)}`);
-  // K4: a character with its button (the first one came with the dialogue step)
+  // K4: a second character (the first came with the dialogue step and says «💬 диалог»; a new one has no buttons — QA 2026-12-06)
   await page.locator('.ed-left button', {hasText: '+ Персонаж'}).click();
-  studio.chars = await page.locator('.ed-left li', {hasText: 'Поговорить'}).count();
+  studio.chars = await page.locator('.ed-left li', {hasText: /Персонаж \d/}).count();
+  studio.dialogMark = await page.locator('.ed-left li', {hasText: '💬 диалог'}).count();
+  if (studio.dialogMark !== 1) throw new Error(`studio dialog mark: ${JSON.stringify(studio)}`);
   if (studio.chars !== 2) throw new Error(`studio chars: ${JSON.stringify(studio)}`);
   // менеджер участков: connected cards, the catalogue with a search, connect one more
   await page.locator('.ed-left button', {hasText: 'Участок карты'}).click();

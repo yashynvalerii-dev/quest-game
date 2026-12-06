@@ -173,6 +173,7 @@ export function logicFindings(quest, code) {
     if (o.of) continue; // an instance shares its class's buttons
     const who = [o.id, ...(quest.items || []).filter(i => i.of === o.id).map(i => i.id)];
     for (const c of o.commands || []) {
+      if (c.id === 'talk' && o.dialog?.trim()) continue; // the Ink dialogue answers «Поговорить» itself
       if (!who.some(w => heard.has(`${w}>${c.id}`) || heard.has(`${w}>*`))) add('warning', 'an.command-no-handler', {obj: o.id, command: c.id});
     }
   }

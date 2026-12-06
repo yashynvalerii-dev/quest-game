@@ -685,3 +685,9 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .ed-party-code { font-size: 40px; letter-spacing: .2em; font-weight: 800; margin: 0; }
 .ed-party-qr svg { background: #fff; border-radius: 8px; }
 .ed-party-uid { user-select: all; white-space: pre-wrap; background: #0b120e; padding: 8px; border-radius: 6px; }
+
+/* the phone is light inside the dark lab / studio: every button on it is dark-on-light (QA 2026-12-06: answers of a talk
+   were white on white). Primary buttons keep their colour; pressed and disabled keep their own look (rules above). */
+.phone .button:not(.primary) { color: #14231c; background: #fff; border-color: #cfd6cf; }
+.phone .button.primary { color: #1a1408; background: #f2b544; border-color: #f2b544; }
+.phone .ph-popup-card { color: #14231c; }
