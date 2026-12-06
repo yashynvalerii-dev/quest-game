@@ -35,8 +35,47 @@ export function workspaceStacks(B, ws, isEvent) {
   });
 }
 
+// --- the world on the ground (owner 2026-12-06: «Точные координаты можно передавать сценаристу») ---------------------
+const R = 6371000, rad = d => d * Math.PI / 180;
+const metres = (a, b) => { const dLat = rad(b.lat - a.lat), dLon = rad(b.lon - a.lon);
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2; return Math.round(2 * R * Math.asin(Math.sqrt(x))); };
+const ll = p => `${Number(p.lat).toFixed(6)}, ${Number(p.lon).toFixed(6)}`;
+/** A place in words: the form, its size, margins, coordinates (and the corners of a drawn form). */
+export function placeText(p) {
+  if (!p || !Number.isFinite(p.lat)) return 'места нет';
+  const margins = `запас GPS ${p.playerRadiusM ?? 0} м, выход +${p.exitBufferPct ?? 15} %`;
+  if (p.kind === 'object' && p.shape) {
+    const pts = p.shape.type === 'area' ? p.shape.rings[0] : p.shape.path;
+    const what = p.osm ? `по контуру объекта карты (${[p.osm.label, p.osm.type, p.osm.id].filter(Boolean).join(', ')})` : 'нарисованная форма';
+    const corners = !p.osm && pts?.length <= 40 ? `; углы: ${pts.map(q => `${q[0]}, ${q[1]}`).join(' | ')}` : '';
+    return `${what}, ${p.shape.type === 'area' ? 'площадь' : 'линия'}, ${pts?.length ?? 0} точек, центр ${ll(p)}; ${margins}${corners}`;
+  }
+  return `круг ${p.radiusM ?? 0} м, центр ${ll(p)}; ${margins}`;
+}
+/** Every object with a place, its form, and its three nearest neighbours — how the world lies on the ground. */
+export function worldText(q) {
+  const spots = [
+    ...(q.zones || []).map(z => ({id: z.id, name: `зона «${z.title || z.id}»`, place: z.place, extra: z.visible ? 'видна игроку' : 'не видна игроку'})),
+    ...(q.characters || []).map(c => ({id: c.id, name: `персонаж «${c.title || c.id}»`, place: c.place, extra: c.visible === false ? 'скрыт в начале' : ''})),
+    ...(q.nodes || []).filter(n => n.type === 'task' && Number.isFinite(n.place?.lat)).map(n => ({id: n.id, name: `задание «${n.title || n.id}»`, place: n.place, extra: n.activity ? `активность ${n.activity}` : ''})),
+  ];
+  const out = ['', '## Мир на местности (точные координаты — только для сценариста; в Git и письма dev-hub не класть)'];
+  if (q.settings?.labStart) out.push(`🚩 старт игрока в лаборатории: ${ll(q.settings.labStart)}`);
+  for (const s of spots) out.push(`- ${s.id} — ${s.name}: ${placeText(s.place)}${s.extra ? ` · ${s.extra}` : ''}`);
+  const lying = (q.items || []).filter(i => i.of && i.start?.where === 'step').map(i => `${i.id} (${i.title || i.of}) лежит в ${i.start.step}`);
+  if (lying.length) out.push(`Вещи на местах: ${lying.join('; ')}`);
+  if (spots.length > 1) {
+    out.push('', 'Ближайшие соседи (м между центрами):');
+    for (const s of spots) {
+      const near = spots.filter(o => o !== s).map(o => [o.id, metres(s.place, o.place)]).sort((a, b) => a[1] - b[1]).slice(0, 3);
+      out.push(`- ${s.id}: ${near.map(([id, m]) => `${id} ${m}`).join(', ')}`);
+    }
+  }
+  return out;
+}
+
 /** The text for the clipboard. */
-export function snapshotText({quest, stacks, code, findings = [], build = '', now = new Date()}) {
+export function snapshotText({quest, stacks, code, findings = [], build = '', now = new Date(), world = false}) {
   const q = quest || {};
   const list = (title, items) => (items.length ? [`${title}: ${items.join('; ')}`] : [`${title}: —`]);
   const vars = (q.vars || []).map(v => `${v.id} (${v.kind}${v.initial !== undefined && v.initial !== null ? ` = ${JSON.stringify(v.initial)}` : ''})`);
@@ -52,12 +91,15 @@ export function snapshotText({quest, stacks, code, findings = [], build = '', no
     ...list('Активности', (q.activities || []).map(a => `${a.id} «${a.title || ''}» (${a.launch === 'block' ? 'кубиком' : 'сразу'})`)),
     ...list('Задания', (q.nodes || []).filter(n => n.type === 'task').map(n => `${n.id} «${n.title || ''}»${n.activity ? ` [${n.activity}]` : ''}`)),
     ...list('Переменные', vars),
-    ...list('Панель игрока', (q.hud || []).map(x => `${x.id} «${x.title || ''}»`)),
+    ...list('Панель игрока', (q.hud || []).map(x => `${x.id} «${x.title || ''}»${x.source ? ` (${x.source.kind}${x.source.ref ? ` ${x.source.ref}` : ''}${x.source.prop ? `.${x.source.prop}` : ''})` : ''}`)),
+    `Настройки: ${JSON.stringify(q.settings || {})}`,
+    ...(world ? worldText(q) : []),
     '',
-    `## Блоки на экране (${stacks.length} ${plural(stacks.length, 'группа', 'группы', 'групп')}; сверху вниз, слева направо; отступ — вложенность)`,
+    stacks ? `## Блоки на экране (${stacks.length} ${plural(stacks.length, 'группа', 'группы', 'групп')}; сверху вниз, слева направо; отступ — вложенность)` : '## Блоки',
   ];
-  if (!stacks.length) out.push('— блоков нет');
-  stacks.forEach((s, i) => {
+  if (!stacks) out.push('— блоки не открыты в этой сессии: код JS ниже — то, что они делают (откройте «Логику» для списка блоков)');
+  else if (!stacks.length) out.push('— блоков нет');
+  (stacks || []).forEach((s, i) => {
     out.push('', `${i + 1}. (x ${s.x}, y ${s.y})${s.loose ? ' ⚠ НЕ подключено к событию — не выполняется' : ''}`);
     for (const line of s.lines) out.push(`   ${line}`);
   });

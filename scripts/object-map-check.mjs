@@ -166,7 +166,7 @@ async function shots() {
   await page.locator('.ed-logic-tools button', {hasText: 'Скопировать для сценариста'}).click();
   await page.waitForTimeout(500);
   const copied = await page.evaluate(() => window.__copied || document.querySelector('.ed-issues textarea')?.value || '');
-  studio.logicCopy = /## Блоки на экране/.test(copied) && /## Объекты мира/.test(copied);
+  studio.logicCopy = /## Блоки на экране/.test(copied) && /## Объекты мира/.test(copied) && /## Мир на местности/.test(copied); // the whole quest (owner 2026-12-06)
   if (studio.logicFull !== 1 || studio.logicFullAfterEsc !== 0 || !studio.logicCopy) throw new Error(`studio logic tools: ${JSON.stringify({full: studio.logicFull, esc: studio.logicFullAfterEsc, copy: copied.slice(0, 120)})}`);
   await page.locator('.ed-tabs button', {hasText: 'Код JS'}).click();
   studio.codeTab = await page.locator('.ed-codetab pre').count();
