@@ -12,7 +12,7 @@
 | GameGIS Broker client 1.9.0 | свой (Broker) | `public/vendor/gamegis-client.js` |
 | Microsoft Fluent Emoji (Flat, 1595 SVG) | MIT | `public/assets/emoji/` + `public/ui/emoji-map.js`, каталог `public/editor/emoji-catalog.js` — значки картинками (владелец 2026-12-06) |
 | Kenney Interface Sounds (100 звуков, mp3 64 кбит/с) | CC0 | `public/assets/sounds/` + `public/engine/sounds.js`, проигрыватель `public/ui/sounds.js` (Web Audio) — звуки интерфейса (владелец 2026-12-06) |
-| inkjs 2.4.0 (ES-модуль `ink-full.mjs`: движок + компилятор Ink) | MIT | `public/vendor/inkjs/`, обёртка `public/engine/dialog.js` — диалоги персонажей (владелец 2026-12-06: «Да, Ink»). Взят из npm через временный workflow (npm недоступен из песочницы) |
+| inkjs 2.4.0 (ES-модуль `ink-full.js`: движок + компилятор Ink) | MIT | `public/vendor/inkjs/`, обёртка `public/engine/dialog.js` — диалоги персонажей (владелец 2026-12-06: «Да, Ink»). Взят из npm через временный workflow (npm недоступен из песочницы) |
 | json-logic-js 2.0.5 | MIT | формулы К1 — `public/vendor/json-logic.js` |
 | JS-Interpreter (+ acorn) | Apache 2.0 | песочница сценария — `public/vendor/js-interpreter.js` |
 | Blockly 12.5.1 | Apache 2.0 | редактор блоков (CDN unpkg) |

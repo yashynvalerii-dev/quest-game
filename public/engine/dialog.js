@@ -3,7 +3,7 @@
 // open to it as EXTERNAL functions (has, give, take, get, set, add, sound, countOf, takeOf, points, spawn). The engine
 // keeps each character's Ink state (visits, Ink variables, where the talk stopped) in the game state, so a talk
 // survives a reload, works offline and replays the same (Ink's random is seeded from the game).
-import {Compiler, Story} from '../vendor/inkjs/ink-full.mjs';
+import {Compiler, Story} from '../vendor/inkjs/ink-full.js';
 
 export const TALK = 'talk';
 export const DIALOG_LIMIT = 20000;

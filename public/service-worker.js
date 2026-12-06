@@ -13,7 +13,7 @@ const APP_SHELL = [
   '/engine/v2.js', '/engine/logic.js', '/vendor/json-logic.js', '/engine/script.js', '/vendor/js-interpreter.js', '/engine/arrival.js', '/engine/shape.js', '/engine/conditions.js', '/engine/game.js', '/engine/hud.js', '/engine/fog.js', '/map/foglayer.js', '/engine/sync.js', '/engine/demo.js', '/engine/walker.js', '/engine/runner.js',
   '/offline/db.js', '/offline/pack.js', '/offline/update.js',
   '/editor/editor.js', '/editor/blocks.js', '/editor/analyze.js', '/editor/logic.js', '/editor/snapshot.js', '/editor/report-view.js', '/editor/place.js', '/editor/recipes.js', '/editor/library.js', '/engine/robot.js',
-  '/ui/h.js', '/ui/sounds.js', '/engine/sounds.js', '/engine/dialog.js', '/vendor/inkjs/ink-full.mjs', '/ui/emoji.js', '/ui/emoji-map.js', '/editor/emoji-catalog.js', '/player/screen.js', '/player/map.js', '/player/mapdata.js', '/import.js', '/lab/lab.js', '/lab/report.js', '/lab/share.js',
+  '/ui/h.js', '/ui/sounds.js', '/engine/sounds.js', '/engine/dialog.js', '/vendor/inkjs/ink-full.js', '/ui/emoji.js', '/ui/emoji-map.js', '/editor/emoji-catalog.js', '/player/screen.js', '/player/map.js', '/player/mapdata.js', '/import.js', '/lab/lab.js', '/lab/report.js', '/lab/share.js',
   '/manifest.json', '/icon.svg',
 ];
 
