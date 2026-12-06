@@ -664,3 +664,5 @@ body.ed-logic-full { overflow: hidden; }
 .lab-team { opacity: .7; font-weight: 400; }
 .pmap-mate { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
 .pmap-mate.is-stale { opacity: .45; filter: grayscale(1); }
+.ph-team .button { color: #14231c; border-color: #cfd6cf; background: #fff; min-height: 40px; }
+.ph-ping-banner .button { min-height: 32px; padding: 2px 10px; }
