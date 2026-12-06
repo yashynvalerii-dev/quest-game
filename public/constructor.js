@@ -809,6 +809,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const isSel = selected === `char:${c.id}`;
       add(L.circle([cp.lat, cp.lon], {pane, renderer, radius: cp.radiusM, color: '#a61e4d', weight: isSel ? 3 : 1.5, fillColor: '#e64980',
         fillOpacity: isSel ? 0.2 : 0.08, dashArray: c.visible === false ? '3 5' : null, interactive: false}));
+      // the GPS margin around a character, dashed — like zones and tasks (owner 2026-12-06)
+      if (cp.playerRadiusM > 0) add(L.circle([cp.lat, cp.lon], {pane, renderer, radius: cp.radiusM + cp.playerRadiusM, color: '#a61e4d', weight: 1.5, dashArray: '4 6', fill: false, interactive: false}));
       const cm = add(L.marker([cp.lat, cp.lon], {pane, draggable: true, keyboard: true, title: c.title || c.id,
         icon: L.divIcon({className: '', html: `<span class="ed-char-pin${isSel ? ' is-selected' : ''}">${c.icon || '🧑'}</span>`, iconSize: [30, 30], iconAnchor: [15, 15]})}));
       cm.on('click', () => select(`char:${c.id}`));
