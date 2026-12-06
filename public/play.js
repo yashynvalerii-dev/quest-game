@@ -1,0 +1,197 @@
+// The player's page (stage 5a-2, owner 2026-12-06): #play/<CODE> on a real phone. Join a party by its code (a nickname
+// and a team, anonymous account — as in Trip Group), then play: the engine runs on the phone (offline-first, the state is
+// kept on the device), real GPS and compass; teammates and team pings come through Realtime Database. The shared world
+// log (stage 5b) comes next — for now each player's world is his own, the team shares positions and pings.
+import {h} from './ui/h.js';
+import {t} from './i18n.js';
+import {sharedCloud, PARTY_CODE_RE} from './cloud.js';
+import {newGame, apply, viewOf} from './engine/game.js';
+import {renderPlayerScreen} from './player/screen.js';
+import {createPlayerMap} from './player/map.js';
+import {startCompass, compassHeading, onHeading} from './ui/compass.js';
+import {playSound, unlockOnTouch} from './ui/sounds.js';
+import {UI_SOUNDS, DETECTOR_SOUND} from './engine/sounds.js';
+import {beepMs} from './engine/nav.js';
+import {PING_KINDS, PING_TTL_MS, PING_EVERY_MS, TEAMS, visibleMembers} from './party/team.js';
+import {distanceM} from './engine/v2.js';
+import {record, errorData} from './diagnostics.js';
+
+const NICK = 'qg.nick';
+const POS_EVERY_MS = 5000, POS_MOVE_M = 5, POS_BEAT_MS = 30000; // Trip Group: every 5 s while moving
+
+export function playView(root, {leaflet}) {
+  let code = null, cloud = null, meta = null, quest = null, me = null, st = null, fix = null, tab = 'now';
+  let live = {mem: {}, pos: {}, ping: {}, seen: {}}, stopWatch = null, watchId = null, timer = null, lastSent = null, lastPing = -Infinity, lastBeep = 0;
+  let pmap = null;
+  const handled = new Set();
+  const phone = h('div', {class: 'phone'});
+  const mapHost = h('div', {class: 'ph-map'});
+  const key = () => `qg.play.${code}.${cloud?.uid?.() || ''}`;
+
+  function save() { try { localStorage.setItem(key(), JSON.stringify({st, me, handled: [...handled].slice(-300)})); } catch { /* private mode */ } }
+  function load() { try { return JSON.parse(localStorage.getItem(key()) || 'null'); } catch { return null; } }
+
+  async function open(c) {
+    stop();
+    code = String(c || '').toUpperCase();
+    root.textContent = '';
+    if (!PARTY_CODE_RE.test(code)) { codeForm(); return; }
+    root.append(h('p', {class: 'play-wait'}, t('play.party.loading')));
+    try {
+      cloud = await sharedCloud();
+      await cloud.ensureUser();
+      const p = await cloud.party.read(code);
+      if (!p?.quest) { message(t('play.party.none', code)); return; }
+      ({meta, quest} = p);
+      const saved = load();
+      if (saved?.me && saved.st) {
+        me = saved.me; st = saved.st; for (const id of saved.handled || []) handled.add(id);
+        if (meta.open) await cloud.party.join(code, me.name, me.team).catch(() => {}); // back in the list after a reload
+        start(); return;
+      }
+      if (!meta.open) { message(t('play.party.closed')); return; }
+      joinForm();
+    } catch (error) {
+      record('play.open', errorData(error));
+      message(t('play.party.error', error?.code || error?.message || 'load'));
+    }
+  }
+
+  function message(text) {
+    root.textContent = '';
+    root.append(h('div', {class: 'play-card'}, h('p', {}, text), h('a', {class: 'button', href: '#play'}, t('play.party.other'))));
+  }
+  function codeForm() {
+    const input = h('input', {class: 'play-code', maxlength: '6', autocapitalize: 'characters', placeholder: 'ABC234', 'aria-label': t('play.party.code')});
+    root.append(h('form', {class: 'play-card', onsubmit: e => { e.preventDefault(); location.hash = `#play/${input.value.trim().toUpperCase()}`; }},
+      h('h1', {}, t('play.party.title')), h('label', {}, t('play.party.code'), input), h('button', {class: 'button primary', type: 'submit'}, t('play.party.go'))));
+  }
+  function joinForm() {
+    root.textContent = '';
+    let nick = ''; try { nick = localStorage.getItem(NICK) || ''; } catch { /* private */ }
+    const name = h('input', {value: nick, maxlength: '24', required: true, 'aria-label': t('play.party.nick')});
+    const teams = TEAMS.slice(0, Math.max(1, Math.min(4, Number(meta.teams) || 2)));
+    const team = h('select', {'aria-label': t('play.party.team')}, teams.map(k => h('option', {value: k}, t('lab.team-n', k))));
+    root.append(h('form', {class: 'play-card', onsubmit: async e => {
+      e.preventDefault();
+      const n = name.value.trim();
+      if (!n) return;
+      try { localStorage.setItem(NICK, n); } catch { /* private */ }
+      try {
+        await cloud.party.join(code, n, team.value);
+        me = {name: n, team: team.value};
+        st = newGame(quest, cloud.uid());
+        dispatch({type: 'start'});
+        start();
+      } catch (error) { record('play.join', errorData(error)); message(t('play.party.error', error?.code || 'join')); }
+    }}, h('h1', {}, meta.title || code), h('p', {}, t('play.party.hello')),
+      h('label', {}, t('play.party.nick'), name), h('label', {}, t('play.party.team'), team),
+      h('button', {class: 'button primary', type: 'submit'}, t('play.party.join'))));
+  }
+
+  // --- the game -------------------------------------------------------------------------------------------------
+  function start() {
+    root.textContent = '';
+    root.append(h('div', {class: 'play'}, h('div', {class: 'phone-frame play-frame'}, phone)));
+    unlockOnTouch(phone);
+    phone.addEventListener('pointerdown', e => { if (e.target.closest?.('button, summary, .button')) playSound(UI_SOUNDS.press); }, {capture: true});
+    startCompass();
+    onHeading(() => { if (!document.hidden) paint(); });
+    stopWatch = cloud.party.watch(code, now => { live = now; teamEvents(); paint(); });
+    if ('geolocation' in navigator) {
+      watchId = navigator.geolocation.watchPosition(p => {
+        fix = {lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy};
+        dispatch({type: 'gps', ...fix});
+        sendPosition();
+      }, error => record('play.gps', {code: error.code}), {enableHighAccuracy: true, maximumAge: 1000, timeout: 15000});
+    }
+    timer = setInterval(() => { dispatch({type: 'tick'}, {quiet: true}); detector(); }, 1000);
+    paint();
+  }
+  function stop() {
+    stopWatch?.(); stopWatch = null;
+    if (watchId !== null) navigator.geolocation?.clearWatch(watchId);
+    watchId = null;
+    clearInterval(timer); timer = null;
+  }
+
+  function dispatch(event, {quiet = false} = {}) {
+    if (!st) return;
+    const r = apply(quest, st, {...event, at: Date.now()});
+    st = r.state;
+    if (!quiet || r.notes.length) { sounds(r.notes); save(); paint(); }
+  }
+  function sounds(notes) {
+    const own = notes.filter(n => n.type === 'sound').slice(0, 3);
+    if (own.length) { for (const n of own) playSound(n.node); return; }
+    const kinds = notes.map(n => n.type === 'item-got' ? 'got' : n.type === 'item-lost' ? 'lost' : n.type === 'popup' ? 'popup' : n.type === 'asked' ? 'ask'
+      : n.type === 'refused' && !['not-inside', 'finished'].includes(n.reason) ? 'refused' : null).filter(Boolean);
+    const pick = ['refused', 'got', 'popup', 'ask', 'lost'].find(k => kinds.includes(k));
+    if (pick) playSound(UI_SOUNDS[pick]);
+  }
+  function detector() {
+    const nav = st ? viewOf(quest, st).nav : null;
+    if (nav?.mode !== 'detector' || nav.distance === null) return;
+    if (performance.now() - lastBeep >= beepMs(nav.distance)) { lastBeep = performance.now(); playSound(DETECTOR_SOUND); }
+  }
+
+  // --- the team through the cloud ---------------------------------------------------------------------------------
+  function sendPosition() {
+    if (!fix) return;
+    const now = Date.now();
+    const moved = !lastSent || distanceM(lastSent, fix) >= POS_MOVE_M;
+    if (lastSent && (now - lastSent.t < POS_EVERY_MS || (!moved && now - lastSent.t < POS_BEAT_MS))) return;
+    lastSent = {...fix, t: now};
+    cloud.party.position(code, fix).catch(error => record('play.pos', errorData(error)));
+  }
+  function teamEvents() {
+    const uid = cloud.uid();
+    for (const [id, p] of Object.entries(live.ping || {})) {
+      if (handled.has(id) || p.team !== me.team || Date.now() - p.t > PING_TTL_MS) continue;
+      handled.add(id);
+      const mine = p.by === uid;
+      if (!mine) playSound(UI_SOUNDS.ping);
+      dispatch({type: 'ping', kind: p.kind, by: live.mem?.[p.by]?.name || '?', mine});
+    }
+  }
+  function teamView() {
+    const uid = cloud.uid();
+    const now = Date.now();
+    const rules = viewOf(quest, st).party;
+    const name = id => live.mem?.[id]?.name || '?';
+    const pings = Object.entries(live.ping || {}).filter(([, p]) => p.team === me.team && now - p.t < PING_TTL_MS)
+      .map(([id, p]) => { const seen = Object.keys(live.seen?.[id] || {});
+        return {id, by: p.by, kind: p.kind, lat: p.lat, lon: p.lng, at: p.t, icon: PING_KINDS[p.kind], name: name(p.by), mine: p.by === uid,
+          seenByMe: p.by === uid || seen.includes(uid), seenBy: seen.filter(x => x !== p.by).map(name)}; })
+      .sort((a, b) => b.at - a.at);
+    const members = Object.entries(live.mem || {}).map(([id, m]) => ({id, name: m.name, team: m.team, color: m.team === me.team ? '#2f9e44' : '#868e96',
+      fix: live.pos?.[id] ? {lat: live.pos[id].lat, lon: live.pos[id].lng, at: live.pos[id].t} : null}));
+    return {
+      canPing: rules.pings, pings,
+      members: visibleMembers(members, uid, rules.mates, now),
+      onPing: kind => {
+        if (!fix) return; // no GPS yet — nowhere to put it
+        if (Date.now() - lastPing < PING_EVERY_MS) return;
+        lastPing = Date.now();
+        cloud.party.ping(code, {team: me.team, kind, lat: fix.lat, lon: fix.lon}).catch(error => record('play.ping', errorData(error)));
+      },
+      onSee: id => { cloud.party.see(code, id).catch(error => record('play.see', errorData(error))); },
+    };
+  }
+
+  function paint() {
+    if (!st) return;
+    const view = viewOf(quest, st);
+    const team = teamView();
+    renderPlayerScreen(phone, {view, diary: st.diary, now: Date.now(), online: navigator.onLine, queued: 0, tab, onTab: k => { tab = k; paint(); },
+      onAction: ev => dispatch(ev), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team,
+      onMapShown: async () => {
+        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest}); }
+        pmap.resize();
+        pmap.update({view, state: st, gps: fix, dir: compassHeading() ?? 0, team});
+      }});
+    if (tab === 'map' && pmap) pmap.update({view, state: st, gps: fix, dir: compassHeading() ?? 0, team});
+  }
+
+  return {open, close: stop};
+}

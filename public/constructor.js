@@ -175,6 +175,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         ui.tabs = h('div', {class: 'ed-tabs', role: 'tablist', 'aria-label': t('ed.tabs')},
           ['map', 'logic', 'code'].map(k => h('button', {type: 'button', role: 'tab', 'data-tab': k, onclick: () => setTab(k)}, t(`ed.tab.${k}`)))),
         h('button', {type: 'button', class: 'button primary', onclick: () => play()}, t('ed.play')),
+        h('button', {type: 'button', class: 'button', title: t('ed.party.hint'), 'aria-label': t('ed.party.hint'), onclick: () => partyDialog()}, t('ed.party')),
         h('a', {class: 'ed-help-link', href: '#help', target: '_blank', rel: 'noopener', title: t('help.title')}, t('help.short'))),
       h('div', {class: 'ed-narrow'}, t('ed.narrow')),
       h('div', {class: 'ed-body'},
@@ -282,6 +283,60 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const items = r.quest.items.map(i => (i.id === r.id ? {...i, start: {where: 'step', step: zone.id}} : i));
     selected = `item:${r.id}`;
     apply({...r.quest, zones: [...zones, zone], items}, {props: true});
+  }
+  // Stage 5a-2: a live game on real phones — a party with a code, a link and a QR (Realtime Database)
+  async function partyDialog() {
+    const dlg = h('dialog', {class: 'ed-dialog-party'});
+    const body = h('div', {});
+    const close = () => { dlg.close(); dlg.remove(); };
+    dlg.append(h('h2', {}, t('ed.party.title')), body, h('button', {type: 'button', class: 'button', onclick: close}, t('ed.party.close')));
+    document.body.append(dlg);
+    dlg.showModal();
+    const say = (...nodes) => { body.textContent = ''; body.append(...nodes); };
+    say(h('p', {}, t('ed.party.wait')));
+    const cloud = await ensureCloud().catch(() => null);
+    if (!cloud) { say(h('p', {}, t('ed.party.sign-in'))); return; }
+    const keyOf = `qg.party.${quest.id}`;
+    let code = null; try { code = localStorage.getItem(keyOf); } catch { /* private */ }
+    const show = async () => {
+      const p = code ? await cloud.party.read(code).catch(() => null) : null;
+      if (!p) { code = null; return choose(); }
+      const link = `${location.origin}/#play/${code}`;
+      const qr = h('div', {class: 'ed-party-qr'});
+      say(h('p', {}, t('ed.party.code')), h('p', {class: 'ed-party-code'}, code),
+        h('p', {}, h('a', {href: link, target: '_blank', rel: 'noopener'}, link)), qr,
+        h('p', {}, t(p.meta.open ? 'ed.party.open' : 'ed.party.closed')),
+        h('div', {class: 'ed-row'},
+          h('button', {type: 'button', class: 'button', onclick: async () => { await navigator.clipboard?.writeText(link).catch(() => {}); }}, t('ed.party.copy')),
+          h('button', {type: 'button', class: 'button', onclick: async () => { await cloud.party.setOpen(code, !p.meta.open); show(); }}, t(p.meta.open ? 'ed.party.lock' : 'ed.party.unlock')),
+          h('button', {type: 'button', class: 'button', onclick: async () => { await cloud.party.republish(code, quest); say(h('p', {}, t('ed.party.republished')), h('button', {type: 'button', class: 'button', onclick: show}, '←')); }}, t('ed.party.republish')),
+          h('button', {type: 'button', class: 'button', onclick: () => { code = null; choose(); }}, t('ed.party.new'))),
+        h('small', {}, t('ed.party.note')));
+      qrInto(qr, link);
+    };
+    const choose = () => {
+      const teams = h('select', {}, [1, 2, 3, 4].map(n => h('option', {value: String(n), selected: n === 2}, t('ed.party.teams', n))));
+      say(h('p', {}, t('ed.party.what')), h('label', {}, t('ed.party.teams-label'), ' ', teams),
+        h('button', {type: 'button', class: 'button primary', onclick: async () => {
+          say(h('p', {}, t('ed.party.wait')));
+          try {
+            code = await cloud.party.create(quest, Number(teams.value));
+            try { localStorage.setItem(keyOf, code); } catch { /* private */ }
+            show();
+          } catch (error) {
+            record('party.create', errorData(error));
+            say(h('p', {}, t('ed.party.denied')), h('pre', {class: 'ed-party-uid'}, `access/organizers/${cloud.uid()} = true`), h('small', {}, t('ed.party.denied-how')));
+          }
+        }}, t('ed.party.start')));
+    };
+    show().catch(error => { record('party.read', errorData(error)); choose(); });
+  }
+  // QR from qrcode-generator 1.4.4 (MIT; as in Trip Group), loaded only when needed
+  function qrInto(box, text) {
+    const draw = () => { const qr = globalThis.qrcode(0, 'M'); qr.addData(text); qr.make(); box.innerHTML = qr.createSvgTag({cellSize: 5, margin: 2}); };
+    if (globalThis.qrcode) { draw(); return; }
+    const s = Object.assign(document.createElement('script'), {src: 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js', onload: draw});
+    document.head.append(s);
   }
   function addActivity() {
     const r = E.addActivity(quest, t('ed.act.default', E.activitiesOf(quest).length + 1));

@@ -1,7 +1,7 @@
 // Organizer screen: Google sign-in, the organizer check (G1 step 2.2) and the list of quests (step 2.3).
 // The constructor itself lives in constructor.js and opens at #edit/<quest id>.
 import {t} from './i18n.js';
-import {createCloud} from './cloud.js';
+import {sharedCloud} from './cloud.js';
 import {record, errorData} from './diagnostics.js';
 import {createQuest} from './quest/edit.js';
 import {openImport} from './import.js';
@@ -9,7 +9,7 @@ import {removeQuest, canDelete} from './quest/remove.js';
 import {renderPlan} from './plan.js';
 
 // state: loading | signed-out | signing | checking | organizer | not-organizer | error | offline | unavailable
-export function organizerView(root, {createCloudImpl = createCloud, online = () => navigator.onLine} = {}) {
+export function organizerView(root, {createCloudImpl = sharedCloud, online = () => navigator.onLine} = {}) {
   const el = {
     status: root.querySelector('[data-org="status"]'),
     signin: root.querySelector('[data-org="signin"]'),
