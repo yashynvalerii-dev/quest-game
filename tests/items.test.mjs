@@ -124,3 +124,25 @@ test('item classes: a class is no thing for the blocks, spawn wants a class; ins
   assert.ok(issues.includes('item.of'));
   assert.ok(issues.includes('item.class-start'));
 });
+
+test('a hidden thing is not on the map but is found nearby; the class sets it, an instance or a block changes it', async () => {
+  const {newGame, apply, viewOf} = await import('../public/engine/game.js');
+  const {validateQuest} = await import('../public/quest/format.js');
+  const zone = (id, lat) => ({id, title: id, place: {kind: 'circle', lat, lon: 10, radiusM: 15, playerRadiusM: 5, exitBufferPct: 15}});
+  const q = {format: 'quest-game/scenario', formatVersion: 2, id: 'q-h', title: 'h', status: 'draft', settings: {scoring: 'none', mode: 'self', contact: 'x'},
+    vars: [], participants: [], nodes: [], edges: [], zones: [zone('z1', 50), zone('z2', 50.01)],
+    items: [{id: 'loot', title: 'Добыча', icon: '💰', hidden: true, props: {}},
+      {id: 'l1', of: 'loot', start: {where: 'step', step: 'z1'}},
+      {id: 'l2', of: 'loot', hidden: false, start: {where: 'step', step: 'z2'}}],
+    script: {code: 'onEnter("z2", function () { setItemHidden("l2", true); });'}};
+  assert.deepEqual(validateQuest(q).issues.filter(i => i.level === 'error').map(i => i.code), []);
+  let st = newGame(q, 'p');
+  const T = Date.UTC(2026, 0, 3, 10, 0);
+  st = apply(q, st, {type: 'start', at: T}).state;
+  assert.deepEqual(viewOf(q, st).onMap.map(i => i.id), ['l2']); // l1 hidden by its class, l2 shown by its own choice
+  st = apply(q, st, {type: 'gps', lat: 50, lon: 10, accuracy: 5, at: T + 1000}).state;
+  assert.ok(viewOf(q, st).near.some(n => n.id === 'l1')); // found nearby, with «Взять»
+  st = apply(q, st, {type: 'gps', lat: 50.01, lon: 10, accuracy: 5, at: T + 2000}).state;
+  st = apply(q, st, {type: 'gps', lat: 50.01, lon: 10, accuracy: 5, at: T + 12000}).state;
+  assert.deepEqual(viewOf(q, st).onMap.map(i => i.id), []); // the block hid l2
+});

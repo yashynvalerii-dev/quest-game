@@ -596,6 +596,8 @@ export function apply(quest, prev, event) {
       setItemTitle: (item, text) => { setOwn(item, 'title', text, LIMITS.title); },
       setItemIcon: (item, icon) => { setOwn(item, 'icon', icon, 16); },
       setItemText: (item, text) => { setOwn(item, 'text', text, LIMITS.text); },
+      // a hidden thing is not drawn on the map: the player finds it only nearby (search spots, loot; Wherigo Item.Visible)
+      setItemHidden: (item, hidden) => { itemOf(item).hidden = Boolean(hidden); },
       itemIcon: item => { itemOf(item); return itemDef(quest, st, item)?.icon || '📦'; },
       itemText: item => { itemOf(item); return itemDef(quest, st, item)?.text || ''; },
       prop: (item, name) => itemOf(item).props[String(name)] ?? null,
@@ -720,9 +722,11 @@ export function itemDef(quest, st, id) {
   const decl = (quest.items || []).find(i => i.id === s);
   const cls = (quest.items || []).find(i => !i.of && i.id === (decl?.of ?? (decl ? null : v?.tpl)));
   // a class itself, or the class with what the studio set for this instance (title / icon / text)
-  const base = decl && !decl.of ? decl : cls ? {...cls, id: s, ...(decl?.title ? {title: decl.title} : {}), ...(decl?.icon ? {icon: decl.icon} : {}), ...(decl?.text ? {text: decl.text} : {})} : null;
-  if (!base || !v || (v.title === undefined && v.icon === undefined && v.text === undefined)) return base;
-  return {...base, ...(v.title !== undefined ? {title: v.title} : {}), ...(v.icon !== undefined ? {icon: v.icon} : {}), ...(v.text !== undefined ? {text: v.text} : {})};
+  const base = decl && !decl.of ? decl : cls ? {...cls, id: s, ...(decl?.title ? {title: decl.title} : {}), ...(decl?.icon ? {icon: decl.icon} : {}), ...(decl?.text ? {text: decl.text} : {}),
+    ...(typeof decl?.hidden === 'boolean' ? {hidden: decl.hidden} : {})} : null;
+  if (!base || !v || (v.title === undefined && v.icon === undefined && v.text === undefined && v.hidden === undefined)) return base;
+  return {...base, ...(v.title !== undefined ? {title: v.title} : {}), ...(v.icon !== undefined ? {icon: v.icon} : {}), ...(v.text !== undefined ? {text: v.text} : {}),
+    ...(v.hidden !== undefined ? {hidden: v.hidden} : {})};
 }
 /** Declared items, then the live copies, in the order they were made. */
 export function itemIds(quest, st) {
@@ -849,6 +853,7 @@ export function viewOf(quest, st) {
       .map(([id, q]) => ({id, text: q.text, options: q.options})),
     // K2: the backpack and the things lying at steps' places (for the phone's «Рюкзак» tab and map)
     bag: itemsWhere(quest, st, at => at === 'player').map(i => ({...i, commands: st.ended ? [] : commandsView(quest, st, i.id, itemDef(quest, st, i.id)?.commands)})),
-    onMap: itemsWhere(quest, st, at => at.startsWith('step:')).map(i => ({...i, place: spotOf(quest, i.at.slice(5))})).filter(i => Number.isFinite(i.place?.lat)),
+    onMap: itemsWhere(quest, st, at => at.startsWith('step:')).filter(i => !itemDef(quest, st, i.id)?.hidden)
+      .map(i => ({...i, place: spotOf(quest, i.at.slice(5))})).filter(i => Number.isFinite(i.place?.lat)),
   };
 }

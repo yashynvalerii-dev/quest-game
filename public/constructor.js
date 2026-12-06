@@ -448,6 +448,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         h('button', {type: 'button', class: 'ed-add', onclick: () => { let n = props.length + 1; while ((it.props || {})[`prop${n}`] !== undefined) n++; setProps([...props, [`prop${n}`, 0]]); }}, t('ed.item.prop-add'))),
       h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: it.take !== false, onchange: e => up({take: e.target.checked ? undefined : false})}),
         ' ', t('ed.item.take')),
+      h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(it.hidden), onchange: e => up({hidden: e.target.checked || undefined}, true)}),
+        ' ', t('ed.item.hidden')),
       commandsEditor(it.commands, (next, re) => up({commands: next}, re)),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.class.instances', mine.length)),
         h('small', {}, mine.length ? mine.map(i => `${i.title || it.title} — ${itemWhereText(i)}`).join('; ') : t('ed.class.none')),
@@ -489,6 +491,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           h('input', {value: k, readonly: true, 'aria-label': t('ed.item.prop-name')}),
           h('input', {value: k in own ? showValue(own[k]) : '', placeholder: showValue(v), 'aria-label': t('ed.item.prop-value'),
             onchange: e => setOwn(k, e.target.value.trim() === '' ? undefined : parseValue(e.target.value))})))) : h('small', {}, t('ed.inst.no-props'))),
+      field(t('ed.inst.hidden'), h('select', {onchange: e => up({hidden: e.target.value === '' ? undefined : e.target.value === 'yes'}, true)},
+        [['', t('ed.inst.hidden.class', t(cls.hidden ? 'ed.inst.hidden.yes' : 'ed.inst.hidden.no'))], ['yes', t('ed.inst.hidden.yes')], ['no', t('ed.inst.hidden.no')]]
+          .map(([v, label]) => h('option', {value: v, selected: v === (it.hidden === undefined ? '' : it.hidden ? 'yes' : 'no')}, label)))),
       h('button', {type: 'button', class: 'button', onclick: () => { select(`item:${it.of}`); }}, t('ed.inst.open-class')),
       field(t('ed.item.id'), h('input', {value: it.id, readonly: true}), t('ed.item.id-hint')),
       h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
