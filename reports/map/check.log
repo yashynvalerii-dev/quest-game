@@ -1,12 +1,13 @@
-full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 184 ms
-full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 93 ms
-geraaue-0_55km2: 5819 elements → drawn 5762, in cards 57, lost 0; named 1724; 168 ms
+full-erfurt-johannesplatz: 4804 elements → drawn 4738, in cards 66, lost 0; named 1094; 161 ms
+full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 91 ms
+geraaue-0_55km2: 5819 elements → drawn 5762, in cards 57, lost 0; named 1724; 143 ms
+texts: {"15":{"game":1},"17":{"street":6,"place":16},"18":{"street":5,"place":5,"house":27}}
 node:internal/modules/run_main:107
     triggerUncaughtException(
     ^
 
-page.waitForFunction: Timeout 60000ms exceeded.
-    at shots (/home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:64:14)
+page.waitForFunction: Timeout 15000ms exceeded.
+    at shots (/home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:123:14)
     at /home/runner/work/quest-game/quest-game/async file:/home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:421:39 {
   name: 'TimeoutError'
 }
