@@ -4,7 +4,7 @@
 import {t} from '../i18n.js';
 import {attachLibrary} from './library.js';
 import {workspaceStacks} from './snapshot.js';
-import {defineGameBlocks, toolbox, stepChoices, varChoices, itemChoices, classChoices, zoneChoices, charChoices, actChoices, hudChoices, EVENT_BLOCKS} from './blocks.js';
+import {defineGameBlocks, migrateSlots, toolbox, stepChoices, varChoices, itemChoices, classChoices, zoneChoices, charChoices, actChoices, hudChoices, EVENT_BLOCKS} from './blocks.js';
 
 /**
  * container — the tab's element; blockly — {Blockly, js} (loadBlockly()); getQuest() — the quest now;
@@ -15,7 +15,7 @@ export function mountLogic(container, {Blockly: B, js, getQuest, onChange, onSel
   const ws = B.inject(container, {toolbox: toolbox(), media, trashcan: true, scrollbars: true,
     zoom: {controls: true, wheel: true, startScale: 0.9}, grid: {spacing: 24, length: 2, colour: '#e3e7e1', snap: true}});
   const saved = getQuest().script?.blocks;
-  if (saved) B.serialization.workspaces.load(saved, ws);
+  if (saved) B.serialization.workspaces.load(migrateSlots(structuredClone(saved)), ws);
   let loading = true;
   setTimeout(() => { loading = false; }, 0);
   const code = () => js.workspaceToCode(ws);

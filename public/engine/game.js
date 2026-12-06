@@ -642,6 +642,15 @@ export function apply(quest, prev, event) {
         delete st.items[id];
       },
       templateOf: item => { const v = itemOf(item); return v.tpl || String(item); },
+      // queries to the world (owner 2026-12-06, П1): what lies where, what a thing has — lists for the loops
+      itemsIn: where => { const w = String(where ?? ''); const at = w === 'player' || w === 'nowhere' ? w : `step:${w}`;
+        return itemIds(quest, st).filter(id => st.items[id]?.at === at); },
+      itemsOf: cls => itemIds(quest, st).filter(id => st.items[id]?.tpl === String(cls)),
+      propNames: item => Object.keys(itemOf(item).props || {}),
+      zones: () => (quest.zones || []).map(z => z.id),
+      characters: () => (quest.characters || []).map(c => c.id),
+      // the lab's journal (as print / console.log): what the scenario wants to see while it runs
+      log: value => { note({type: 'log', message: typeof value === 'string' ? value.slice(0, 300) : JSON.stringify(value ?? null)?.slice(0, 300) ?? 'null'}); },
       // by kind, as in games (owner 2026-12-06, crafting): «сколько шестерёнок у игрока», «забрать 3 шестерёнки» — any of them
       countOf: cls => classThings(cls).length,
       takeOf: (cls, n = 1) => {

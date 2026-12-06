@@ -100,14 +100,25 @@ export function defineGameBlocks(Blockly, js, ctx) {
     js.forBlock[type] = gen;
   };
   const value = (block, name, fallback, order = js.ORDER_NONE ?? 99) => js.valueToCode(block, name, order) || fallback;
+  // «всё — значения» (owner 2026-12-06: «программировать как привычно программисту»): an id — a zone, a character, a class,
+  // a property's name… — is a value input with a default choice (a shadow picker). It looks as before, and a variable,
+  // a list element or a function's parameter fits in. Standard Blockly (shadow blocks).
+  const slotCode = (b, name) => js.valueToCode(b, name, js.ORDER_NONE ?? 99) || "''";
+  const pickers = {zone: zoneOptions, char: charOptions, act: actOptions, cls: () => classOptions(), goal: () => goalOptions(), where: () => whereOptions(),
+    place: placeOptions, step: () => stepOptions(false)(), obj: () => objOptions(), fog: () => fogPlaces(), ind: hudOptions};
+  for (const [kind, opts] of Object.entries(pickers)) {
+    Blockly.Blocks[`qg_pick_${kind}`] = {init() { this.appendDummyInput().appendField(new Blockly.FieldDropdown(() => { const o = opts(); return o.length ? o : [['—', '']]; }), 'V');
+      this.setOutput(true, 'String'); this.setColour(COLOR.data); this.setTooltip(t('blk.pick.tip')); }};
+    js.forBlock[`qg_pick_${kind}`] = b => [quote(b.getFieldValue('V')), js.ORDER_ATOMIC ?? 0];
+  }
 
   action('qg_say', b => b.appendValueInput('TEXT').appendField(t('blk.qg_say')),
     b => `say(${value(b, 'TEXT', "''")});\n`);
   // «Сообщение на экране» (scenario department 2026-12-02): one block, the mode is a choice — until OK or N seconds;
   // a title (optional) and «в дневник». The plain «сообщение» (qg_say) stays the diary-only message.
   action('qg_popup', b => {
-    b.appendDummyInput().appendField(t('blk.qg_popup')).appendField(new Blockly.FieldTextInput(t('blk.popup-name')), 'POPUP')
-      .appendField(new Blockly.FieldDropdown([[t('blk.qg_popup.ok'), 'ok'], [t('blk.qg_popup.timed'), 'timed']]), 'MODE')
+    b.appendValueInput('POPUP').appendField(t('blk.qg_popup'));
+    b.appendDummyInput().appendField(new Blockly.FieldDropdown([[t('blk.qg_popup.ok'), 'ok'], [t('blk.qg_popup.timed'), 'timed']]), 'MODE')
       .appendField(new Blockly.FieldNumber(5, 1, 3600, 1), 'SEC').appendField(t('blk.seconds'));
     b.appendValueInput('TEXT').appendField(t('blk.qg_popup.text'));
     b.appendValueInput('TITLE').appendField(t('blk.qg_popup.title'));
@@ -116,15 +127,15 @@ export function defineGameBlocks(Blockly, js, ctx) {
     const title = js.valueToCode(b, 'TITLE', js.ORDER_NONE ?? 99);
     const opts = [b.getFieldValue('MODE') === 'timed' ? `seconds: ${Number(b.getFieldValue('SEC')) || 5}` : null,
       title ? `title: ${title}` : null, b.getFieldValue('DIARY') === 'FALSE' ? 'diary: false' : null].filter(Boolean);
-    return `popup(${quote(b.getFieldValue('POPUP'))}, ${value(b, 'TEXT', "''")}${opts.length ? `, {${opts.join(', ')}}` : ''});\n`;
+    return `popup(${slotCode(b, 'POPUP')}, ${value(b, 'TEXT', "''")}${opts.length ? `, {${opts.join(', ')}}` : ''});\n`;
   });
   action('qg_end_game', b => b.appendValueInput('TEXT').appendField(t('blk.qg_end_game')), b => `endGame(${value(b, 'TEXT', "''")});\n`);
-  action('qg_close_popup', b => b.appendDummyInput().appendField(t('blk.qg_close_popup')).appendField(new Blockly.FieldTextInput(t('blk.popup-name')), 'POPUP'),
-    b => `closePopup(${quote(b.getFieldValue('POPUP'))});\n`);
+  action('qg_close_popup', b => b.appendValueInput('POPUP').appendField(t('blk.qg_close_popup')),
+    b => `closePopup(${slotCode(b, 'POPUP')});\n`);
   action('qg_points', b => b.appendValueInput('N').setCheck('Number').appendField(t('blk.qg_points')),
     b => `points(${value(b, 'N', '0')});\n`);
-  action('qg_open', b => b.appendDummyInput().appendField(t('blk.qg_open')).appendField(new Blockly.FieldDropdown(stepOptions(false)), 'STEP'),
-    b => `open(${quote(b.getFieldValue('STEP'))});\n`);
+  action('qg_open', b => b.appendValueInput('STEP').appendField(t('blk.qg_open')),
+    b => `open(${slotCode(b, 'STEP')});\n`);
   action('qg_set', b => b.appendValueInput('VALUE').appendField(t('blk.qg_set')).appendField(new Blockly.FieldDropdown(varOptions), 'VAR').appendField('='),
     b => `set(${quote(b.getFieldValue('VAR'))}, ${value(b, 'VALUE', 'null')});\n`);
   action('qg_add', b => b.appendValueInput('N').setCheck('Number').appendField(t('blk.qg_add')).appendField(new Blockly.FieldDropdown(varOptions), 'VAR').appendField(t('blk.by')),
@@ -144,41 +155,41 @@ export function defineGameBlocks(Blockly, js, ctx) {
   // «Вопрос игроку с вариантами» (Wherigo Input / MultipleChoice): buttons on the phone, the answer comes as an event.
   // Options are a list (built on the fly too — from the backpack); values (optional) — what the handler gets instead.
   action('qg_ask', b => {
-    b.appendDummyInput().appendField(t('blk.qg_ask')).appendField(new Blockly.FieldTextInput(t('blk.ask-name')), 'ASK');
+    b.appendValueInput('ASK').appendField(t('blk.qg_ask'));
     b.appendValueInput('TEXT').appendField(t('blk.qg_ask.text'));
     b.appendValueInput('OPTIONS').setCheck('Array').appendField(t('blk.qg_ask.options'));
     b.appendValueInput('VALUES').setCheck('Array').appendField(t('blk.qg_ask.values'));
   }, b => {
     const values = js.valueToCode(b, 'VALUES', js.ORDER_NONE ?? 99);
-    return `ask(${quote(b.getFieldValue('ASK'))}, ${value(b, 'TEXT', "''")}, ${value(b, 'OPTIONS', '[]')}${values ? `, ${values}` : ''});\n`;
+    return `ask(${slotCode(b, 'ASK')}, ${value(b, 'TEXT', "''")}, ${value(b, 'OPTIONS', '[]')}${values ? `, ${values}` : ''});\n`;
   });
-  action('qg_unask', b => b.appendDummyInput().appendField(t('blk.qg_unask')).appendField(new Blockly.FieldTextInput(t('blk.ask-name')), 'ASK'),
-    b => `unask(${quote(b.getFieldValue('ASK'))});\n`);
+  action('qg_unask', b => b.appendValueInput('ASK').appendField(t('blk.qg_unask')),
+    b => `unask(${slotCode(b, 'ASK')});\n`);
   // K3 — zones and time (Wherigo Zone / ZTimer): a timer rings once after N seconds; zones are drawn in the studio.
-  action('qg_timer', b => { b.appendDummyInput().appendField(t('blk.qg_timer')).appendField(new Blockly.FieldTextInput(t('blk.timer-name')), 'TIMER');
+  action('qg_timer', b => { b.appendValueInput('TIMER').appendField(t('blk.qg_timer'));
     b.appendValueInput('SEC').setCheck('Number').appendField(t('blk.qg_timer.after')); b.appendDummyInput().appendField(t('blk.seconds')); b.setInputsInline(true); },
-  b => `timer(${quote(b.getFieldValue('TIMER'))}, ${value(b, 'SEC', '60')});\n`);
-  action('qg_stop_timer', b => b.appendDummyInput().appendField(t('blk.qg_stop_timer')).appendField(new Blockly.FieldTextInput(t('blk.timer-name')), 'TIMER'),
-    b => `stopTimer(${quote(b.getFieldValue('TIMER'))});\n`);
-  reporter('qg_time_left', b => b.appendDummyInput().appendField(t('blk.qg_time_left')).appendField(new Blockly.FieldTextInput(t('blk.timer-name')), 'TIMER'), 'Number',
-    b => [`timeLeft(${quote(b.getFieldValue('TIMER'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
-  reporter('qg_in_zone', b => b.appendDummyInput().appendField(t('blk.qg_in_zone')).appendField(new Blockly.FieldDropdown(zoneOptions), 'ZONE'), 'Boolean',
-    b => [`inZone(${quote(b.getFieldValue('ZONE'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  b => `timer(${slotCode(b, 'TIMER')}, ${value(b, 'SEC', '60')});\n`);
+  action('qg_stop_timer', b => b.appendValueInput('TIMER').appendField(t('blk.qg_stop_timer')),
+    b => `stopTimer(${slotCode(b, 'TIMER')});\n`);
+  reporter('qg_time_left', b => b.appendValueInput('TIMER').appendField(t('blk.qg_time_left')), 'Number',
+    b => [`timeLeft(${slotCode(b, 'TIMER')})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  reporter('qg_in_zone', b => b.appendValueInput('ZONE').appendField(t('blk.qg_in_zone')), 'Boolean',
+    b => [`inZone(${slotCode(b, 'ZONE')})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_now', b => b.appendDummyInput().appendField(t('blk.qg_now')), 'Number', () => ['now()', js.ORDER_FUNCTION_CALL ?? 2]);
   // «уровни» on one ground (owner 2026-12-06): switch a zone off / on, show / hide it on the player's map
   for (const [type, api] of [['qg_zone_on', 'enableZone'], ['qg_zone_off', 'disableZone'], ['qg_zone_show', 'showZone'], ['qg_zone_hide', 'hideZone']]) {
-    action(type, b => b.appendDummyInput().appendField(t(`blk.${type}`)).appendField(new Blockly.FieldDropdown(zoneOptions), 'ZONE'),
-      b => `${api}(${quote(b.getFieldValue('ZONE'))});\n`);
+    action(type, b => b.appendValueInput('ZONE').appendField(t(`blk.${type}`)),
+      b => `${api}(${slotCode(b, 'ZONE')});\n`);
   }
   // Туман войны (stage 3)
   const fogPlaces = () => [[t('blk.fog.player'), 'player'], ...placeOptions().filter(([, v]) => v), ...(ctx.chars?.() || [])];
   action('qg_fog_on', b => b.appendDummyInput().appendField(t('blk.qg_fog_on')), () => 'fogOn();\n');
   action('qg_fog_off', b => b.appendDummyInput().appendField(t('blk.qg_fog_off')), () => 'fogOff();\n');
-  action('qg_fog_reveal', b => b.appendDummyInput().appendField(t('blk.qg_fog_reveal')).appendField(new Blockly.FieldDropdown(fogPlaces), 'PLACE'),
-    b => `fogReveal(${quote(b.getFieldValue('PLACE'))});\n`);
-  reporter('qg_fog_known', b => b.appendDummyInput().appendField(t('blk.qg_fog_known')).appendField(new Blockly.FieldDropdown(fogPlaces), 'PLACE')
-    .appendField(new Blockly.FieldDropdown([[t('blk.fog.explored'), 'explored'], [t('blk.fog.seen'), 'seen'], [t('blk.fog.inferred'), 'inferred'], [t('blk.fog.unknown'), 'unknown']]), 'RANK'), 'Boolean',
-  b => [`fogKnown(${quote(b.getFieldValue('PLACE'))}) === ${quote(b.getFieldValue('RANK'))}`, js.ORDER_EQUALITY ?? 9]);
+  action('qg_fog_reveal', b => b.appendValueInput('PLACE').appendField(t('blk.qg_fog_reveal')),
+    b => `fogReveal(${slotCode(b, 'PLACE')});\n`);
+  reporter('qg_fog_known', b => { b.appendValueInput('PLACE').appendField(t('blk.qg_fog_known'));
+    b.appendDummyInput().appendField(new Blockly.FieldDropdown([[t('blk.fog.explored'), 'explored'], [t('blk.fog.seen'), 'seen'], [t('blk.fog.inferred'), 'inferred'], [t('blk.fog.unknown'), 'unknown']]), 'RANK'); b.setInputsInline(true); }, 'Boolean',
+  b => [`fogKnown(${slotCode(b, 'PLACE')}) === ${quote(b.getFieldValue('RANK'))}`, js.ORDER_EQUALITY ?? 9]);
   for (const type of ['qg_fog_on', 'qg_fog_off', 'qg_fog_reveal', 'qg_fog_known']) {
     const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.fog); };
   }
@@ -190,23 +201,20 @@ export function defineGameBlocks(Blockly, js, ctx) {
     (isReporter ? (tp, b, g) => reporter(tp, b, out, g) : action)(type, build, gen);
     const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.char); };
   };
-  charBlock('qg_show', b => b.appendDummyInput().appendField(t('blk.qg_show')).appendField(new Blockly.FieldDropdown(charOptions), 'CHAR'),
-    b => `show(${quote(b.getFieldValue('CHAR'))});\n`);
-  charBlock('qg_talk', b => b.appendDummyInput().appendField(t('blk.qg_talk')).appendField(new Blockly.FieldDropdown(charOptions), 'CHAR'),
-    b => `talk(${quote(b.getFieldValue('CHAR'))});\n`);
-  charBlock('qg_hide', b => b.appendDummyInput().appendField(t('blk.qg_hide')).appendField(new Blockly.FieldDropdown(charOptions), 'CHAR'),
-    b => `hide(${quote(b.getFieldValue('CHAR'))});\n`);
-  charBlock('qg_move_to', b => b.appendDummyInput().appendField(t('blk.qg_move_to')).appendField(new Blockly.FieldDropdown(charOptions), 'CHAR')
-    .appendField(t('blk.qg_move_to.where')).appendField(new Blockly.FieldDropdown(placeOptions), 'WHERE'),
-  b => `moveTo(${quote(b.getFieldValue('CHAR'))}, ${quote(b.getFieldValue('WHERE'))});\n`);
-  charBlock('qg_enable_cmd', b => b.appendDummyInput().appendField(t('blk.qg_enable_cmd')).appendField(new Blockly.FieldTextInput('talk'), 'CMD')
-    .appendField(t('blk.at')).appendField(new Blockly.FieldDropdown(objOptions), 'OBJ'),
-  b => `enableCommand(${quote(b.getFieldValue('OBJ'))}, ${quote(b.getFieldValue('CMD'))});\n`);
-  charBlock('qg_disable_cmd', b => b.appendDummyInput().appendField(t('blk.qg_disable_cmd')).appendField(new Blockly.FieldTextInput('talk'), 'CMD')
-    .appendField(t('blk.at')).appendField(new Blockly.FieldDropdown(objOptions), 'OBJ'),
-  b => `disableCommand(${quote(b.getFieldValue('OBJ'))}, ${quote(b.getFieldValue('CMD'))});\n`);
-  charBlock('qg_is_near', b => b.appendDummyInput().appendField(t('blk.qg_is_near')).appendField(new Blockly.FieldDropdown(objOptions), 'OBJ'),
-    b => [`isNear(${quote(b.getFieldValue('OBJ'))})`, js.ORDER_FUNCTION_CALL ?? 2], true, 'Boolean');
+  charBlock('qg_show', b => b.appendValueInput('CHAR').appendField(t('blk.qg_show')),
+    b => `show(${slotCode(b, 'CHAR')});\n`);
+  charBlock('qg_talk', b => b.appendValueInput('CHAR').appendField(t('blk.qg_talk')),
+    b => `talk(${slotCode(b, 'CHAR')});\n`);
+  charBlock('qg_hide', b => b.appendValueInput('CHAR').appendField(t('blk.qg_hide')),
+    b => `hide(${slotCode(b, 'CHAR')});\n`);
+  charBlock('qg_move_to', b => { b.appendValueInput('CHAR').appendField(t('blk.qg_move_to')); b.appendValueInput('WHERE').appendField(t('blk.qg_move_to.where')); b.setInputsInline(true); },
+  b => `moveTo(${slotCode(b, 'CHAR')}, ${slotCode(b, 'WHERE')});\n`);
+  charBlock('qg_enable_cmd', b => { b.appendValueInput('CMD').appendField(t('blk.qg_enable_cmd')); b.appendValueInput('OBJ').appendField(t('blk.at')); b.setInputsInline(true); },
+  b => `enableCommand(${slotCode(b, 'OBJ')}, ${slotCode(b, 'CMD')});\n`);
+  charBlock('qg_disable_cmd', b => { b.appendValueInput('CMD').appendField(t('blk.qg_disable_cmd')); b.appendValueInput('OBJ').appendField(t('blk.at')); b.setInputsInline(true); },
+  b => `disableCommand(${slotCode(b, 'OBJ')}, ${slotCode(b, 'CMD')});\n`);
+  charBlock('qg_is_near', b => b.appendValueInput('OBJ').appendField(t('blk.qg_is_near')),
+    b => [`isNear(${slotCode(b, 'OBJ')})`, js.ORDER_FUNCTION_CALL ?? 2], true, 'Boolean');
   charBlock('qg_target', b => b.appendDummyInput().appendField(t('blk.qg_target')), () => ['step', js.ORDER_ATOMIC ?? 0], true, null);
   charBlock('qg_command_obj', b => b.appendDummyInput().appendField(t('blk.qg_command_obj')), () => ['obj', js.ORDER_ATOMIC ?? 0], true, null);
   reporter('qg_answer', b => b.appendDummyInput().appendField(t('blk.qg_answer')), null, () => ['step', js.ORDER_ATOMIC ?? 0]);
@@ -217,34 +225,34 @@ export function defineGameBlocks(Blockly, js, ctx) {
     const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.act); };
   };
   for (const [type, api] of [['qg_act_start', 'startActivity'], ['qg_act_finish', 'finishActivity'], ['qg_act_fail', 'failActivity']]) {
-    actBlock(type, b => b.appendDummyInput().appendField(t(`blk.${type}`)).appendField(new Blockly.FieldDropdown(actOptions), 'ACT'),
-      b => `${api}(${quote(b.getFieldValue('ACT'))});\n`);
+    actBlock(type, b => b.appendValueInput('ACT').appendField(t(`blk.${type}`)),
+      b => `${api}(${slotCode(b, 'ACT')});\n`);
   }
-  actBlock('qg_act_is', b => b.appendDummyInput().appendField(t('blk.qg_act_is')).appendField(new Blockly.FieldDropdown(actOptions), 'ACT')
-    .appendField(new Blockly.FieldDropdown([[t('blk.act.running'), 'running'], [t('blk.act.done'), 'done'], [t('blk.act.failed'), 'failed'], [t('blk.act.idle'), 'idle']]), 'STATE'),
-  b => [`activityState(${quote(b.getFieldValue('ACT'))}) === ${quote(b.getFieldValue('STATE'))}`, js.ORDER_EQUALITY ?? 9], true, 'Boolean');
+  actBlock('qg_act_is', b => { b.appendValueInput('ACT').appendField(t('blk.qg_act_is'));
+    b.appendDummyInput().appendField(new Blockly.FieldDropdown([[t('blk.act.running'), 'running'], [t('blk.act.done'), 'done'], [t('blk.act.failed'), 'failed'], [t('blk.act.idle'), 'idle']]), 'STATE'); b.setInputsInline(true); },
+  b => [`activityState(${slotCode(b, 'ACT')}) === ${quote(b.getFieldValue('STATE'))}`, js.ORDER_EQUALITY ?? 9], true, 'Boolean');
   actBlock('qg_act_points', b => { b.appendValueInput('N').setCheck('Number').appendField(t('blk.qg_act_points'));
-    b.appendDummyInput().appendField(t('blk.qg_act_points.to')).appendField(new Blockly.FieldDropdown(actOptions), 'ACT'); b.setInputsInline(true); },
-  b => `points(${value(b, 'N', '0')}, ${quote(b.getFieldValue('ACT'))});\n`);
-  actBlock('qg_act_score', b => b.appendDummyInput().appendField(t('blk.qg_act_score')).appendField(new Blockly.FieldDropdown(actOptions), 'ACT'),
-    b => [`activityPoints(${quote(b.getFieldValue('ACT'))})`, js.ORDER_FUNCTION_CALL ?? 2], true, 'Number');
-  actBlock('qg_act_time', b => b.appendDummyInput().appendField(t('blk.qg_act_time')).appendField(new Blockly.FieldDropdown(actOptions), 'ACT'),
-    b => [`activityTime(${quote(b.getFieldValue('ACT'))})`, js.ORDER_FUNCTION_CALL ?? 2], true, 'Number');
+    b.appendValueInput('ACT').appendField(t('blk.qg_act_points.to')); b.setInputsInline(true); },
+  b => `points(${value(b, 'N', '0')}, ${slotCode(b, 'ACT')});\n`);
+  actBlock('qg_act_score', b => b.appendValueInput('ACT').appendField(t('blk.qg_act_score')),
+    b => [`activityPoints(${slotCode(b, 'ACT')})`, js.ORDER_FUNCTION_CALL ?? 2], true, 'Number');
+  actBlock('qg_act_time', b => b.appendValueInput('ACT').appendField(t('blk.qg_act_time')),
+    b => [`activityTime(${slotCode(b, 'ACT')})`, js.ORDER_FUNCTION_CALL ?? 2], true, 'Number');
   for (const type of ['qg_on_act_start', 'qg_on_act_end']) {
     const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.act); };
   }
 
   // Free Play stage 4 — «Панель игрока»: values come by themselves; blocks show / hide, colour, maximum
   const hudBlock = (type, build, gen) => { action(type, build, gen); const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.hud); }; };
-  hudBlock('qg_hud_show', b => b.appendDummyInput().appendField(t('blk.qg_hud_show')).appendField(new Blockly.FieldDropdown(hudOptions), 'IND'),
-    b => `showIndicator(${quote(b.getFieldValue('IND'))});\n`);
-  hudBlock('qg_hud_hide', b => b.appendDummyInput().appendField(t('blk.qg_hud_hide')).appendField(new Blockly.FieldDropdown(hudOptions), 'IND'),
-    b => `hideIndicator(${quote(b.getFieldValue('IND'))});\n`);
-  hudBlock('qg_hud_color', b => b.appendDummyInput().appendField(t('blk.qg_hud_color')).appendField(new Blockly.FieldDropdown(hudOptions), 'IND')
-    .appendField(new Blockly.FieldDropdown([[t('blk.color.red'), '#e03131'], [t('blk.color.yellow'), '#f2b544'], [t('blk.color.green'), '#2f9e44'], [t('blk.color.blue'), '#1c7ed6'], [t('blk.color.violet'), '#7048e8'], [t('blk.color.grey'), '#868e96']]), 'COLOR'),
-  b => `indicatorColor(${quote(b.getFieldValue('IND'))}, ${quote(b.getFieldValue('COLOR'))});\n`);
-  hudBlock('qg_hud_max', b => { b.appendValueInput('N').setCheck('Number').appendField(t('blk.qg_hud_max')).appendField(new Blockly.FieldDropdown(hudOptions), 'IND'); },
-    b => `indicatorMax(${quote(b.getFieldValue('IND'))}, ${value(b, 'N', '100')});\n`);
+  hudBlock('qg_hud_show', b => b.appendValueInput('IND').appendField(t('blk.qg_hud_show')),
+    b => `showIndicator(${slotCode(b, 'IND')});\n`);
+  hudBlock('qg_hud_hide', b => b.appendValueInput('IND').appendField(t('blk.qg_hud_hide')),
+    b => `hideIndicator(${slotCode(b, 'IND')});\n`);
+  hudBlock('qg_hud_color', b => { b.appendValueInput('IND').appendField(t('blk.qg_hud_color')); b.setInputsInline(true); b.appendDummyInput()
+    .appendField(new Blockly.FieldDropdown([[t('blk.color.red'), '#e03131'], [t('blk.color.yellow'), '#f2b544'], [t('blk.color.green'), '#2f9e44'], [t('blk.color.blue'), '#1c7ed6'], [t('blk.color.violet'), '#7048e8'], [t('blk.color.grey'), '#868e96']]), 'COLOR'); },
+  b => `indicatorColor(${slotCode(b, 'IND')}, ${quote(b.getFieldValue('COLOR'))});\n`);
+  hudBlock('qg_hud_max', b => { b.appendValueInput('IND').appendField(t('blk.qg_hud_max')); b.appendValueInput('N').setCheck('Number').appendField('='); b.setInputsInline(true); },
+    b => `indicatorMax(${slotCode(b, 'IND')}, ${value(b, 'N', '100')});\n`);
 
   // K2 — items: one block = one API command (give, take, place, has, prop, setProp, backpack). The item is a VALUE
   // (a shadow «предмет [▼]» by default), so any item fits in: one from the list, the loop's «элемент» over the
@@ -256,15 +264,15 @@ export function defineGameBlocks(Blockly, js, ctx) {
   action('qg_give', b => b.appendValueInput('ITEM').appendField(t('blk.qg_give')), b => `give(${item(b)});\n`);
   action('qg_take', b => b.appendValueInput('ITEM').appendField(t('blk.qg_take')), b => `take(${item(b)});\n`);
   action('qg_place', b => { b.appendValueInput('ITEM').appendField(t('blk.qg_place'));
-    b.appendDummyInput().appendField(t('blk.qg_place.at')).appendField(new Blockly.FieldDropdown(stepOptions(false)), 'STEP'); b.setInputsInline(true); },
-  b => `place(${item(b)}, ${quote(b.getFieldValue('STEP'))});\n`);
-  action('qg_set_prop', b => { b.appendDummyInput().appendField(t('blk.qg_set_prop')).appendField(new Blockly.FieldTextInput('weight'), 'PROP');
+    b.appendValueInput('STEP').appendField(t('blk.qg_place.at')); b.setInputsInline(true); },
+  b => `place(${item(b)}, ${slotCode(b, 'STEP')});\n`);
+  action('qg_set_prop', b => { b.appendValueInput('PROP').appendField(t('blk.qg_set_prop'));
     b.appendValueInput('ITEM').appendField(t('blk.of-item')); b.appendValueInput('VALUE').appendField('='); b.setInputsInline(true); },
-  b => `setProp(${item(b)}, ${quote(b.getFieldValue('PROP'))}, ${value(b, 'VALUE', 'null')});\n`);
+  b => `setProp(${item(b)}, ${slotCode(b, 'PROP')}, ${value(b, 'VALUE', 'null')});\n`);
   reporter('qg_has', b => b.appendValueInput('ITEM').appendField(t('blk.qg_has')), 'Boolean', b => [`has(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
-  reporter('qg_prop', b => { b.appendDummyInput().appendField(t('blk.qg_prop')).appendField(new Blockly.FieldTextInput('price'), 'PROP');
+  reporter('qg_prop', b => { b.appendValueInput('PROP').appendField(t('blk.qg_prop'));
     b.appendValueInput('ITEM').appendField(t('blk.of-item')); b.setInputsInline(true); }, null,
-  b => [`prop(${item(b)}, ${quote(b.getFieldValue('PROP'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  b => [`prop(${item(b)}, ${slotCode(b, 'PROP')})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_title', b => b.appendValueInput('ITEM').appendField(t('blk.qg_title')), 'String', b => [`itemTitle(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_backpack', b => b.appendDummyInput().appendField(t('blk.qg_backpack')), 'Array', () => ['backpack()', js.ORDER_FUNCTION_CALL ?? 2]);
   // the instance's own look (owner 2026-12-06, the template = a class): title / icon / description of this one thing
@@ -277,23 +285,23 @@ export function defineGameBlocks(Blockly, js, ctx) {
     b.appendValueInput('ITEM').appendField(t('blk.of-item')); b.setInputsInline(true); }, 'String',
   b => [`${b.getFieldValue('WHAT') === 'text' ? 'itemText' : 'itemIcon'}(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
   // by kind (crafting, traders, «принеси 5»): how many things of a class the player has; take N of them, all or nothing
-  reporter('qg_count_of', b => b.appendDummyInput().appendField(t('blk.qg_count_of')).appendField(new Blockly.FieldDropdown(classOptions), 'CLS'),
-    'Number', b => [`countOf(${quote(b.getFieldValue('CLS'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  reporter('qg_count_of', b => b.appendValueInput('CLS').appendField(t('blk.qg_count_of')),
+    'Number', b => [`countOf(${slotCode(b, 'CLS')})`, js.ORDER_FUNCTION_CALL ?? 2]);
   const takeOfBuild = b => { b.appendValueInput('N').setCheck('Number').appendField(t('blk.qg_take_of'));
-    b.appendDummyInput().appendField(t('blk.qg_take_of.of')).appendField(new Blockly.FieldDropdown(classOptions), 'CLS'); b.setInputsInline(true); };
-  const takeOfCode = b => `takeOf(${quote(b.getFieldValue('CLS'))}, ${value(b, 'N', '1')})`;
+    b.appendValueInput('CLS').appendField(t('blk.qg_take_of.of')); b.setInputsInline(true); };
+  const takeOfCode = b => `takeOf(${slotCode(b, 'CLS')}, ${value(b, 'N', '1')})`;
   reporter('qg_take_of', takeOfBuild, 'Boolean', b => [takeOfCode(b), js.ORDER_FUNCTION_CALL ?? 2]);
   action('qg_take_of_do', takeOfBuild, b => `${takeOfCode(b)};\n`);
   // navigation to a goal (owner 2026-12-06): one block per use — the arrow / «горячо-холодно» / detector, a marker
   const goalOptions = () => { const l = [...(ctx.zones?.() || []), ...(ctx.chars?.() || []), ...(ctx.items?.() || []), ...ctx.steps()]; return l.length ? l : [[t('blk.no-zones'), '']]; };
-  action('qg_navigate', b => { b.appendDummyInput().appendField(t('blk.qg_navigate')).appendField(new Blockly.FieldDropdown(goalOptions), 'GOAL');
+  action('qg_navigate', b => { b.appendValueInput('GOAL').appendField(t('blk.qg_navigate'));
     b.appendDummyInput().appendField(new Blockly.FieldDropdown([[t('blk.nav.arrow'), 'arrow'], [t('blk.nav.hotcold'), 'hotcold'], [t('blk.nav.detector'), 'detector']]), 'MODE');
     b.appendDummyInput().appendField(t('blk.nav.marker')).appendField(new Blockly.FieldDropdown([[t('blk.nav.marker.none'), 'none'], [t('blk.nav.marker.exact'), 'exact'], [t('blk.nav.marker.area'), 'area']]), 'MARKER');
     b.setInputsInline(true); },
-  b => `navigate(${quote(b.getFieldValue('GOAL'))}, ${quote(b.getFieldValue('MODE'))}, ${quote(b.getFieldValue('MARKER'))});\n`);
+  b => `navigate(${slotCode(b, 'GOAL')}, ${quote(b.getFieldValue('MODE'))}, ${quote(b.getFieldValue('MARKER'))});\n`);
   action('qg_nav_off', b => b.appendDummyInput().appendField(t('blk.qg_nav_off')), () => 'navOff();\n');
-  reporter('qg_distance', b => b.appendDummyInput().appendField(t('blk.qg_distance')).appendField(new Blockly.FieldDropdown(goalOptions), 'GOAL'),
-    'Number', b => [`distanceTo(${quote(b.getFieldValue('GOAL'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  reporter('qg_distance', b => b.appendValueInput('GOAL').appendField(t('blk.qg_distance')),
+    'Number', b => [`distanceTo(${slotCode(b, 'GOAL')})`, js.ORDER_FUNCTION_CALL ?? 2]);
   for (const type of ['qg_navigate', 'qg_nav_off', 'qg_distance']) { const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.zone); }; }
   // team (stage 5a): whom the player sees on the map; may the team ping
   action('qg_show_mates', b => b.appendDummyInput().appendField(t('blk.qg_show_mates'))
@@ -314,15 +322,69 @@ export function defineGameBlocks(Blockly, js, ctx) {
   // copies of an item (scenario department 2026-12-02): «создать из шаблона» gives the new copy's id (as a value to
   // keep in a variable, or as a plain command); «уничтожить копию»; «шаблон предмета»
   const whereOptions = () => [[t('blk.qg_spawn.player'), 'player'], [t('blk.qg_spawn.nowhere'), 'nowhere'], ...(ctx.zones?.() || []), ...ctx.steps()];
-  const spawnBuild = b => b.appendDummyInput().appendField(t('blk.qg_spawn')).appendField(new Blockly.FieldDropdown(classOptions), 'TPL')
-    .appendField(t('blk.qg_spawn.where')).appendField(new Blockly.FieldDropdown(whereOptions), 'WHERE');
-  const spawnCode = b => `spawn(${quote(b.getFieldValue('TPL'))}, ${quote(b.getFieldValue('WHERE'))})`;
+  const spawnBuild = b => { b.appendValueInput('TPL').appendField(t('blk.qg_spawn')); b.appendValueInput('WHERE').appendField(t('blk.qg_spawn.where')); b.setInputsInline(true); };
+  const spawnCode = b => `spawn(${slotCode(b, 'TPL')}, ${slotCode(b, 'WHERE')})`;
   reporter('qg_spawn', spawnBuild, 'String', b => [spawnCode(b), js.ORDER_FUNCTION_CALL ?? 2]);
   action('qg_spawn_do', spawnBuild, b => `${spawnCode(b)};\n`);
   action('qg_destroy', b => b.appendValueInput('ITEM').appendField(t('blk.qg_destroy')), b => `destroy(${item(b)});\n`);
   reporter('qg_template_of', b => b.appendValueInput('ITEM').appendField(t('blk.qg_template_of')), 'String', b => [`templateOf(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  // queries to the world and the journal (owner 2026-12-06, П1)
+  reporter('qg_items_in', b => b.appendValueInput('WHERE').appendField(t('blk.qg_items_in')), 'Array', b => [`itemsIn(${slotCode(b, 'WHERE')})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  reporter('qg_items_of', b => b.appendValueInput('CLS').appendField(t('blk.qg_items_of')), 'Array', b => [`itemsOf(${slotCode(b, 'CLS')})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  reporter('qg_prop_names', b => b.appendValueInput('ITEM').appendField(t('blk.qg_prop_names')), 'Array', b => [`propNames(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  reporter('qg_all', b => b.appendDummyInput().appendField(t('blk.qg_all')).appendField(new Blockly.FieldDropdown([[t('blk.all.zones'), 'zones'], [t('blk.all.chars'), 'characters']]), 'WHAT'),
+    'Array', b => [`${b.getFieldValue('WHAT') === 'characters' ? 'characters' : 'zones'}()`, js.ORDER_FUNCTION_CALL ?? 2]);
+  action('qg_log', b => b.appendValueInput('VALUE').appendField(t('blk.qg_log')), b => `log(${value(b, 'VALUE', "''")});\n`);
   for (const type of ['qg_item', 'qg_give', 'qg_take', 'qg_place', 'qg_set_prop', 'qg_has', 'qg_prop', 'qg_title', 'qg_backpack', 'qg_on_get', 'qg_on_lose',
-    'qg_spawn', 'qg_spawn_do', 'qg_destroy', 'qg_template_of', 'qg_set_look', 'qg_look', 'qg_item_hidden', 'qg_count_of', 'qg_take_of', 'qg_take_of_do']) paint(type);
+    'qg_spawn', 'qg_spawn_do', 'qg_destroy', 'qg_template_of', 'qg_set_look', 'qg_look', 'qg_item_hidden', 'qg_count_of', 'qg_take_of', 'qg_take_of_do', 'qg_items_in', 'qg_items_of', 'qg_prop_names']) paint(type);
+}
+
+// the default choice in every id slot of the toolbox's blocks (owner 2026-12-06: ids are values)
+const pick = kind => ({shadow: {type: `qg_pick_${kind}`}});
+const textPick = key => ({shadow: {type: 'text', fields: {TEXT: key.startsWith('blk.') ? t(key) : key}}});
+export const SLOTS = Object.freeze({
+  qg_popup: {POPUP: textPick('blk.popup-name')}, qg_close_popup: {POPUP: textPick('blk.popup-name')}, qg_open: {STEP: pick('step')},
+  qg_ask: {ASK: textPick('blk.ask-name')}, qg_unask: {ASK: textPick('blk.ask-name')},
+  qg_timer: {TIMER: textPick('blk.timer-name')}, qg_stop_timer: {TIMER: textPick('blk.timer-name')}, qg_time_left: {TIMER: textPick('blk.timer-name')},
+  qg_in_zone: {ZONE: pick('zone')}, qg_zone_on: {ZONE: pick('zone')}, qg_zone_off: {ZONE: pick('zone')}, qg_zone_show: {ZONE: pick('zone')}, qg_zone_hide: {ZONE: pick('zone')},
+  qg_fog_reveal: {PLACE: pick('fog')}, qg_fog_known: {PLACE: pick('fog')},
+  qg_show: {CHAR: pick('char')}, qg_talk: {CHAR: pick('char')}, qg_hide: {CHAR: pick('char')}, qg_move_to: {CHAR: pick('char'), WHERE: pick('place')},
+  qg_enable_cmd: {CMD: textPick('talk'), OBJ: pick('obj')}, qg_disable_cmd: {CMD: textPick('talk'), OBJ: pick('obj')}, qg_is_near: {OBJ: pick('obj')},
+  qg_act_start: {ACT: pick('act')}, qg_act_finish: {ACT: pick('act')}, qg_act_fail: {ACT: pick('act')}, qg_act_is: {ACT: pick('act')},
+  qg_act_points: {ACT: pick('act')}, qg_act_score: {ACT: pick('act')}, qg_act_time: {ACT: pick('act')},
+  qg_hud_show: {IND: pick('ind')}, qg_hud_hide: {IND: pick('ind')}, qg_hud_color: {IND: pick('ind')}, qg_hud_max: {IND: pick('ind')},
+  qg_place: {STEP: pick('step')}, qg_set_prop: {PROP: textPick('weight')}, qg_prop: {PROP: textPick('price')},
+  qg_count_of: {CLS: pick('cls')}, qg_take_of: {CLS: pick('cls')}, qg_take_of_do: {CLS: pick('cls')},
+  qg_navigate: {GOAL: pick('goal')}, qg_distance: {GOAL: pick('goal')},
+  qg_spawn: {TPL: pick('cls'), WHERE: pick('where')}, qg_spawn_do: {TPL: pick('cls'), WHERE: pick('where')},
+  qg_items_in: {WHERE: pick('where')}, qg_items_of: {CLS: pick('cls')},
+});
+/** Blocks saved before ids became values: their id fields → the same choice in the slot (a small kindness, no compat layer). */
+export function migrateSlots(state) {
+  const walk = b => {
+    if (!b || typeof b !== 'object') return;
+    const slots = SLOTS[b.type];
+    if (slots && b.fields) {
+      for (const [name, shadow] of Object.entries(slots)) {
+        if (b.fields[name] === undefined || b.inputs?.[name]) continue;
+        const type = shadow.shadow.type;
+        (b.inputs ??= {})[name] = {shadow: {type, fields: type === 'text' ? {TEXT: b.fields[name]} : {V: b.fields[name]}}};
+        delete b.fields[name];
+      }
+    }
+    for (const input of Object.values(b.inputs || {})) { walk(input.block); walk(input.shadow); }
+    walk(b.next?.block);
+  };
+  for (const b of state?.blocks?.blocks || []) walk(b);
+  return state;
+}
+function withSlots(node) {
+  if (Array.isArray(node)) return node.map(withSlots);
+  if (!node || typeof node !== 'object') return node;
+  const out = {...node};
+  if (out.contents) out.contents = withSlots(out.contents);
+  if (out.kind === 'block' && SLOTS[out.type]) out.inputs = {...SLOTS[out.type], ...(out.inputs || {})};
+  return out;
 }
 
 /** The toolbox: game blocks first, then Blockly's standard categories. */
@@ -331,11 +393,11 @@ export function toolbox() {
   const shadowNum = n => ({shadow: {type: 'math_number', fields: {NUM: n}}});
   const shadowText = s => ({shadow: {type: 'text', fields: {TEXT: s}}});
   const withItem = (type, inputs = {}) => ({kind: 'block', type, inputs: {ITEM: {shadow: {type: 'qg_item'}}, ...inputs}});
-  return {kind: 'categoryToolbox', contents: [
+  return withSlots({kind: 'categoryToolbox', contents: [
     {kind: 'category', name: t('blk.cat.events'), colour: String(COLOR.event), contents: Object.keys(EVENT_BLOCKS).map(block)},
     {kind: 'category', name: t('blk.cat.game'), colour: String(COLOR.action), contents: [
       {kind: 'block', type: 'qg_say', inputs: {TEXT: shadowText(t('blk.say-example'))}},
-      {kind: 'block', type: 'qg_popup', inputs: {TEXT: shadowText(t('blk.say-example'))}}, block('qg_on_close'), block('qg_close_popup'), block('qg_sound'),
+      {kind: 'block', type: 'qg_popup', inputs: {TEXT: shadowText(t('blk.say-example'))}}, block('qg_on_close'), block('qg_close_popup'), block('qg_sound'), {kind: 'block', type: 'qg_log', inputs: {VALUE: {shadow: {type: 'text', fields: {TEXT: 'проверка'}}}}}, block('qg_all'),
       {kind: 'block', type: 'qg_end_game', inputs: {TEXT: shadowText(t('play.ended'))}},
       {kind: 'block', type: 'qg_points', inputs: {N: shadowNum(10)}},
       block('qg_open'),
@@ -373,7 +435,7 @@ export function toolbox() {
     ]},
     {kind: 'category', name: t('blk.cat.items'), colour: String(COLOR.item), contents: [
       withItem('qg_give'), withItem('qg_take'), withItem('qg_place'), withItem('qg_set_prop', {VALUE: shadowNum(0)}),
-      withItem('qg_has'), withItem('qg_prop'), withItem('qg_title'), withItem('qg_set_look', {VALUE: shadowText('Шестерёнка')}), withItem('qg_look'), withItem('qg_item_hidden'), block('qg_count_of'), {kind: 'block', type: 'qg_take_of', inputs: {N: shadowNum(3)}}, {kind: 'block', type: 'qg_take_of_do', inputs: {N: shadowNum(3)}}, block('qg_item'), block('qg_backpack'), block('qg_on_get'), block('qg_on_lose'),
+      withItem('qg_has'), withItem('qg_prop'), withItem('qg_title'), withItem('qg_set_look', {VALUE: shadowText('Шестерёнка')}), withItem('qg_look'), withItem('qg_item_hidden'), block('qg_count_of'), {kind: 'block', type: 'qg_take_of', inputs: {N: shadowNum(3)}}, {kind: 'block', type: 'qg_take_of_do', inputs: {N: shadowNum(3)}}, block('qg_item'), block('qg_backpack'), block('qg_items_in'), block('qg_items_of'), withItem('qg_prop_names'), block('qg_on_get'), block('qg_on_lose'),
       block('qg_spawn'), block('qg_spawn_do'), withItem('qg_destroy'), withItem('qg_template_of'),
     ]},
     {kind: 'sep'},
@@ -385,7 +447,7 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.vars'), categorystyle: 'variable_category', custom: 'VARIABLE'},
     {kind: 'category', name: t('blk.cat.functions'), categorystyle: 'procedure_category', custom: 'PROCEDURE'},
     {kind: 'category', name: t('blk.cat.library'), colour: '20', custom: 'QG_LIBRARY'}, // K5 (public/editor/library.js)
-  ]};
+  ]});
 }
 
 /** Steps of a quest for the dropdowns: [[«№ · title», id]…] */

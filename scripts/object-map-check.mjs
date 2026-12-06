@@ -155,6 +155,13 @@ async function shots() {
   studio.library = await page.locator('.ed-logic .blocklyFlyoutButton', {hasText: 'Загрузить рецепт из файла'}).count();
   if (!studio.library) throw new Error('studio: the library category has no file button');
   await page.locator('.ed-logic .blocklyToolboxCategory, .ed-logic .blocklyTreeRow', {hasText: 'Библиотека'}).first().click();
+  // П1 (owner 2026-12-06): the «Предметы» blocks come with their default choices in the slots (shadow pickers)
+  await page.locator('.ed-logic .blocklyToolboxCategory, .ed-logic .blocklyTreeRow', {hasText: 'Предметы'}).first().click();
+  await page.waitForTimeout(600);
+  studio.itemFlyout = await page.locator('.ed-logic .blocklyFlyout .blocklyDraggable').count();
+  await shot('15a-studio-items-flyout');
+  if (studio.itemFlyout < 15) throw new Error(`studio: the items flyout is short ${JSON.stringify(studio)}`);
+  await page.locator('.ed-logic .blocklyToolboxCategory, .ed-logic .blocklyTreeRow', {hasText: 'Предметы'}).first().click();
   await shot('15-studio-logic');
   // owner 2026-12-06: the blocks full screen (Esc leaves it) and «Скопировать для сценариста» (text instead of a screenshot)
   await page.locator('.ed-logic-tools button', {hasText: 'Во весь экран'}).click();

@@ -51,3 +51,35 @@ test('emoji pictures: an icon maps to its Fluent Emoji file, which exists; a que
   const urls = questEmoji({items: [{icon: '🗝️'}], characters: [{icon: '🧙'}], hud: [{icon: '❤️'}], script: {code: 'setItemIcon("x", "⚙️");'}});
   assert.equal(urls.length, 4);
 });
+
+test('ids are values (П1): every slot has a default choice in the toolbox; old saved fields move into the slots', async () => {
+  const {SLOTS, migrateSlots, toolbox} = await import('../public/editor/blocks.js');
+  const text = JSON.stringify(toolbox());
+  for (const type of ['qg_set_prop', 'qg_spawn', 'qg_in_zone', 'qg_navigate', 'qg_count_of']) assert.ok(text.includes(type), type);
+  assert.match(text, /"type":"qg_set_prop","inputs":\{"PROP":\{"shadow":\{"type":"text"/);
+  assert.ok(SLOTS.qg_spawn.TPL && SLOTS.qg_spawn.WHERE);
+  const old = {blocks: {blocks: [{type: 'qg_on_start', inputs: {DO: {block: {type: 'qg_set_prop', fields: {PROP: 'weight'}, inputs: {VALUE: {block: {type: 'math_number', fields: {NUM: 1}}}},
+    next: {block: {type: 'qg_spawn_do', fields: {TPL: 'gear', WHERE: 'zone1'}}}}}}}]}};
+  const s = migrateSlots(old).blocks.blocks[0].inputs.DO.block;
+  assert.deepEqual(s.inputs.PROP, {shadow: {type: 'text', fields: {TEXT: 'weight'}}});
+  assert.deepEqual(s.next.block.inputs.TPL, {shadow: {type: 'qg_pick_cls', fields: {V: 'gear'}}});
+  assert.equal(s.next.block.fields.TPL, undefined);
+});
+
+test('queries to the world and the journal (П1): items in a place / of a class, property names, all zones, log', async () => {
+  const {newGame, apply} = await import('../public/engine/game.js');
+  const q = {format: 'quest-game/scenario', formatVersion: 2, id: 'q-p1', title: 'p', status: 'draft', settings: {scoring: 'none', mode: 'self', contact: 'x'},
+    vars: [{id: 'out', kind: 'text', initial: ''}], participants: [], nodes: [], edges: [],
+    zones: [{id: 'z1', title: 'z', place: {kind: 'circle', lat: 50, lon: 10, radiusM: 10, playerRadiusM: 5, exitBufferPct: 15}}],
+    items: [{id: 'gear', title: 'Шестерёнка', props: {weight: 200, price: 10}}, {id: 'g1', of: 'gear', start: {where: 'step', step: 'z1'}}],
+    script: {code: `onStart(function () {
+      var c = spawn("gear", "player");
+      var props = [["weight", 300], ["condition", 75]];
+      for (var i = 0; i < props.length; i++) setProp(c, props[i][0], props[i][1]);
+      set("out", [itemsIn("z1").join(","), itemsOf("gear").length, propNames(c).join(","), prop(c, "condition"), zones().join(",")].join("|"));
+      log("готово");
+    });`}};
+  const r = apply(q, newGame(q, 'p'), {type: 'start', at: 1});
+  assert.equal(r.state.vars.out, 'g1|2|weight,price,condition|75|z1');
+  assert.ok(r.notes.some(n => n.type === 'log' && n.message === 'готово'));
+});
