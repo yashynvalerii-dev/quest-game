@@ -38,6 +38,8 @@ function route() {
   const name = playMatch ? 'play' : edit ? 'editor' : labMatch ? 'lab' : scriptMatch ? 'script' : helpMatch ? 'help' : hash === '#organizer' ? 'organizer' : 'home';
   for (const [key, el] of Object.entries(screens)) el.hidden = key !== name;
   document.body.classList.toggle('is-editor', name === 'editor' || name === 'lab' || name === 'script');
+  // the player's phone (owner 2026-12-06): the game takes the whole screen — no site header, no footer, no page scroll
+  document.body.classList.toggle('is-play', name === 'play');
   organizer ??= organizerView(screens.organizer);
   if (name !== 'editor') editor?.close();
   if (name !== 'lab') lab?.close();
