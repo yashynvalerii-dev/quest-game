@@ -175,6 +175,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         ui.tabs = h('div', {class: 'ed-tabs', role: 'tablist', 'aria-label': t('ed.tabs')},
           ['map', 'logic', 'code'].map(k => h('button', {type: 'button', role: 'tab', 'data-tab': k, onclick: () => setTab(k)}, t(`ed.tab.${k}`)))),
         h('button', {type: 'button', class: 'button primary', onclick: () => play()}, t('ed.play')),
+        h('button', {type: 'button', class: 'button', title: t('ed.copy-all-hint'), 'aria-label': t('ed.copy-all-hint'), onclick: () => copyForScenarist()}, t('ed.copy-all')),
         h('button', {type: 'button', class: 'button', title: t('ed.party.hint'), 'aria-label': t('ed.party.hint'), onclick: () => partyDialog()}, t('ed.party')),
         h('a', {class: 'ed-help-link', href: '#help', target: '_blank', rel: 'noopener', title: t('help.title')}, t('help.short'))),
       h('div', {class: 'ed-narrow'}, t('ed.narrow')),
@@ -400,11 +401,11 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     setTimeout(() => logic?.resize(), 0);
   }
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && ui.logicBox?.classList.contains('is-full')) setLogicFull(false); });
+  // the whole quest as text, from any tab (owner 2026-12-06): the world with forms and coordinates, blocks, code, Ink, checks
   async function copyForScenarist() {
-    if (!logic) return;
     const code = currentCode();
-    const r = buildReport(quest, code, {extra: logic.findings(), robot: false});
-    const text = snapshotText({quest, stacks: logic.stacks(), code, build: displayVersion,
+    const r = buildReport(quest, code, {extra: logic?.findings() || [], robot: false});
+    const text = snapshotText({quest, stacks: logic ? logic.stacks() : null, code, build: displayVersion, world: true,
       findings: r.findings.filter(f => f.level === 'error' || f.level === 'warning').map(f => ({level: f.level, text: t(f.code, f.params)}))});
     try { await navigator.clipboard.writeText(text); showSave('copied-logic'); }
     catch { ui.issues.textContent = ''; ui.issues.append(h('p', {class: 'ed-note'}, t('ed.logic.copy-manual')), h('textarea', {rows: 10, readonly: true, class: 'se-code'}, text)); }
