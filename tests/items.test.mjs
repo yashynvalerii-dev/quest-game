@@ -146,3 +146,13 @@ test('a hidden thing is not on the map but is found nearby; the class sets it, a
   st = apply(q, st, {type: 'gps', lat: 50.01, lon: 10, accuracy: 5, at: T + 12000}).state;
   assert.deepEqual(viewOf(q, st).onMap.map(i => i.id), []); // the block hid l2
 });
+
+test('Blockly «случайное целое» (Math.random) is the game\'s repeatable chance: the same game, the same number', async () => {
+  const {newGame, apply} = await import('../public/engine/game.js');
+  const q = (player) => ({q: {format: 'quest-game/scenario', formatVersion: 2, id: 'r', title: 'r', status: 'draft', settings: {scoring: 'none', mode: 'self', contact: 'x'},
+    vars: [{id: 'a', kind: 'number', initial: 0}], participants: [], nodes: [], edges: [], items: [],
+    script: {code: 'function mathRandomInt(a, b) { return Math.floor(Math.random() * (b - a + 1) + a); }\nonStart(function () { set("a", mathRandomInt(1, 1000000)); });'}}, player});
+  const roll = ({q, player}) => apply(q, newGame(q, player), {type: 'start', at: 1}).state.vars.a;
+  assert.equal(roll(q('p')), roll(q('p')));
+  assert.notEqual(roll(q('p')), roll(q('other')));
+});

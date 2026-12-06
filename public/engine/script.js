@@ -45,6 +45,8 @@ const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'o
   : name === 'onCommand' // the «step» of a command is «object>command»
     ? `function onCommand(o, c, f) { if (typeof o === 'function') { f = o; o = null; } else if (typeof c === 'function') { f = c; c = null; } __qgOn('${type}', o === null ? null : (c === null ? String(o) + '>' : String(o) + '>' + String(c)), f); }`
   : `function ${name}(step, f) { if (typeof step === 'function') { f = step; step = null; } __qgOn('${type}', step, f); }`)).join('\n')
+  // every chance is the game's repeatable one: Blockly's «случайное целое от … до …» calls Math.random (owner 2026-12-06)
+  + '\nMath.random = function () { return random(); };'
   + '\nvar __qgHandlers = [];\nfunction __qgOn(type, step, f) { __qgHandlers.push(f); __qgMeta(type, step === null ? null : String(step)); }\n';
 
 function sandbox(code, init) {
