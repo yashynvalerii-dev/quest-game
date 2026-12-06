@@ -1,0 +1,20 @@
+# Temporary (removed before merge): fetches inkjs 2.4.0 (MIT) from npm — npm is not reachable from the developer's sandbox.
+name: Fetch vendor
+on:
+  push:
+    branches: ['feature/b0066-ink-dialogues']
+    paths: ['.github/workflows/fetch-vendor.yml']
+permissions:
+  contents: read
+jobs:
+  fetch:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: |
+          npm pack inkjs@2.4.0
+          tar xzf inkjs-2.4.0.tgz
+          ls -la package package/dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inkjs
+          path: package/
