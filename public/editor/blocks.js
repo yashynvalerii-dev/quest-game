@@ -23,6 +23,7 @@ export const EVENT_BLOCKS = Object.freeze({
   qg_on_command: {api: 'onCommand', command: true}, // K4: onCommand(obj, cmd, function (target) {…})
   qg_on_close: {api: 'onClose', popup: true},       // «сообщение на экране» closed by the player
   qg_on_dialog_end: {api: 'onDialogEnd', char: true}, // an Ink talk with a character ended
+  qg_on_ping: {api: 'onPing', ping: true}, // stage 5a: a team ping arrived (the handler's step = who)
   qg_on_act_start: {api: 'onActivityStart', act: true}, // Free Play 2б: an activity started
   qg_on_act_end: {api: 'onActivityEnd', act: true, result: true}, // …ended: any / done / failed
 });
@@ -65,6 +66,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
         if (ev.act) this.appendDummyInput().appendField(new Blockly.FieldDropdown(actOptions), 'ACT');
         if (ev.result) this.appendDummyInput().appendField(new Blockly.FieldDropdown([[t('blk.act.any'), ANY], [t('blk.act.done'), 'done'], [t('blk.act.failed'), 'failed']]), 'RESULT');
         if (ev.char) this.appendDummyInput().appendField(new Blockly.FieldDropdown(charOptions), 'CHAR');
+        if (ev.ping) this.appendDummyInput().appendField(new Blockly.FieldDropdown([[t('blk.ping.any'), ANY], ...['here', 'danger', 'found', 'help'].map(k => [t(`play.ping.${k}`), k])]), 'PING');
         if (ev.popup) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.popup-name')), 'POPUP');
         if (ev.command) this.appendDummyInput().appendField(new Blockly.FieldTextInput('talk'), 'CMD').appendField(t('blk.at')).appendField(new Blockly.FieldDropdown(objOptions), 'OBJ');
         this.appendStatementInput('DO').appendField(t('blk.do'));
@@ -79,7 +81,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
         return `${ev.api}(${quote(block.getFieldValue('ACT'))}, function (step) {\n${inner}});\n`;
       }
       if (ev.command) return `onCommand(${quote(block.getFieldValue('OBJ'))}, ${quote(block.getFieldValue('CMD'))}, function (step, obj) {\n${body(block)}});\n`;
-      const key = ev.step ? 'STEP' : ev.item ? 'ITEM' : ev.ask ? 'ASK' : ev.zone ? 'ZONE' : ev.timer ? 'TIMER' : ev.popup ? 'POPUP' : ev.char ? 'CHAR' : null;
+      const key = ev.step ? 'STEP' : ev.item ? 'ITEM' : ev.ask ? 'ASK' : ev.zone ? 'ZONE' : ev.timer ? 'TIMER' : ev.popup ? 'POPUP' : ev.char ? 'CHAR' : ev.ping ? 'PING' : null;
       const step = key ? block.getFieldValue(key) : null;
       const head = key && step && step !== ANY ? `${ev.api}(${quote(step)}, function (step) {\n` : `${ev.api}(function (step) {\n`;
       return `${head}${body(block)}});\n`;
@@ -293,6 +295,13 @@ export function defineGameBlocks(Blockly, js, ctx) {
   reporter('qg_distance', b => b.appendDummyInput().appendField(t('blk.qg_distance')).appendField(new Blockly.FieldDropdown(goalOptions), 'GOAL'),
     'Number', b => [`distanceTo(${quote(b.getFieldValue('GOAL'))})`, js.ORDER_FUNCTION_CALL ?? 2]);
   for (const type of ['qg_navigate', 'qg_nav_off', 'qg_distance']) { const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.zone); }; }
+  // team (stage 5a): whom the player sees on the map; may the team ping
+  action('qg_show_mates', b => b.appendDummyInput().appendField(t('blk.qg_show_mates'))
+    .appendField(new Blockly.FieldDropdown([[t('blk.mates.team'), 'team'], [t('blk.mates.all'), 'all'], [t('blk.mates.none'), 'none']]), 'MODE'),
+  b => `showMates(${quote(b.getFieldValue('MODE'))});\n`);
+  action('qg_allow_pings', b => b.appendDummyInput().appendField(t('blk.qg_allow_pings'))
+    .appendField(new Blockly.FieldDropdown([[t('blk.pings.on'), 'true'], [t('blk.pings.off'), 'false']]), 'ON'),
+  b => `allowPings(${b.getFieldValue('ON') === 'true'});\n`);
   // an interface sound (owner 2026-12-06): the list in words, choosing one plays it right in the studio
   const soundOptions = () => SOUNDS.map(n => { const [fam, num] = n.split('_'); return [`${t(`snd.${fam}`)} ${Number(num)}`, n]; });
   action('qg_sound', b => b.appendDummyInput().appendField(t('blk.qg_sound'))
@@ -355,6 +364,7 @@ export function toolbox() {
       block('qg_on_command'), block('qg_target'), block('qg_command_obj'), block('qg_is_near'), block('qg_show'), block('qg_hide'), block('qg_move_to'), block('qg_talk'), block('qg_on_dialog_end'),
       block('qg_enable_cmd'), block('qg_disable_cmd'),
     ]},
+    {kind: 'category', name: t('blk.cat.team'), colour: '120', contents: [block('qg_show_mates'), block('qg_allow_pings'), block('qg_on_ping')]},
     {kind: 'category', name: t('blk.cat.zones'), colour: String(COLOR.zone), contents: [
       block('qg_on_enter'), block('qg_on_exit'), block('qg_in_zone'),
       block('qg_zone_on'), block('qg_zone_off'), block('qg_zone_show'), block('qg_zone_hide'),

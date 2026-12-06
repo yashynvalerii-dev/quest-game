@@ -4,4 +4,4 @@ export const SOUNDS = Object.freeze(['back_001', 'back_002', 'back_003', 'back_0
 /** The phone's own feedback, as in games: every press, a thing got / lost, a message, a question, a refusal. */
 /** The detector's beep (navigation «детектор»). */
 export const DETECTOR_SOUND = 'tick_002';
-export const UI_SOUNDS = Object.freeze({press: 'select_001', got: 'confirmation_001', lost: 'drop_002', popup: 'bong_001', ask: 'question_001', refused: 'error_004'});
+export const UI_SOUNDS = Object.freeze({ping: 'glass_002', press: 'select_001', got: 'confirmation_001', lost: 'drop_002', popup: 'bong_001', ask: 'question_001', refused: 'error_004'});

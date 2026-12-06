@@ -37,6 +37,26 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   const byKey = new Map((objects || []).map(o => [o.key, o]));
   if (!map.getPane('pmap-zones')) map.createPane('pmap-zones').style.zIndex = '420';
   const zones = L.layerGroup().addTo(map);
+  // stage 5a: teammates (squad markers) and the team's pings
+  const mates = L.layerGroup().addTo(map);
+  let teamSig = '';
+  function drawTeam(team) {
+    const sig = JSON.stringify(team ? [team.members.map(m => [m.id, Math.round(m.lat * 1e5), Math.round(m.lon * 1e5), m.stale]), team.pings.map(p => p.id)] : null);
+    if (sig === teamSig) return;
+    teamSig = sig;
+    mates.clearLayers();
+    for (const m of team?.members || []) {
+      L.marker([m.lat, m.lon], {interactive: false, keyboard: false, zIndexOffset: 900,
+        icon: L.divIcon({className: '', iconSize: [14, 14], iconAnchor: [7, 7], html: `<div class="pmap-mate${m.stale ? ' is-stale' : ''}" style="background:${m.mate ? m.color || '#2f9e44' : '#868e96'}"></div>`})}).addTo(mates);
+    }
+    for (const p of team?.pings || []) {
+      L.circle([p.lat, p.lon], {radius: 25, color: '#f08c2e', weight: 2, fillColor: '#f5b13d', fillOpacity: 0.15, interactive: false}).addTo(mates);
+    }
+    teamTexts = [...(team?.members || []).map(m => ({kind: 'label', text: m.name, at: [m.lat, m.lon]})),
+      ...(team?.pings || []).map(p => ({kind: 'label', text: `${p.name}: ${t(`play.ping.${p.kind}`)}`, icon: p.icon, at: [p.lat, p.lon]}))];
+    placesSig = ''; // the labels go with the game texts
+  }
+  let teamTexts = [];
   const fog = createFogLayer(L, map); // Free Play stage 3: under the game zones, over the map
   const texts = createTextLayer(L, map, {pane: 'pmap-texts', zIndex: 590, obstacles: () => meBox()});
   texts.setReal(objects ? realTexts(objects) : []);
@@ -133,7 +153,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     const things = (view?.onMap || []).map(i => ({kind: 'label', text: i.title, icon: i.icon, at: [i.place.lat, i.place.lon]}));
     // K4: characters — their emoji and name where they stand
     const people = (view?.chars || []).filter(c => Number.isFinite(c.place?.lat)).map(c => ({kind: 'label', text: c.title, icon: c.icon, at: [c.place.lat, c.place.lon]}));
-    texts.setGame([...gameBase, ...goal, ...things, ...people, ...(view?.zones || []).filter(z => z.title).map(z => ({kind: 'label', text: z.title, at: [z.place.lat, z.place.lon]})),
+    texts.setGame([...gameBase, ...goal, ...teamTexts, ...things, ...people, ...(view?.zones || []).filter(z => z.title).map(z => ({kind: 'label', text: z.title, at: [z.place.lat, z.place.lon]})),
       ...list.filter(p => p.status === 'active' && p.title)
       .map(p => ({kind: 'label', text: p.title, at: [p.place.lat, p.place.lon]}))]);
   }
@@ -144,8 +164,9 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
 
   return {
     /** view — engine viewOf; state — the player's state; gps — {lat, lon, accuracy} or null; dir — heading in degrees. */
-    update({view, state, gps, dir = 0}) {
+    update({view, state, gps, dir = 0, team = null}) {
       fog.set(state?.fog);
+      drawTeam(team);
       drawPlaces(view, state);
       if (gps) {
         fix = gps; heading = dir;

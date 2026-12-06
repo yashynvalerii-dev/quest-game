@@ -653,3 +653,14 @@ body.ed-logic-full { overflow: hidden; }
 .ph-nav.is-cold .ph-nav-level { background: #2f5d8a; color: #fff; }
 .ph-nav-trend.is-closer { color: #7fd37f; }
 .ph-nav-trend.is-farther { color: #ff9a8a; }
+
+/* team (stage 5a): pings */
+.ph-team { display: flex; flex-direction: column; gap: 4px; padding: 4px 8px; border-bottom: 1px solid rgba(255,255,255,.08); }
+.ph-ping-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: 8px; background: rgba(240,140,46,.22); }
+.ph-ping-banner.is-mine { background: rgba(255,255,255,.06); font-size: 13px; }
+.ph-pingbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.ph-pingbar .button { display: flex; flex-direction: column; align-items: center; padding: 4px 2px; }
+.ph-pingbar small { font-size: 11px; }
+.lab-team { opacity: .7; font-weight: 400; }
+.pmap-mate { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
+.pmap-mate.is-stale { opacity: .45; filter: grayscale(1); }

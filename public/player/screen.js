@@ -41,12 +41,15 @@ export function renderPlayerScreen(root, opts) {
     h('span', {class: opts.online ? 'ph-online' : 'ph-offline'}, opts.online ? t('play.online') : t('play.offline', opts.queued || 0)));
   const hud = hudBar(view.hud || [], opts.now);
   const nav = navBar(view.nav, opts.heading ?? null);
+  const team = teamBar(opts.team, tab);
   // a message first; otherwise an open talk with a character (Ink) — both over any tab
   const popup = popupView(view, ev => opts.onAction?.(ev), opts.now) || talkView(view, ev => opts.onAction?.(ev));
   if (tab === 'map' && opts.mapHost && prevBody?.dataset.tab === 'map' && prevBody.contains(opts.mapHost)) {
     root.querySelector('.ph-status')?.replaceWith(status);
     root.querySelector('.ph-hud')?.remove();
     root.querySelector('.ph-nav')?.remove();
+    root.querySelector('.ph-team')?.remove();
+    if (team) root.querySelector('.ph-status')?.after(team);
     if (nav) root.querySelector('.ph-status')?.after(nav);
     if (hud) root.querySelector('.ph-status')?.after(hud);
     root.querySelector('.ph-tabs')?.replaceWith(tabs);
@@ -61,7 +64,7 @@ export function renderPlayerScreen(root, opts) {
   else if (tab === 'bag') body.append(bagView(view.bag || [], ev => opts.onAction?.(ev)));
   else if (tab === 'diary') body.append(...journalView(view.activities || [], opts.now), diaryView(opts.diary || []));
   else body.append(nowView(opts, kept));
-  root.append(...[status, hud, nav, body, tabs].filter(Boolean));
+  root.append(...[status, hud, nav, team, body, tabs].filter(Boolean));
   if (popup) root.append(popup);
   if (tab === 'map') opts.onMapShown?.();
   if (scroll) body.scrollTop = scroll;
@@ -109,6 +112,25 @@ function popupView(view, act, now) {
         view.popups.length > 1 ? h('small', {}, t('play.popup.more', view.popups.length - 1)) : h('span'),
         left !== null ? h('small', {}, t('play.popup.left', left)) : null,
         h('button', {type: 'button', class: 'button primary', onclick: () => act({type: 'close-popup', name: m.name})}, m.timed ? '×' : t('play.popup.ok')))));
+}
+
+/**
+ * The team (stage 5a): the newest ping of a teammate not yet seen — «⚠️ Игрок 2: опасность · 👍 Вижу»; on the map and
+ * «Сейчас» tabs four ping buttons (сюда / опасность / нашёл / помощь) when the scenario allows pings.
+ */
+export function teamBar(team, tab) {
+  if (!team) return null;
+  const fresh = team.pings.find(p => !p.mine && !p.seenByMe);
+  const mine = team.pings.find(p => p.mine);
+  const parts = [];
+  if (fresh) parts.push(h('div', {class: 'ph-ping-banner'}, h('span', {}, pic(fresh.icon), ' ', h('b', {}, fresh.name), ': ', t(`play.ping.${fresh.kind}`)),
+    h('button', {type: 'button', class: 'button', onclick: () => team.onSee(fresh.id)}, t('play.ping.see'))));
+  else if (mine) parts.push(h('div', {class: 'ph-ping-banner is-mine'}, h('span', {}, pic(mine.icon), ' ', t(`play.ping.${mine.kind}`), ' · ',
+    mine.seenBy.length ? t('play.ping.seen-by', mine.seenBy.join(', ')) : t('play.ping.unseen'))));
+  if (team.canPing && (tab === 'map' || tab === 'now')) parts.push(h('div', {class: 'ph-pingbar'},
+    Object.entries({here: '📍', danger: '⚠️', found: '💎', help: '🆘'}).map(([k, icon]) => h('button', {type: 'button', class: 'button', title: t(`play.ping.${k}`),
+      onclick: () => team.onPing(k)}, pic(icon), h('small', {}, t(`play.ping.${k}`))))));
+  return parts.length ? h('div', {class: 'ph-team'}, ...parts) : null;
 }
 
 /**

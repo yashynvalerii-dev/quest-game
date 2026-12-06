@@ -367,6 +367,13 @@ async function labCheck(browser, base, shotOf, errors) {
   const sound = await page.evaluate(async () => ({toggle: Boolean(document.querySelector('.lab-sound')),
     file: (await fetch('/assets/sounds/select_001.mp3')).ok, picture: (await fetch('/assets/emoji/1f4e6.svg')).ok}));
   if (!sound.toggle || !sound.file || !sound.picture) throw new Error(`lab sound: ${JSON.stringify(sound)}`);
+  // stage 5a: a team ping from the phone — the banner «пока никто не видел» shows on the phone
+  await page.locator('.phone .ph-tabs button', {hasText: 'Сейчас'}).click();
+  await page.locator('.phone .ph-pingbar button[title="сюда"]').click();
+  await page.waitForTimeout(400);
+  const pinged = await page.locator('.phone .ph-ping-banner.is-mine').count();
+  await shot('20b-lab-ping');
+  if (!pinged) throw new Error('lab ping: no banner on the phone');
   let lost = 0;
   for (let i = 0; i < 30; i++) {
     const want = i % 2 ? 'Сейчас' : 'Дневник';

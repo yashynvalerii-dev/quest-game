@@ -8,6 +8,7 @@ import {cacheQuestEmoji, ASSET_CACHE} from '../ui/emoji.js';
 import {playSound, unlockOnTouch, soundOn, setSoundOn, cacheSounds} from '../ui/sounds.js';
 import {UI_SOUNDS, DETECTOR_SOUND} from '../engine/sounds.js';
 import {beepMs} from '../engine/nav.js';
+import {newParty, addPing, seePing, pingsFor, visibleMembers, PING_KINDS, TEAMS} from '../party/team.js';
 import {t} from '../i18n.js';
 import {record, errorData} from '../diagnostics.js';
 import {createAreaSource, BROKER_MIRRORS} from '../map/areas.js';
@@ -96,7 +97,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     const n = players.reduce((m, p) => Math.max(m, Number(p.id.slice(1)) || 0), 0) + 1;
     const p = {id: `p${n}`, name: t('lab.player-n', n), color: COLORS[(n - 1) % COLORS.length], pos: startPoint(players.length),
       heading: 0, mult: 1, walking: false, target: null, online: true, seed: n * 7919, state: newGame(quest, `p${n}`),
-      outbox: {}, sinceGps: 0, sincePos: 0};
+      outbox: {}, sinceGps: 0, sincePos: 0, team: 'A'};
     players.push(p);
     selected = p.id;
     journal(p, t('lab.log.joined'));
@@ -210,6 +211,36 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   }
 
   // --- movement loop --------------------------------------------------------------------------------------------------
+  // --- the party (stage 5a): teams, teammates on the map, pings; later the cloud (Realtime Database) holds it -----------
+  let party = newParty();
+  const teamOf = p => p.team || 'A';
+  function ping(p, kind) {
+    const at = p.fix || {lat: p.pos.lat, lon: p.pos.lon};
+    const r = addPing(party, {by: p.id, team: teamOf(p), kind, lat: at.lat, lon: at.lon, now: clock.now()});
+    if (r.error) { journal(p, t(`lab.ping.${r.error}`)); paint(true); return; }
+    party = r.party;
+    journal(p, t('lab.log.ping', {kind: t(`play.ping.${kind}`), team: teamOf(p)}));
+    for (const q of players.filter(x => teamOf(x) === teamOf(p))) {
+      if (q !== p && q === P()) playSound(UI_SOUNDS.ping);
+      dispatch(q, {type: 'ping', kind, by: p.name, mine: q === p});
+    }
+    paint(true);
+  }
+  function teamView(p) {
+    const now = clock.now();
+    const rules = viewOf(quest, p.state).party;
+    const name = id => players.find(x => x.id === id)?.name || id;
+    return {
+      canPing: rules.pings,
+      pings: pingsFor(party, teamOf(p), now).map(x => ({...x, icon: PING_KINDS[x.kind], name: name(x.by), mine: x.by === p.id, seenByMe: x.seen.includes(p.id),
+        seenBy: x.seen.filter(id => id !== x.by).map(name)})),
+      members: visibleMembers(players.map(x => ({id: x.id, name: x.name, team: teamOf(x), color: x.color,
+        fix: x.online ? {...(x.fix || {lat: x.pos.lat, lon: x.pos.lon}), at: now} : null})), p.id, rules.mates, now),
+      onPing: kind => ping(p, kind),
+      onSee: id => { party = seePing(party, id, p.id); paint(true); },
+    };
+  }
+
   // the detector (navigation, owner 2026-12-06): the phone shown in the lab beeps faster near the goal
   let lastBeep = 0;
   function detector() {
@@ -522,7 +553,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       ui.players.append(h('li', {class: p.id === selected ? 'is-sel' : ''},
         h('button', {type: 'button', onclick: () => { selected = p.id; paint(true); }},
           h('i', {class: 'lab-dot', style: {background: p.color}}),
-          h('span', {}, h('b', {}, p.name), h('small', {}, now1)),
+          h('span', {}, h('b', {}, p.name, ' ', h('small', {class: 'lab-team'}, t('lab.team-short', p.team || 'A'))), h('small', {}, now1)),
           h('small', {class: 'lab-pts'}, v.points ?? ''),
           !p.online ? h('small', {class: 'lab-off'}, t('lab.offline-n', queued)) : null)));
     }
@@ -563,6 +594,9 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
         onclick: () => { gpsMode = gpsMode === 'real' ? 'ideal' : 'real'; journal(null, t(gpsMode === 'real' ? 'lab.gps.real' : 'lab.gps.ideal'), 'ctl'); paint(true); }}, gpsMode === 'real' ? t('lab.gps.real') : t('lab.gps.ideal')),
       h('button', {type: 'button', class: p.online ? '' : 'is-warn', onclick: () => { p.online = !p.online; journal(p, t(p.online ? 'lab.log.online' : 'lab.log.offline')); if (p.online) trySync(p); paint(true); }},
         p.online ? t('lab.net.on') : t('lab.net.off')),
+      // stage 5a: the player's team
+      h('select', {class: 'lab-team-select', title: t('lab.team'), 'aria-label': t('lab.team'), onchange: e => { p.team = e.target.value; journal(p, t('lab.log.team', e.target.value)); paint(true); save(); }},
+        TEAMS.map(k => h('option', {value: k, selected: (p.team || 'A') === k}, t('lab.team-n', k)))),
       h('button', {type: 'button', title: t('lab.reload-hint'), onclick: () => {
         p.state = JSON.parse(JSON.stringify(p.state)); p.outbox = JSON.parse(JSON.stringify(p.outbox)); phoneTab = 'now';
         journal(p, t('lab.log.reload')); paint(true);
@@ -580,10 +614,11 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     renderPlayerScreen(ui.phone, {view: viewOf(quest, p.state), diary: p.state.diary, now: clock.now(), online: p.online,
       queued: p.outbox.items?.length || 0, tab: phoneTab, onTab: tab => { phoneTab = tab; paint(true); },
       onAction: ev => dispatch(p, ev), mapHost: L ? ui.mapHost : null, heading: p.heading, // the virtual player's way = its compass
+      team: teamView(p),
       onMapShown: () => { if (!pmap) pmap = createPlayerMap(L, ui.mapHost, {objects: pack.state === 'ready' ? objects : null, quest, storage}); pmap.resize(); },
       pack, onPack: downloadPack});
     // The phone's GPS: what the engine gets (noise in «real GPS» mode), not the true position.
-    if (phoneTab === 'map' && pmap) pmap.update({view: viewOf(quest, p.state), state: p.state, dir: p.heading,
+    if (phoneTab === 'map' && pmap) pmap.update({view: viewOf(quest, p.state), state: p.state, dir: p.heading, team: teamView(p),
       gps: p.fix || {lat: p.pos.lat, lon: p.pos.lon, accuracy: 3}});
   }
 

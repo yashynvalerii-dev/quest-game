@@ -52,3 +52,27 @@ test('the analyzer knows the goals', () => {
   assert.ok(codes('onStart(function () { navigate("nowhere", "arrow", "none"); });').includes('an.no-place'));
   assert.ok(!codes('onStart(function () { navigate("cache", "arrow", "none"); });').includes('an.no-place'));
 });
+
+test('team (stage 5a): pings live 90 s, once per 10 s, seen by the team only; mates by the scenario\'s choice; onPing in the engine', async () => {
+  const {newParty, addPing, seePing, pingsFor, visibleMembers, PING_TTL_MS} = await import('../public/party/team.js');
+  let party = newParty();
+  let r = addPing(party, {by: 'p1', team: 'A', kind: 'danger', lat: 50, lon: 10, now: 0});
+  party = r.party;
+  assert.equal(addPing(party, {by: 'p1', team: 'A', kind: 'here', lat: 50, lon: 10, now: 5000}).error, 'often');
+  assert.equal(addPing(party, {by: 'p1', team: 'A', kind: 'boom', lat: 50, lon: 10, now: 20000}).error, 'kind');
+  assert.equal(pingsFor(party, 'A', 1000).length, 1);
+  assert.equal(pingsFor(party, 'B', 1000).length, 0);
+  assert.equal(pingsFor(party, 'A', PING_TTL_MS + 1).length, 0);
+  party = seePing(party, r.ping.id, 'p2');
+  assert.deepEqual(party.pings[0].seen, ['p1', 'p2']);
+  const members = [{id: 'p1', name: 'a', team: 'A', fix: {lat: 1, lon: 1, at: 0}}, {id: 'p2', name: 'b', team: 'A', fix: {lat: 1, lon: 1, at: 0}},
+    {id: 'p3', name: 'c', team: 'B', fix: {lat: 1, lon: 1, at: 0}}];
+  assert.deepEqual(visibleMembers(members, 'p1', 'team', 0).map(m => m.id), ['p2']);
+  assert.deepEqual(visibleMembers(members, 'p1', 'all', 0).map(m => [m.id, m.mate]), [['p2', true], ['p3', false]]);
+  assert.deepEqual(visibleMembers(members, 'p1', 'none', 0), []);
+  const q = quest('onPing("danger", function (who) { add("d", 1); }); onStart(function () { showMates("none"); allowPings(false); });');
+  let st = apply(q, newGame(q, 'p'), {type: 'start', at: T}).state;
+  st = apply(q, st, {type: 'ping', kind: 'danger', by: 'Игрок 2', at: T + 1000}).state;
+  assert.equal(st.vars.d, 1);
+  assert.deepEqual(viewOf(q, st).party, {mates: 'none', pings: false});
+});
