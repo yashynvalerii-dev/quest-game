@@ -42,11 +42,15 @@ export const POPUP_LIMITS = Object.freeze({text: 1000, queue: 10});
 export const VAR_EMPTY = Object.freeze({counter: 0, number: 0, flag: null, text: null, bool: false, list: []});
 
 // Items (K2): where each one is and its properties now (properties may change in the game).
+// Item classes and instances (owner 2026-12-06): a class is no thing — only its instances (made in the studio, or by
+// «создать копию» in the game) are things. An instance starts with the class's props overridden by its own.
 function initialItems(quest) {
   const out = {};
+  const classes = new Map((quest.items || []).filter(i => !i.of).map(i => [i.id, i]));
   for (const it of quest.items || []) {
+    if (!it.of) continue;
     const w = it.start || {where: 'nowhere'};
-    out[it.id] = {at: w.where === 'step' ? `step:${w.step}` : w.where, props: structuredClone(it.props || {})};
+    out[it.id] = {at: w.where === 'step' ? `step:${w.step}` : w.where, props: structuredClone({...(classes.get(it.of)?.props || {}), ...(it.props || {})}), tpl: it.of};
   }
   return out;
 }
@@ -529,7 +533,13 @@ export function apply(quest, prev, event) {
       const out = [];
       for (; seen < notes.length; seen++) {
         const n = notes[seen];
-        if (TYPES.has(n.type)) out.push({type: n.type, step: n.node ?? null, ...('value' in n ? {arg: n.value} : {}), ...('subject' in n ? {arg2: n.subject} : {})});
+        if (!TYPES.has(n.type)) continue;
+        // a thing answers to the handlers of its class too: «gear1>use» → «mech>use», onGet(gear1) → onGet(mech)
+        const step = n.node ?? null;
+        const [obj, cmd] = String(step ?? '').split('>');
+        const cls = step !== null ? st.items?.[obj]?.tpl : null;
+        out.push({type: n.type, step, ...(cls ? {alias: cmd !== undefined ? `${cls}>${cmd}` : cls} : {}),
+          ...('value' in n ? {arg: n.value} : {}), ...('subject' in n ? {arg2: n.subject} : {})});
       }
       return out;
     };
@@ -558,8 +568,8 @@ export function apply(quest, prev, event) {
       whereIs: item => itemOf(item).at,
       backpack: () => Object.entries(st.items || {}).filter(([, v]) => v.at === 'player').map(([k]) => k),
       spawn: (tpl, where) => {
-        const def = (quest.items || []).find(i => i.id === String(tpl));
-        if (!def) throw new Error(`spawn: no item ${tpl} to copy`);
+        const def = (quest.items || []).find(i => i.id === String(tpl) && !i.of);
+        if (!def) throw new Error(`spawn: no item class ${tpl}`);
         st.items ??= {};
         if (Object.values(st.items).filter(v => v.tpl).length >= COPY_LIMIT) throw new Error(`more than ${COPY_LIMIT} item copies`);
         st.copySeq = (st.copySeq || 0) + 1; // own counter: st.seq counts the events (sync)
@@ -707,13 +717,17 @@ export const COPY_LIMIT = 500;
 export function itemDef(quest, st, id) {
   const s = String(id);
   const v = st?.items?.[s];
-  const base = (quest.items || []).find(i => i.id === s) || (v?.tpl ? (quest.items || []).find(i => i.id === v.tpl) : null) || null;
+  const decl = (quest.items || []).find(i => i.id === s);
+  const cls = (quest.items || []).find(i => !i.of && i.id === (decl?.of ?? (decl ? null : v?.tpl)));
+  // a class itself, or the class with what the studio set for this instance (title / icon / text)
+  const base = decl && !decl.of ? decl : cls ? {...cls, id: s, ...(decl?.title ? {title: decl.title} : {}), ...(decl?.icon ? {icon: decl.icon} : {}), ...(decl?.text ? {text: decl.text} : {})} : null;
   if (!base || !v || (v.title === undefined && v.icon === undefined && v.text === undefined)) return base;
   return {...base, ...(v.title !== undefined ? {title: v.title} : {}), ...(v.icon !== undefined ? {icon: v.icon} : {}), ...(v.text !== undefined ? {text: v.text} : {})};
 }
 /** Declared items, then the live copies, in the order they were made. */
 export function itemIds(quest, st) {
-  return [...(quest.items || []).map(i => i.id), ...Object.keys(st?.items || {}).filter(k => st.items[k].tpl)];
+  const placed = (quest.items || []).filter(i => i.of && st?.items?.[i.id]).map(i => i.id);
+  return [...placed, ...Object.keys(st?.items || {}).filter(k => !placed.includes(k))];
 }
 
 // --- K4: characters and commands (Wherigo Character / Commands), shared by the engine, the view and the robot ------

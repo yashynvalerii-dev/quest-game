@@ -618,3 +618,5 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 body.ed-logic-full { overflow: hidden; }
 
 .ph-bag-text { display: block; font-size: 13px; color: #36463c; white-space: pre-line; }
+.ed-items .ed-inst { margin-left: 22px; }
+.ed-items .ed-inst .ed-task-main { padding-top: 4px; padding-bottom: 4px; }

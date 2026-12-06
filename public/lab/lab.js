@@ -135,14 +135,21 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   }
 
   // A note's subject in words: a step, an item, a zone, a character, a question, a timer, «object: command».
+  // an instance shows its own title or its class's, and answers its class's buttons (item classes, 2026-12-06)
+  function itemOf(id) {
+    const it = (quest.items || []).find(x => x.id === id);
+    if (!it?.of) return it;
+    const c = (quest.items || []).find(x => x.id === it.of) || {};
+    return {...c, ...it, title: it.title || c.title};
+  }
   function nameOf(id) {
     if (id == null) return '';
     const s = String(id);
-    if (s.includes('>')) { const [o, c] = s.split('>'); const obj = (quest.characters || []).find(x => x.id === o) || (quest.items || []).find(x => x.id === o);
+    if (s.includes('>')) { const [o, c] = s.split('>'); const obj = (quest.characters || []).find(x => x.id === o) || itemOf(o);
       return `${obj?.title || o}: ${obj?.commands?.find(x => x.id === c)?.title || (c === 'take' ? t('play.take') : c)}`; }
     const copy = s.match(/^(.+)#(\d+)$/); // a copy of an item: «Аптечка #3»
-    if (copy) return `${(quest.items || []).find(x => x.id === copy[1])?.title || copy[1]} #${copy[2]}`;
-    return nodeOf(quest, s)?.title || (quest.items || []).find(x => x.id === s)?.title || (quest.zones || []).find(x => x.id === s)?.title
+    if (copy) return `${itemOf(copy[1])?.title || copy[1]} #${copy[2]}`;
+    return nodeOf(quest, s)?.title || itemOf(s)?.title || (quest.zones || []).find(x => x.id === s)?.title
       || (quest.characters || []).find(x => x.id === s)?.title || s;
   }
   function noteToLog(p, n) {
@@ -583,7 +590,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     const near = Object.entries(st.chars || {}).filter(([, c]) => c.inside).map(([id]) => (quest.characters || []).find(c => c.id === id)?.title || id);
     const bag = Object.entries(st.items || {}).filter(([, it]) => it.at === 'player').map(([id, it]) => {
       const props = Object.entries(it.props || {}).map(([k, v]) => `${k}=${v}`).join(', ');
-      return `${(quest.items || []).find(i => i.id === (it.tpl || id))?.title || id}${it.tpl ? ` ${id.slice(id.indexOf('#'))}` : ''}${props ? ` (${props})` : ''}`;
+      return `${it.title || itemOf(id)?.title || itemOf(it.tpl)?.title || id}${id.includes('#') ? ` ${id.slice(id.indexOf('#'))}` : ''}${props ? ` (${props})` : ''}`;
     });
     return h('details', {class: 'lab-state', open: true}, h('summary', {}, t('lab.state', p.name)),
       h('ul', {},

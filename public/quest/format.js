@@ -416,11 +416,17 @@ function checkItems(quest, err) {
   if (!Array.isArray(quest.items) || quest.items.length > LIMITS.items) { err('quest.items'); return; }
   const steps = new Set([...(quest.nodes || []).map(n => n?.id), ...(Array.isArray(quest.zones) ? quest.zones.map(z => z?.id) : [])]); // a step or a zone (Free Play)
   const seen = new Set();
+  // Item classes and instances (owner 2026-12-06): a class has no place; an instance names its class (`of`)
+  const classes = new Set(quest.items.filter(i => isObj(i) && !i.of).map(i => String(i.id)));
   for (const it of quest.items) {
     const id = String(it?.id ?? '');
     if (!isObj(it) || !ID_RE.test(id) || seen.has(id)) { err('item.id', undefined, {id}); continue; }
     seen.add(id);
-    if (!isText(it.title, LIMITS.title)) err('item.title', undefined, {id});
+    const instance = it.of !== undefined;
+    if (instance && !classes.has(String(it.of))) err('item.of', undefined, {id, of: String(it.of)});
+    if (!instance && it.start !== undefined) err('item.class-start', undefined, {id});
+    if (instance && (it.commands !== undefined || it.take !== undefined)) err('item.instance-commands', undefined, {id});
+    if (instance ? it.title !== undefined && !isText(it.title, LIMITS.title) : !isText(it.title, LIMITS.title)) err('item.title', undefined, {id});
     if (it.icon !== undefined && (typeof it.icon !== 'string' || it.icon.length > 16)) err('item.icon', undefined, {id});
     if (it.text !== undefined && !(typeof it.text === 'string' && it.text.length <= LIMITS.text)) err('item.text', undefined, {id});
     const props = it.props ?? {};

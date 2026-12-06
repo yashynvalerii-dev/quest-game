@@ -43,7 +43,9 @@ export function defineGameBlocks(Blockly, js, ctx) {
   const hudOptions = () => (ctx.hud?.().length ? ctx.hud() : [[t('blk.no-hud'), '']]);
   const actOptions = () => (ctx.acts?.().length ? ctx.acts() : [[t('blk.no-acts'), '']]);
   const charOptions = () => (ctx.chars?.().length ? ctx.chars() : [[t('blk.no-chars'), '']]);
-  const objOptions = () => { const l = [...(ctx.chars?.() || []), ...(ctx.items?.() || [])]; return l.length ? l : [[t('blk.no-chars'), '']]; };
+  const classOptions = () => (ctx.classes?.().length ? ctx.classes() : [[t('blk.no-classes'), '']]);
+  // a button may be heard on one thing or on every thing of a class (item classes, 2026-12-06)
+  const objOptions = () => { const l = [...(ctx.chars?.() || []), ...(ctx.items?.() || []), ...(ctx.classes?.() || []).map(([label, id]) => [t('blk.class-any', label), id])]; return l.length ? l : [[t('blk.no-chars'), '']]; };
   const placeOptions = () => { const l = [...ctx.steps(), ...(ctx.zones?.() || [])]; return l.length ? l : [[t('blk.no-steps'), '']]; };
   const quote = s => JSON.stringify(String(s ?? ''));
   const body = (block, name = 'DO') => js.statementToCode(block, name);
@@ -269,7 +271,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
   // copies of an item (scenario department 2026-12-02): «создать из шаблона» gives the new copy's id (as a value to
   // keep in a variable, or as a plain command); «уничтожить копию»; «шаблон предмета»
   const whereOptions = () => [[t('blk.qg_spawn.player'), 'player'], [t('blk.qg_spawn.nowhere'), 'nowhere'], ...(ctx.zones?.() || []), ...ctx.steps()];
-  const spawnBuild = b => b.appendDummyInput().appendField(t('blk.qg_spawn')).appendField(new Blockly.FieldDropdown(itemOptions), 'TPL')
+  const spawnBuild = b => b.appendDummyInput().appendField(t('blk.qg_spawn')).appendField(new Blockly.FieldDropdown(classOptions), 'TPL')
     .appendField(t('blk.qg_spawn.where')).appendField(new Blockly.FieldDropdown(whereOptions), 'WHERE');
   const spawnCode = b => `spawn(${quote(b.getFieldValue('TPL'))}, ${quote(b.getFieldValue('WHERE'))})`;
   reporter('qg_spawn', spawnBuild, 'String', b => [spawnCode(b), js.ORDER_FUNCTION_CALL ?? 2]);
@@ -345,8 +347,15 @@ export function toolbox() {
 export function stepChoices(quest) {
   return (quest?.nodes || []).filter(n => n.type !== 'gather').map(n => [`${n.title || n.text?.slice(0, 30) || n.id} (${n.id})`, n.id]);
 }
+/** Things a block can point at: the instances (a class lies nowhere — it is a kind of thing). */
 export function itemChoices(quest) {
-  return (quest?.items || []).map(it => [`${it.icon || '📦'} ${it.title || it.id}`, it.id]);
+  const items = quest?.items || [];
+  return items.filter(it => it.of).map(it => { const c = items.find(x => x.id === it.of) || {};
+    return [`${it.icon || c.icon || '📦'} ${it.title || c.title || it.id}`, it.id]; });
+}
+/** Item classes for «создать копию» (spawn) and «все вещи класса». */
+export function classChoices(quest) {
+  return (quest?.items || []).filter(it => !it.of).map(it => [`${it.icon || '📦'} ${it.title || it.id}`, it.id]);
 }
 export function hudChoices(quest) {
   return (quest?.hud || []).map(x => [`${x.icon ? `${x.icon} ` : ''}${x.title || x.id} (${x.id})`, x.id]);

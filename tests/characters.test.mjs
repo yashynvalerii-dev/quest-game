@@ -1,5 +1,6 @@
 // K4: characters (Wherigo Character) and commands (Wherigo Commands), «с чем», the built-in «Взять».
 import test from 'node:test';
+import {asThings} from './things.mjs';
 import assert from 'node:assert/strict';
 import {newGame, apply, viewOf} from '../public/engine/game.js';
 import {explore} from '../public/engine/robot.js';
@@ -14,9 +15,9 @@ const quest = (code, extra = {}) => ({
   nodes: [{id: 't1', type: 'task', title: 'Дверь', text: 'Открой', revision: 1, place: at(50.002, 10), checks: {need: 'all', list: [{kind: 'code', value: 'никогда'}]}, show: {mode: 'map-point'}},
     {id: 'end', type: 'finish', text: 'Конец'}],
   edges: [{from: 't1', to: 'end'}],
-  items: [{id: 'key', title: 'Ключ', icon: '🗝️', props: {}, start: {where: 'step', step: 't1'}},
+  items: asThings([{id: 'key', title: 'Ключ', icon: '🗝️', props: {}, start: {where: 'step', step: 't1'}},
     {id: 'shell', title: 'Ракушка', icon: '🐚', props: {price: 60}, start: {where: 'player'},
-      commands: [{id: 'look', title: 'Осмотреть'}, {id: 'give', title: 'Отдать', with: 'near'}]}],
+      commands: [{id: 'look', title: 'Осмотреть'}, {id: 'give', title: 'Отдать', with: 'near'}]}]),
   characters: [{id: 'trader', title: 'Торговец', icon: '🧙', text: 'Скупает ракушки', place: at(50, 10),
     commands: [{id: 'talk', title: 'Поговорить'}, {id: 'secret', title: 'Тайна', on: false}]}],
   script: {code}, ...extra,
@@ -69,7 +70,7 @@ test('«Взять»: an item at a place of a step, when near; the scenario can 
   const off = quest('onStart(function () { disableCommand("key", "take"); });');
   r = play(off, [{type: 'start'}, ...near(50.002, 10), {type: 'command', obj: 'key', command: 'take'}]);
   assert.ok(!r.view.bag.some(i => i.id === 'key'));
-  const never = quest('', {items: [{id: 'key', title: 'Ключ', props: {}, start: {where: 'step', step: 't1'}, take: false}]});
+  const never = quest('', {items: asThings([{id: 'key', title: 'Ключ', props: {}, start: {where: 'step', step: 't1'}, take: false}])});
   assert.deepEqual(play(never, [{type: 'start'}, ...near(50.002, 10)]).view.near.find(o => o.id === 'key').commands, []);
 });
 
