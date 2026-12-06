@@ -94,7 +94,7 @@ test('П2: code variables remember between events; tables «ключ → зна�
     zones: [{id: 'z1', title: 'Подвал', place: zone, props: {danger: 3}}],
     characters: [{id: 'm', title: 'Жмот', place: {...zone, lat: 50.01}, props: {friend: 0}}],
     script: {code: `var visits = 0, prices;
-      onStart(function () { prices = __qgPairs([["аптечка", 10], ["патрон", 2]]); prices["бинт"] = 3; });
+      onStart(function () { prices = __qgPairs([["аптечка", 10], ["патрон", 2]]); __qgSet(prices, "бинт", 3); });
       onEnter("z1", function () {
         visits = visits + 1;
         setProp("z1", "danger", prop("z1", "danger") + 1); setProp("m", "friend", 5); setProp("main", "stage", 2);

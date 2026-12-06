@@ -333,16 +333,15 @@ export function defineGameBlocks(Blockly, js, ctx) {
   // П2 — tables «ключ → значение» (a dictionary, as DataTable in Unreal): prices, loot tables, recipes; kept in a variable
   const tbl = (type, build, gen, out) => { if (out === undefined) action(type, build, gen); else reporter(type, build, out, gen);
     const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.table); }; };
-  const T = b => value(b, 'T', '{}', js.ORDER_MEMBER ?? 1.2);
   const K = b => value(b, 'KEY', "''");
   tbl('qg_table_new', b => b.appendDummyInput().appendField(t('blk.qg_table_new')), () => ['{}', js.ORDER_ATOMIC ?? 0], 'Object');
   tbl('qg_table_from', b => b.appendValueInput('PAIRS').setCheck('Array').appendField(t('blk.qg_table_from')), b => [`__qgPairs(${value(b, 'PAIRS', '[]')})`, js.ORDER_FUNCTION_CALL ?? 2], 'Object');
   tbl('qg_table_get', b => { b.appendValueInput('T').appendField(t('blk.qg_table_get')); b.appendValueInput('KEY').appendField(t('blk.qg_table_get.key')); b.setInputsInline(true); },
     b => [`__qgGet(${value(b, 'T', '{}')}, ${K(b)})`, js.ORDER_FUNCTION_CALL ?? 2], null);
   tbl('qg_table_set', b => { b.appendValueInput('T').appendField(t('blk.qg_table_set')); b.appendValueInput('KEY').appendField(t('blk.qg_table_set.key'));
-    b.appendValueInput('VALUE').appendField('='); b.setInputsInline(true); }, b => `${T(b)}[String(${K(b)})] = ${value(b, 'VALUE', 'null')};\n`);
+    b.appendValueInput('VALUE').appendField('='); b.setInputsInline(true); }, b => `__qgSet(${value(b, 'T', 'null')}, ${K(b)}, ${value(b, 'VALUE', 'null')});\n`);
   tbl('qg_table_remove', b => { b.appendValueInput('T').appendField(t('blk.qg_table_remove')); b.appendValueInput('KEY').appendField(t('blk.qg_table_remove.key')); b.setInputsInline(true); },
-    b => `delete ${T(b)}[String(${K(b)})];\n`);
+    b => `__qgDel(${value(b, 'T', 'null')}, ${K(b)});\n`);
   tbl('qg_table_has', b => { b.appendValueInput('T').appendField(t('blk.qg_table_has')); b.appendValueInput('KEY').appendField(t('blk.qg_table_has.key')); b.setInputsInline(true); },
     b => [`Object.prototype.hasOwnProperty.call(${value(b, 'T', '{}')} || {}, String(${K(b)}))`, js.ORDER_FUNCTION_CALL ?? 2], 'Boolean');
   tbl('qg_table_keys', b => b.appendValueInput('T').appendField(t('blk.qg_table_keys')), b => [`Object.keys(${value(b, 'T', '{}')} || {})`, js.ORDER_FUNCTION_CALL ?? 2], 'Array');

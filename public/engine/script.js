@@ -52,6 +52,8 @@ const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'o
   // П2 tables («ключ → значение», like DataTable / a dictionary): helpers the «Таблицы» blocks use
   + '\nfunction __qgPairs(l) { var o = {}; for (var i = 0; l && i < l.length; i++) { if (l[i] && l[i].length) o[String(l[i][0])] = l[i][1]; } return o; }'
   + '\nfunction __qgGet(t, k) { return t && Object.prototype.hasOwnProperty.call(t, String(k)) ? t[String(k)] : null; }'
+  + '\nfunction __qgSet(t, k, v) { if (t && typeof t === "object") t[String(k)] = v; }'
+  + '\nfunction __qgDel(t, k) { if (t && typeof t === "object") delete t[String(k)]; }'
   + '\nvar __qgHandlers = [];\nfunction __qgOn(type, step, f) { __qgHandlers.push(f); __qgMeta(type, step === null ? null : String(step)); }\n';
 
 function sandbox(code, init) {
