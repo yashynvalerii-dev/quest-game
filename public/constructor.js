@@ -704,7 +704,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const c = map ? map.getCenter() : null;
     // a character keeps the form it was put by: an object's contour or a drawn form (owner 2026-12-06), else a 20 m circle
     const ch = {id: `npc${n}`, title: t('ed.char.new', n), icon: '🧑', place: place ? {...ZONE_DEFAULTS, ...place} : {...ZONE_DEFAULTS, radiusM: 20, kind: 'circle',
-      lat: point?.lat ?? E.round(c?.lat ?? 50.97), lon: point?.lon ?? E.round(c?.lng ?? 11.03)}, commands: [{id: 'talk', title: t('ed.cmd.talk')}]};
+      lat: point?.lat ?? E.round(c?.lat ?? 50.97), lon: point?.lon ?? E.round(c?.lng ?? 11.03)}, commands: []}; // «Поговорить» comes from the Ink dialogue (QA 2026-12-06)
     selected = `char:${ch.id}`;
     apply({...quest, characters: [...list, ch]}, {props: true});
   }
@@ -972,7 +972,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         h('button', {type: 'button', class: 'ed-task-main', onclick: () => select(key), 'aria-current': selected === key ? 'true' : null},
           h('span', {class: 'ed-num ed-icon'}, c.icon || '🧑'),
           h('span', {class: 'ed-task-text'}, h('b', {}, c.title || c.id),
-            h('small', {}, [(c.commands || []).map(x => x.title).join(', ') || t('ed.char.no-commands'), c.visible === false ? t('ed.char.hidden-short') : null].filter(Boolean).join(' · '))))));
+            h('small', {}, [c.dialog?.trim() ? t('ed.char.has-dialog') : null, (c.commands || []).map(x => x.title).join(', ') || (c.dialog?.trim() ? null : t('ed.char.no-commands')), c.visible === false ? t('ed.char.hidden-short') : null].filter(Boolean).join(' · '))))));
     }
     ui.zones.textContent = '';
     for (const z of quest.zones || []) {
