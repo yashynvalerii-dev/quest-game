@@ -65,6 +65,7 @@ async function shots() {
   await page.waitForFunction(() => /\d/.test(document.querySelector('.ed-area-status')?.textContent || ''), null, {timeout: 60000});
   await page.waitForTimeout(2500); // OSM tiles
   const probes = [];
+  let menuTask = '';
   const shot = async name => page.screenshot({path: join(OUT, `${name}.png`)});
   await shot('1-overlay');
   // hover + click on a 5×4 grid of the map: what does the organizer get under the cursor?
@@ -80,11 +81,11 @@ async function shots() {
     // Free Play: a click on an empty spot asks what to put there (zone / character / item / task)
     const menu = await page.locator('.ed-place-menu').isVisible().catch(() => false);
     probes.push({cell: `${ix},${iy}`, hover, card, menu});
+    // the first menu: «📍 Задание → …» puts a task of the first activity there
+    if (menu && !menuTask) { await page.locator('.ed-place-menu button', {hasText: 'Задание'}).first().click(); menuTask = await page.locator('.ed-props h2').first().innerText(); }
   }
   await shot('2-card');
-  if (!probes.some(p => p.menu)) throw new Error('studio: a click on the map gives no «Что поставить здесь?» menu');
-  // «📍 Задание → …» from the menu: a task in the first activity
-  await page.locator('.ed-place-menu button', {hasText: 'Задание'}).first().click().catch(() => {});
+  if (!probes.some(p => p.menu) || !/^№1 /.test(menuTask)) throw new Error(`studio: map menu ${JSON.stringify({menuTask, menus: probes.filter(p => p.menu).length})}`);
   await page.evaluate(() => window.__map.closePopup());
   await page.locator('.ed-layer', {hasText: 'OSM'}).locator('input[type=checkbox]').uncheck();
   await page.waitForTimeout(600);
@@ -145,9 +146,9 @@ async function shots() {
   await page.locator('.ed-left button', {hasText: '+ Зона'}).click();
   await page.locator('.ed-map .leaflet-pm-icon-rectangle').first().click();
   const mb = await page.locator('.ed-map').boundingBox();
-  await page.mouse.click(mb.x + mb.width * 0.35, mb.y + mb.height * 0.35);
+  await page.mouse.click(mb.x + mb.width * 0.2, mb.y + mb.height * 0.25);
   await page.waitForTimeout(200);
-  await page.mouse.click(mb.x + mb.width * 0.5, mb.y + mb.height * 0.55);
+  await page.mouse.click(mb.x + mb.width * 0.38, mb.y + mb.height * 0.45); // away from the centre: «+ Зона» stands there
   await page.waitForTimeout(800);
   studio.zones = await page.locator('.ed-left li', {hasText: 'Зона'}).count();
   studio.zoneCard = (await page.locator('.ed-props').innerText()).replace(/\s+/g, ' ').slice(0, 120);
