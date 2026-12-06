@@ -2,6 +2,8 @@
 // (public/engine/script.js), so blocks → JavaScript is plain and code → blocks later is simple. Blockly's own
 // blocks (logic, loops, maths, text, lists, functions) come with Blockly. Texts: public/locales/ru.js ('blk.*').
 import {t} from '../i18n.js';
+import {SOUNDS} from '../engine/sounds.js';
+import {playSound} from '../ui/sounds.js';
 
 /** Event hats: block type → API handler; `step` — the handler takes a step. */
 export const EVENT_BLOCKS = Object.freeze({
@@ -276,6 +278,11 @@ export function defineGameBlocks(Blockly, js, ctx) {
   const takeOfCode = b => `takeOf(${quote(b.getFieldValue('CLS'))}, ${value(b, 'N', '1')})`;
   reporter('qg_take_of', takeOfBuild, 'Boolean', b => [takeOfCode(b), js.ORDER_FUNCTION_CALL ?? 2]);
   action('qg_take_of_do', takeOfBuild, b => `${takeOfCode(b)};\n`);
+  // an interface sound (owner 2026-12-06): the list in words, choosing one plays it right in the studio
+  const soundOptions = () => SOUNDS.map(n => { const [fam, num] = n.split('_'); return [`${t(`snd.${fam}`)} ${Number(num)}`, n]; });
+  action('qg_sound', b => b.appendDummyInput().appendField(t('blk.qg_sound'))
+    .appendField(new Blockly.FieldDropdown(soundOptions, v => { if (!b.isInFlyout && b.workspace?.rendered) playSound(v, {force: true}); return v; }), 'NAME'),
+  b => `sound(${quote(b.getFieldValue('NAME'))});\n`);
   // hidden on the map (search spots, loot): found only nearby — «Рядом» with «Взять»
   action('qg_item_hidden', b => { b.appendValueInput('ITEM').appendField(t('blk.qg_item_hidden'));
     b.appendDummyInput().appendField(new Blockly.FieldDropdown([[t('blk.qg_item_hidden.hide'), 'true'], [t('blk.qg_item_hidden.show'), 'false']]), 'HOW'); b.setInputsInline(true); },
@@ -304,7 +311,7 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.events'), colour: String(COLOR.event), contents: Object.keys(EVENT_BLOCKS).map(block)},
     {kind: 'category', name: t('blk.cat.game'), colour: String(COLOR.action), contents: [
       {kind: 'block', type: 'qg_say', inputs: {TEXT: shadowText(t('blk.say-example'))}},
-      {kind: 'block', type: 'qg_popup', inputs: {TEXT: shadowText(t('blk.say-example'))}}, block('qg_on_close'), block('qg_close_popup'),
+      {kind: 'block', type: 'qg_popup', inputs: {TEXT: shadowText(t('blk.say-example'))}}, block('qg_on_close'), block('qg_close_popup'), block('qg_sound'),
       {kind: 'block', type: 'qg_end_game', inputs: {TEXT: shadowText(t('play.ended'))}},
       {kind: 'block', type: 'qg_points', inputs: {N: shadowNum(10)}},
       block('qg_open'),

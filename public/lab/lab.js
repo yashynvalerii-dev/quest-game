@@ -4,7 +4,9 @@
 // Nothing here touches real games: the lab keeps its own state in this browser (localStorage) and a local
 // "server" that stores synced events once.
 import {h} from '../ui/h.js';
-import {cacheQuestEmoji} from '../ui/emoji.js';
+import {cacheQuestEmoji, ASSET_CACHE} from '../ui/emoji.js';
+import {playSound, unlockOnTouch, soundOn, setSoundOn, cacheSounds} from '../ui/sounds.js';
+import {UI_SOUNDS} from '../engine/sounds.js';
 import {t} from '../i18n.js';
 import {record, errorData} from '../diagnostics.js';
 import {createAreaSource, BROKER_MIRRORS} from '../map/areas.js';
@@ -116,6 +118,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     const r = apply(quest, p.state, ev);
     p.state = r.state;
     for (const n of r.notes) noteToLog(p, n);
+    soundsOf(p, r.notes);
     if (sync && !(ev.type === 'tick')) {
       p.outbox = enqueue(p.outbox, p.id, ev);
       trySync(p);
@@ -194,6 +197,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       }});
       await packs.set(quest.id, packRecord(quest, areaEntry, r.bytes, APP.version));
       await cacheQuestEmoji(quest); // the quest's pictures go with the map: play without a connection
+      await cacheSounds(ASSET_CACHE); // and the interface sounds (≈ 0.5 MB)
       pack = {state: 'ready', size: sizeText(r.bytes)};
       journal(null, t('lab.log.pack', sizeText(r.bytes)));
       pmap?.setObjects(objects);
@@ -462,7 +466,25 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
           h('button', {type: 'button', class: 'ed-add', onclick: addPlayer}, t('lab.add-player')),
           h('p', {class: 'ed-note'}, t('lab.how'))),
         h('section', {class: 'lab-center'}, ui.map, ui.controls),
-        h('aside', {class: 'lab-right'}, h('div', {class: 'phone-frame'}, ui.phone), ui.side, testsPanel())));
+        h('aside', {class: 'lab-right'}, h('div', {class: 'phone-frame'}, ui.phone), soundToggle(), ui.side, testsPanel())));
+    // interface sounds (owner 2026-12-06): a press on the phone clicks; the first touch allows sound at all
+    unlockOnTouch(ui.phone);
+    ui.phone.addEventListener('pointerdown', e => { if (e.target.closest?.('button, summary, .button')) playSound(UI_SOUNDS.press); }, {capture: true});
+  }
+  function soundToggle() {
+    const b = h('button', {type: 'button', class: 'button lab-sound', onclick: () => { setSoundOn(!soundOn()); b.textContent = t(soundOn() ? 'lab.sound.on' : 'lab.sound.off'); }},
+      t(soundOn() ? 'lab.sound.on' : 'lab.sound.off'));
+    return b;
+  }
+  // the phone shown in the lab sounds like a real one: the scenario's sounds, else the interface's own feedback
+  function soundsOf(p, notes) {
+    if (p !== P() || !notes.length) return;
+    const own = notes.filter(n => n.type === 'sound').slice(0, 3);
+    if (own.length) { for (const n of own) playSound(n.node); return; }
+    const kinds = notes.map(n => n.type === 'item-got' ? 'got' : n.type === 'item-lost' ? 'lost' : n.type === 'popup' ? 'popup' : n.type === 'asked' ? 'ask'
+      : n.type === 'refused' && !['not-inside', 'finished'].includes(n.reason) ? 'refused' : null).filter(Boolean);
+    const pick = ["refused", "got", "popup", "ask", "lost"].find(k => kinds.includes(k));
+    if (pick) playSound(UI_SOUNDS[pick]);
   }
 
   function paint(force = false) {

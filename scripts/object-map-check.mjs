@@ -356,6 +356,10 @@ async function labCheck(browser, base, shotOf, errors) {
   await shot('6-lab-choice');
   // Lost clicks (scenario department 2026-12-06): 30 presses on the phone, each held over a redraw (the lab redraws
   // twice a second, time ×60) — every press switches the tab exactly once
+  // interface sounds (owner 2026-12-06): the toggle is there and the files are served
+  const sound = await page.evaluate(async () => ({toggle: Boolean(document.querySelector('.lab-sound')),
+    file: (await fetch('/assets/sounds/select_001.mp3')).ok, picture: (await fetch('/assets/emoji/1f4e6.svg')).ok}));
+  if (!sound.toggle || !sound.file || !sound.picture) throw new Error(`lab sound: ${JSON.stringify(sound)}`);
   let lost = 0;
   for (let i = 0; i < 30; i++) {
     const want = i % 2 ? 'Сейчас' : 'Дневник';
