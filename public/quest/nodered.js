@@ -228,20 +228,15 @@ function taskOf(n, id, err) {
   const needText = String(n.need ?? 'all').trim();
   const need = needText === 'any' || needText === 'all' || needText === '' ? (needText || 'all') : Number(needText);
 
-  const points = clean({base: num(n.points), norm: text(n.norm) || undefined, late: num(n.late), early: num(n.early), min: num(n.min)});
-  const hints = (Array.isArray(n.hints) ? n.hints : []).filter(h => text(h?.text)).map(h => clean({
-    text: text(h.text), cost: num(h.cost), when: num(h.idle) ? {idle: `${num(h.idle)}m`} : undefined,
-  }));
-  if (n.hidden && n.reserve) err('nr.hidden-reserve', n);
+  // Free Play (owner 2026-12-06): base points only; the hint ladder, eggs, reserve tasks and time norms are gone —
+  // the frozen palette may still send them, the importer drops them
+  const points = clean({base: num(n.points)});
   return clean({
     id, type: 'task', title: text(n.title), text: text(n.text), revision: 1,
     show: {mode: n.show || 'text'},
     place: placeOf(n, err),
     checks: {need, list},
     points: Object.keys(points).length ? points : undefined,
-    hints: hints.length ? hints : undefined,
-    hidden: n.hidden ? true : undefined,
-    reserve: n.reserve ? true : undefined,
   });
 }
 

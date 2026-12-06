@@ -31,14 +31,11 @@ test('the example scheme converts to the engine demo quest', () => {
   assert.deepEqual(q.edges.map(edgeKey).sort(), demo.edges.map(edgeKey).sort());
   assert.deepEqual(q.vars, demo.vars);
   const t1 = q.nodes.find(n => n.id === 't1');
-  assert.deepEqual(t1.hints, demo.nodes.find(n => n.id === 't1').hints);
   assert.deepEqual(t1.points, demo.nodes.find(n => n.id === 't1').points);
   assert.deepEqual(q.nodes.find(n => n.id === 't2').checks, demo.nodes.find(n => n.id === 't2').checks);
   assert.deepEqual(q.nodes.find(n => n.id === 't3').checks, demo.nodes.find(n => n.id === 't3').checks);
   assert.deepEqual(q.nodes.find(n => n.id === 'p1').tasks, ['g1', 'g2', 'g3']);
   assert.equal(q.nodes.find(n => n.id === 'p1').need, 2);
-  assert.equal(q.nodes.find(n => n.id === 'egg').hidden, true);
-  assert.equal(q.nodes.find(n => n.id === 'r1').reserve, true);
 
   // The documented lab test file passes on the imported quest exactly as on the built-in one.
   const md = readFileSync(new URL('../docs/LAB_RUN_FORMAT.md', import.meta.url), 'utf8');
@@ -70,12 +67,12 @@ test('warnings: an "else" output above a condition, wires out of a parallel task
   const g1 = flow.find(n => n.qid === 'g1');
   g1.rules = [{label: '', when: '', do: ''}];
   g1.wires = [[flow.find(n => n.qid === 'endBad').id]];
-  flow.find(n => n.qid === 'r1').d = true;
+  flow.find(n => n.qid === 'g2').d = true;
   const r = nodeRedToQuest(flow);
   assert.deepEqual(errors(r), []);
   assert.deepEqual(warnings(r).sort(), ['nr.after-plain', 'nr.disabled', 'nr.parallel-task-wire']);
   assert.ok(!r.quest.edges.some(e => e.from === 'g1'));
-  assert.ok(!r.quest.nodes.some(n => n.id === 'r1'));
+  assert.ok(!r.quest.nodes.some(n => n.id === 'g2'));
 });
 
 test('ids: empty block ids are derived from Node-RED ids; the quest id must be lowercase', () => {
@@ -268,7 +265,7 @@ test('«Проверить квест» in Node-RED: one result per quest tab, e
   assert.equal(r.quests.length, 1);
   const q = r.quests[0];
   assert.equal(q.title, 'Демо: Каменный лес');
-  assert.equal(q.errors, 8); // the example has no points: one error per task
+  assert.equal(q.errors, 6); // the example has no points: one error per task
   const marked = errorsByBlock(r);
   const t1 = flow.find(n => n.qid === 't1');
   assert.match(marked[t1.id][0], /Точка задания не поставлена/);

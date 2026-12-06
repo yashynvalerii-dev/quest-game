@@ -178,6 +178,9 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ed-act-head b { font-size: 15px; }
 .ed-act-head small { color: var(--muted); font-size: 13px; }
 .ed-act-head.is-selected { border: 2px solid var(--accent); background: #22382c; }
+.ed-place-menu { display: flex; flex-direction: column; gap: 6px; min-width: 210px; color: #14231c; }
+.ed-place-menu b { font-size: 14px; }
+.ed-place-menu .button { width: 100%; justify-content: flex-start; text-align: left; min-height: 34px; font-size: 14px; }
 .ed-area-cards { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .ed-area-card { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .ed-area-card.is-hidden { opacity: 0.6; }

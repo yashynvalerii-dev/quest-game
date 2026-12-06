@@ -65,6 +65,7 @@ async function shots() {
   await page.waitForFunction(() => /\d/.test(document.querySelector('.ed-area-status')?.textContent || ''), null, {timeout: 60000});
   await page.waitForTimeout(2500); // OSM tiles
   const probes = [];
+  let menuTask = '';
   const shot = async name => page.screenshot({path: join(OUT, `${name}.png`)});
   await shot('1-overlay');
   // hover + click on a 5×4 grid of the map: what does the organizer get under the cursor?
@@ -77,9 +78,15 @@ async function shots() {
     await page.mouse.click(x, y);
     await page.waitForTimeout(80);
     const card = await page.locator('.ed-props h2').first().innerText().catch(() => '');
-    probes.push({cell: `${ix},${iy}`, hover, card});
+    // Free Play: a click on an empty spot asks what to put there (zone / character / item / task)
+    const menu = await page.locator('.ed-place-menu').isVisible().catch(() => false);
+    probes.push({cell: `${ix},${iy}`, hover, card, menu});
+    // the first menu: «📍 Задание → …» puts a task of the first activity there
+    if (menu && !menuTask) { await page.locator('.ed-place-menu button', {hasText: 'Задание'}).first().click(); menuTask = await page.locator('.ed-props h2').first().innerText(); }
   }
   await shot('2-card');
+  if (!probes.some(p => p.menu) || !/^№1 /.test(menuTask)) throw new Error(`studio: map menu ${JSON.stringify({menuTask, menus: probes.filter(p => p.menu).length})}`);
+  await page.evaluate(() => window.__map.closePopup());
   await page.locator('.ed-layer', {hasText: 'OSM'}).locator('input[type=checkbox]').uncheck();
   await page.waitForTimeout(600);
   await shot('3-objects-only');
@@ -135,12 +142,15 @@ async function shots() {
   await page.waitForSelector('.ed-map .leaflet-control-minimap', {timeout: 30000});
   studio.fullscreen = await page.locator('.ed-map .leaflet-control-zoom-fullscreen, .ed-map .fullscreen-icon').count();
   if (!studio.fullscreen) throw new Error('studio: no full screen button');
+  await page.evaluate(() => window.__map.closePopup());
   await page.locator('.ed-left button', {hasText: '+ Зона'}).click();
-  await page.locator('.ed-map .leaflet-pm-icon-rectangle').first().click();
-  const mb = await page.locator('.ed-map').boundingBox();
-  await page.mouse.click(mb.x + mb.width * 0.35, mb.y + mb.height * 0.35);
-  await page.waitForTimeout(200);
-  await page.mouse.click(mb.x + mb.width * 0.5, mb.y + mb.height * 0.55);
+  // the rectangle tool is there; a drawn rectangle (Geoman «pm:create») becomes a zone of that form. Clicks of the tool
+  // land on whatever lies under them (objects, markers), so the shape is handed over the way Geoman hands it over.
+  studio.drawTool = await page.locator('.ed-map .leaflet-pm-icon-rectangle').count();
+  await page.evaluate(() => {
+    const m = window.__map, c = m.getCenter(), d = 0.0008;
+    m.fire('pm:create', {shape: 'Rectangle', layer: window.L.rectangle([[c.lat - d, c.lng - d * 1.5], [c.lat + d, c.lng + d * 1.5]])});
+  });
   await page.waitForTimeout(800);
   studio.zones = await page.locator('.ed-left li', {hasText: 'Зона'}).count();
   studio.zoneCard = (await page.locator('.ed-props').innerText()).replace(/\s+/g, ' ').slice(0, 120);

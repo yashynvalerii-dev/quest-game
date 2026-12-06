@@ -8,14 +8,13 @@ const quest = {nodes: [
   {id: 'b', type: 'task', title: 'Секрет', show: {mode: 'text'}, place},
   {id: 'c', type: 'task', title: 'Далеко', show: {mode: 'distance'}, place},
   {id: 'd', type: 'task', title: 'Пройдено', show: {mode: 'map-point'}, place},
-  {id: 'e', type: 'task', title: 'Тайник', hidden: true, show: {mode: 'map-point'}, place},
   {id: 'f', type: 'task', title: 'Было тайно', show: {mode: 'text'}, place},
 ]};
 const item = (id, show, extra = {}) => ({kind: 'task', id, title: id, show, place, ...extra});
 
-test('player map: current tasks by «по пути видно», done grey, eggs and secret places never', () => {
-  const view = {items: [item('a', 'map-point'), item('b', 'text'), item('c', 'distance'), item('e', 'map-point', {hidden: true}), {kind: 'choice', id: 'x'}]};
-  const state = {done: {d: {}, f: {}, e: {}}};
+test('player map: current tasks by «по пути видно», done grey, secret places never', () => {
+  const view = {items: [item('a', 'map-point'), item('b', 'text'), item('c', 'distance'), {kind: 'choice', id: 'x'}]};
+  const state = {done: {d: {}, f: {}}};
   assert.deepEqual(playerPlaces(quest, view, state).map(p => [p.id, p.status]), [['a', 'active'], ['d', 'done']]);
   assert.deepEqual(playerPlaces(quest, {items: []}, {done: {}}), []);
 });

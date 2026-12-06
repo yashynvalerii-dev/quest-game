@@ -19,7 +19,7 @@ export const SUPPORTED = Object.freeze({
   place: ['circle', 'object'], // object = an object of the Broker map, counted by its contour (Э2)
   show: ['text', 'map-point', 'distance'],
   checks: ['gps', 'code', 'qr', 'answer'],
-  scoring: ['none', 'fixed', 'timed'],
+  scoring: ['none', 'fixed'], // Free Play (owner 2026-12-06): «с нормой времени» removed — time bonuses are blocks
   mode: ['event', 'self'],
   fog: ['off', 'on'], // Free Play stage 3: the fog of war from the start (blocks switch it any time)
   check: ['off', 'button', 'auto'], // Free Play: the robot check — off / on «▶ Играть» (default) / after every change
@@ -31,7 +31,7 @@ export const RADIUS_PRESETS = Object.freeze([15, 30, 50]);
 export const LIMITS = Object.freeze({
   title: 120, text: 2000, button: 40, nodes: 200, participants: 500,
   radiusMin: 1, radiusMax: 1000, radiusGpsWarn: 10, playerRadiusMax: 200, exitBufferMax: 100,
-  checks: 6, hints: 10, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50, names: 500, labels: 200, shapePoints: 2000, items: 200, itemProps: 30, zones: 100, timers: 20, timerSeconds: 86400, characters: 100, commands: 10, command: 40, activities: 50,
+  checks: 6, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50, names: 500, labels: 200, shapePoints: 2000, items: 200, itemProps: 30, zones: 100, timers: 20, timerSeconds: 86400, characters: 100, commands: 10, command: 40, activities: 50,
 });
 
 // Participant codes: 6 symbols without look-alikes (no 0/O, 1/I/L), owner decision 2026-11-01.
@@ -100,7 +100,7 @@ function upgrade(q) {
   if (q.start === undefined) return q;
   if (!Array.isArray(q.activities) && Array.isArray(q.nodes)) {
     q.activities = q.start ? [{id: MAIN_ACTIVITY, title: 'Основная', start: q.start}] : [];
-    if (q.start) for (const n of q.nodes) if (n && typeof n === 'object' && !(n.type === 'task' && (n.hidden || n.reserve))) n.activity ??= MAIN_ACTIVITY;
+    if (q.start) for (const n of q.nodes) if (n && typeof n === 'object') n.activity ??= MAIN_ACTIVITY;
   }
   delete q.start;
   return q;
@@ -114,8 +114,7 @@ export function upgraded(quest) {
   return upgradedCache.get(quest);
 }
 
-/** Free Play stage 2: the activity a step belongs to (eggs and reserve tasks belong to none — they are the world's). */
-export const isFree = n => n?.type === 'task' && Boolean(n.hidden || n.reserve);
+
 
 // ---------------------------------------------------------------------------------------------------------------
 // Validation
@@ -241,16 +240,14 @@ export function validateQuest(input) {
     if (n.type === 'parallel') for (const t of n.tasks || []) if (nodes.has(t)) { out.get(n.id).push(t); inParallel.set(t, n.id); }
   }
   for (const [t, par] of inParallel) out.set(t, [par]);
-  const free = isFree; // eggs and reserve tasks live outside the route
-
   for (const [id, node] of nodes) {
-    if (!NODE_TYPES.includes(node.type) || node.type === 'finish' || free(node)) continue;
+    if (!NODE_TYPES.includes(node.type) || node.type === 'finish') continue;
     if (out.get(id).length === 0) warn('node.dead-end', id);
   }
 
   if (Array.isArray(quest.edges)) for (const a of acts) {
     const own = new Map([...nodes].filter(([, n]) => n.activity === a.id));
-    if (a.start && own.has(a.start)) checkGraph(a.start, own, out, free, err, warn);
+    if (a.start && own.has(a.start)) checkGraph(a.start, own, out, err, warn);
   }
   return result(issues);
 }
@@ -259,7 +256,7 @@ export function validateQuest(input) {
 function checkActivities(quest, nodes, err, warn) {
   const list = [];
   if (quest.activities === undefined) {
-    for (const [id, n] of nodes) if (!isFree(n)) err('node.activity', id, {activity: ''});
+    for (const [id] of nodes) err('node.activity', id, {activity: ''});
     return list;
   }
   if (!Array.isArray(quest.activities) || quest.activities.length > LIMITS.activities) { err('quest.activities', undefined, {max: LIMITS.activities}); return list; }
@@ -278,7 +275,7 @@ function checkActivities(quest, nodes, err, warn) {
     list.push(a);
   }
   for (const [id, n] of nodes) {
-    if (n.activity === undefined ? !isFree(n) : !ids.has(n.activity)) err('node.activity', id, {activity: String(n.activity ?? '')});
+    if (!ids.has(n.activity)) err('node.activity', id, {activity: String(n.activity ?? '')});
   }
   return list;
 }
@@ -375,26 +372,17 @@ function checkTask(task, quest, err, warn) {
 
   if (task.points !== undefined) {
     const pt = task.points;
-    const ok = isObj(pt) && ['base', 'late', 'early', 'min'].every(k => pt[k] === undefined || num(pt[k], -LIMITS.points, LIMITS.points))
-      && (pt.norm === undefined || DURATION_RE.test(String(pt.norm)) || num(pt.norm, 0, 100000));
+    const ok = isObj(pt) && Object.keys(pt).every(k => k === 'base') && (pt.base === undefined || num(pt.base, -LIMITS.points, LIMITS.points));
     if (!ok) err('points.bad', id);
     else if (((quest.activities || []).find(a => a.id === task.activity)?.scoring || quest.settings?.scoring || 'none') === 'none' && Number(pt.base)) warn('points.ignored', id);
   }
-  const hints = task.hints;
-  if (hints !== undefined) {
-    if (!Array.isArray(hints) || hints.length > LIMITS.hints) err('hints.bad', id);
-    else hints.forEach((h, i) => {
-      if (!isObj(h) || !isText(h.text, LIMITS.text)) err('hints.text', id, {n: i + 1});
-      else if (h.cost !== undefined && !num(h.cost, 0, LIMITS.points)) err('hints.cost', id, {n: i + 1});
-      else if (h.when === undefined && h.cost === undefined) { /* a free hint by button — fine */ }
-    });
-  }
-  if (task.hidden && task.reserve) err('task.hidden-reserve', id);
+  // Free Play (owner 2026-12-06): the hint ladder, eggs and reserve tasks are gone — blocks, hidden zones and activities
+  for (const field of ['hints', 'hidden', 'reserve']) if (task[field] !== undefined) err('task.removed', id, {field});
 }
 
-// Every node must be reachable from the start (eggs and reserve tasks excepted), and from every reachable node some
+// Every node must be reachable from the start, and from every reachable node some
 // finish must be reachable (otherwise the player is stuck in a dead end or in a loop without an exit).
-function checkGraph(start, nodes, out, free, err, warn) {
+function checkGraph(start, nodes, out, err, warn) {
   const reachable = walk([start], id => out.get(id));
   const back = new Map([...nodes.keys()].map(id => [id, []]));
   for (const [from, list] of out) for (const to of list) back.get(to)?.push(from);
@@ -402,8 +390,7 @@ function checkGraph(start, nodes, out, free, err, warn) {
   const canFinish = walk(finishes, id => back.get(id));
 
   if (finishes.length && !finishes.some(id => reachable.has(id))) warn('quest.finish-unreachable');
-  for (const [id, node] of nodes) {
-    if (free(node)) continue;
+  for (const [id] of nodes) {
     if (!reachable.has(id)) warn('node.unreachable', id);
     else if (finishes.length && !canFinish.has(id)) warn('node.no-way-to-finish', id);
   }
@@ -427,7 +414,7 @@ export const ITEM_WHERE = ['nowhere', 'player', 'step'];
 function checkItems(quest, err) {
   if (quest.items === undefined) return;
   if (!Array.isArray(quest.items) || quest.items.length > LIMITS.items) { err('quest.items'); return; }
-  const steps = new Set((quest.nodes || []).map(n => n?.id));
+  const steps = new Set([...(quest.nodes || []).map(n => n?.id), ...(Array.isArray(quest.zones) ? quest.zones.map(z => z?.id) : [])]); // a step or a zone (Free Play)
   const seen = new Set();
   for (const it of quest.items) {
     const id = String(it?.id ?? '');

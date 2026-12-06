@@ -44,7 +44,7 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
         // 2г-1: the protocol of every activity — each run with its end reason, check points (time from the run's start,
         // order), missed steps of the activity, the score lines with their reasons
         protocol: (v.activities || []).filter(a => a.runs).map(a => {
-          const own = quest.nodes.filter(n => n.activity === a.id && n.type === 'task' && !n.hidden && !n.reserve).map(n => n.id);
+          const own = quest.nodes.filter(n => n.activity === a.id && n.type === 'task').map(n => n.id);
           const runs = [...a.history, ...(a.state === 'running' ? [{n: a.runs, since: a.since, at: null, state: 'running', reason: null, points: a.points, kp: a.kp, log: a.log}] : [])];
           return {id: a.id, title: a.title, runs: runs.map(r => ({n: r.n, state: r.state, reason: r.reason, time: mmss((r.at ?? now) - r.since), points: r.points,
             kp: r.kp.map((k, i) => ({order: i + 1, step: k.step, title: title(k.step), time: mmss(k.at - r.since), points: k.points, checks: k.checks})),
@@ -69,7 +69,6 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
         commandsOff: Object.entries(st.cmds || {}).filter(([, on]) => on === false).map(([k]) => k),
         done: Object.entries(st.done).map(([id, d]) => ({id, title: title(id), minutes: Math.round((d.ms || 0) / 6000) / 10, points: d.points ?? null, failed: Boolean(d.failed)})),
         waiting: Object.keys(st.waiting).map(title),
-        hints: st.diary.filter(d => d.kind === 'hint').length,
         wrong: Object.values(st.active).reduce((s, a) => s + (a.attempts || 0), 0),
         diary: st.diary.slice(-DIARY_MAX).map(d => ({kind: d.kind, text: d.text || (d.node ? title(d.node) : '')})),
       };
@@ -104,7 +103,7 @@ export function reportMarkdown(r) {
       `- Рядом с кнопками: ${p.near.length ? p.near.map(o => `${o.id} [${o.commands.join(', ')}]`).join('; ') : '—'}`,
       `- Персонажи: ${Object.keys(p.chars).length ? Object.entries(p.chars).map(([k, c]) => `${k}: ${c.shown ? 'виден' : 'скрыт'}${c.moved ? ', перемещён' : ''}`).join('; ') : '—'}${p.commandsOff.length ? `; выключены команды: ${p.commandsOff.join(', ')}` : ''}`,
       `- Выполнено: ${p.done.length ? p.done.map(d => `${d.title}${d.failed ? ' (не справился)' : ''} ${d.minutes} мин${d.points !== null ? `, ${d.points} б.` : ''}`).join('; ') : '—'}`,
-      `- Неверных ответов: ${p.wrong}; подсказок: ${p.hints}; прошёл ${p.walkedM} м, переносов ${p.teleports}, очередь без связи ${p.queued}`, '',
+      `- Неверных ответов: ${p.wrong}; прошёл ${p.walkedM} м, переносов ${p.teleports}, очередь без связи ${p.queued}`, '',
       'Дневник игрока (последние записи):', '', ...(p.diary.length ? p.diary.map(d => `- ${d.kind}: ${d.text}`) : ['- пусто']), '');
   }
   out.push('## Журнал лаборатории', '', ...(r.journal.length ? r.journal.map(j => `- ${j.t} ${j.who ? `[${j.who}] ` : ''}${j.text}`) : ['- пусто']), '');

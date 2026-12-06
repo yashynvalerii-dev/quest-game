@@ -73,22 +73,22 @@ test('conditions: flags, counters, time windows, idle, nesting', () => {
   assert.equal(evaluate({script: 'boom'}, {...ctx, scripts: {boom: () => { throw new Error('x'); }}}), false);
 });
 
-test('demo, the good ending: GPS + confirm, choice with effects, code check, 2 of 3 giants, timed points', () => {
+test('demo, the good ending: GPS + confirm, choice with effects, code check, 2 of 3 giants, points', () => {
   const p = player();
   p.run({type: 'start'});
-  assert.deepEqual(Object.keys(p.st.active).sort(), ['egg', 't1'], 'the egg waits silently');
-  assert.deepEqual(viewOf(Q, p.st).items.map(i => i.id), ['t1'], 'the egg is not shown');
+  assert.deepEqual(Object.keys(p.st.active), ['t1']);
+  assert.deepEqual(viewOf(Q, p.st).items.map(i => i.id), ['t1']);
   assert.equal(p.run({type: 'confirm', node: 't1'})[0].reason, 'not-inside');
   assert.ok(p.stand(node('t1').place).some(n => n.type === 'arrived'));
   p.run({type: 'confirm', node: 't1'});
-  assert.equal(p.st.done.t1.points, 10, 'within the 10 min norm');
+  assert.equal(p.st.done.t1.points, 10);
   assert.deepEqual(viewOf(Q, p.st).items[0].options.map(o => o.id), ['t2', 't3']);
   p.run({type: 'choose', node: 'c1', option: 't3'});
   assert.deepEqual(p.st.vars, {path: 'scrolls', trust: 1});
   assert.ok(!p.st.active.c1, 'the other path is closed');
   p.run({type: 'submit', node: 't3', kind: 'code', value: 'johannes platz'});
   assert.ok(p.st.done.t3, 'any one check is enough');
-  assert.deepEqual(Object.keys(p.st.active).sort(), ['egg', 'g1', 'g2', 'g3', 'p1']);
+  assert.deepEqual(Object.keys(p.st.active).sort(), ['g1', 'g2', 'g3', 'p1']);
   p.stand(node('g1').place); p.run({type: 'confirm', node: 'g1'});
   p.stand(node('g3').place); p.run({type: 'confirm', node: 'g3'});
   assert.ok(!p.st.active.g2, 'two of three are enough, the third closes');
@@ -98,17 +98,13 @@ test('demo, the good ending: GPS + confirm, choice with effects, code check, 2 o
   assert.equal(p.run({type: 'confirm', node: 'g2'})[0].type, 'refused'); // Free Play: the chain is over (the world is not)
 });
 
-test('demo, the bad ending: wrong answers run out, hints cost points, late points shrink', () => {
+test('demo, the bad ending: wrong answers run out; a late task gives its plain points (no time norm any more)', () => {
   const p = player();
   p.run({type: 'start'});
-  p.wait(3 * 60000 + 1000);
-  assert.equal(p.st.active.t1.hints.length, 1, 'free hint after 3 idle minutes');
-  assert.deepEqual(viewOf(Q, p.st).items[0].nextHint, {index: 1, cost: 5});
-  p.run({type: 'hint', node: 't1', index: 1});
-  assert.equal(p.st.points, -5);
-  p.wait(10 * 60000);
+  p.wait(13 * 60000);
   p.stand(node('t1').place); p.run({type: 'confirm', node: 't1'});
-  assert.equal(p.st.done.t1.points, 6, '13 min 5 s: every started late minute costs 1 (10 − 4), never below 3');
+  assert.equal(p.st.done.t1.points, 10);
+  assert.equal(p.run({type: 'hint', node: 't1', index: 0})[0].reason, 'unknown-event', 'the hint ladder is gone');
   p.run({type: 'choose', node: 'c1', option: 't2'});
   for (const v of ['5', '6']) assert.equal(p.run({type: 'submit', node: 't2', kind: 'answer', value: v})[0].type, 'wrong');
   const last = p.run({type: 'submit', node: 't2', kind: 'answer', value: '8'});
@@ -119,18 +115,10 @@ test('demo, the bad ending: wrong answers run out, hints cost points, late point
   assert.equal(p.st.finished.node, 'endBad');
 });
 
-test('easter egg shows itself on the spot; organizer gives a reserve task and a message', () => {
+test('organizer: a message to the player; «give a task» is gone with reserve tasks', () => {
   const p = player();
   p.run({type: 'start'});
-  p.stand(node('egg').place);
-  assert.ok(viewOf(Q, p.st).items.some(i => i.id === 'egg'));
-  p.run({type: 'confirm', node: 'egg'});
-  assert.equal(p.st.done.egg.points, 20);
-  assert.deepEqual(viewOf(Q, p.st).eggs, {found: 1, total: 1});
-  p.run({type: 'organizer', action: 'give', node: 'r1'});
-  assert.ok(p.st.active.r1);
-  p.stand(node('r1').place); p.run({type: 'confirm', node: 'r1'});
-  assert.ok(p.st.done.r1 && !p.st.finished, 'an extra task ends by itself, the game goes on');
+  assert.equal(p.run({type: 'organizer', action: 'give', node: 't2'})[0].reason, 'unknown-action');
   p.run({type: 'organizer', action: 'message', text: 'Площадь перекрыта'});
   assert.equal(p.st.diary.at(-1).text, 'Площадь перекрыта');
 });
@@ -213,8 +201,8 @@ test('lab run files: the documented example passes on the demo quest; wrong expe
     {player: 'a', do: 'start'}, {player: 'b', do: 'start'}, {do: 'wait', minutes: 4},
     {player: 'a', expect: {open: ['t1']}}, {player: 'a', do: 'confirm', node: 't1', expect: {refused: 'not-inside'}},
     {player: 'b', do: 'at', node: 't1'}, {player: 'b', do: 'confirm', node: 't1'}, {player: 'b', expect: {done: ['t1'], open: ['c1']}},
-    {player: 'a', do: 'hint', node: 't1'}, {player: 'a', expect: {points: -5}}]};
+    {player: 'a', expect: {points: 0}}, {player: 'b', expect: {points: 10}}]};
   const r2 = runLab(Q, two);
   assert.equal(r2.ok, true, JSON.stringify(r2.results.filter(x => !x.pass)));
-  assert.deepEqual(checkRunFile({format: 'x', version: 1, steps: [{do: 'fly'}]}), ['format', 'step 1: unknown do "fly"']);
+  assert.deepEqual(checkRunFile({format: 'x', version: 1, steps: [{do: 'fly'}, {do: 'hint'}]}), ['format', 'step 1: unknown do "fly"', 'step 2: unknown do "hint"']);
 });
