@@ -139,6 +139,8 @@
   },
   "studio": {
     "vars": 1,
+    "classTitle": "Механические детали",
+    "classText": "Шестерёнки и пружины",
     "help": 7,
     "helpLink": "#help/items",
     "items": 1,
@@ -184,12 +186,12 @@
     "pmap": {
       "normal": {
         "street": 3,
-        "place": 5
+        "place": 6
       },
       "me": 1,
       "large": {
         "street": 3,
-        "place": 2
+        "place": 4
       },
       "scale": "1.3"
     },
