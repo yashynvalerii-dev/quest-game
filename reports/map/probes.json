@@ -1,5 +1,5 @@
 {
-  "status": "Объектов: 10 030",
+  "status": "Объектов: 10 032",
   "credit": " Leaflet | © OpenStreetMap contributors (ODbL) · GameGIS Broker",
   "probes": [
     {
@@ -76,7 +76,7 @@
     },
     {
       "cell": "3,3",
-      "hover": "Проезд",
+      "hover": "Проезд · покрытие: asphalt",
       "card": "Проезд",
       "menu": false
     },
@@ -153,7 +153,7 @@
     "items": 1,
     "instance": 1,
     "dialog": "Страж: Стой!\n\nЯ свой\nУйти",
-    "toolbox": 19,
+    "toolbox": 20,
     "library": 1,
     "itemFlyout": 54,
     "logicFull": 1,
@@ -190,7 +190,7 @@
   },
   "editor": {
     "codeChars": 267,
-    "blocks": 168,
+    "blocks": 172,
     "playing": "#lab",
     "findings": []
   },
@@ -205,7 +205,7 @@
       },
       "me": 1,
       "large": {
-        "street": 2,
+        "street": 3,
         "place": 1
       },
       "scale": "1.3"
@@ -217,6 +217,19 @@
       "packReady": 0,
       "phone": "Две тропы Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков. Читающая Дева Хранилище Свитков"
     }
+  },
+  "minigame": {
+    "canvas": [
+      129,
+      129
+    ],
+    "acts": [
+      {
+        "type": "minigame-end",
+        "name": "взлом",
+        "result": "solved"
+      }
+    ]
   },
   "errors": []
 }
