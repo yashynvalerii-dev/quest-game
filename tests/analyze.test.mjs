@@ -65,6 +65,8 @@ test('a stopped robot check is not a passed one; a finished background run is us
   const stopped = buildReport(q, 'onStart(function () {});', {stopped: {states: 120}});
   assert.ok(stopped.findings.some(f => f.code === 'an.robot-stopped' && f.params.states === 120));
   assert.equal(stopped.robot, null);
+  assert.equal(stopped.stopped, true);
+  assert.equal(stopped.ok, false); // never a passed check — «Играть всё равно» is the player's own choice
   const fake = {states: 7, limit: false, finishes: {reached: [], never: []}, steps: {opened: [], never: []}, activities: {started: [], never: []}, stuck: [], scriptErrors: [], refused: []};
   assert.equal(buildReport(q, 'onStart(function () {});', {run: fake}).robot.states, 7);
 });

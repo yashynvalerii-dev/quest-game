@@ -254,7 +254,7 @@ export function buildReport(quest, code, {extra = [], robot = true, logic = true
     for (const r of run.refused) findings.push({level: 'warning', kind: 'run', code: 'an.refused', params: {reason: r.reason, step: r.node ?? '', path: r.path.join(' → ')}});
     if (run.limit) findings.push({level: 'warning', kind: 'run', code: 'an.limit', params: {states: run.states}});
   }
-  return {ok: !findings.some(f => f.level === 'error'), findings, robot: run, at: new Date().toISOString()};
+  return {ok: !findings.some(f => f.level === 'error') && !stopped, findings, robot: run, stopped: Boolean(stopped), at: new Date().toISOString()};
 }
 
 /** The report as Markdown — for the scenarist (copy button now; GitHub Issues later). t: the i18n function. */
