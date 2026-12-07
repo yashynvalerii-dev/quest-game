@@ -536,6 +536,9 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .script-editor .blocklyTreeLabel, .script-editor .blocklyToolboxCategoryLabel,
 .ed-logic .blocklyTreeLabel, .ed-logic .blocklyToolboxCategoryLabel { color: #14231c; font: 600 14px system-ui, sans-serif; }
 .ed-logic .blocklyToolboxDiv, .ed-logic .blocklyToolbox { background: #eef1ec; }
+/* block comments (yellow notes): dark text — the page's light text colour must not leak into them (owner 2026-12-07) */
+.blocklyCommentTextarea, .blocklyComment textarea, .blocklyBubble textarea { color: #1f2a24 !important; caret-color: #1f2a24; font: 14px/1.4 system-ui, sans-serif; }
+.blocklyCommentTextarea::placeholder, .blocklyBubble textarea::placeholder { color: #6b7a71; }
 .script-editor .blocklyTreeSelected .blocklyTreeLabel, .script-editor .blocklyToolboxSelected .blocklyToolboxCategoryLabel,
 .ed-logic .blocklyTreeSelected .blocklyTreeLabel, .ed-logic .blocklyToolboxSelected .blocklyToolboxCategoryLabel { color: #fff; }
 .se-findings { list-style: none; padding: 0; margin: 4px 0 10px; display: grid; gap: 4px; font-size: 14px; }
