@@ -27,6 +27,9 @@ Node-RED prototype log: `docs/NODE_RED_EXPERIMENT.md`.
   `public/locales/` (never in code), version in `public/version.js` (bump with the service worker cache name).
   Map: Leaflet + OpenStreetMap tiles. Firebase SDK straight from Google's CDN.
 - Tests: `npm test` (Node >= 22, `tests/*.test.mjs`); every feature gets its tests.
+- `docs/BLOCKS.md` — the blocks reference for the scenarist, generated from the editor code (owner 2026-12-07); never
+  edit by hand: after changing blocks or the version run `node scripts/blocks-reference.mjs` (a test checks it).
+  In letters to the scenarist, link its sections instead of asking the owner for screenshots.
 - Release (owner decision 2026-11-29, design and test stage — test quests have no value): branch `feature/…` →
   pull request → all CI checks green → Claude merges at once → `Quest Game live` publishes `quest-game-city.web.app` →
   the owner tests there; fixes go in the next release. No preview wait, no per-PR «да».
