@@ -88,3 +88,20 @@ test('the robot plays the shop without errors', () => {
   const r = explore(quest(CODE, SHOP()));
   assert.deepEqual(r.scriptErrors, []);
 });
+
+test('the read-only sandbox is shared but never stale: an action changes the table, the next label shows it; another game — its own values', () => {
+  const code = `${CODE}\nfunction discount(item) { __qgSet(buyPrices, item, 12); return true; }`;
+  const shop = SHOP().replace('+ [Уйти] -> END', '+ [Скидка]\n    ~ temp d = discount("class2")\n    -> shop\n+ [Уйти] -> END');
+  const q = quest(code, shop);
+  const r = play(q, [...near, talk, {type: 'talk-choice', option: 2}]);
+  assert.equal(r.view.talk.choices[0], 'Шестерёнка — 12 монет');
+  assert.equal(play(q, [...near, talk]).view.talk.choices[0], 'Шестерёнка — 30 монет'); // a new game: 30 again
+});
+
+test('the robot gives the same result in the background runner as right here', async () => {
+  const {runRobot} = await import('../public/editor/robot-run.js');
+  const q = quest(CODE, SHOP());
+  const a = explore(q);
+  const b = await runRobot(q).done;
+  assert.deepEqual(JSON.parse(JSON.stringify(b)), JSON.parse(JSON.stringify(a)));
+});

@@ -57,3 +57,14 @@ test('build: the demo is clean; a syntax error stops the build before the robot;
   assert.match(md, /Отчёт сборки/); assert.match(md, /Сценарий не запускается/); assert.match(md, /```js/);
   for (const f of [...ok.findings, ...bad.findings]) assert.doesNotMatch(t(f.code, f.params), /^an\.|^issue\./, f.code);
 });
+
+test('a stopped robot check is not a passed one; a finished background run is used as it is', async () => {
+  const {buildReport} = await import('../public/editor/analyze.js');
+  const q = {format: 'quest-game/scenario', formatVersion: 2, id: 'q-s', title: 's', status: 'draft', settings: {scoring: 'none', mode: 'self', contact: 'x'},
+    vars: [], participants: [], nodes: [], edges: [], zones: [], items: [], characters: [], script: {code: ''}};
+  const stopped = buildReport(q, 'onStart(function () {});', {stopped: {states: 120}});
+  assert.ok(stopped.findings.some(f => f.code === 'an.robot-stopped' && f.params.states === 120));
+  assert.equal(stopped.robot, null);
+  const fake = {states: 7, limit: false, finishes: {reached: [], never: []}, steps: {opened: [], never: []}, activities: {started: [], never: []}, stuck: [], scriptErrors: [], refused: []};
+  assert.equal(buildReport(q, 'onStart(function () {});', {run: fake}).robot.states, 7);
+});

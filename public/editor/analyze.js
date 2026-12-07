@@ -229,7 +229,7 @@ export function logicFindings(quest, code) {
  * The whole build: → {ok (no errors), findings: [{level, kind, code, params}], robot, at}
  * extra — findings from the editor itself (blocks outside events, empty dropdowns).
  */
-export function buildReport(quest, code, {extra = [], robot = true, logic = true} = {}) {
+export function buildReport(quest, code, {extra = [], robot = true, logic = true, run: given = null, stopped = null} = {}) {
   const findings = [...extra];
   const ins = inspectScript(code);
   if (!ins.ok) findings.push({level: 'error', kind: 'build', code: 'an.script', params: {message: ins.error.message, line: ins.error.line ?? ''}});
@@ -242,8 +242,10 @@ export function buildReport(quest, code, {extra = [], robot = true, logic = true
   // robot «off» (Free Play, owner 2026-12-05): integrity only — errors stay, logic warnings go
   if (!logic) for (let i = findings.length - 1; i >= 0; i--) if (findings[i].level !== 'error') findings.splice(i, 1);
   let run = null;
-  if (robot && ins.ok && !findings.some(f => f.level === 'error' && f.kind === 'build')) {
-    run = explore(q);
+  // a stopped check is not a passed one (scenario department 2026-12-07): it stays a warning on the report
+  if (stopped) findings.push({level: 'warning', kind: 'run', code: 'an.robot-stopped', params: {states: stopped.states ?? 0}});
+  if (robot && ins.ok && !stopped && !findings.some(f => f.level === 'error' && f.kind === 'build')) {
+    run = given || explore(q);
     for (const e of run.scriptErrors) findings.push({level: 'error', kind: 'run', code: 'an.run-error', params: {message: e.message, path: e.path.join(' → ')}});
     for (const s of run.stuck) findings.push({level: 'error', kind: 'run', code: 'an.stuck', params: {path: s.path.join(' → ')}});
     for (const f of run.finishes.never) findings.push({level: 'warning', kind: 'run', code: 'an.finish-never', params: {step: f}});
