@@ -41,6 +41,12 @@ mature tools — Wherigo, GDevelop, MakeCode, Blockly, Leaflet plugins…) and a
 Apache, ISC); no GPL in the site (it would force our code open under GPL). Our own code only where nothing fits —
 say so to the owner. Registry of libraries in use and planned: `docs/LIBRARIES.md`.
 
+## Industry standards only, no workarounds (owner rule, 2026-12-07, D-021)
+Game design and programming follow established game-industry and classic programming practice. No hacks, crutches or
+home-made workarounds. When a task can only be done in a non-standard way (no proven pattern fits, the standard way
+is blocked by our stack, or a quick fix would bypass the standard) — **stop and tell the owner before building**:
+what the standard is, why it does not fit, the options. Name the industry source when proposing a solution.
+
 ## Three layers (owner principle, 2026-11-30)
 Engine component only when blocks cannot do it or nearly every quest needs it (own phone screen, saving/team sync,
 offline/speed: backpack, choice prompt, zones, timers). Rules of a particular game — blocks. Repeated recipes (trader,
