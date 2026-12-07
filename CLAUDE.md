@@ -50,6 +50,16 @@ home-made workarounds. When a task can only be done in a non-standard way (no pr
 is blocked by our stack, or a quick fix would bypass the standard) — **stop and tell the owner before building**:
 what the standard is, why it does not fit, the options. Name the industry source when proposing a solution.
 
+## Strategic safety net (owner rule, 2026-12-07, D-026)
+The owner asked to be guarded against strategic mistakes made from lack of experience.
+- When the owner asks, audit the work plan (`public/locales/ru-plan.js`, STATE.md, decision log) against game-industry
+  practice: order of work, dependencies, risks, scope; report findings plainly with sources.
+- When an owner's step would lead the plan away from industry practice (a crutch, wrong order, scope creep, skipping
+  a foundation, an irreversible choice) — **warn at once, before any work**: what the risk is, what the standard is,
+  the alternative. Ask for confirmation; if he confirms, ask once more with the concrete consequences. Only an explicit
+  repeated confirmation lets the step go ahead — then record it as a decision (ADR) with the warning noted.
+  The owner still decides.
+
 ## Three layers (owner principle, 2026-11-30)
 Engine component only when blocks cannot do it or nearly every quest needs it (own phone screen, saving/team sync,
 offline/speed: backpack, choice prompt, zones, timers). Rules of a particular game — blocks. Repeated recipes (trader,
