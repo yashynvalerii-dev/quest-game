@@ -41,7 +41,7 @@ async function stats() {
   return out;
 }
 
-const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml'};
+const TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.wasm': 'application/wasm'};
 function serve() {
   const server = createServer((req, res) => {
     const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -306,9 +306,10 @@ async function shots() {
   const credit = await page.locator('.leaflet-control-attribution').innerText();
   const editor = await editorCheck(browser, base, errors);
   const lab = await labCheck(browser, base, shot, errors);
+  const minigame = await minigameCheck(browser, base, errors);
   await browser.close();
   server.close();
-  const report = {status, credit, probes, texts, studio, editor, lab, errors};
+  const report = {status, credit, probes, texts, studio, editor, lab, minigame, errors};
   writeFileSync(join(OUT, 'probes.json'), assertSafe(JSON.stringify(report, null, 2)) + '\n');
   console.log(`status: ${status}; probes with a card: ${probes.filter(p => p.card).length}/${probes.length}; page errors: ${errors.length}`);
   if (errors.length) throw new Error(`page errors: ${errors.join(' | ')}`);
@@ -473,6 +474,35 @@ async function labCheck(browser, base, shotOf, errors) {
   console.log(`lab: arrived ${here}; phone: ${phone.replace(/\s+/g, ' ').slice(0, 120)}`);
   if (!here) throw new Error('lab: the virtual player never arrived at the first place');
   return {arrived: here, phone, players, pmap, offline};
+}
+
+// D-024: a mini-game of Simon Tatham's collection (WebAssembly) in a phone-sized frame — it loads, a move reaches the
+// game as progress, a solved puzzle reaches the game as «solved» (the collection's own «Solve» presses the end here).
+async function minigameCheck(browser, base, errors) {
+  const page = await browser.newPage({viewport: {width: 390, height: 780}, deviceScaleFactor: 2});
+  page.on('pageerror', e => errors.push(`minigame: ${e}`));
+  await page.goto(`${base}/harness.html`);
+  await page.evaluate(async () => {
+    const {syncMinigame} = await import('/player/minigame.js');
+    document.body.innerHTML = '<div id="ph" style="position:relative;width:390px;height:740px"></div>';
+    window.acts = [];
+    syncMinigame(document.getElementById('ph'), {name: 'взлом', kind: 'net', params: '3x3', seed: '42', save: null}, ev => window.acts.push(ev));
+  });
+  const frame = page.frameLocator('.ph-mini-frame');
+  await frame.locator('#puzzlecanvas').waitFor({timeout: 30000});
+  await page.waitForFunction(() => document.querySelector('.ph-mini-state')?.textContent === '', null, {timeout: 30000});
+  const size = await frame.locator('#puzzlecanvas').boundingBox();
+  await page.screenshot({path: join(OUT, '30-minigame-net.png')});
+  await page.mouse.click(size.x + size.width / 2, size.y + size.height / 2); // a move (the box is in page coordinates)
+  await frame.locator('#solve').evaluate(b => b.click()); // hidden from the player; the check presses it
+  await page.waitForFunction(() => window.acts.some(a => a.type === 'minigame-end'), null, {timeout: 15000});
+  await page.screenshot({path: join(OUT, '31-minigame-solved.png')});
+  const acts = await page.evaluate(() => window.acts.map(a => a.type === 'minigame-save' ? {type: a.type, size: a.save.length} : a));
+  const out = {canvas: [Math.round(size.width), Math.round(size.height)], acts};
+  console.log(`minigame: ${JSON.stringify(out)}`);
+  if (!acts.some(a => a.type === 'minigame-end' && a.result === 'solved') || size.width < 100) throw new Error(`minigame: ${JSON.stringify(out)}`);
+  await page.close();
+  return out;
 }
 
 const result = await stats();

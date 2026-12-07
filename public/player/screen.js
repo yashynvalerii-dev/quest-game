@@ -6,6 +6,7 @@ import {h} from '../ui/h.js';
 import {pic, withPic} from '../ui/emoji.js';
 import {t} from '../i18n.js';
 import {hudShown} from '../engine/hud.js';
+import {syncMinigame} from './minigame.js';
 
 const fmtTime = ms => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -54,18 +55,21 @@ export function renderPlayerScreen(root, opts) {
     if (hud) root.querySelector('.ph-status')?.after(hud);
     root.querySelector('.ph-tabs')?.replaceWith(tabs);
     root.querySelector('.ph-popup')?.remove();
-    if (popup) root.append(popup);
+    if (popup) root.insertBefore(popup, root.querySelector(':scope > .ph-mini'));
+    syncMinigame(root, view.mini ?? null, ev => opts.onAction?.(ev));
     return;
   }
-  root.textContent = '';
+  // everything goes but an open mini-game: its frame must stay in the page (taken out, the puzzle would restart)
+  for (const c of [...root.childNodes]) if (!c.classList?.contains('ph-mini')) c.remove();
   holdPresses(root);
   const body = h('div', {class: `ph-body${tab === 'map' ? ' is-map' : ''}`, 'data-tab': tab});
   if (tab === 'map' && opts.mapHost) body.append(opts.mapHost);
   else if (tab === 'bag') body.append(bagView(view.bag || [], ev => opts.onAction?.(ev)));
   else if (tab === 'diary') body.append(...journalView(view.activities || [], opts.now), diaryView(opts.diary || []));
   else body.append(nowView(opts, kept));
-  root.append(...[status, hud, nav, team, body, tabs].filter(Boolean));
-  if (popup) root.append(popup);
+  const keep = root.querySelector(':scope > .ph-mini');
+  for (const x of [status, hud, nav, team, body, tabs, popup].filter(Boolean)) root.insertBefore(x, keep);
+  syncMinigame(root, view.mini ?? null, ev => opts.onAction?.(ev));
   if (tab === 'map') opts.onMapShown?.();
   if (scroll) body.scrollTop = scroll;
   if (focusKey) root.querySelector(`input[data-key="${CSS.escape(focusKey)}"]`)?.focus();

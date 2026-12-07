@@ -603,6 +603,12 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 
 /* «Сообщение на экране» — over any tab of the phone */
 .phone { position: relative; }
+.ph-mini { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; background: #fff; color: #14231c; }
+.ph-mini-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 12px; background: #14231c; color: #fff; }
+.ph-mini.is-solved .ph-mini-head { background: #2e7d32; }
+.ph-mini-help { margin: 0; padding: 6px 12px; font-size: .9em; color: #3b4a42; background: #f3f6f4; }
+.ph-mini-frame { flex: 1; width: 100%; border: 0; min-height: 0; background: #fff; }
+.ph-mini-foot { display: flex; justify-content: flex-end; padding: 8px 12px; border-top: 1px solid #e1e7e3; }
 .ph-popup { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 18px; background: rgba(10, 20, 14, .55); }
 .ph-popup-card { width: 100%; max-width: 340px; background: #fff; color: #14231c; border-radius: 14px; padding: 16px; box-shadow: 0 10px 30px rgba(0,0,0,.35); border-top: 5px solid #f2b544; }
 .ph-popup-card h3 { margin: 0 0 6px; }
