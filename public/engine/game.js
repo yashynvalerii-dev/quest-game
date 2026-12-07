@@ -9,11 +9,11 @@
 import {arrivalStep, zoneDistance, zoneRadius} from './arrival.js';
 import {MATES_MODES, PING_KINDS} from '../party/team.js';
 import {NAV_MODES, NAV_MARKERS, TREND_M, navLevel, goalDistance, bearingDeg, centreOf, areaMarker} from './nav.js';
-import {TALK, openDialog} from './dialog.js';
+import {TALK, openDialog, DIALOG_API} from './dialog.js';
 import {SOUNDS} from './sounds.js';
 import {evaluate} from './conditions.js';
 import {calc} from './logic.js';
-import {runScript, SCRIPT_EVENTS} from './script.js';
+import {runScript, scriptSession, scriptFunctions, SCRIPT_EVENTS} from './script.js';
 import {settingsOf, normalizeAnswer, nodeOf, edgesFrom} from './v2.js';
 import {LIMITS, upgraded} from '../quest/format.js';
 import {hudView} from './hud.js';
@@ -85,6 +85,7 @@ export function apply(quest, prev, event) {
   quest = upgraded(quest); // a quest saved before activities plays as a world with one activity
   const st = structuredClone(prev);
   const notes = [];
+  const talksLater = []; // talk() from the script starts after the handlers (their memory is saved first)
   const at = Number.isFinite(event?.at) ? event.at : st.lastAt ?? 0;
   st.lastAt = at;
   const settings = settingsOf(quest);
@@ -598,10 +599,19 @@ export function apply(quest, prev, event) {
   function talkStep(char, step) {
     const c = characterOf(quest, char);
     const api = gameApi();
+    const code = quest.script?.code || '';
+    // the scenario's own functions (price, buy…): one sandbox for this step, the script's memory kept after it
+    let own = null;
+    const mem = {load: () => st.mem ?? {}, save: m => { if (Object.keys(m).length) st.mem = m; else delete st.mem; }};
     try {
-      const d = openDialog(c.dialog, {saved: st.talks?.[char] ?? null, seed: (st.seed ?? 1) + (st.rand ?? 0),
-        call: (name, args) => { const v = api[name](...args); return v === undefined ? null : v; }});
+      const d = openDialog(c.dialog, {saved: st.talks?.[char] ?? null, seed: (st.seed ?? 1) + (st.rand ?? 0), functions: scriptFunctions(code),
+        call: (name, args) => {
+          if (DIALOG_API.includes(name)) { const v = api[name](...args); return v === undefined ? null : v; }
+          own ??= scriptSession(code, api, {memory: mem});
+          return own.call(name, args);
+        }});
       const r = step(d);
+      own?.close();
       (st.talks ??= {})[char] = r.state;
       for (const l of r.lines) diary('talk', null, l, {char});
       st.talk = {char, lines: r.lines, choices: r.choices, ended: !r.choices.length};
@@ -750,7 +760,9 @@ export function apply(quest, prev, event) {
       distanceTo: target => { const t = String(target ?? ''); if (!isGoal(quest, st, t)) throw new Error(`distanceTo: no place ${t}`);
         const d = goalDistance(goalPlace(quest, st, t), st.pos); return d === null ? null : Math.round(d); },
       // start the dialogue of a character (from a block or the code); the player need not be near
-      talk: char => { const c = characterOf(quest, String(char)); if (!c?.dialog) throw new Error(`${char} has no dialogue`); startTalk(String(char)); },
+      talk: char => { const c = characterOf(quest, String(char)); if (!c?.dialog) throw new Error(`${char} has no dialogue`); if (!talksLater.includes(String(char))) talksLater.push(String(char)); },
+      // a scenarist's own error (owner 2026-12-07): «нет цены у товара» stops the talk / handler with this text
+      error: message => { throw new Error(String(message ?? 'error').slice(0, 200)); },
       sound: name => { if (!SOUNDS.includes(String(name))) throw new Error(`no sound ${name}`); note({type: 'sound', node: String(name)}); },
       popup: (name, text, opts = {}) => {
         if (st.ended) return;
@@ -843,8 +855,15 @@ export function apply(quest, prev, event) {
     };
     const triggers = [...(event?.type === 'start' && st.startedAt === at ? [{type: 'start', step: null}] : []), ...fresh()];
     const api = gameApi();
-    const r = runScript(quest.script.code, api, triggers, {more: fresh, memory: {load: () => st.mem ?? {}, save: m => { if (Object.keys(m).length) st.mem = m; else delete st.mem; }}});
+    const memory = {load: () => st.mem ?? {}, save: m => { if (Object.keys(m).length) st.mem = m; else delete st.mem; }};
+    const r = runScript(quest.script.code, api, triggers, {more: fresh, memory});
     if (r.error) note({type: 'script-error', reason: r.error.code, message: r.error.message});
+    // talk(char) of the handlers: the dialogue opens now — its functions see the memory the handlers just saved
+    for (let n = 0; talksLater.length && n < 5; n++) {
+      startTalk(talksLater.shift());
+      const r2 = runScript(quest.script.code, api, fresh(), {more: fresh, memory});
+      if (r2.error) note({type: 'script-error', reason: r2.error.code, message: r2.error.message});
+    }
   }
 }
 
