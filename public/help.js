@@ -30,6 +30,29 @@ export function helpButton(topic) {
     'aria-label': t('help.open', e.title), onclick: ev => ev.stopPropagation()}, '?');
 }
 
+// One floating tip for every «?»: placed under (or above) the sign and kept inside the window — never cut by a panel
+let tip = null;
+function showTip(el) {
+  const text = el.getAttribute('data-tip');
+  if (!text) return;
+  tip ??= Object.assign(document.createElement('div'), {className: 'help-tip', role: 'tooltip'});
+  tip.textContent = text;
+  document.body.append(tip);
+  const r = el.getBoundingClientRect(), w = tip.offsetWidth, hgt = tip.offsetHeight;
+  const left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2));
+  const below = r.bottom + 6 + hgt <= window.innerHeight - 8;
+  tip.style.left = `${Math.round(left)}px`;
+  tip.style.top = `${Math.round(below ? r.bottom + 6 : r.top - 6 - hgt)}px`;
+}
+const hideTip = () => tip?.remove();
+if (typeof document !== 'undefined') {
+  document.addEventListener('mouseover', e => { const q = e.target.closest?.('.help-q'); if (q) showTip(q); });
+  document.addEventListener('mouseout', e => { if (e.target.closest?.('.help-q')) hideTip(); });
+  document.addEventListener('focusin', e => { const q = e.target.closest?.('.help-q'); if (q) showTip(q); });
+  document.addEventListener('focusout', e => { if (e.target.closest?.('.help-q')) hideTip(); });
+  document.addEventListener('scroll', hideTip, true);
+}
+
 let cached = null;
 /** Add «?» to every known field label inside root (after each redraw of a panel). */
 export function decorateHelp(root) {
