@@ -59,6 +59,11 @@ The owner asked to be guarded against strategic mistakes made from lack of exper
   the alternative. Ask for confirmation; if he confirms, ask once more with the concrete consequences. Only an explicit
   repeated confirmation lets the step go ahead — then record it as a decision (ADR) with the warning noted.
   The owner still decides.
+- **Audits on my own (D-028)** at the industry's checkpoints, without being asked: (1) after every finished stage of the
+  plan (milestone review); (2) after every field test (playtest debrief); (3) before big or irreversible decisions
+  (first real quest, Э3, competition protection, first outside players — remind about the lawyer, D-027);
+  (4) otherwise every two weeks. The date of the last and the next audit is in STATE.md («Аудит плана») — check it
+  at session start. Report: findings by severity, industry source, proposals; the plan changes only after the owner's «да».
 
 ## Three layers (owner principle, 2026-11-30)
 Engine component only when blocks cannot do it or nearly every quest needs it (own phone screen, saving/team sync,
@@ -73,7 +78,7 @@ code lock) — scenarist libraries of blocks (K5), never engine blocks.
 5. Experiments only in an isolated sandbox, never in other projects' infrastructure.
 
 ## Session protocol
-Start: read `STATE.md` → `git log --oneline -15` (all branches) → mail `dev-hub/inbox/quest-game.md` and `dev-hub/NEWS.md`
+Start: read `STATE.md` (and its «Аудит плана» date) → `git log --oneline -15` (all branches) → mail `dev-hub/inbox/quest-game.md` and `dev-hub/NEWS.md`
 → tell the owner briefly what is new. If `STATE.md` disagrees with the code/docs — trust the repo and report it.
 Work: every finished step = commit + push; any owner decision from chat goes into `STATE.md` immediately.
 End: update `STATE.md`; if it matters to others — news in `dev-hub/news/quest-game.md`.
