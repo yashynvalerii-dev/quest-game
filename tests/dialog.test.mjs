@@ -67,3 +67,16 @@ test('Ink errors are found with the scenarist\'s line numbers; the format and th
   const plain = {...quest(), characters: [{id: 'g', title: 'Стража', place: at(50, 10)}]};
   assert.ok(logicFindings(plain, 'onStart(function () { talk("g"); });').some(f => f.code === 'an.no-dialog'));
 });
+
+test('the player\'s name and team: typed at the entrance, in the blocks and in Ink; the lab can rename / move a player', () => {
+  const q = quest('onStart(function () { set("coins", playerTeam() === "B" ? 1 : 2); });');
+  q.characters[0].dialog = '{Привет, {playerName()}!|Снова ты, {playerName()}?}\n+ [Уйти]';
+  let st = newGame(q, 'uid-1', {name: 'Валера', team: 'B'});
+  st = apply(q, st, {type: 'start', at: T}).state;
+  assert.equal(st.vars.coins, 1);
+  for (const [i, ev] of [...near, {type: 'command', obj: 'trader', command: 'talk'}].entries()) st = apply(q, st, {...ev, at: T + 1000 * (i + 1)}).state;
+  assert.deepEqual(viewOf(q, st).talk.lines, ['Привет, Валера!']);
+  st = apply(q, st, {type: 'profile', name: 'Игрок 2', at: T + 9000}).state;
+  assert.deepEqual(st.me, {name: 'Игрок 2', team: 'B'});
+  assert.equal(newGame(q, 'p7').me, undefined); // no profile — the id stands for the name
+});

@@ -572,7 +572,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     };
     const vars = Object.fromEntries((quest.vars || []).map(v => [v.id, v.initial ?? null]));
     const say = (name, args) => { talkPreview.log.push(`⚙ ${name}(${args.map(a => JSON.stringify(a)).join(', ')})`);
-      return name === 'has' ? false : name === 'countOf' ? 0 : name === 'get' ? (vars[args[0]] ?? null) : name === 'takeOf' ? true : null; };
+      return name === 'playerName' ? t('ed.dialog.player') : name === 'playerTeam' ? 'A' : name === 'has' ? false : name === 'countOf' ? 0 : name === 'get' ? (vars[args[0]] ?? null) : name === 'takeOf' ? true : null; };
     const paintPlay = () => {
       play.textContent = '';
       const v = talkPreview.char === c.id ? talkPreview.view : null;

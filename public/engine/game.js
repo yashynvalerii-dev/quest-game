@@ -21,12 +21,17 @@ import {newFog, fogVisit, fogReveal, fogRankAt} from './fog.js';
 
 export const STATE_VERSION = 1;
 
-export function newGame(quest, player = 'p1') {
+export function newGame(quest, player = 'p1', profile = null) {
   return {
-    v: STATE_VERSION, questId: quest.id, player, startedAt: null, finished: null,
+    v: STATE_VERSION, questId: quest.id, player, ...(profile ? {me: cleanProfile(profile)} : {}), startedAt: null, finished: null,
     active: {}, done: {}, waiting: {}, closed: [], vars: initialVars(quest), points: 0,
     pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {}, zones: {}, timers: {}, chars: {}, cmds: {}, popups: [], acts: {}, hud: {}, fog: newFog(quest.settings?.fog === 'on'),
   };
+}
+
+// the player's profile (owner 2026-12-07): the name typed at the entrance and the team — for «Привет, {playerName()}!»
+function cleanProfile(p) {
+  return {name: String(p?.name ?? '').trim().slice(0, 24), ...(/^[A-D]$/.test(String(p?.team ?? '')) ? {team: String(p.team)} : {})};
 }
 
 // random() of a script: repeatable for the same game (the lab and the cloud replay the same events → the same luck).
@@ -463,6 +468,11 @@ export function apply(quest, prev, event) {
     case 'tick':
       break;
 
+    // the player's name or team changed (the lab renames a virtual player / moves him to another team)
+    case 'profile':
+      st.me = cleanProfile({...st.me, ...event});
+      break;
+
     default:
       refuse('unknown-event');
   }
@@ -660,6 +670,9 @@ export function apply(quest, prev, event) {
       // П3 (owner 2026-12-06): the scenario's own events — one part tells, the others listen (broadcast / Godot signals)
       signal: (name, data = null) => { const n = String(name ?? '').trim(); if (!n) throw new Error('signal: no name');
         note({type: 'signal', node: n.slice(0, 40), value: data === undefined ? null : data}); },
+      // who plays: the name typed at the entrance (in the lab — the virtual player's name) and the team
+      playerName: () => st.me?.name || st.player,
+      playerTeam: () => st.me?.team ?? null,
       // the lab's journal (as print / console.log): what the scenario wants to see while it runs
       log: value => { note({type: 'log', message: typeof value === 'string' ? value.slice(0, 300) : JSON.stringify(value ?? null)?.slice(0, 300) ?? 'null'}); },
       // by kind, as in games (owner 2026-12-06, crafting): «сколько шестерёнок у игрока», «забрать 3 шестерёнки» — any of them
