@@ -9,7 +9,7 @@ import {playSound, unlockOnTouch, soundOn, setSoundOn, cacheSounds} from '../ui/
 import {UI_SOUNDS, DETECTOR_SOUND} from '../engine/sounds.js';
 import {beepMs} from '../engine/nav.js';
 import {newParty, addPing, seePing, pingsFor, visibleMembers, PING_KINDS, TEAMS} from '../party/team.js';
-import {t} from '../i18n.js';
+import {t, hasKey} from '../i18n.js';
 import {record, errorData} from '../diagnostics.js';
 import {createAreaSource, BROKER_MIRRORS} from '../map/areas.js';
 import {connectedIds, areaAt} from '../map/areaset.js';
@@ -163,7 +163,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     const last = n.type === 'message' ? [...(p.state.diary || [])].reverse().find(d => d.kind === 'message')?.text ?? '' : '';
     const value = n.value === undefined || n.value === null ? '' : typeof n.value === 'string' ? nameOf(n.value) : String(n.value);
     journal(p, t(`lab.note.${n.type}`, {title: nameOf(n.node), id: n.node ?? '', value: n.type === 'command' && value ? ` → ${value}` : value, text: last, points: n.points ?? '', reason: n.reason ?? '', kind: n.kind ?? '',
-      attempts: n.attempts ?? '', cost: n.cost ?? '', message: n.message ?? ''}), n.type);
+      attempts: n.attempts ?? '', cost: n.cost ?? '', message: `${n.message ?? ''}${n.type === 'script-error' && hasKey(`lab.why.${n.reason}`) ? ` — ${t(`lab.why.${n.reason}`)}` : ''}`}), n.type);
   }
 
   function journal(p, text, kind = 'info') {
