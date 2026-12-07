@@ -1,0 +1,29 @@
+# Builds Simon Tatham's puzzle collection (MIT) to WebAssembly from the pinned upstream (tools/puzzles/UPSTREAM)
+# and commits public/vendor/puzzles to the same branch — reproducible, nothing built by hand (owner 2026-12-07, D-024).
+name: Build puzzles
+on:
+  push:
+    branches: ['feature/**']
+    paths: ['tools/puzzles/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Emscripten version
+        id: v
+        run: source tools/puzzles/UPSTREAM && echo "emsdk=$EMSDK" >> "$GITHUB_OUTPUT"
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: ${{ steps.v.outputs.emsdk }}
+      - run: tools/puzzles/build.sh
+      - name: Commit the build
+        run: |
+          git config user.name "quest-game-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add public/vendor/puzzles
+          git diff --cached --quiet || git commit -m "Build puzzles: $(cat public/vendor/puzzles/BUILD.txt)"
+          git push

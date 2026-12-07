@@ -1,0 +1,7 @@
+# Simon Tatham's Portable Puzzle Collection (MIT) — the pinned upstream commit for public/vendor/puzzles.
+# Change the commit or PUZZLES and push: workflow «Build puzzles» rebuilds and commits the result to the branch.
+REPO=https://git.tartarus.org/simon/puzzles.git
+MIRROR=https://github.com/jonaskoelker/sgt-puzzles.git
+COMMIT=616da16f25da428ccda805536209095bd062676e
+PUZZLES="net"
+EMSDK=3.1.74
