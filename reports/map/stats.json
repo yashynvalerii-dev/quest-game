@@ -1,12 +1,12 @@
 {
-  "checkedAt": "2026-12-07T11:19:58.976Z",
+  "checkedAt": "2026-12-07T11:42:49.362Z",
   "areas": [
     {
       "id": "full-erfurt-johannesplatz",
       "name": "full-erfurt-johannesplatz",
       "dataTimestamp": "2026-11-17T21:24:30.000Z",
       "license": "ODbL 1.0 — © OpenStreetMap contributors",
-      "loadMs": 141,
+      "loadMs": 138,
       "elements": 4804,
       "drawn": 4738,
       "covered": 66,
@@ -105,7 +105,7 @@
       "name": "geraaue-0_55km2",
       "dataTimestamp": "2026-11-17T21:24:30.000Z",
       "license": "ODbL 1.0 — © OpenStreetMap contributors",
-      "loadMs": 135,
+      "loadMs": 124,
       "elements": 5819,
       "drawn": 5762,
       "covered": 57,
