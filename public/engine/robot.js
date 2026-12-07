@@ -89,7 +89,7 @@ const sig = (quest, st) => JSON.stringify([
  * explore(quest) → {paths, finishes: {reached: [id], never: [id]}, steps: {opened: [id], never: [id]},
  *   stuck: [{path}], scriptErrors: [{message, reason, path}], refused: [{reason, node, path}], limit: bool, states}
  */
-export function explore(quest, {limits = ROBOT_LIMITS} = {}) {
+export function explore(quest, {limits = ROBOT_LIMITS, onProgress = null} = {}) {
   quest = upgraded(quest);
   const opened = new Set();
   const finished = new Set();
@@ -124,6 +124,7 @@ export function explore(quest, {limits = ROBOT_LIMITS} = {}) {
     if (seen.has(key)) continue;
     seen.add(key);
     if (++states > limits.states) { limit = true; break; }
+    if (onProgress && states % 10 === 0) onProgress(states);
     if (path.length > limits.depth) { limit = true; continue; }
     const moves = movesOf(quest, st);
     // stuck = an activity is still going, or a task / a wait is open, and nothing can be done;

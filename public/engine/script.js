@@ -213,6 +213,30 @@ function sleep(interp, budget, globals, memory, kept) {
  * close() keeps the script's memory. A function that is not the scenario's own, an error, a table or list as the
  * result — throw (the talk stops with the error: a missing price never becomes a free thing).
  */
+// The read-only sandboxes of pure functions, by script (a few scripts at most: the edited quest and the lab's)
+const pureBoxes = new Map();
+function pureSandbox(code, budget) {
+  if (pureBoxes.has(code)) return pureBoxes.get(code);
+  const box = {api: null, view: {}, init: {}, vars: [], it: null};
+  const seen = {};
+  const fail = n => () => { throw Object.assign(new Error(`only reads, but calls ${n}()`), {code: 'script/pure-write'}); };
+  const readOnly = Object.fromEntries(SCRIPT_ACTIONS.map(n => [n, READ_API.includes(n) ? (...a) => box.api[n](...a) : fail(n)]));
+  box.it = liveSandbox(code, readOnly, {load: () => box.view, save: () => {}}, seen);
+  box.vars = topVars(box.it);
+  box.look = b => {
+    if (!box.vars.length) return '';
+    for (const k of Object.keys(seen)) delete seen[k];
+    box.it.appendCode(box.vars.map(n => `__qgSave(${JSON.stringify(n)}, typeof ${n} === 'function' ? null : ${n});`).join('\n'));
+    runLimited(box.it, b);
+    return JSON.stringify(remembered(seen));
+  };
+  runLimited(box.it, budget); // the top level: the variables' first values
+  box.init = JSON.parse(box.look(budget) || '{}');
+  if (pureBoxes.size >= 4) pureBoxes.clear();
+  pureBoxes.set(code, box);
+  return box;
+}
+
 export function scriptSession(code, api, {memory = null} = {}) {
   const own = new Map(scriptFunctions(code).map(f => [f.name, f]));
   const kept = {};
@@ -227,26 +251,27 @@ export function scriptSession(code, api, {memory = null} = {}) {
     throw fail(`${name}: returns a list or a table — a dialogue takes a number, a text or yes/no`, 'script/bad-result');
   };
   const invoke = (it, name, args) => { it.appendCode(`__qgRet = ${name}(${args.map(a => JSON.stringify(a ?? null)).join(', ')});`); runLimited(it, budget); };
-  // a pure function (D-035): its own sandbox, the game API read-only, the code's variables compared before and after
+  // a pure function (D-035): a read-only sandbox, kept for this script (pureSandbox) — Ink may call prices many times
+  // while it builds a menu, and a new sandbox costs milliseconds; before each call every code variable comes back from
+  // the game's current memory (what the actions of this step changed is seen), after it they are compared
   function callPure(name, args) {
     if (interp && memory) sleep(interp, budget, globals, memory, kept); // what the actions of this step changed is seen
-    const readOnly = Object.fromEntries(SCRIPT_ACTIONS.map(n => [n, READ_API.includes(n) ? api[n]
-      : () => { throw fail(`only reads, but calls ${n}()`, 'script/pure-write'); }]));
-    const seen = {};
-    const it = liveSandbox(code, readOnly, memory ? {load: memory.load, save: () => {}} : null, seen);
-    const vars = memory ? topVars(it) : [];
-    const look = () => { if (!vars.length) return '';
-      for (const k of Object.keys(seen)) delete seen[k];
-      it.appendCode(vars.map(n => `__qgSave(${JSON.stringify(n)}, typeof ${n} === 'function' ? null : ${n});`).join('\n'));
-      runLimited(it, budget);
-      return JSON.stringify(remembered(seen)); };
-    wake(it, budget, vars, memory);
+    const box = pureSandbox(code, budget);
+    box.api = api;
+    box.view = {...box.init, ...(memory?.load() || {})};
+    // every variable as the game has it now: from the memory, else its first value, else undefined (as in a new run)
+    if (box.vars.length) { box.it.appendCode(box.vars.map(n => (Object.hasOwn(box.view, n) ? `${n} = __qgLoad(${JSON.stringify(n)});` : `${n} = undefined;`)).join('\n')); runLimited(box.it, budget); }
+    const it = box.it;
+    const look = () => box.look(budget);
+    pureBoxes.delete(code); // a failed call leaves no half-run sandbox behind
     const before = look();
     try { invoke(it, name, args); } catch (e) {
       throw /only reads/.test(String(e?.message)) ? fail(String(e.message).replace(/^\w+: /, ''), 'script/pure-write') : e;
     }
     if (look() !== before) throw fail('only reads, but changes the code\'s own variables', 'script/pure-write');
-    return result(it, name);
+    const v = result(it, name);
+    pureBoxes.set(code, box); // clean — the next pure call reuses it
+    return v;
   }
   return {
     has: name => own.has(String(name)),

@@ -19,6 +19,7 @@ import {createTextLayer} from './map/textlayer.js';
 import {loadBlockly, BLOCKLY} from './editor/editor.js';
 import {mountLogic} from './editor/logic.js';
 import {buildReport, reportMarkdown, logicFindings} from './editor/analyze.js';
+import {runRobot} from './editor/robot-run.js';
 import {snapshotText} from './editor/snapshot.js';
 import {renderReport} from './editor/report-view.js';
 import {displayVersion} from './version.js';
@@ -219,11 +220,40 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   let autoTimer = null;
   function scheduleAutoCheck() {
     clearTimeout(autoTimer);
-    autoTimer = setTimeout(() => {
+    robotRun?.stop(); // an edit makes a running check stale
+    autoTimer = setTimeout(async () => {
       if (!root.isConnected || quest.settings?.check !== 'auto') return;
-      report = buildReport(quest, currentCode(), {extra: logic ? logic.findings() : [], robot: true});
-      renderIssues();
+      const r = await fullReport({robot: true});
+      if (r) { report = r; renderIssues(); }
     }, 2500);
+  }
+
+  // The robot runs in the background (D-036): the page stays alive, the panel shows the progress and «Стоп».
+  // → the report, or null when this run was replaced by a newer one (its result would be stale)
+  let robotRun = null, robotGen = 0;
+  async function fullReport({robot, logic: withLogic = true}) {
+    const code = currentCode();
+    const extra = logic ? logic.findings() : [];
+    const first = buildReport(quest, code, {extra, robot: false, logic: withLogic});
+    if (!robot || first.findings.some(f => f.level === 'error' && f.kind === 'build')) return first;
+    robotRun?.stop();
+    const gen = ++robotGen;
+    const t0 = Date.now();
+    const line = h('span', {}, t('ed.robot.running', 0, 0));
+    const run = runRobot({...quest, script: {...(quest.script || {}), code}}, {onProgress: n => { line.textContent = t('ed.robot.running', n, Math.round((Date.now() - t0) / 1000)); }});
+    robotRun = run;
+    ui.issues.textContent = '';
+    ui.issues.append(h('p', {class: 'ed-issues-head ed-robot-run'}, line, ' ', h('button', {type: 'button', class: 'button', onclick: () => run.stop()}, t('ed.robot.stop'))));
+    try {
+      const result = await run.done;
+      if (gen !== robotGen) return null;
+      return buildReport(quest, code, {extra, robot: true, logic: withLogic, run: result});
+    } catch (e) {
+      if (gen !== robotGen) return null;
+      if (e?.stopped) return buildReport(quest, code, {extra, robot: true, logic: withLogic, stopped: e});
+      record('studio.robot', errorData(e));
+      return buildReport(quest, code, {extra, robot: false, logic: withLogic});
+    } finally { if (robotRun === run) robotRun = null; }
   }
 
   function select(id, {fromBlocks = false} = {}) {
@@ -458,7 +488,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   async function play() {
     if (quest.script?.blocks && !logic) { try { await ensureLogic(); } catch {} } // the blocks' own checks need the workspace
     const mode = quest.settings?.check || 'button';
-    report = buildReport(quest, currentCode(), {extra: logic ? logic.findings() : [], robot: mode !== 'off', logic: mode !== 'off'});
+    const r = await fullReport({robot: mode !== 'off', logic: mode !== 'off'});
+    if (!r) return; // replaced by a newer check
+    report = r;
     renderIssues();
     sendBuild(report);
     if (report.findings.length) { ui.issues.scrollIntoView?.({block: 'nearest'}); return; }

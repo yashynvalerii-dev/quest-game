@@ -77,7 +77,7 @@ export function scriptEditorView(root, {ensureCloud, leaflet, areaSource = creat
   // What only the editor sees: blocks outside events, empty dropdowns.
   function blockFindings() {
     const out = [];
-    const loose = ws.getTopBlocks(false).filter(b => !EVENT_BLOCKS[b.type] && !/^procedures_def/.test(b.type) && !b.isShadow());
+    const loose = ws.getTopBlocks(false).filter(b => !EVENT_BLOCKS[b.type] && !/^procedures_def/.test(b.type) && b.type !== 'qg_pure' && !b.isShadow());
     if (loose.length) out.push({level: 'warning', kind: 'logic', code: 'an.loose', params: {n: loose.length}});
     for (const b of ws.getAllBlocks(false)) {
       const block = t(`blk.${b.type}`);
