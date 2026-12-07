@@ -92,6 +92,17 @@ export function apply(quest, prev, event) {
   const settings = settingsOf(quest);
   const note = n => notes.push(n);
   const diary = (kind, node, text, extra = {}) => st.diary.push({at, kind, node, text, ...extra});
+  // Transactions (owner 2026-12-07 «Делаем», D-034): the scenario's reaction to one event, and one step of a talk, is
+  // all or nothing — the unit of work of the industry (ACID, atomic trades of game economies). An error inside undoes
+  // everything the scenario did there: variables, things and copy counters, the code's memory, the diary, messages,
+  // sounds, timers, luck, the events it raised (never published as done). The player's own action stays.
+  const begin = () => ({st: structuredClone(st), notes: notes.length, talksLater: talksLater.length});
+  const rollback = tx => {
+    for (const k of Object.keys(st)) delete st[k];
+    Object.assign(st, structuredClone(tx.st));
+    notes.length = tx.notes;
+    talksLater.length = tx.talksLater;
+  };
 
   const ctxFor = (id, result = {}) => {
     const a = st.active[id] || st.waiting[id] || {};
@@ -620,6 +631,7 @@ export function apply(quest, prev, event) {
     // the scenario's own functions (price, buy…): one sandbox for this step, the script's memory kept after it
     let own = null;
     const mem = {load: () => st.mem ?? {}, save: m => { if (Object.keys(m).length) st.mem = m; else delete st.mem; }};
+    const tx = begin(); // one step of a talk is one transaction (D-034)
     try {
       const d = openDialog(c.dialog, {saved: st.talks?.[char] ?? null, seed: (st.seed ?? 1) + (st.rand ?? 0), functions: scriptFunctions(code),
         call: (name, args) => {
@@ -633,6 +645,7 @@ export function apply(quest, prev, event) {
       for (const l of r.lines) diary('talk', null, l, {char});
       st.talk = {char, lines: r.lines, choices: r.choices, ended: !r.choices.length};
     } catch (e) {
+      rollback(tx); // nothing of this step stays: no price taken, no thing given
       delete st.talk;
       note({type: 'script-error', reason: e?.code || 'dialog/run', message: `${char}: ${String(e?.message || e).slice(0, 200)}`});
     }
@@ -890,13 +903,22 @@ export function apply(quest, prev, event) {
     const triggers = [...(event?.type === 'start' && st.startedAt === at ? [{type: 'start', step: null}] : []), ...fresh()];
     const api = gameApi();
     const memory = {load: () => st.mem ?? {}, save: m => { if (Object.keys(m).length) st.mem = m; else delete st.mem; }};
-    const r = runScript(quest.script.code, api, triggers, {more: fresh, memory});
-    if (r.error) note({type: 'script-error', reason: r.error.code, message: r.error.message});
+    // the scenario's reaction to this event is one transaction (D-034): an error — nothing of it stays
+    const react = list => {
+      const tx = begin();
+      const r = runScript(quest.script.code, api, list, {more: fresh, memory});
+      if (r.error) {
+        rollback(tx);
+        seen = Math.min(seen, notes.length);
+        note({type: 'script-error', reason: r.error.code, message: r.error.message});
+        seen = notes.length; // the error itself is not a trigger
+      }
+    };
+    react(triggers);
     // talk(char) of the handlers: the dialogue opens now — its functions see the memory the handlers just saved
     for (let n = 0; talksLater.length && n < 5; n++) {
       startTalk(talksLater.shift());
-      const r2 = runScript(quest.script.code, api, fresh(), {more: fresh, memory});
-      if (r2.error) note({type: 'script-error', reason: r2.error.code, message: r2.error.message});
+      react(fresh());
     }
   }
 }

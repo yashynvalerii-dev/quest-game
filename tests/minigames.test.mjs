@@ -48,8 +48,12 @@ test('the progress is kept; the scenario can close a mini-game; one at a time', 
   const {view} = play(q, [{type: 'minigame-save', name: 'взлом', save: 'SAVEFILE:41:Simon Tatham\'s Portable Puzzle Collection'}]);
   assert.equal(view.mini.save.slice(0, 9), 'SAVEFILE:');
   assert.equal(play(q, [{type: 'minigame-save', name: 'взлом', save: 'x'.repeat(20001)}]).view.mini.save, null);
-  const second = play(quest('onStart(function () { minigame("a", "net"); minigame("b", "net"); });'), []);
-  assert.equal(second.view.mini.name, 'a');
+  const q2 = quest('onStart(function () { minigame("a", "net"); minigame("b", "net"); });');
+  const r2 = apply(q2, newGame(q2, 'p'), {type: 'start', at: T});
+  const second = {view: viewOf(q2, r2.state), notes: r2.notes};
+  // one at a time: the second one is an error, and the whole reaction is undone (a transaction, D-034)
+  assert.equal(second.view.mini, null);
+  assert.ok(second.notes.some(n => n.type === 'script-error' && /still open/.test(n.message)));
   const stopped = play(quest(`${LAB}\nonSignal("время", function () { stopMinigame("взлом"); });\nonStart(function () { signal("время"); });`), []);
   assert.equal(stopped.view.mini, null);
   assert.equal(stopped.st.vars.door, 'stopped');
