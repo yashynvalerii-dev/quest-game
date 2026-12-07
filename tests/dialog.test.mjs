@@ -80,3 +80,67 @@ test('the player\'s name and team: typed at the entrance, in the blocks and in I
   assert.deepEqual(st.me, {name: 'Игрок 2', team: 'B'});
   assert.equal(newGame(q, 'p7').me, undefined); // no profile — the id stands for the name
 });
+
+// Ink ↔ the scenario's own functions (owner 2026-12-07 «делаем по стандартам игровой индустрии»): Ink speaks, the blocks
+// keep the rules and the tables — the scenario department's acceptance: price from the table, one purchase = one thing
+// and one price, not enough money — nothing changes, a re-shown menu never repeats a purchase.
+const TRADE = `var buyPrices;
+var sold = 0;
+onStart(function () { buyPrices = {ammo: 30}; set("coins", 50); });
+onDialogEnd("trader", function () { buyPrices["ammo"] = 20; });
+function price(item) { if (__qgGet(buyPrices, item) === null) { error("нет цены у " + item); } return buyPrices[item]; }
+function buy(item) { var p = price(item); if (get("coins") < p) { return false; } add("coins", -p); spawn(item, "player"); sold = sold + 1; return true; }`;
+const SHOP = `-> menu
+=== menu ===
+Патроны: {price("ammo")} монет.
++ [Купить]
+  ~ temp ok = buy("ammo")
+  {ok: Куплено.|Не хватает денег.}
+  -> menu
++ [Что почём?] {price("none")}
++ [Уйти] -> END`;
+
+test('Ink calls the scenario\'s own functions: the price from the table, buy once per choice, the table changes — the dialogue follows', () => {
+  const q = {...quest(TRADE), items: [{id: 'ammo', title: 'Патроны', props: {}}]};
+  q.characters = [{...q.characters[0], dialog: SHOP}];
+  assert.deepEqual(validateQuest(q).issues.filter(i => i.level === 'error'), []);
+  const talk = {type: 'command', obj: 'trader', command: 'talk'};
+  let {st, view} = play(q, [...near, talk]);
+  assert.deepEqual(view.talk.lines, ['Патроны: 30 монет.']);
+  ({st, view} = play(q, [...near, talk, {type: 'talk-choice', option: 0}]));
+  assert.deepEqual(view.talk.lines, ['Куплено.', 'Патроны: 30 монет.']);
+  assert.equal(st.vars.coins, 20);
+  assert.equal(Object.values(st.items).filter(v => v.tpl === 'ammo' && v.at === 'player').length, 1);
+  assert.equal(st.mem.sold, 1); // the script's memory keeps what the function changed
+  ({st, view} = play(q, [...near, talk, {type: 'talk-choice', option: 0}, {type: 'talk-choice', option: 0}]));
+  assert.deepEqual(view.talk.lines, ['Не хватает денег.', 'Патроны: 30 монет.']);
+  assert.equal(st.vars.coins, 20); // nothing changed
+  assert.equal(st.mem.sold, 1);
+  // the table changes (a handler) — the same dialogue says the new price
+  ({st, view} = play(q, [...near, talk, {type: 'talk-choice', option: 0}, {type: 'talk-close'}, talk, {type: 'talk-choice', option: 0}]));
+  assert.deepEqual(view.talk.lines, ['Куплено.', 'Патроны: 20 монет.']);
+  assert.equal(st.vars.coins, 0);
+  assert.equal(st.mem.sold, 2);
+  assert.equal(st.mem.buyPrices.ammo, 20);
+  // no price — an error, the talk stops, nothing is given
+  const bad = play(q, [...near, talk, {type: 'talk-choice', option: 1}]);
+  assert.equal(bad.view.talk, null);
+  assert.ok(bad.notes.some(n => n.type === 'script-error' && /нет цены у none/.test(n.message)));
+  assert.equal(bad.st.vars.coins, 50);
+});
+
+test('the dialogue checks the scenario\'s functions while typing: an unknown one, a wrong number of arguments', () => {
+  const fns = [{name: 'price', params: ['item']}];
+  assert.deepEqual(compileDialog('Цена {price("a")}', fns).errors, []);
+  assert.ok(compileDialog('Цена {cost("a")}', fns).errors.length);
+  assert.ok(compileDialog('Цена {price("a", 2)}', fns).errors.length);
+  const q = {...quest('function price(i) { return 1; }'), characters: [{...quest().characters[0], dialog: 'Цена {cost("a")}'}]};
+  assert.ok(validateQuest(q).issues.some(e => e.code === 'character.dialog'));
+});
+
+test('talk() from a handler opens after the handler — its functions see what the handler just remembered', () => {
+  const q = quest('var greeting = "";\nonStart(function () { greeting = "Здравствуй"; talk("trader"); });\nfunction hello() { return greeting; }');
+  q.characters = [{...q.characters[0], dialog: '{hello()}, путник.\n+ [Уйти]'}];
+  const {view} = play(q, []);
+  assert.deepEqual(view.talk.lines, ['Здравствуй, путник.']);
+});

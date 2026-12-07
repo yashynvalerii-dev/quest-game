@@ -2,7 +2,7 @@
 // The screen edits the quest only through public/quest/edit.js and checks it with public/quest/format.js,
 // so what is saved is always the engine's own format. The map is Leaflet with OpenStreetMap tiles.
 import {t, issueText} from './i18n.js';
-import {inspectScript, SCRIPT_EVENTS, SCRIPT_ACTIONS} from './engine/script.js';
+import {inspectScript, runScript, scriptFunctions, scriptSession, SCRIPT_EVENTS, SCRIPT_ACTIONS} from './engine/script.js';
 import {validateQuest, toV2, RADIUS_PRESETS, DEFAULTS, LIMITS, ZONE_DEFAULTS} from './quest/format.js';
 import * as E from './quest/edit.js';
 import {removeQuest, canDelete} from './quest/remove.js';
@@ -23,7 +23,7 @@ import {snapshotText} from './editor/snapshot.js';
 import {renderReport} from './editor/report-view.js';
 import {displayVersion} from './version.js';
 import {pic} from './ui/emoji.js';
-import {compileDialog, openDialog} from './engine/dialog.js';
+import {compileDialog, openDialog, dialogFunctions, DIALOG_API} from './engine/dialog.js';
 import {decorateHelp} from './help.js';
 import {withBuild} from './lab/report.js';
 import {HUD_SOURCES, HUD_SHOWS, HUD_LIMITS} from './engine/hud.js';
@@ -560,18 +560,28 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       box);
   }
   // Ink dialogue of a character (owner 2026-12-06): plain text, checked as you type, «▶ Проиграть» right here
-  const talkPreview = {char: null, saved: null, view: null, log: []};
+  const talkPreview = {char: null, saved: null, view: null, log: [], mem: {}};
+  // the scenario's own functions a dialogue can call (blocks «Функции» / «Библиотека»): name(parameters)
+  function ownFunctionsNote() {
+    const all = scriptFunctions(quest.script?.code);
+    const mangled = f => /_[0-9A-F]{2}_[0-9A-F]{2}/.test(f.name); // a Cyrillic name: Blockly writes it as _D1_86…
+    const ok = dialogFunctions(all).filter(f => !mangled(f));
+    const bad = all.filter(mangled).length;
+    return h('small', {class: 'ed-dialog-own'}, ok.length ? t('ed.dialog.own', ok.map(f => `${f.name}(${f.params.join(', ')})`).join(', ')) : t('ed.dialog.own-none'),
+      bad ? ` ${t('ed.dialog.own-latin', bad)}` : '');
+  }
   function dialogField(c) {
     const status = h('small', {class: 'ed-dialog-status'});
     const play = h('div', {class: 'ed-dialog-play'});
     const check = src => {
-      const r = src.trim() ? compileDialog(src) : {errors: [], warnings: []};
+      const r = src.trim() ? compileDialog(src, scriptFunctions(quest.script?.code)) : {errors: [], warnings: []};
       status.textContent = !src.trim() ? t('ed.dialog.empty') : r.errors.length ? `⚠️ ${r.errors[0]}` : t('ed.dialog.ok', r.warnings.length);
       status.classList.toggle('is-bad', r.errors.length > 0);
       return r;
     };
     const vars = Object.fromEntries((quest.vars || []).map(v => [v.id, v.initial ?? null]));
-    const say = (name, args) => { talkPreview.log.push(`⚙ ${name}(${args.map(a => JSON.stringify(a)).join(', ')})`);
+    const stub = (name, args) => (name === 'random' ? 0.5 : name === 'now' ? Date.now() : say(name, args, true));
+    const say = (name, args, quiet = false) => { if (!quiet) talkPreview.log.push(`⚙ ${name}(${args.map(a => JSON.stringify(a)).join(', ')})`);
       return name === 'playerName' ? t('ed.dialog.player') : name === 'playerTeam' ? 'A' : name === 'has' ? false : name === 'countOf' ? 0 : name === 'get' ? (vars[args[0]] ?? null) : name === 'takeOf' ? true : null; };
     const paintPlay = () => {
       play.textContent = '';
@@ -581,12 +591,27 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         ...v.choices.map((x, i) => h('button', {type: 'button', class: 'button', onclick: () => step(d => d.choose(i), `» ${x}`)}, x)),
         ...(v.choices.length ? [] : [h('small', {}, t('ed.dialog.end'))]));
     };
+    // the scenario's own functions run for real, but on a draft: the game API is a stub, the memory — the preview's own
+    // (the handlers «при старте» fill it first, so the tables are there); the real game never changes from here
+    const draftApi = Object.fromEntries(SCRIPT_ACTIONS.map(n => [n, (...a) => stub(n, a)]));
+    const memory = {load: () => talkPreview.mem, save: m => { talkPreview.mem = m; }};
     const step = (fn, said = null) => {
+      let own = null;
       try {
         if (said) talkPreview.log.push(said);
         const src = (quest.characters || []).find(x => x.id === c.id)?.dialog || ''; // the text as typed now
-        const d = openDialog(src, {saved: talkPreview.saved, call: say, seed: 1});
+        const code = quest.script?.code || '';
+        if (!talkPreview.saved) { talkPreview.mem = {}; runScript(code, draftApi, [{type: 'start', step: null}], {memory}); }
+        const d = openDialog(src, {saved: talkPreview.saved, seed: 1, functions: scriptFunctions(code),
+          call: (name, args) => {
+            if (DIALOG_API.includes(name)) return say(name, args);
+            own ??= scriptSession(code, draftApi, {memory});
+            const v = own.call(name, args);
+            talkPreview.log.push(`⚙ ${name}(${args.map(a => JSON.stringify(a)).join(', ')}) → ${JSON.stringify(v)}`);
+            return v;
+          }});
         const r = fn(d);
+        own?.close();
         talkPreview.saved = r.state; talkPreview.view = r; talkPreview.log.push(...r.lines);
       } catch (e) { talkPreview.log.push(`⚠️ ${String(e?.message || e).slice(0, 200)}`); talkPreview.view = {choices: []}; }
       paintPlay();
@@ -599,7 +624,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         h('button', {type: 'button', class: 'button', onclick: () => { Object.assign(talkPreview, {char: c.id, saved: null, view: null, log: []}); step(d => d.start()); }}, t('ed.dialog.play')),
         h('button', {type: 'button', class: 'button', onclick: () => { if (talkPreview.char !== c.id || !talkPreview.saved) return; talkPreview.log.push('— ' + t('ed.dialog.again')); step(d => d.start()); }}, t('ed.dialog.again'))),
       play,
-      h('small', {}, t('ed.dialog.hint')));
+      h('small', {}, t('ed.dialog.hint')), ownFunctionsNote());
     check(c.dialog || '');
     paintPlay();
     return box;

@@ -15,16 +15,32 @@ const MAX_LINES = 60;
 
 const compiled = new Map(); // source → {json, errors, warnings}
 
-function prelude(source) {
-  const declared = new Set([...String(source).matchAll(/^\s*EXTERNAL\s+([A-Za-z_]\w*)/gm)].map(m => m[1]));
-  return DIALOG_API.filter(n => !declared.has(n)).map(n => `EXTERNAL ${n}(${ARITY[n] ?? 'a'})`);
+// Ink's own words and functions: a scenario function of this name stays out of dialogues
+const INK_WORDS = new Set(['and', 'or', 'not', 'mod', 'has', 'hasnt', 'true', 'false', 'else', 'return', 'temp', 'ref', 'function', 'stopping',
+  'cycle', 'shuffle', 'once', 'done', 'end', 'DONE', 'END', 'VAR', 'CONST', 'LIST', 'EXTERNAL', 'INCLUDE', 'RANDOM', 'SEED_RANDOM', 'CHOICE_COUNT',
+  'TURNS', 'TURNS_SINCE', 'READ_COUNT', 'INT', 'FLOOR', 'CEILING', 'FLOAT', 'POW', 'MIN', 'MAX', 'LIST_COUNT', 'LIST_MIN', 'LIST_MAX',
+  'LIST_ALL', 'LIST_INVERT', 'LIST_RANDOM', 'LIST_VALUE', 'LIST_RANGE']);
+/** The scenario's functions a dialogue can call: [{name, params}] from scriptFunctions(); not the game's, not Ink's words. */
+export function dialogFunctions(functions = []) {
+  return (functions || []).filter(f => /^[A-Za-z_][A-Za-z0-9_]*$/.test(f?.name ?? '') && !DIALOG_API.includes(f.name) && !INK_WORDS.has(f.name));
 }
 
-/** Ink text → {json, errors: [«line N: …»], warnings}; cached by text. */
-export function compileDialog(source) {
+function prelude(source, functions) {
+  const declared = new Set([...String(source).matchAll(/^\s*EXTERNAL\s+([A-Za-z_]\w*)/gm)].map(m => m[1]));
+  const letters = n => Array.from({length: n}, (_, i) => `a${i + 1}`).join(', ');
+  return [...DIALOG_API.filter(n => !declared.has(n)).map(n => `EXTERNAL ${n}(${ARITY[n] ?? 'a'})`),
+    ...dialogFunctions(functions).filter(f => !declared.has(f.name)).map(f => `EXTERNAL ${f.name}(${letters(f.params.length)})`)];
+}
+
+/**
+ * Ink text → {json, errors: [«line N: …»], warnings}; cached by text. functions — the scenario's own (scriptFunctions):
+ * Ink checks their names and the number of arguments while compiling (an unknown one is an error right away).
+ */
+export function compileDialog(source, functions = []) {
   const src = String(source ?? '');
-  if (compiled.has(src)) return compiled.get(src);
-  const head = prelude(src);
+  const key = `${dialogFunctions(functions).map(f => `${f.name}/${f.params.length}`).join(',')}\u0000${src}`;
+  if (compiled.has(key)) return compiled.get(key);
+  const head = prelude(src, functions);
   // the text's top becomes a knot of its own: each talk starts there, the knots below stay reachable by name
   const lines = src.split('\n');
   const firstKnot = lines.findIndex(l => /^\s*={2,}/.test(l));
@@ -40,7 +56,7 @@ export function compileDialog(source) {
   try { const story = c.Compile(); json = c.errors.length ? null : story?.ToJson() ?? null; } catch (e) { if (!c.errors.length) c.errors.push(String(e?.message || e)); }
   const out = {json, errors: c.errors.map(fix), warnings: c.warnings.map(fix)};
   if (compiled.size > 200) compiled.clear();
-  compiled.set(src, out);
+  compiled.set(key, out);
   return out;
 }
 
@@ -48,11 +64,12 @@ export function compileDialog(source) {
  * A dialogue to run: saved Ink state (or null), the game functions, a seed. → {start(), choose(i), lines, choices, state}
  * call(name, args) runs a game function; it may throw (the talk then stops with the error).
  */
-export function openDialog(source, {saved = null, call, seed = 1}) {
-  const c = compileDialog(source);
+export function openDialog(source, {saved = null, call, seed = 1, functions = []}) {
+  const c = compileDialog(source, functions);
   if (!c.json) throw Object.assign(new Error(c.errors[0] || 'dialog'), {code: 'dialog/compile'});
   const story = new Story(c.json);
-  for (const name of DIALOG_API) story.BindExternalFunction(name, (...args) => call(name, args), false);
+  // lookaheadSafe = false: Ink never calls a function «on trial» while it looks ahead — an action (buy) runs once
+  for (const name of [...DIALOG_API, ...dialogFunctions(functions).map(f => f.name)]) story.BindExternalFunction(name, (...args) => call(name, args), false);
   if (saved) story.state.LoadJson(saved); else story.state.storySeed = seed % 100000;
   const run = () => {
     const lines = [];

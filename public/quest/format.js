@@ -13,6 +13,7 @@ export const NODE_TYPES = Object.freeze(['task', 'choice', 'parallel', 'gather',
 // What the engine of this version can play. The format names more; those are reported as "not supported yet".
 import {isLogic, checkLogic} from '../engine/logic.js';
 import {compileDialog, DIALOG_LIMIT} from '../engine/dialog.js';
+import {scriptFunctions} from '../engine/script.js';
 import {isShape, pointCount} from '../engine/shape.js';
 import {checkHud} from '../engine/hud.js';
 
@@ -507,7 +508,7 @@ function checkCharacters(quest, err) {
     // Ink dialogue (owner 2026-12-06): plain text that must compile; the first error with its line
     if (c.dialog !== undefined) {
       if (typeof c.dialog !== 'string' || c.dialog.length > DIALOG_LIMIT) err('character.dialog', undefined, {id, error: `≤ ${DIALOG_LIMIT}`});
-      else if (c.dialog.trim()) { const r = compileDialog(c.dialog); if (r.errors.length) err('character.dialog', undefined, {id, error: r.errors[0]}); }
+      else if (c.dialog.trim()) { const r = compileDialog(c.dialog, scriptFunctions(quest.script?.code)); if (r.errors.length) err('character.dialog', undefined, {id, error: r.errors[0]}); }
     }
     checkCommands(c.commands, id, err);
   }

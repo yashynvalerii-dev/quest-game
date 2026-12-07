@@ -41,7 +41,7 @@ export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points
   'startActivity', 'finishActivity', 'failActivity', 'activityState', 'activityPoints', 'activityTime',
   'showIndicator', 'hideIndicator', 'indicatorColor', 'indicatorMax',
   'enableZone', 'disableZone', 'showZone', 'hideZone', 'fogOn', 'fogOff', 'fogReveal', 'fogKnown',
-  'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'countOf', 'takeOf', 'sound', 'talk', 'navigate', 'navOff', 'distanceTo', 'showMates', 'allowPings', 'itemsIn', 'itemsOf', 'propNames', 'zones', 'characters', 'log', 'signal', 'playerName', 'playerTeam']);
+  'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'countOf', 'takeOf', 'sound', 'talk', 'navigate', 'navOff', 'distanceTo', 'showMates', 'allowPings', 'itemsIn', 'itemsOf', 'propNames', 'zones', 'characters', 'log', 'signal', 'playerName', 'playerTeam', 'error']);
 
 const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'onStart' || name === 'onFinish'
   ? `function ${name}(f) { __qgOn('${type}', null, f); }`
@@ -56,6 +56,9 @@ const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'o
   + '\nfunction __qgSet(t, k, v) { if (t && typeof t === "object") t[String(k)] = v; }'
   + '\nfunction __qgDel(t, k) { if (t && typeof t === "object") delete t[String(k)]; }'
   + '\nvar __qgHandlers = [];\nfunction __qgOn(type, step, f) { __qgHandlers.push(f); __qgMeta(type, step === null ? null : String(step)); }\n';
+
+// the prelude's own functions (onStart…, __qg…) are not the scenarist's
+const PRELUDE_FUNCS = new Set([...PRELUDE.matchAll(/function (\w+)/g)].map(m => m[1]));
 
 function sandbox(code, init) {
   return new Interpreter(`${PRELUDE}\n${code}`, init);
@@ -75,6 +78,16 @@ function topVars(interp) {
     for (const d of node.declarations) if (d.id?.name && !d.id.name.startsWith('__qg')) names.push(d.id.name);
   }
   return [...new Set(names)];
+}
+/** The scenarist's own top-level functions (blocks «Функции» / «Библиотека», or code): [{name, params: [names]}]. */
+function ownFunctions(interp) {
+  return (interp.ast?.body || []).filter(n => n.type === 'FunctionDeclaration' && n.id?.name && !PRELUDE_FUNCS.has(n.id.name) && !n.id.name.startsWith('__qg'))
+    .map(n => ({name: n.id.name, params: n.params.map(p => p.name)}));
+}
+/** The scenario's own functions (for Ink dialogues and the editor's list); none while the script has an error. */
+export function scriptFunctions(code) {
+  const meta = inspectScript(code);
+  return meta.ok ? meta.functions || [] : [];
 }
 /** Only what can be kept (JSON) and not too big: a value that is not — is forgotten, not an error. */
 function remembered(kept) {
@@ -102,10 +115,11 @@ export function inspectScript(code) {
         it.setProperty(global, name, it.createNativeFunction(() => { it.throwException(it.ERROR, `${name}() works only inside onStart, onDone…`); }));
       }
     });
+    const functions = ownFunctions(interp); // before the run: the interpreter consumes its tree
     runLimited(interp, {left: SCRIPT_LIMITS.steps});
-    out = {ok: true, handlers};
+    out = {ok: true, handlers, functions};
   } catch (e) {
-    out = {ok: false, handlers, error: {code: e.code || (e instanceof SyntaxError ? 'script/syntax' : 'script/error'), message: String(e.message || e).slice(0, 200),
+    out = {ok: false, handlers, functions: [], error: {code: e.code || (e instanceof SyntaxError ? 'script/syntax' : 'script/error'), message: String(e.message || e).slice(0, 200),
       line: e.loc?.line}};
   }
   if (metaCache.size > 50) metaCache.clear();
@@ -127,7 +141,32 @@ export function runScript(code, api, triggers, {more = () => [], memory = null} 
 // a copy «kit#3» answers to the handlers of its template «kit» too
   const queue = [...triggers];
   if (!queue.some(t => matches(t).length)) return {runs: 0}; // nothing listens: no sandbox at all (most GPS ticks)
-  const interp = sandbox(code, (it, global) => {
+  const kept = {};
+  const interp = liveSandbox(code, api, memory, kept);
+  const budget = {left: SCRIPT_LIMITS.steps};
+  let runs = 0;
+  const globals = memory ? topVars(interp) : [];
+  try {
+    wake(interp, budget, globals, memory);
+    while (queue.length) {
+      const t = queue.shift();
+      for (const {i} of matches(t)) {
+        if (++runs > SCRIPT_LIMITS.runs) throw Object.assign(new Error('too many handler runs'), {code: 'script/too-many'});
+        interp.appendCode(`__qgHandlers[${i}](${JSON.stringify(t.arg !== undefined ? t.arg : t.step)}${t.arg2 !== undefined ? `, ${JSON.stringify(t.arg2)}` : ''});`);
+        runLimited(interp, budget);
+        queue.push(...more());
+      }
+    }
+    sleep(interp, budget, globals, memory, kept);
+    return {runs};
+  } catch (e) {
+    return {runs, error: {code: e.code || 'script/error', message: String(e.message || e).slice(0, 200)}};
+  }
+}
+
+// A sandbox with the game API and the script's memory (П2): the top-level variables come back before, are kept after.
+function liveSandbox(code, api, memory, kept) {
+  return sandbox(code, (it, global) => {
     it.setProperty(global, '__qgMeta', it.createNativeFunction(() => {}));
     // П2 (owner 2026-12-06): the script's own variables remember between events, as in Scratch — top-level vars are kept
     // in the game state (JSON values: numbers, texts, lists, tables) and come back before the next event
@@ -140,31 +179,48 @@ export function runScript(code, api, triggers, {more = () => [], memory = null} 
       }));
     }
   });
-  const budget = {left: SCRIPT_LIMITS.steps};
-  let runs = 0;
+}
+function wake(interp, budget, globals, memory) {
+  runLimited(interp, budget); // the top level: registers the handlers again
+  const saved = memory?.load() || {};
+  const back = globals.filter(n => Object.hasOwn(saved, n));
+  if (back.length) { interp.appendCode(back.map(n => `${n} = __qgLoad(${JSON.stringify(n)});`).join('\n')); runLimited(interp, budget); }
+}
+function sleep(interp, budget, globals, memory, kept) {
+  if (!globals.length) return;
+  interp.appendCode(globals.map(n => `__qgSave(${JSON.stringify(n)}, typeof ${n} === 'function' ? null : ${n});`).join('\n'));
+  runLimited(interp, budget);
+  memory.save(remembered(kept));
+}
+
+/**
+ * The scenario's own functions called from outside — from an Ink dialogue (owner 2026-12-07: «делаем по стандартам
+ * игровой индустрии»: Ink speaks, the game's code keeps the rules — Ink EXTERNAL functions, as in inkle's games).
+ * One sandbox for a whole dialogue step: call(name, args) → the function's result (number, text, yes/no or null);
+ * close() keeps the script's memory. A function that is not the scenario's own, an error, a table or list as the
+ * result — throw (the talk stops with the error: a missing price never becomes a free thing).
+ */
+export function scriptSession(code, api, {memory = null} = {}) {
+  const own = new Map(scriptFunctions(code).map(f => [f.name, f]));
   const kept = {};
-  const globals = memory ? topVars(interp) : [];
-  try {
-    runLimited(interp, budget); // the top level: registers the handlers again
-    const saved = memory?.load() || {};
-    const back = globals.filter(n => Object.hasOwn(saved, n));
-    if (back.length) { interp.appendCode(back.map(n => `${n} = __qgLoad(${JSON.stringify(n)});`).join('\n')); runLimited(interp, budget); }
-    while (queue.length) {
-      const t = queue.shift();
-      for (const {i} of matches(t)) {
-        if (++runs > SCRIPT_LIMITS.runs) throw Object.assign(new Error('too many handler runs'), {code: 'script/too-many'});
-        interp.appendCode(`__qgHandlers[${i}](${JSON.stringify(t.arg !== undefined ? t.arg : t.step)}${t.arg2 !== undefined ? `, ${JSON.stringify(t.arg2)}` : ''});`);
+  let interp = null;
+  let globals = [];
+  const budget = {left: SCRIPT_LIMITS.steps};
+  const fail = (message, code = 'script/error') => Object.assign(new Error(String(message).slice(0, 200)), {code});
+  return {
+    has: name => own.has(String(name)),
+    call(name, args = []) {
+      if (!own.has(String(name))) throw fail(`no function ${name}`, 'script/no-function');
+      try {
+        if (!interp) { interp = liveSandbox(code, api, memory, kept); globals = memory ? topVars(interp) : []; wake(interp, budget, globals, memory); }
+        interp.appendCode(`__qgRet = ${name}(${args.map(a => JSON.stringify(a ?? null)).join(', ')});`);
         runLimited(interp, budget);
-        queue.push(...more());
-      }
-    }
-    if (globals.length) {
-      interp.appendCode(globals.map(n => `__qgSave(${JSON.stringify(n)}, typeof ${n} === 'function' ? null : ${n});`).join('\n'));
-      runLimited(interp, budget);
-      memory.save(remembered(kept));
-    }
-    return {runs};
-  } catch (e) {
-    return {runs, error: {code: e.code || 'script/error', message: String(e.message || e).slice(0, 200)}};
-  }
+      } catch (e) { throw fail(`${name}: ${e?.message || e}`, e?.code || 'script/error'); }
+      const v = interp.pseudoToNative(interp.getProperty(interp.globalObject, '__qgRet'));
+      if (v === undefined || v === null) return null;
+      if (['number', 'string', 'boolean'].includes(typeof v)) return typeof v === 'number' && !Number.isFinite(v) ? null : v;
+      throw fail(`${name}: returns a list or a table — a dialogue takes a number, a text or yes/no`, 'script/bad-result');
+    },
+    close() { if (interp) sleep(interp, budget, globals, memory, kept); },
+  };
 }
