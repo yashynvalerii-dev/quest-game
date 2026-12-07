@@ -8,7 +8,8 @@ import {Compiler, Story} from '../vendor/inkjs/ink-full.js';
 export const TALK = 'talk';
 export const DIALOG_LIMIT = 20000;
 /** Game functions a dialogue may call (the same as in the blocks). */
-export const DIALOG_API = Object.freeze(['has', 'give', 'take', 'get', 'set', 'add', 'sound', 'countOf', 'takeOf', 'points', 'spawn']);
+export const DIALOG_API = Object.freeze(['has', 'give', 'take', 'get', 'set', 'add', 'sound', 'countOf', 'takeOf', 'points', 'spawn', 'playerName', 'playerTeam']);
+const ARITY = {set: 'a, b', add: 'a, b', takeOf: 'a, b', points: 'a, b', spawn: 'a, b', playerName: '', playerTeam: ''};
 const ENTRY = '__talk'; // every talk starts at the top of the text
 const MAX_LINES = 60;
 
@@ -16,7 +17,7 @@ const compiled = new Map(); // source → {json, errors, warnings}
 
 function prelude(source) {
   const declared = new Set([...String(source).matchAll(/^\s*EXTERNAL\s+([A-Za-z_]\w*)/gm)].map(m => m[1]));
-  return DIALOG_API.filter(n => !declared.has(n)).map(n => `EXTERNAL ${n}(${n === 'set' || n === 'add' || n === 'takeOf' || n === 'points' || n === 'spawn' ? 'a, b' : 'a'})`);
+  return DIALOG_API.filter(n => !declared.has(n)).map(n => `EXTERNAL ${n}(${ARITY[n] ?? 'a'})`);
 }
 
 /** Ink text → {json, errors: [«line N: …»], warnings}; cached by text. */

@@ -80,7 +80,7 @@ export function playView(root, {leaflet}) {
       try {
         await cloud.party.join(code, n, team.value);
         me = {name: n, team: team.value};
-        st = newGame(quest, cloud.uid());
+        st = newGame(quest, cloud.uid(), me); // the name and the team go into the game: playerName(), playerTeam()
         dispatch({type: 'start'});
         start();
       } catch (error) { record('play.join', errorData(error)); message(t('play.party.error', error?.code || 'join')); }

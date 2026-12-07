@@ -96,7 +96,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     if (players.length >= MAX_PLAYERS) return;
     const n = players.reduce((m, p) => Math.max(m, Number(p.id.slice(1)) || 0), 0) + 1;
     const p = {id: `p${n}`, name: t('lab.player-n', n), color: COLORS[(n - 1) % COLORS.length], pos: startPoint(players.length),
-      heading: 0, mult: 1, walking: false, target: null, online: true, seed: n * 7919, state: newGame(quest, `p${n}`),
+      heading: 0, mult: 1, walking: false, target: null, online: true, seed: n * 7919, state: newGame(quest, `p${n}`, {name: t('lab.player-n', n), team: 'A'}),
       outbox: {}, sinceGps: 0, sincePos: 0, team: 'A'};
     players.push(p);
     selected = p.id;
@@ -107,7 +107,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   }
 
   function resetPlayer(p) {
-    Object.assign(p, {pos: startPoint(players.indexOf(p)), walking: false, target: null, state: newGame(quest, p.id), outbox: {}});
+    Object.assign(p, {pos: startPoint(players.indexOf(p)), walking: false, target: null, state: newGame(quest, p.id, {name: p.name, team: p.team || 'A'}), outbox: {}});
     noises.delete(p.id);
     journal(p, t('lab.log.reset'));
     dispatch(p, {type: 'start'});
@@ -595,7 +595,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       h('button', {type: 'button', class: p.online ? '' : 'is-warn', onclick: () => { p.online = !p.online; journal(p, t(p.online ? 'lab.log.online' : 'lab.log.offline')); if (p.online) trySync(p); paint(true); }},
         p.online ? t('lab.net.on') : t('lab.net.off')),
       // stage 5a: the player's team
-      h('select', {class: 'lab-team-select', title: t('lab.team'), 'aria-label': t('lab.team'), onchange: e => { p.team = e.target.value; journal(p, t('lab.log.team', e.target.value)); paint(true); save(); }},
+      h('select', {class: 'lab-team-select', title: t('lab.team'), 'aria-label': t('lab.team'), onchange: e => { p.team = e.target.value; journal(p, t('lab.log.team', e.target.value)); dispatch(p, {type: 'profile', team: p.team}); paint(true); save(); }},
         TEAMS.map(k => h('option', {value: k, selected: (p.team || 'A') === k}, t('lab.team-n', k)))),
       h('button', {type: 'button', title: t('lab.reload-hint'), onclick: () => {
         p.state = JSON.parse(JSON.stringify(p.state)); p.outbox = JSON.parse(JSON.stringify(p.outbox)); phoneTab = 'now';

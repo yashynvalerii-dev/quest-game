@@ -347,6 +347,9 @@ export function defineGameBlocks(Blockly, js, ctx) {
   tbl('qg_table_has', b => { b.appendValueInput('T').appendField(t('blk.qg_table_has')); b.appendValueInput('KEY').appendField(t('blk.qg_table_has.key')); b.setInputsInline(true); },
     b => [`Object.prototype.hasOwnProperty.call(${value(b, 'T', '{}')} || {}, String(${K(b)}))`, js.ORDER_FUNCTION_CALL ?? 2], 'Boolean');
   tbl('qg_table_keys', b => b.appendValueInput('T').appendField(t('blk.qg_table_keys')), b => [`Object.keys(${value(b, 'T', '{}')} || {})`, js.ORDER_FUNCTION_CALL ?? 2], 'Array');
+  // who plays (owner 2026-12-07): the name typed at the entrance, the team
+  reporter('qg_player_name', b => b.appendDummyInput().appendField(t('blk.qg_player_name')), 'String', () => ['playerName()', js.ORDER_FUNCTION_CALL ?? 2]);
+  reporter('qg_player_team', b => b.appendDummyInput().appendField(t('blk.qg_player_team')), 'String', () => ['playerTeam()', js.ORDER_FUNCTION_CALL ?? 2]);
   // П3: send a signal with data; inside «когда пришёл сигнал» — its data
   action('qg_signal', b => { b.appendValueInput('NAME').appendField(t('blk.qg_signal')); b.appendValueInput('DATA').appendField(t('blk.qg_signal.data')); b.setInputsInline(true); },
     b => `signal(${value(b, 'NAME', "''")}${js.valueToCode(b, 'DATA', js.ORDER_NONE ?? 99) ? `, ${js.valueToCode(b, 'DATA', js.ORDER_NONE ?? 99)}` : ''});\n`);
@@ -420,7 +423,7 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.events'), colour: String(COLOR.event), contents: Object.keys(EVENT_BLOCKS).map(block)},
     {kind: 'category', name: t('blk.cat.game'), colour: String(COLOR.action), contents: [
       {kind: 'block', type: 'qg_say', inputs: {TEXT: shadowText(t('blk.say-example'))}},
-      {kind: 'block', type: 'qg_popup', inputs: {TEXT: shadowText(t('blk.say-example'))}}, block('qg_on_close'), block('qg_close_popup'), block('qg_sound'), {kind: 'block', type: 'qg_log', inputs: {VALUE: {shadow: {type: 'text', fields: {TEXT: 'проверка'}}}}}, block('qg_all'),
+      {kind: 'block', type: 'qg_popup', inputs: {TEXT: shadowText(t('blk.say-example'))}}, block('qg_on_close'), block('qg_close_popup'), block('qg_sound'), block('qg_player_name'), block('qg_player_team'), {kind: 'block', type: 'qg_log', inputs: {VALUE: {shadow: {type: 'text', fields: {TEXT: 'проверка'}}}}}, block('qg_all'),
       {kind: 'block', type: 'qg_signal', inputs: {NAME: {shadow: {type: 'text', fields: {TEXT: t('blk.signal-name')}}}}}, block('qg_on_signal'), block('qg_signal_data'),
       {kind: 'block', type: 'qg_end_game', inputs: {TEXT: shadowText(t('play.ended'))}},
       {kind: 'block', type: 'qg_points', inputs: {N: shadowNum(10)}},
