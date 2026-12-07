@@ -21,8 +21,16 @@
     free(p);
     return text;
   }
+  // a phone, not a desk: the puzzle fills the frame (the collection's own resize, as its resize handle does)
+  function fit() {
+    var menu = document.getElementById('gamemenu'), bar = document.getElementById('statusbar');
+    var dpr = window.devicePixelRatio || 1;
+    var w = Math.max(120, window.innerWidth - 16);
+    var h = Math.max(120, window.innerHeight - (menu ? menu.offsetHeight : 0) - (bar ? bar.offsetHeight : 0) - 24);
+    Module.cwrap('resize_puzzle', 'void', ['number', 'number'])(w * dpr, h * dpr);
+  }
   function onStatus(status) {
-    if (!ready) { ready = true; tell({type: 'ready'}); }
+    if (!ready) { ready = true; fit(); window.addEventListener('resize', fit); tell({type: 'ready'}); }
     clearTimeout(saveTimer);
     saveTimer = setTimeout(function () { tell({type: 'save', save: currentSave()}); }, 800);
     if (status === 1 && !solved) { solved = true; tell({type: 'status', status: 1}); }
