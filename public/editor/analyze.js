@@ -5,7 +5,7 @@
 import {MINIGAMES} from '../engine/minigames.js';
 import '../vendor/js-interpreter.js'; // puts the acorn parser on globalThis
 import {SOUNDS} from '../engine/sounds.js';
-import {inspectScript, SCRIPT_EVENTS} from '../engine/script.js';
+import {inspectScript, scriptFunctions, SCRIPT_EVENTS} from '../engine/script.js';
 import {validateQuest, upgraded} from '../quest/format.js';
 import {explore} from '../engine/robot.js';
 
@@ -175,6 +175,8 @@ export function logicFindings(quest, code) {
     }
     // signals and pings: their first word is a name / a kind, not a step
     if (name === 'signal') { if (typeof a0 === 'string') sent.add(a0); else sentAny = true; }
+    // «только чтение» (D-035): the named function must be the scenario's own
+    if (name === 'pure' && typeof a0 === 'string' && !scriptFunctions(code).some(f => f.name === a0)) add('error', 'an.pure-no-function', {fn: a0});
     // mini-games: the first word is the mini-game's name; its kind must exist
     if (name === 'minigame' && typeof lit(n.arguments[1]) === 'string' && !MINIGAMES[lit(n.arguments[1])]) add('error', 'an.no-minigame', {kind: lit(n.arguments[1])});
     if (name === 'onMinigameEnd') { handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`); return; }

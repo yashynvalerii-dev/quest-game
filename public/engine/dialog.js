@@ -25,6 +25,9 @@ export function dialogFunctions(functions = []) {
   return (functions || []).filter(f => /^[A-Za-z_][A-Za-z0-9_]*$/.test(f?.name ?? '') && !DIALOG_API.includes(f.name) && !INK_WORDS.has(f.name));
 }
 
+// the game's functions that only read (D-035): Ink may call them while it builds text and answer labels
+export const DIALOG_PURE = Object.freeze(['has', 'get', 'countOf', 'playerName', 'playerTeam']);
+
 function prelude(source, functions) {
   const declared = new Set([...String(source).matchAll(/^\s*EXTERNAL\s+([A-Za-z_]\w*)/gm)].map(m => m[1]));
   const letters = n => Array.from({length: n}, (_, i) => `a${i + 1}`).join(', ');
@@ -68,8 +71,10 @@ export function openDialog(source, {saved = null, call, seed = 1, functions = []
   const c = compileDialog(source, functions);
   if (!c.json) throw Object.assign(new Error(c.errors[0] || 'dialog'), {code: 'dialog/compile'});
   const story = new Story(c.json);
-  // lookaheadSafe = false: Ink never calls a function «on trial» while it looks ahead — an action (buy) runs once
-  for (const name of [...DIALOG_API, ...dialogFunctions(functions).map(f => f.name)]) story.BindExternalFunction(name, (...args) => call(name, args), false);
+  // lookaheadSafe (Ink's own contract, D-035): true only for functions that only read — they may run while Ink builds
+  // text and answer labels, even several times; an action (buy) is false: it runs once, on its own «~» line
+  for (const name of DIALOG_API) story.BindExternalFunction(name, (...args) => call(name, args), DIALOG_PURE.includes(name));
+  for (const f of dialogFunctions(functions)) story.BindExternalFunction(f.name, (...args) => call(f.name, args), Boolean(f.pure));
   if (saved) story.state.LoadJson(saved); else story.state.storySeed = seed % 100000;
   const run = () => {
     const lines = [];

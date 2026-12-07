@@ -42,7 +42,7 @@ const COLOR = {event: 30, action: 160, data: 290, item: 45, zone: 200, char: 330
 export function defineGameBlocks(Blockly, js, ctx) {
   // the game's own names (get, log, onStart…) are reserved: a variable or a function of the scenarist named so gets
   // «get2» from Blockly instead of hiding the game's function (the standard Blockly way)
-  js.addReservedWords?.([...SCRIPT_ACTIONS, ...Object.keys(SCRIPT_EVENTS), 'signal', 'onSignal'].join(','));
+  js.addReservedWords?.([...SCRIPT_ACTIONS, ...Object.keys(SCRIPT_EVENTS), 'signal', 'onSignal', 'pure'].join(','));
   const stepOptions = (withAny) => () => {
     const list = ctx.steps();
     const out = withAny ? [[t('blk.any-step'), ANY], ...list] : list;
@@ -382,6 +382,21 @@ export function defineGameBlocks(Blockly, js, ctx) {
     'Array', b => [`${b.getFieldValue('WHAT') === 'characters' ? 'characters' : 'zones'}()`, js.ORDER_FUNCTION_CALL ?? 2]);
   action('qg_log', b => b.appendValueInput('VALUE').appendField(t('blk.qg_log')), b => `log(${value(b, 'VALUE', "''")});\n`);
   action('qg_error', b => b.appendValueInput('TEXT').appendField(t('blk.qg_error')), b => `error(${value(b, 'TEXT', "''")});\n`);
+  // «функция [price] — только чтение» (D-035, as Unreal's BlueprintPure): a standalone block, like an event — the
+  // function may then stand in Ink text and answer labels; the game makes sure it changes nothing
+  Blockly.Blocks.qg_pure = {
+    init() {
+      const fnOptions = function () {
+        const ws = this.getSourceBlock?.()?.workspace;
+        const names = ws && Blockly.Procedures?.allProcedures ? Blockly.Procedures.allProcedures(ws)[1].map(p => p[0]) : [];
+        return names.length ? names.map(n => [n, n]) : [[t('blk.no-functions'), '']];
+      };
+      this.appendDummyInput().appendField(t('blk.qg_pure')).appendField(new Blockly.FieldDropdown(fnOptions), 'FN').appendField(t('blk.qg_pure.tail'));
+      this.setColour(COLOR.event);
+      this.setTooltip(t('blk.qg_pure.tip'));
+    },
+  };
+  js.forBlock.qg_pure = b => { const n = b.getFieldValue('FN'); return n ? `pure(${quote(js.getProcedureName?.(n) ?? n)});\n` : ''; };
   for (const type of ['qg_item', 'qg_give', 'qg_take', 'qg_place', 'qg_set_prop', 'qg_has', 'qg_prop', 'qg_title', 'qg_backpack', 'qg_on_get', 'qg_on_lose',
     'qg_spawn', 'qg_spawn_do', 'qg_destroy', 'qg_template_of', 'qg_set_look', 'qg_look', 'qg_item_hidden', 'qg_count_of', 'qg_take_of', 'qg_take_of_do', 'qg_items_in', 'qg_items_of', 'qg_prop_names']) paint(type);
 }
@@ -444,7 +459,7 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.events'), colour: String(COLOR.event), contents: Object.keys(EVENT_BLOCKS).map(block)},
     {kind: 'category', name: t('blk.cat.game'), colour: String(COLOR.action), contents: [
       {kind: 'block', type: 'qg_say', inputs: {TEXT: shadowText(t('blk.say-example'))}},
-      {kind: 'block', type: 'qg_popup', inputs: {TEXT: shadowText(t('blk.say-example'))}}, block('qg_on_close'), block('qg_close_popup'), block('qg_sound'), block('qg_player_name'), block('qg_player_team'), {kind: 'block', type: 'qg_log', inputs: {VALUE: {shadow: {type: 'text', fields: {TEXT: 'проверка'}}}}}, {kind: 'block', type: 'qg_error', inputs: {TEXT: {shadow: {type: 'text', fields: {TEXT: 'нет цены'}}}}}, block('qg_all'),
+      {kind: 'block', type: 'qg_popup', inputs: {TEXT: shadowText(t('blk.say-example'))}}, block('qg_on_close'), block('qg_close_popup'), block('qg_sound'), block('qg_player_name'), block('qg_player_team'), {kind: 'block', type: 'qg_log', inputs: {VALUE: {shadow: {type: 'text', fields: {TEXT: 'проверка'}}}}}, {kind: 'block', type: 'qg_error', inputs: {TEXT: {shadow: {type: 'text', fields: {TEXT: 'нет цены'}}}}}, block('qg_pure'), block('qg_all'),
       {kind: 'block', type: 'qg_signal', inputs: {NAME: {shadow: {type: 'text', fields: {TEXT: t('blk.signal-name')}}}}}, block('qg_on_signal'), block('qg_signal_data'),
       {kind: 'block', type: 'qg_end_game', inputs: {TEXT: shadowText(t('play.ended'))}},
       {kind: 'block', type: 'qg_points', inputs: {N: shadowNum(10)}},

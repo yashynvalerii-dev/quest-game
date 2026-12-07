@@ -19,7 +19,7 @@ const OUT = fileURLToPath(new URL('../docs/BLOCKS.md', import.meta.url));
 // --- a stand-in for Blockly: records the fields of a block and runs its JavaScript generator ------------------------
 // what a dropdown of the quest's objects lists: by the field's name or the picker's kind
 const CHOICE = {STEP: 'шаг', ITEM: 'предмет', ZONE: 'зона', CHAR: 'персонаж', ACT: 'активность', VAR: 'переменная игры', OBJ: 'персонаж или предмет',
-  NAME: 'звук', CLS: 'класс предмета', IND: 'индикатор', HUD: 'индикатор', zone: 'зона', char: 'персонаж', act: 'активность', cls: 'класс предмета',
+  NAME: 'звук', FN: 'функция с результатом', CLS: 'класс предмета', IND: 'индикатор', HUD: 'индикатор', zone: 'зона', char: 'персонаж', act: 'активность', cls: 'класс предмета',
   goal: 'цель', where: 'куда', place: 'место', step: 'шаг', obj: 'персонаж или предмет', fog: 'место тумана', ind: 'индикатор', thing: 'вещь, зона, персонаж или активность'};
 class Field {
   constructor(kind, value) { this.kind = kind; this.value = value; this.name = null; }

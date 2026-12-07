@@ -35,6 +35,14 @@ export const SCRIPT_EVENTS = Object.freeze({
   onClose: 'popup-closed', // the player closed a message on the screen (the «step» is its name)    // K4: a button of a character / item — onCommand(obj, command, function (target) {…})    // the player answered ask(name, …): the «step» is the question's name, the handler gets the answer
 });
 
+/**
+ * The game API that only reads (D-035, «Pure» as Unreal's BlueprintPure, C#'s [Pure]): a function marked pure(name) may
+ * call only these; anything else — and a change of the code's own variables — is an error (nothing changes: D-034).
+ */
+export const READ_API = Object.freeze(['get', 'now', 'has', 'whereIs', 'backpack', 'prop', 'itemTitle', 'inZone', 'timeLeft', 'isNear',
+  'templateOf', 'activityState', 'activityPoints', 'activityTime', 'itemIcon', 'itemText', 'countOf', 'distanceTo', 'itemsIn', 'itemsOf',
+  'propNames', 'zones', 'characters', 'playerName', 'playerTeam', 'minigameOpen', 'error']);
+
 /** Actions the API offers inside handlers (see makeApi in game.js). */
 export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points', 'open', 'random', 'now',
   'give', 'take', 'place', 'has', 'whereIs', 'backpack', 'prop', 'setProp', 'itemTitle', 'ask', 'unask', 'inZone', 'timer', 'stopTimer', 'timeLeft',
@@ -56,6 +64,8 @@ const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'o
   + '\nfunction __qgGet(t, k) { return t && Object.prototype.hasOwnProperty.call(t, String(k)) ? t[String(k)] : null; }'
   + '\nfunction __qgSet(t, k, v) { if (t && typeof t === "object") t[String(k)] = v; }'
   + '\nfunction __qgDel(t, k) { if (t && typeof t === "object") delete t[String(k)]; }'
+  // «только чтение» (owner 2026-12-07, D-035): pure("price") — the function only reads, Ink may use it in text and labels
+  + '\nfunction pure(name) { __qgMeta("pure", String(name)); }'
   + '\nvar __qgHandlers = [];\nfunction __qgOn(type, step, f) { __qgHandlers.push(f); __qgMeta(type, step === null ? null : String(step)); }\n';
 
 // the prelude's own functions (onStart…, __qg…) are not the scenarist's
@@ -118,7 +128,9 @@ export function inspectScript(code) {
     });
     const functions = ownFunctions(interp); // before the run: the interpreter consumes its tree
     runLimited(interp, {left: SCRIPT_LIMITS.steps});
-    out = {ok: true, handlers, functions};
+    const pure = new Set(handlers.filter(h => h.type === 'pure').map(h => h.step));
+    for (const f of functions) if (pure.has(f.name)) f.pure = true;
+    out = {ok: true, handlers: handlers.filter(h => h.type !== 'pure'), functions, pure: [...pure]};
   } catch (e) {
     out = {ok: false, handlers, functions: [], error: {code: e.code || (e instanceof SyntaxError ? 'script/syntax' : 'script/error'), message: String(e.message || e).slice(0, 200),
       line: e.loc?.line}};
@@ -207,20 +219,46 @@ export function scriptSession(code, api, {memory = null} = {}) {
   let interp = null;
   let globals = [];
   const budget = {left: SCRIPT_LIMITS.steps};
-  const fail = (message, code = 'script/error') => Object.assign(new Error(String(message).slice(0, 200)), {code});
+  const fail = (message, code = 'script/error') => Object.assign(new Error(String(message).slice(0, 300)), {code});
+  const result = (it, name) => {
+    const v = it.pseudoToNative(it.getProperty(it.globalObject, '__qgRet'));
+    if (v === undefined || v === null) return null;
+    if (['number', 'string', 'boolean'].includes(typeof v)) return typeof v === 'number' && !Number.isFinite(v) ? null : v;
+    throw fail(`${name}: returns a list or a table — a dialogue takes a number, a text or yes/no`, 'script/bad-result');
+  };
+  const invoke = (it, name, args) => { it.appendCode(`__qgRet = ${name}(${args.map(a => JSON.stringify(a ?? null)).join(', ')});`); runLimited(it, budget); };
+  // a pure function (D-035): its own sandbox, the game API read-only, the code's variables compared before and after
+  function callPure(name, args) {
+    if (interp && memory) sleep(interp, budget, globals, memory, kept); // what the actions of this step changed is seen
+    const readOnly = Object.fromEntries(SCRIPT_ACTIONS.map(n => [n, READ_API.includes(n) ? api[n]
+      : () => { throw fail(`only reads, but calls ${n}()`, 'script/pure-write'); }]));
+    const seen = {};
+    const it = liveSandbox(code, readOnly, memory ? {load: memory.load, save: () => {}} : null, seen);
+    const vars = memory ? topVars(it) : [];
+    const look = () => { if (!vars.length) return '';
+      for (const k of Object.keys(seen)) delete seen[k];
+      it.appendCode(vars.map(n => `__qgSave(${JSON.stringify(n)}, typeof ${n} === 'function' ? null : ${n});`).join('\n'));
+      runLimited(it, budget);
+      return JSON.stringify(remembered(seen)); };
+    wake(it, budget, vars, memory);
+    const before = look();
+    try { invoke(it, name, args); } catch (e) {
+      throw /only reads/.test(String(e?.message)) ? fail(String(e.message).replace(/^\w+: /, ''), 'script/pure-write') : e;
+    }
+    if (look() !== before) throw fail('only reads, but changes the code\'s own variables', 'script/pure-write');
+    return result(it, name);
+  }
   return {
     has: name => own.has(String(name)),
+    pure: name => Boolean(own.get(String(name))?.pure),
     call(name, args = []) {
       if (!own.has(String(name))) throw fail(`no function ${name}`, 'script/no-function');
       try {
+        if (own.get(String(name)).pure) return callPure(name, args);
         if (!interp) { interp = liveSandbox(code, api, memory, kept); globals = memory ? topVars(interp) : []; wake(interp, budget, globals, memory); }
-        interp.appendCode(`__qgRet = ${name}(${args.map(a => JSON.stringify(a ?? null)).join(', ')});`);
-        runLimited(interp, budget);
-      } catch (e) { throw fail(`${name}: ${e?.message || e}`, e?.code || 'script/error'); }
-      const v = interp.pseudoToNative(interp.getProperty(interp.globalObject, '__qgRet'));
-      if (v === undefined || v === null) return null;
-      if (['number', 'string', 'boolean'].includes(typeof v)) return typeof v === 'number' && !Number.isFinite(v) ? null : v;
-      throw fail(`${name}: returns a list or a table — a dialogue takes a number, a text or yes/no`, 'script/bad-result');
+        invoke(interp, name, args);
+      } catch (e) { throw fail(`${name}: ${String(e?.message || e).replace(/^\w+: /, '')}`, e?.code || 'script/error'); }
+      return result(interp, name);
     },
     close() { if (interp) sleep(interp, budget, globals, memory, kept); },
   };

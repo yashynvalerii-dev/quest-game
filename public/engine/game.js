@@ -647,7 +647,11 @@ export function apply(quest, prev, event) {
     } catch (e) {
       rollback(tx); // nothing of this step stays: no price taken, no thing given
       delete st.talk;
-      note({type: 'script-error', reason: e?.code || 'dialog/run', message: `${char}: ${String(e?.message || e).slice(0, 200)}`});
+      // Ink refuses an action inside text or an answer label (it may build them several times): say which and why
+      const inText = /External function (\w+) could not be called because 1\) it wasn't marked as lookaheadSafe/.exec(String(e?.message));
+      note(inText
+        ? {type: 'script-error', reason: 'dialog/action-in-text', message: `${char}: ${inText[1]}() is called inside text or an answer label — only functions that only read may be there (pure("${inText[1]}")), an action goes on its own line «~ ${inText[1]}(…)»`}
+        : {type: 'script-error', reason: e?.code || 'dialog/run', message: `${char}: ${String(e?.message || e).slice(0, 300)}`});
     }
   }
 

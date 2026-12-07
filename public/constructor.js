@@ -567,7 +567,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const mangled = f => /_[0-9A-F]{2}_[0-9A-F]{2}/.test(f.name); // a Cyrillic name: Blockly writes it as _D1_86…
     const ok = dialogFunctions(all).filter(f => !mangled(f));
     const bad = all.filter(mangled).length;
-    return h('small', {class: 'ed-dialog-own'}, ok.length ? t('ed.dialog.own', ok.map(f => `${f.name}(${f.params.join(', ')})`).join(', ')) : t('ed.dialog.own-none'),
+    return h('small', {class: 'ed-dialog-own'}, ok.length ? t('ed.dialog.own', ok.map(f => `${f.pure ? '📖 ' : ''}${f.name}(${f.params.join(', ')})`).join(', ')) : t('ed.dialog.own-none'),
       bad ? ` ${t('ed.dialog.own-latin', bad)}` : '');
   }
   function dialogField(c) {
