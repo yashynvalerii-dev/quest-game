@@ -34,8 +34,8 @@ test('the text: objects with ids, numbered stacks with loose ones flagged, the c
   const text = snapshotText({quest, build: 'v0.45.0 b0057', now: new Date(Date.UTC(2026, 11, 6, 12, 0)), code: 'onStart(function () {});',
     stacks: [{lines: ['когда игра началась'], x: 20, y: 30, loose: false}, {lines: ['добавить баллы 5'], x: 400, y: 30, loose: true}],
     findings: [{level: 'warning', text: 'Блок вне события'}]});
-  for (const part of ['«Торговец» (q-k)', 'gate «Ворота»', 'npc1 «Торговец» [кнопки: trade «Торговать»]', 'kit-class «Аптечка» {"charge":3}', 'kit — kit-class (в gate)',
-    'a1 «Гонка» (кубиком)', 'money (number = 100)', '2 группы', '1. (x 20, y 30)', '2. (x 400, y 30) ⚠ НЕ подключено к событию',
+  for (const part of ['«Торговец» (q-k)', '◎ Ворота (gate)', '🧑 Торговец (npc1) [кнопки: trade «Торговать»]', '📦 Аптечка (kit-class) {"charge":3}', 'kit — kit-class (в gate)',
+    '🏁 Гонка (a1) — кубиком', 'money (number = 100)', '2 группы', '1. (x 20, y 30)', '2. (x 400, y 30) ⚠ НЕ подключено к событию',
     '   добавить баллы 5', '```js\nonStart(function () {});\n```', '- ⚠️ Блок вне события', '2026-12-06 12:00 UTC']) assert.ok(text.includes(part), part);
 });
 

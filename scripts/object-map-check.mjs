@@ -132,6 +132,11 @@ async function shots() {
   // «Справочник»: the item panel has «?» next to its fields, a short tip on hover, a link to #help/<topic>
   studio.help = await page.locator('.ed-props .help-q').count();
   studio.helpLink = await page.locator('.ed-props .help-q').first().getAttribute('href');
+  // owner 2026-12-07: the tip floats inside the window, never cut by the panel's edge
+  await page.locator('.ed-props .help-q').first().hover();
+  studio.tip = await page.evaluate(() => { const r = document.querySelector('.help-tip')?.getBoundingClientRect(); return r ? {left: Math.round(r.left), right: Math.round(r.right), w: innerWidth} : null; });
+  if (!studio.tip || studio.tip.left < 0 || studio.tip.right > studio.tip.w) throw new Error(`studio: the help tip is off the screen ${JSON.stringify(studio.tip)}`);
+  await page.mouse.move(5, 5);
   await page.locator('.ed-props button', {hasText: '+ Экземпляр'}).click();
   studio.items = await page.locator('.ed-items li').count() - 1; // the class and one instance
   studio.instance = await page.locator('.ed-items li.ed-inst').count();

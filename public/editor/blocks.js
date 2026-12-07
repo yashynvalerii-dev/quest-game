@@ -435,7 +435,7 @@ export function toolbox() {
           inputs: {ADD0: shadowText(t('blk.ask-yes')), ADD1: shadowText(t('blk.ask-no'))}}}}},
       block('qg_on_answer'), block('qg_answer'), block('qg_unask'),
     ]},
-    {kind: 'category', name: t('blk.cat.acts'), colour: String(COLOR.act), contents: [
+    {kind: 'category', name: t('blk.cat.acts'), colour: String(COLOR.act), contents: [block('qg_pick_act'), 
       block('qg_act_start'), block('qg_act_finish'), block('qg_act_fail'), block('qg_act_is'),
       {kind: 'block', type: 'qg_act_points', inputs: {N: shadowNum(10)}}, block('qg_act_score'), block('qg_act_time'),
       block('qg_on_act_start'), block('qg_on_act_end'),
@@ -446,18 +446,18 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.hud'), colour: String(COLOR.hud), contents: [
       block('qg_hud_show'), block('qg_hud_hide'), block('qg_hud_color'), {kind: 'block', type: 'qg_hud_max', inputs: {N: shadowNum(100)}},
     ]},
-    {kind: 'category', name: t('blk.cat.chars'), colour: String(COLOR.char), contents: [
+    {kind: 'category', name: t('blk.cat.chars'), colour: String(COLOR.char), contents: [block('qg_pick_char'), 
       block('qg_on_command'), block('qg_target'), block('qg_command_obj'), block('qg_is_near'), block('qg_show'), block('qg_hide'), block('qg_move_to'), block('qg_talk'), block('qg_on_dialog_end'),
       block('qg_enable_cmd'), block('qg_disable_cmd'),
     ]},
     {kind: 'category', name: t('blk.cat.team'), colour: '120', contents: [block('qg_show_mates'), block('qg_allow_pings'), block('qg_on_ping')]},
-    {kind: 'category', name: t('blk.cat.zones'), colour: String(COLOR.zone), contents: [
+    {kind: 'category', name: t('blk.cat.zones'), colour: String(COLOR.zone), contents: [block('qg_pick_zone'), block('qg_pick_step'), 
       block('qg_on_enter'), block('qg_on_exit'), block('qg_in_zone'),
       block('qg_zone_on'), block('qg_zone_off'), block('qg_zone_show'), block('qg_zone_hide'),
       block('qg_navigate'), block('qg_nav_off'), block('qg_distance'),
       {kind: 'block', type: 'qg_timer', inputs: {SEC: shadowNum(60)}}, block('qg_on_timer'), block('qg_stop_timer'), block('qg_time_left'), block('qg_now'),
     ]},
-    {kind: 'category', name: t('blk.cat.items'), colour: String(COLOR.item), contents: [
+    {kind: 'category', name: t('blk.cat.items'), colour: String(COLOR.item), contents: [block('qg_pick_cls'), 
       withItem('qg_give'), withItem('qg_take'), withItem('qg_place'), {kind: 'block', type: 'qg_set_prop', inputs: {VALUE: shadowNum(0)}},
       withItem('qg_has'), block('qg_prop'), withItem('qg_title'), withItem('qg_set_look', {VALUE: shadowText('Шестерёнка')}), withItem('qg_look'), withItem('qg_item_hidden'), block('qg_count_of'), {kind: 'block', type: 'qg_take_of', inputs: {N: shadowNum(3)}}, {kind: 'block', type: 'qg_take_of_do', inputs: {N: shadowNum(3)}}, block('qg_item'), block('qg_backpack'), block('qg_items_in'), block('qg_items_of'), block('qg_prop_names'), block('qg_on_get'), block('qg_on_lose'),
       block('qg_spawn'), block('qg_spawn_do'), withItem('qg_destroy'), withItem('qg_template_of'),
@@ -469,7 +469,7 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.text'), categorystyle: 'text_category', contents: ['text', 'text_join', 'text_length', 'text_isEmpty', 'text_indexOf', 'text_charAt', 'text_getSubstring', 'text_changeCase', 'text_trim'].map(block)},
     {kind: 'category', name: t('blk.cat.lists'), categorystyle: 'list_category', contents: ['lists_create_with', 'lists_repeat', 'lists_length', 'lists_isEmpty', 'lists_indexOf', 'lists_getIndex', 'lists_setIndex', 'lists_getSublist', 'lists_sort'].map(block)},
     {kind: 'category', name: t('blk.cat.vars'), categorystyle: 'variable_category', custom: 'VARIABLE'},
-    {kind: 'category', name: t('blk.cat.tables'), colour: '300', contents: [block('qg_table_new'), block('qg_table_from'),
+    {kind: 'category', name: t('blk.cat.tables'), colour: '300', contents: [block('qg_pick_cls'), block('qg_pick_thing'), block('qg_table_new'), block('qg_table_from'),
       {kind: 'block', type: 'qg_table_get', inputs: {KEY: {shadow: {type: 'text', fields: {TEXT: 'аптечка'}}}}},
       {kind: 'block', type: 'qg_table_set', inputs: {KEY: {shadow: {type: 'text', fields: {TEXT: 'аптечка'}}}, VALUE: {shadow: {type: 'math_number', fields: {NUM: 10}}}}},
       {kind: 'block', type: 'qg_table_has', inputs: {KEY: {shadow: {type: 'text', fields: {TEXT: 'аптечка'}}}}},
@@ -481,29 +481,29 @@ export function toolbox() {
 
 /** Steps of a quest for the dropdowns: [[«№ · title», id]…] */
 export function stepChoices(quest) {
-  return (quest?.nodes || []).filter(n => n.type !== 'gather').map(n => [`${n.title || n.text?.slice(0, 30) || n.id} (${n.id})`, n.id]);
+  return (quest?.nodes || []).filter(n => n.type !== 'gather').map(n => [`📍 ${n.title || n.text?.slice(0, 30) || n.id} (${n.id})`, n.id]);
 }
 /** Things a block can point at: the instances (a class lies nowhere — it is a kind of thing). */
 export function itemChoices(quest) {
   const items = quest?.items || [];
   return items.filter(it => it.of).map(it => { const c = items.find(x => x.id === it.of) || {};
-    return [`${it.icon || c.icon || '📦'} ${it.title || c.title || it.id}`, it.id]; });
+    return [`${it.icon || c.icon || '📦'} ${it.title || c.title || it.id} (${it.id})`, it.id]; });
 }
 /** Item classes for «создать копию» (spawn) and «все вещи класса». */
 export function classChoices(quest) {
-  return (quest?.items || []).filter(it => !it.of).map(it => [`${it.icon || '📦'} ${it.title || it.id}`, it.id]);
+  return (quest?.items || []).filter(it => !it.of).map(it => [`${it.icon || '📦'} ${it.title || it.id} (${it.id})`, it.id]);
 }
 export function hudChoices(quest) {
   return (quest?.hud || []).map(x => [`${x.icon ? `${x.icon} ` : ''}${x.title || x.id} (${x.id})`, x.id]);
 }
 export function actChoices(quest) {
-  return (quest?.activities || []).map(a => [`${a.title || a.id} (${a.id})`, a.id]);
+  return (quest?.activities || []).map(a => [`🏁 ${a.title || a.id} (${a.id})`, a.id]);
 }
 export function charChoices(quest) {
-  return (quest?.characters || []).map(c => [`${c.icon || '🧑'} ${c.title || c.id}`, c.id]);
+  return (quest?.characters || []).map(c => [`${c.icon || '🧑'} ${c.title || c.id} (${c.id})`, c.id]);
 }
 export function zoneChoices(quest) {
-  return (quest?.zones || []).map(z => [`${z.title || z.id} (${z.id})`, z.id]);
+  return (quest?.zones || []).map(z => [`◎ ${z.title || z.id} (${z.id})`, z.id]);
 }
 export function varChoices(quest) {
   return (quest?.vars || []).map(v => [v.id, v.id]);

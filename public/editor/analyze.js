@@ -9,6 +9,18 @@ import {validateQuest, upgraded} from '../quest/format.js';
 import {explore} from '../engine/robot.js';
 
 const EVENTS = Object.keys(SCRIPT_EVENTS);
+/** id → «значок Название (id)» for every named object of a quest. */
+export function objectLabels(quest) {
+  const items = quest?.items || [];
+  const m = new Map();
+  for (const it of items) { const c = it.of ? items.find(x => x.id === it.of) || {} : it; m.set(it.id, `${it.icon || c.icon || '📦'} ${it.title || c.title || it.id} (${it.id})`); }
+  for (const z of quest?.zones || []) m.set(z.id, `◎ ${z.title || z.id} (${z.id})`);
+  for (const c of quest?.characters || []) m.set(c.id, `${c.icon || '🧑'} ${c.title || c.id} (${c.id})`);
+  for (const a of quest?.activities || []) m.set(a.id, `🏁 ${a.title || a.id} (${a.id})`);
+  for (const n of quest?.nodes || []) if (n.title) m.set(n.id, `📍 ${n.title} (${n.id})`);
+  for (const x of quest?.hud || []) m.set(x.id, `${x.icon ? `${x.icon} ` : ''}${x.title || x.id} (${x.id})`);
+  return m;
+}
 const checksOf = node => (Array.isArray(node?.checks?.list) ? node.checks.list : []);
 
 function walk(node, fn, parent = null) {
@@ -26,7 +38,10 @@ const callName = n => (n?.type === 'CallExpression' && n.callee.type === 'Identi
 /** Logic findings of the script: [{level, kind: 'logic'|'build', code, params}] */
 export function logicFindings(quest, code) {
   const out = [];
-  const add = (level, codeKey, params = {}) => out.push({level, kind: 'logic', code: codeKey, params});
+  // a known id in a message reads «⚙️ Шестерёнка (class1)» — the name first, the id in brackets (owner 2026-12-07)
+  const names = objectLabels(quest);
+  const add = (level, codeKey, params = {}) => out.push({level, kind: 'logic', code: codeKey,
+    params: Object.fromEntries(Object.entries(params).map(([k, v]) => [k, typeof v === 'string' && names.has(v) ? names.get(v) : v]))});
   let ast;
   try { ast = globalThis.acorn.parse(code, {ecmaVersion: 5}); } catch { return out; } // syntax — reported by the build
   const nodes = new Map((quest.nodes || []).map(n => [n.id, n]));
