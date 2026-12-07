@@ -1,1 +1,1 @@
-feature/b0087-transactions 1467d84 status=0
+feature/b0088-pure-functions 7d4deb0 status=0
