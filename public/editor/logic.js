@@ -57,7 +57,7 @@ export function mountLogic(container, {Blockly: B, js, getQuest, onChange, onSel
     },
     resize() { B.svgResize(ws); },
     /** The block stacks as text, for «Скопировать для сценариста» (public/editor/snapshot.js). */
-    stacks() { return workspaceStacks(B, ws, b => Boolean(EVENT_BLOCKS[b.type]) || /^procedures_def/.test(b.type)); },
+    stacks() { return workspaceStacks(B, ws, b => Boolean(EVENT_BLOCKS[b.type]) || /^procedures_def/.test(b.type) || b.type === 'qg_pure'); },
     dispose() { ws.dispose(); },
   };
 }

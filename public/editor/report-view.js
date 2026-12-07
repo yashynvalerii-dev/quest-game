@@ -25,8 +25,10 @@ export function renderReport(container, report, {onCopy, onPlayAnyway, onStep = 
   }
   const actions = h('div', {class: 'se-report-actions'});
   if (report.findings.length && onCopy) actions.append(h('button', {type: 'button', class: 'button', onclick: onCopy}, t('an.copy')));
-  if (report.robot && !report.findings.some(f => f.level === 'error' && f.kind === 'build')) {
+  // «Играть всё равно» also after «Стоп» (scenario department 2026-12-08): the report keeps the warning that the check
+  // is not complete; an edit drops the report and with it this permission
+  if ((report.robot || report.stopped) && !report.findings.some(f => f.level === 'error' && f.kind === 'build')) {
     if (report.findings.length && onPlayAnyway) actions.append(h('button', {type: 'button', class: 'button primary', onclick: onPlayAnyway}, t('an.play-anyway')));
-  } else if (report.robot) actions.append(h('p', {class: 'se-problems'}, t('an.blocked')));
+  } else if (report.robot || report.stopped) actions.append(h('p', {class: 'se-problems'}, t('an.blocked')));
   container.append(actions);
 }
