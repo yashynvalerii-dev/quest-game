@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<!-- A puzzle of Simon Tatham's Portable Puzzle Collection (MIT, public/vendor/puzzles/LICENCE) inside a mini-game
+     of Quest Game (D-024). The page is the collection's own web page (html/jspage.pl, upstream) without its menus
+     for choosing another game: Quest Game sets the puzzle (?puzzle=net#params#seed) and hears the end
+     (tatham-host.js). -->
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini-game</title>
+<style>
+html, body { margin: 0; padding: 0; background: #fff; color: #000; font-family: system-ui, sans-serif; }
+main { text-align: center; }
+/* only Restart / Undo / Redo stay: the scenario chooses the puzzle, «Solve» would give the answer away */
+#gamemenu { margin: 0 0 .4em; font-size: .95em; }
+#gamemenu ul { list-style: none; display: flex; justify-content: center; gap: .4em; margin: 0; padding: .3em; }
+#gamemenu li.qg-off { display: none; }
+#gamemenu button { font: inherit; padding: .5em .9em; border: 1px solid #bbb; border-radius: .5em; background: #f4f4f4; color: #000; }
+#gamemenu button:disabled { opacity: .4; }
+#gamemenu .verbiage { display: none; }
+#resizable { position: relative; margin: 0 auto; }
+#puzzlecanvas { display: block; width: 100%; touch-action: none; }
+#statusbar { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .85em; color: #444; padding: .2em .4em; text-align: left; }
+#resizehandle, #permalinks { display: none; }
+#dlgdimmer { position: fixed; inset: 0; background: #000; opacity: .3; z-index: 99; }
+#dlgform { position: absolute; left: 5vw; right: 5vw; top: 10vh; background: #fff; border: 2px solid #000; padding: 1em; z-index: 100; }
+#apology { margin: 1em; padding: 0 1em; border: 2px solid #c00; }
+</style>
+</head>
+<body>
+<main id="puzzle" style="display: none">
+<form id="gamemenu"><ul>
+  <li class="qg-off"><div tabindex="0">Game<ul>
+    <li><button type="button" id="specific">Enter game ID...</button></li>
+    <li><button type="button" id="random">Enter random seed...</button></li>
+    <li><button type="button" id="save">Download save file...</button></li>
+    <li><button type="button" id="load">Upload save file...</button></li>
+    <li><button type="button" id="prefs">Preferences...</button></li>
+  </ul></div></li>
+  <li class="qg-off"><div tabindex="0">Type<ul role="menu" id="gametype"></ul></div></li>
+  <li class="qg-off"><button type="button" id="new">New</button></li>
+  <li><button type="button" id="restart">↺ <span data-t="restart">Restart</span></button></li>
+  <li><button type="button" id="undo">↶ <span data-t="undo">Undo</span></button></li>
+  <li><button type="button" id="redo">↷ <span data-t="redo">Redo</span></button></li>
+  <li class="qg-off"><button type="button" id="solve">Solve</button></li>
+</ul></form>
+<div id="resizable">
+  <canvas id="puzzlecanvas" tabindex="0"></canvas>
+  <div id="statusbar"></div>
+  <svg id="resizehandle" width="10" height="10"></svg>
+</div>
+<p id="permalinks"><a id="permalink-desc"></a><a id="permalink-seed"></a></p>
+</main>
+<div id="apology"><p>Головоломка не запустилась: этот браузер не поддерживает WebAssembly.</p></div>
+<script src="tatham-host.js"></script>
+</body>
+</html>

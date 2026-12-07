@@ -47,6 +47,8 @@ function movesOf(quest, st) {
     view.talk.choices.forEach((c, i) => moves.push({label: `разговор ${view.talk.char} → ${c}`, events: [{type: 'talk-choice', option: i}]}));
     moves.push({label: `закончить разговор ${view.talk.char}`, events: [{type: 'talk-close'}]});
   }
+  // a mini-game: the robot solves it or gives up (both ends of the scenario are tried)
+  if (view.mini) for (const result of ['solved', 'gaveup']) moves.push({label: `мини-игра ${view.mini.name}: ${result === 'solved' ? 'решена' : 'сдался'}`, events: [{type: 'minigame-end', name: view.mini.name, result}]});
   if (view.popups?.length) moves.push({label: `закрыть сообщение ${view.popups[0].name}`, events: [{type: 'close-popup', name: view.popups[0].name}]});
   // «вопрос игроку с вариантами»: every button
   for (const q of view.asks || []) q.options.forEach((o, i) => moves.push({label: `вопрос ${q.id} → ${o}`, events: [{type: 'answer', ask: q.id, option: i}]}));

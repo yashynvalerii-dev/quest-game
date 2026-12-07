@@ -10,6 +10,7 @@ import {arrivalStep, zoneDistance, zoneRadius} from './arrival.js';
 import {MATES_MODES, PING_KINDS} from '../party/team.js';
 import {NAV_MODES, NAV_MARKERS, TREND_M, navLevel, goalDistance, bearingDeg, centreOf, areaMarker} from './nav.js';
 import {TALK, openDialog, DIALOG_API} from './dialog.js';
+import {MINIGAMES, MINIGAME_LIMITS, cleanParams} from './minigames.js';
 import {SOUNDS} from './sounds.js';
 import {evaluate} from './conditions.js';
 import {calc} from './logic.js';
@@ -440,6 +441,22 @@ export function apply(quest, prev, event) {
       note({type: 'pinged', node: String(event.kind), value: String(event.by ?? ''), subject: event.mine ? 'me' : 'mate'});
       break;
     }
+    // a mini-game ended on the phone: solved or the player gave up (the screen reports, the engine decides)
+    case 'minigame-end': {
+      const m = st.mini;
+      if (!m || m.name !== String(event.name ?? '') || !['solved', 'gaveup'].includes(String(event.result))) { refuse('no-minigame'); break; }
+      delete st.mini;
+      note({type: 'minigame-ended', node: m.name, value: String(event.result)});
+      break;
+    }
+    // the puzzle's progress (the collection's own save file): back after the app was closed or reloaded
+    case 'minigame-save': {
+      const m = st.mini;
+      const save = String(event.save ?? '');
+      if (!m || m.name !== String(event.name ?? '') || save.length > MINIGAME_LIMITS.save) { refuse('no-minigame'); break; }
+      m.save = save;
+      break;
+    }
     case 'talk-close': {
       if (!st.talk) { refuse('no-talk'); break; }
       const char = st.talk.char;
@@ -678,6 +695,23 @@ export function apply(quest, prev, event) {
       zones: () => (quest.zones || []).map(z => z.id),
       characters: () => (quest.characters || []).map(c => c.id),
       // П3 (owner 2026-12-06): the scenario's own events — one part tells, the others listen (broadcast / Godot signals)
+      // mini-games (D-024): one at a time; the puzzle follows from the game's luck (the same in the lab and a replay)
+      minigame: (name, kind, params = '') => {
+        const n = String(name ?? '').trim().slice(0, MINIGAME_LIMITS.name);
+        if (!n) throw new Error('minigame: no name');
+        if (!MINIGAMES[String(kind)]) throw new Error(`minigame: no such kind ${kind}`);
+        if (st.mini) throw new Error(`minigame: «${st.mini.name}» is still open`);
+        st.mini = {name: n, kind: String(kind), params: cleanParams(String(kind), params), seed: String(Math.floor(seededRandom(st) * 1e9))};
+        note({type: 'minigame-started', node: n});
+      },
+      stopMinigame: name => {
+        if (!st.mini || (name != null && String(name) !== st.mini.name)) return false;
+        const n = st.mini.name;
+        delete st.mini;
+        note({type: 'minigame-ended', node: n, value: 'stopped'});
+        return true;
+      },
+      minigameOpen: () => st.mini?.name ?? null,
       signal: (name, data = null) => { const n = String(name ?? '').trim(); if (!n) throw new Error('signal: no name');
         note({type: 'signal', node: n.slice(0, 40), value: data === undefined ? null : data}); },
       // who plays: the name typed at the entrance (in the lab — the virtual player's name) and the team
@@ -1038,6 +1072,8 @@ export function viewOf(quest, st) {
     talk: st.ended || !st.talk ? null : (() => { const c = characterOf(quest, st.talk.char) || {};
       return {char: st.talk.char, title: c.title || st.talk.char, icon: c.icon || '🧑', lines: st.talk.lines, choices: st.talk.choices, ended: st.talk.ended}; })(),
     // «сообщение на экране»: the queue, oldest first (the screen shows the first one)
+    // a mini-game over the screen (D-024): the page of its library shows it, the screen reports the end
+    mini: st.ended || !st.mini ? null : {name: st.mini.name, kind: st.mini.kind, params: st.mini.params, seed: st.mini.seed, save: st.mini.save ?? null},
     popups: st.ended ? [] : (st.popups || []).map(m => ({name: m.name, text: m.text, title: m.title || '', icon: m.icon || '', timed: Number.isFinite(m.until), until: m.until ?? null})),
     // «вопрос игроку с вариантами»: open questions, oldest first
     asks: Object.entries(st.ended ? {} : st.asks || {}).sort(([, a], [, b]) => (a.at ?? 0) - (b.at ?? 0))

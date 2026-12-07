@@ -2,7 +2,7 @@
 // Network-first keeps every phone on the newest build; Firebase reserved paths (/__/) always go to the network.
 // During a game (Э2 step 4, public/offline/update.js) the app comes from the cache and a new version waits until
 // the game ends: the page sends {type: 'qg-game', until}; the mark lives in the 'quest-game-flags' cache.
-const CACHE_NAME = 'quest-game-b0080';
+const CACHE_NAME = 'quest-game-b0081';
 const APP_SHELL = [
   '/', '/index.html', '/style.css', '/app.js', '/version.js', '/i18n.js', '/locales/ru.js',
   '/organizer.js', '/constructor.js', '/cloud.js', '/diagnostics.js', '/quest/format.js', '/quest/edit.js', '/quest/nodered.js', '/quest/store.js', '/quest/remove.js',
@@ -13,7 +13,7 @@ const APP_SHELL = [
   '/engine/v2.js', '/engine/logic.js', '/vendor/json-logic.js', '/engine/script.js', '/vendor/js-interpreter.js', '/engine/arrival.js', '/engine/shape.js', '/engine/conditions.js', '/engine/game.js', '/engine/hud.js', '/engine/fog.js', '/map/foglayer.js', '/engine/sync.js', '/engine/demo.js', '/engine/walker.js', '/engine/runner.js',
   '/offline/db.js', '/offline/pack.js', '/offline/update.js',
   '/editor/editor.js', '/editor/blocks.js', '/editor/analyze.js', '/editor/logic.js', '/editor/snapshot.js', '/editor/report-view.js', '/editor/place.js', '/editor/recipes.js', '/editor/library.js', '/engine/robot.js',
-  '/play.js', '/ui/h.js', '/ui/sounds.js', '/engine/sounds.js', '/engine/dialog.js', '/engine/nav.js', '/party/team.js', '/ui/compass.js', '/vendor/inkjs/ink-full.js', '/ui/emoji.js', '/ui/emoji-map.js', '/editor/emoji-catalog.js', '/player/screen.js', '/player/map.js', '/player/mapdata.js', '/import.js', '/lab/lab.js', '/lab/report.js', '/lab/share.js',
+  '/play.js', '/ui/h.js', '/ui/sounds.js', '/engine/sounds.js', '/engine/dialog.js', '/engine/minigames.js', '/player/minigame.js', '/minigame/tatham.html', '/minigame/tatham-host.js', '/vendor/puzzles/net.js', '/vendor/puzzles/net.wasm', '/engine/nav.js', '/party/team.js', '/ui/compass.js', '/vendor/inkjs/ink-full.js', '/ui/emoji.js', '/ui/emoji-map.js', '/editor/emoji-catalog.js', '/player/screen.js', '/player/map.js', '/player/mapdata.js', '/import.js', '/lab/lab.js', '/lab/report.js', '/lab/share.js',
   '/manifest.json', '/icon.svg',
 ];
 
