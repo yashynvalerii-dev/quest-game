@@ -421,6 +421,15 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-ind.is-low .ph-ind-value { color: #c92a2a; }
 .ph-ind.is-low .ph-ind-bar i { background: #e03131; }
 .ph-journal-head { margin: 0 0 6px; font-size: 16px; }
+/* «Поручения» (D-043): counters, the reversible «готово к сдаче», abandon confirmed on the card */
+.ph-progress-lines { list-style: none; margin: 4px 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.ph-progress-lines li { display: flex; justify-content: space-between; gap: 8px; padding: 3px 8px; border-radius: 6px; background: #eef2ec; color: #14231c; }
+.ph-progress-lines li.is-done { background: #dcefdc; }
+.ph-ready { margin: 4px 0; font-weight: 600; color: #1f6b34; }
+.ph-quest-task { margin-top: 4px; }
+.ph-journal li.is-ready { border-color: #4f9a5c; }
+.ph-abandon { margin-top: 6px; padding: 8px; border-radius: 8px; background: #fbecea; color: #4a1712; }
+.ph-abandon-btn { margin-top: 6px; align-self: flex-start; }
 .ph-journal { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ph-journal li { background: #fff; color: #14231c; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; border: 1px solid #d6ddd5; }
 .ph-journal li.j-done { border-color: #2f9e44; }

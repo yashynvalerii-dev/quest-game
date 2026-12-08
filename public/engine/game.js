@@ -436,6 +436,17 @@ export function apply(quest, prev, event) {
       break;
     }
 
+    case 'abandon': {
+      // «Отказаться» in the card of a running activity (D-043, «Abandon quest» of WoW / ESO): only where the scenario
+      // allows it; the same end as «провалить активность» — one «активность закончилась: провалена», one penalty
+      const act = (quest.activities || []).find(a => a.id === event.activity);
+      if (!act) { refuse('no-such-activity'); break; }
+      if (!act.abandon) { refuse('no-abandon'); break; }
+      if (st.acts?.[act.id]?.state !== 'running') { refuse('not-running'); break; }
+      endActivity(act.id, 'failed', 'abandon');
+      break;
+    }
+
     case 'close-popup': {
       // «сообщение на экране»: the player pressed OK (or closed a timed one early)
       const i = (st.popups || []).findIndex(m => m.name === String(event.name ?? ''));
@@ -525,7 +536,7 @@ export function apply(quest, prev, event) {
     const cur = st.acts[id];
     if (cur?.state === 'running' || (cur && !act.repeat)) return false;
     // «можно повторять»: a new run from the first step; the best run so far is kept
-    if (cur) for (const n of quest.nodes) if (n.activity === id) { delete st.done[n.id]; st.closed = st.closed.filter(c => !c.startsWith(`${n.id}>`)); }
+    if (cur) for (const n of quest.nodes) if (n.activity === id) { delete st.done[n.id]; delete st.progress?.[n.id]; st.closed = st.closed.filter(c => !c.startsWith(`${n.id}>`)); }
     st.acts[id] = {state: 'running', since: at, runs: (cur?.runs ?? 0) + 1, points: 0, kp: [], log: [], history: cur?.history || []};
     diary('activity', null, act.title || id, {activity: id});
     note({type: 'activity-started', node: id});
@@ -557,12 +568,44 @@ export function apply(quest, prev, event) {
     return key;
   }
   // a block ends a running activity: like its finish, without a finish step
-  function endActivity(id, result) {
+  function endActivity(id, result, reason = 'block') {
     if (st.ended || st.acts?.[id]?.state !== 'running') return false;
     if (result === 'done') st.finished ??= {node: null, at, activity: id};
     const title = (quest.activities || []).find(a => a.id === id)?.title || id;
-    diary('finish', null, title, {result, activity: id});
-    return stopActivity(id, result, null, 'block');
+    diary('finish', null, title, {result, activity: id, ...(reason === 'abandon' ? {abandon: true} : {})});
+    return stopActivity(id, result, null, reason);
+  }
+  // Objective counters (D-043): st.progress[task][label] = {n, of}, in the order they were first set
+  function setProgress(step, label, n, of) {
+    const id = String(step ?? '');
+    if (nodeOf(quest, id)?.type !== 'task') throw new Error(`no task ${step}`);
+    const name = String(label ?? '').trim().slice(0, 60);
+    if (!name) throw new Error(`setProgress ${id}: name the counter`);
+    const num = Number(n); const max = Number(of);
+    if (!Number.isFinite(num) || !Number.isFinite(max) || max < 1 || max > 100000) throw new Error(`setProgress ${id}: n of N, N 1…100000`);
+    if (!st.active[id]) return false;
+    st.progress ??= {};
+    const was = readyOf(id);
+    st.progress[id] = {...st.progress[id], [name]: {n: Math.max(0, Math.round(num)), of: Math.round(max)}};
+    const now = readyOf(id);
+    if (now !== was) readyChanged(id, now);
+    return true;
+  }
+  function readyOf(id) {
+    const lines = Object.values(st.progress?.[id] || {});
+    return lines.length > 0 && lines.every(l => l.n >= l.of);
+  }
+  // «готово к сдаче» came or went: the player is told to go back to the customer (a message on the screen), the
+  // diary keeps both; nothing is completed
+  function readyChanged(id, ready) {
+    const node = nodeOf(quest, id);
+    const act = (quest.activities || []).find(a => a.id === node?.activity);
+    const customer = act?.customer ? (quest.characters || []).find(c => c.id === act.customer)?.title || act.customer : '';
+    const key = `ready:${id}`;
+    st.popups = (st.popups || []).filter(m => m.name !== key);
+    if (ready) st.popups = [...st.popups, {name: key, kind: 'ready', text: node.title || id, customer, at, until: at + 10000}].slice(-POPUP_LIMITS.queue);
+    diary(ready ? 'ready' : 'unready', id, node.title || id, customer ? {customer} : {});
+    note({type: ready ? 'task-ready' : 'task-unready', node: id});
   }
   // the activity's own score with its reason (protocol, 2г-1): task:<id> · hint:<id> · step:<id> · block
   function actPoints(id, n, why) {
@@ -722,6 +765,10 @@ export function apply(quest, prev, event) {
       // Skyrim's SetObjectiveCompleted — only an active task with this check; the other checks still count as set
       // «задание открыто?» (owner 2026-12-08, D-040): the guard of a collect objective — as Skyrim's IsObjectiveDisplayed
       taskOpen: step => Boolean(task(String(step))),
+      // «прогресс задания» (D-043): a named objective counter of an open task — up or down, as WoW's «Металлолом 2/3»;
+      // a closed task's counter is left as it is (false). All counters reached — «готово к сдаче», reversible: it is
+      // not a completion and gives nothing; the hand-in stays the scenario's (§3.2)
+      setProgress: (step, label, n, of) => setProgress(step, label, n, of),
       completeTask: step => {
         const id = String(step);
         const node = task(id);
@@ -1057,6 +1104,8 @@ function itemsWhere(quest, st, test) {
 function rank(r) { return r ? [r.state === 'done' ? 1 : 0, r.points ?? 0, -(r.ms ?? Infinity)] : [-1, 0, 0]; }
 function better(a, b) { const x = rank(a), y = rank(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i] ? a : b; return a; }
 const ACT_RUNS = 50, ACT_LOG = 200; // runs kept per activity; check points / score lines per run
+const progressView = (st, id) => Object.entries(st.progress?.[id] || {}).map(([label, l]) => ({label, n: l.n, of: l.of}));
+const progressReady = (st, id) => { const l = Object.values(st.progress?.[id] || {}); return l.length > 0 && l.every(x => x.n >= x.of); };
 function bestOf(s) {
   const runs = (s.history || []).map(r => ({state: r.state, points: r.points ?? 0, ms: r.ms ?? null}));
   return runs.length ? runs.reduce(better) : null;
@@ -1074,7 +1123,7 @@ export function viewOf(quest, st) {
         id, kind: 'task', title: node.title || '', text: node.text || '', show: node.show?.mode || 'text', place: node.place,
         checks: checksOf(node).map(c => ({kind: c.kind, state: a.checks[c.kind] || null, confirm: c.confirm})),
         need: need(node), inside: a.inside, distance: a.distance, attempts: a.attempts,
-        since: a.since,
+        since: a.since, progress: progressView(st, id), ready: progressReady(st, id),
       });
     } else if (a.type === 'choice') {
       items.push({id, kind: 'choice', title: node.title || '', text: node.text || '',
@@ -1096,6 +1145,12 @@ export function viewOf(quest, st) {
         text: s.node ? nodeOf(quest, s.node)?.text || '' : '', points: s.points ?? 0, runs: s.runs ?? 0,
         limit: a.timeLimit > 0 ? a.timeLimit : null, until: a.timeLimit > 0 && s.state === 'running' ? s.since + a.timeLimit * 1000 : null,
         best: bestOf(s), repeat: Boolean(a.repeat), reason: s.reason ?? null,
+        // the card of the quest log (D-043): who gave it, what it pays, may it be abandoned and what that costs
+        customer: a.customer ? (quest.characters || []).find(c => c.id === a.customer)?.title || a.customer : '',
+        reward: a.reward || '', abandon: Boolean(a.abandon), abandonText: a.abandonText || '',
+        tasks: quest.nodes.filter(n => n.type === 'task' && n.activity === a.id && (st.active[n.id] || st.done[n.id] || st.progress?.[n.id]))
+          .map(n => ({id: n.id, title: n.title || '', text: n.text || '', open: Boolean(st.active[n.id]), done: st.done[n.id] ? (st.done[n.id].failed ? 'failed' : 'ok') : null,
+            progress: progressView(st, n.id), ready: progressReady(st, n.id)})),
         kp: s.kp || [], log: s.log || [], history: s.history || []};
     }),
     items, points: (settings.scoring || 'none') === 'none' && !(quest.activities || []).some(a => a.scoring && a.scoring !== 'none') ? null : st.points, startedAt: st.startedAt,
@@ -1122,7 +1177,7 @@ export function viewOf(quest, st) {
     // «сообщение на экране»: the queue, oldest first (the screen shows the first one)
     // a mini-game over the screen (D-024): the page of its library shows it, the screen reports the end
     mini: st.ended || !st.mini ? null : {name: st.mini.name, kind: st.mini.kind, params: st.mini.params, seed: st.mini.seed, save: st.mini.save ?? null},
-    popups: st.ended ? [] : (st.popups || []).map(m => ({name: m.name, text: m.text, title: m.title || '', icon: m.icon || '', timed: Number.isFinite(m.until), until: m.until ?? null})),
+    popups: st.ended ? [] : (st.popups || []).map(m => ({name: m.name, text: m.text, title: m.title || '', icon: m.icon || '', timed: Number.isFinite(m.until), until: m.until ?? null, ...(m.kind ? {kind: m.kind, customer: m.customer || ''} : {})})),
     // «вопрос игроку с вариантами»: open questions, oldest first
     asks: Object.entries(st.ended ? {} : st.asks || {}).sort(([, a], [, b]) => (a.at ?? 0) - (b.at ?? 0))
       .map(([id, q]) => ({id, text: q.text, options: q.options})),

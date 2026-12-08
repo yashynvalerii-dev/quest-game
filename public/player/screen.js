@@ -32,7 +32,8 @@ export function renderPlayerScreen(root, opts) {
   const prevBody = root.querySelector('.ph-body');
   const scroll = prevBody && prevBody.dataset.tab === (opts.tab || 'now') ? prevBody.scrollTop : 0;
   const {view, tab = 'now'} = opts;
-  const names = [...(opts.mapHost ? ['now', 'map'] : ['now']), ...(view.bag ? ['bag'] : []), 'diary'];
+  // «Поручения» (D-043): the quest log apart from the diary — «что сделать» / «что было» (Witcher 3, Skyrim, WoW)
+  const names = [...(opts.mapHost ? ['now', 'map'] : ['now']), ...(view.bag ? ['bag'] : []), ...((view.activities || []).length ? ['quests'] : []), 'diary'];
   const tabs = h('nav', {class: 'ph-tabs', role: 'tablist', style: {gridTemplateColumns: `repeat(${names.length}, 1fr)`}},
     names.map(k => h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k),
       class: tab === k ? 'is-on' : '', onclick: () => opts.onTab?.(k)}, t(`play.tab.${k}`))));
@@ -65,7 +66,8 @@ export function renderPlayerScreen(root, opts) {
   const body = h('div', {class: `ph-body${tab === 'map' ? ' is-map' : ''}`, 'data-tab': tab});
   if (tab === 'map' && opts.mapHost) body.append(opts.mapHost);
   else if (tab === 'bag') body.append(bagView(view.bag || [], ev => opts.onAction?.(ev)));
-  else if (tab === 'diary') body.append(...journalView(view.activities || [], opts.now), diaryView(opts.diary || []));
+  else if (tab === 'quests') body.append(...questLog(view.activities || [], ev => opts.onAction?.(ev), opts));
+  else if (tab === 'diary') body.append(diaryView(opts.diary || []));
   else body.append(nowView(opts, kept));
   const keep = root.querySelector(':scope > .ph-mini');
   for (const x of [status, hud, nav, team, body, tabs, popup].filter(Boolean)) root.insertBefore(x, keep);
@@ -110,8 +112,8 @@ function popupView(view, act, now) {
   const left = m.timed && Number.isFinite(now) ? Math.max(0, Math.ceil((m.until - now) / 1000)) : null;
   return h('div', {class: 'ph-popup', role: 'alertdialog', 'aria-label': m.title || t('play.popup')},
     h('div', {class: 'ph-popup-card'},
-      m.title || m.icon ? h('h3', {}, withPic(m.icon, m.title)) : null,
-      h('p', {}, m.text),
+      m.kind === 'ready' ? h('h3', {}, t('play.ready.title')) : m.title || m.icon ? h('h3', {}, withPic(m.icon, m.title)) : null,
+      h('p', {}, m.kind === 'ready' ? (m.customer ? t('play.ready.back', m.text, m.customer) : t('play.ready.text', m.text)) : m.text),
       h('div', {class: 'ph-popup-foot'},
         view.popups.length > 1 ? h('small', {}, t('play.popup.more', view.popups.length - 1)) : h('span'),
         left !== null ? h('small', {}, t('play.popup.left', left)) : null,
@@ -241,7 +243,7 @@ function packLine(pk, opts) {
 }
 
 function taskCard(it, act, kept, opts) {
-  const parts = [h('h3', {}, it.title || t('play.task')), h('p', {}, it.text)];
+  const parts = [h('h3', {}, it.title || t('play.task')), h('p', {}, it.text), ...progressLines(it)];
   // What the player sees on the way is the organizer's choice per task (text / map point / distance) — the distance
   // is shown only in the "distance" mode, and only once.
   if (it.show === 'map-point') {
@@ -296,6 +298,59 @@ function bagView(bag, act) {
       it.text ? h('span', {class: 'ph-bag-text'}, it.text) : null,
       Object.keys(it.props || {}).length ? h('small', {}, Object.entries(it.props).map(([k, v]) => `${k}: ${v === true ? t('play.yes') : v === false ? t('play.no') : v}`).join(' · ')) : null,
       it.commands?.length ? commandButtons(it, act) : null))));
+}
+
+// «прогресс задания» (D-043): «Собрано металлолома 2/3» lines and the reversible «готово к сдаче»
+function progressLines(it) {
+  if (!it.progress?.length) return [];
+  return [h('ul', {class: 'ph-progress-lines'}, it.progress.map(l => h('li', {class: l.n >= l.of ? 'is-done' : ''},
+    h('span', {}, l.label), h('b', {}, `${Math.min(l.n, 99999)}/${l.of}`)))),
+  it.ready ? h('p', {class: 'ph-ready'}, t('play.ready.short')) : null].filter(Boolean);
+}
+
+// «Поручения» (D-043): Активные / Выполненные / Проваленные; a card — customer · reward, the open tasks with their
+// counters, «Готово к сдаче», «Отказаться» (where the scenario allows) with what it costs, confirmed on the card itself
+let abandoning = null;
+const QUEST_SECTIONS = [['running', 'active'], ['done', 'done'], ['failed', 'failed']];
+function questLog(acts, act, opts) {
+  const now = opts.now;
+  const out = [];
+  for (const [state, key] of QUEST_SECTIONS) {
+    const list = acts.filter(a => a.state === state);
+    out.push(h('h3', {class: 'ph-journal-head'}, `${t(`play.quests.${key}`)}${list.length ? ` · ${list.length}` : ''}`));
+    if (!list.length) { out.push(h('p', {class: 'ph-empty'}, t(`play.quests.none.${key}`))); continue; }
+    out.push(h('ol', {class: 'ph-journal'}, list.map(a => questCard(a, act, now))));
+  }
+  const best = journalView(acts.filter(a => a.repeat && a.best), now);
+  return [...out, ...best];
+}
+function questCard(a, act, now) {
+  const open = (a.tasks || []).filter(x => x.open);
+  const ready = open.length > 0 && open.every(x => x.ready);
+  const sub = [a.customer ? t('play.quests.customer', a.customer) : null, a.reward || null].filter(Boolean).join(' · ');
+  const status = a.state === 'running' ? (ready ? t('play.quests.ready') : t('play.act.state.running'))
+    : a.state === 'failed' && a.reason === 'abandon' ? t('play.quests.abandoned') : t(`play.act.state.${a.state}`);
+  const confirming = abandoning === a.id && a.state === 'running';
+  return h('li', {class: `j-${a.state}${ready ? ' is-ready' : ''}`},
+    h('b', {}, `${JOURNAL_ICON[a.state]} ${a.title}`),
+    sub ? h('small', {}, sub) : null,
+    h('small', {}, [status, a.until && a.state === 'running' ? t('play.act.left', fmtTime(Math.max(0, a.until - now))) : null, a.points ? t('play.points', a.points) : null].filter(Boolean).join(' · ')),
+    a.state === 'running' ? open.map(x => h('div', {class: 'ph-quest-task'}, h('span', {}, x.title || x.text), ...progressLines(x))) : null,
+    a.state !== 'running' && a.text ? h('p', {}, a.text) : null,
+    ready && a.customer ? h('p', {class: 'ph-ready'}, t('play.ready.back-short', a.customer)) : null,
+    a.state === 'running' && a.abandon ? abandonControl(a, act, confirming) : null);
+}
+// the confirmation lives on the card (no browser dialog); it survives the redraws of the screen via «abandoning»
+function abandonControl(a, act, confirming) {
+  if (!confirming) {
+    const btn = h('button', {type: 'button', class: 'button ph-abandon-btn', onclick: () => { abandoning = a.id; btn.replaceWith(abandonControl(a, act, true)); }}, t('play.quests.abandon'));
+    return btn;
+  }
+  const box = h('div', {class: 'ph-abandon'}, h('p', {}, t('play.quests.abandon-ask', a.title)), a.abandonText ? h('p', {}, h('b', {}, a.abandonText)) : null,
+    h('div', {class: 'ph-popup-foot'},
+      h('button', {type: 'button', class: 'button', onclick: () => { abandoning = null; box.replaceWith(abandonControl(a, act, false)); }}, t('play.quests.abandon-no')),
+      h('button', {type: 'button', class: 'button danger', onclick: () => { abandoning = null; act({type: 'abandon', activity: a.id}); }}, t('play.quests.abandon-yes'))));
+  return box;
 }
 
 // Free Play 2в: the journal of activities — how each stands, its points and time, the best run of a repeatable one
