@@ -24,6 +24,8 @@ export const SCRIPT_EVENTS = Object.freeze({
   onAnswer: 'answered',
   onEnter: 'zone-in',      // K3: the player came into a zone (the «step» is the zone id)
   onExit: 'zone-out',      // …and left it
+  onItemEnter: 'item-zone-in',  // D-041: a thing came into a zone (the «step» is the zone; the handler gets the thing)
+  onItemExit: 'item-zone-out',  // …and left it (taken, moved, destroyed)
   onTimer: 'timer',        // a timer of the script rang (the «step» is the timer's name)
   onCommand: 'command',
   onActivityStart: 'activity-started', // Free Play 2б: an activity started (the «step» is the activity id)
