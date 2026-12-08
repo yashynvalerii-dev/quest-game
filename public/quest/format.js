@@ -70,12 +70,14 @@ export function generateCodes(count, existing = [], randomBytes = n => globalThi
   return out;
 }
 
+// a task added without a point has no place (D-042): no stub to fill — «Место: нет / на карте / зона» in the panel
 export function newTask(id, {lat, lon} = {}) {
+  const point = Number.isFinite(lat) && Number.isFinite(lon);
   return {
     id, type: 'task', title: '', text: '', revision: 1,
-    place: {kind: 'circle', lat, lon, radiusM: DEFAULTS.radiusM, playerRadiusM: DEFAULTS.playerRadiusM, exitBufferPct: DEFAULTS.exitBufferPct},
-    show: {mode: 'map-point'},
-    checks: {need: 'all', list: [{kind: 'gps', confirm: DEFAULTS.button}]},
+    ...(point ? {place: {kind: 'circle', lat, lon, radiusM: DEFAULTS.radiusM, playerRadiusM: DEFAULTS.playerRadiusM, exitBufferPct: DEFAULTS.exitBufferPct}} : {}),
+    show: {mode: point ? 'map-point' : 'text'},
+    checks: {need: 'all', list: point ? [{kind: 'gps', confirm: DEFAULTS.button}] : []}, // no point — the scenarist chooses how it counts
   };
 }
 
@@ -108,11 +110,24 @@ function upgrade(q) {
   return q;
 }
 
-/** The same quest with the old line upgraded to an activity; cached, so the engine and the robot pay once. */
+// The place of a task may be a reference to a zone (D-042): {kind: 'zone', zone: id} — one source of truth, as quest
+// aliases of Skyrim's Creation Kit or an objective pointing at a trigger volume in Unreal. The scenario keeps the
+// reference; what plays gets it resolved when the quest is loaded (the zone's geometry, plus `zone` — whose it is).
+// A reference to a missing zone stays unresolved: the build reports it, the game shows no place.
+const refersZone = quest => Array.isArray(quest?.nodes) && quest.nodes.some(n => n?.place?.kind === 'zone');
+function link(q) {
+  for (const n of q.nodes || []) {
+    if (n?.place?.kind !== 'zone') continue;
+    const z = (q.zones || []).find(x => x?.id === n.place.zone);
+    if (z?.place) n.place = {...structuredClone(z.place), zone: z.id};
+  }
+  return q;
+}
+/** The quest as it plays: the old line upgraded to an activity, zone references resolved; cached — paid once. */
 const upgradedCache = new WeakMap();
 export function upgraded(quest) {
-  if (!quest || typeof quest !== 'object' || quest.start === undefined) return quest;
-  if (!upgradedCache.has(quest)) upgradedCache.set(quest, upgrade(structuredClone(quest)));
+  if (!quest || typeof quest !== 'object' || (quest.start === undefined && !refersZone(quest))) return quest;
+  if (!upgradedCache.has(quest)) upgradedCache.set(quest, link(upgrade(structuredClone(quest))));
   return upgradedCache.get(quest);
 }
 
@@ -353,7 +368,9 @@ function checkTask(task, quest, err, warn) {
   // The place matters when the player must get there (GPS) or sees it (map point, distance).
   const p = task.place;
   const needsPlace = kinds.has('gps') || ['map-point', 'distance'].includes(task.show?.mode);
-  if (needsPlace || p !== undefined) {
+  if (isObj(p) && p.kind === 'zone') { // a reference (D-042): the zone must exist; its geometry is checked as the zone's
+    if (!(quest.zones || []).some(z => z?.id === p.zone)) err('place.zone-missing', id, {zone: String(p.zone ?? '')});
+  } else if (needsPlace || p !== undefined) {
     if (p === undefined || p === null) err('place.missing', id);
     else if (!isObj(p) || !SUPPORTED.place.includes(p.kind)) err('place.kind-unsupported', id, {kind: String(p?.kind)});
     else {

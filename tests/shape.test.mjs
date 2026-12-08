@@ -116,7 +116,7 @@ test('a quest with a contour task: the validator accepts it, the lab test file w
   const q = newQuest('contour-test', 'Контур');
   q.settings.contact = 'чат';
   const L = [[0, 0], [0, 100 * M], [20 * M, 100 * M], [20 * M, 20 * M], [100 * M, 20 * M], [100 * M, 0], [0, 0]];
-  const task = {...newTask('t1', 40 * M, 40 * M), title: 'Угол', text: 'Подойдите к зданию',
+  const task = {...newTask('t1', {lat: 40 * M, lon: 40 * M}), title: 'Угол', text: 'Подойдите к зданию',
     place: {kind: 'object', lat: 40 * M, lon: 40 * M, radiusM: 60, playerRadiusM: 5, exitBufferPct: 15, osm: 'way/1', shape: {type: 'area', rings: [L]}}};
   q.nodes = [task, {id: 'end', type: 'finish', text: 'Готово'}];
   q.start = 't1';
