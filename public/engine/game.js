@@ -714,6 +714,8 @@ export function apply(quest, prev, event) {
       // П3 (owner 2026-12-06): the scenario's own events — one part tells, the others listen (broadcast / Godot signals)
       // «По сценарию» (owner 2026-12-08, D-037): the scenario completes a task's objective, as Wherigo's Task.Complete,
       // Skyrim's SetObjectiveCompleted — only an active task with this check; the other checks still count as set
+      // «задание открыто?» (owner 2026-12-08, D-040): the guard of a collect objective — as Skyrim's IsObjectiveDisplayed
+      taskOpen: step => Boolean(task(String(step))),
       completeTask: step => {
         const id = String(step);
         const node = task(id);

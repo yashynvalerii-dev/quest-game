@@ -36,6 +36,104 @@ function walk(node, fn, parent = null) {
 const lit = n => (n?.type === 'Literal' ? n.value : undefined);
 const callName = n => (n?.type === 'CallExpression' && n.callee.type === 'Identifier' ? n.callee.name : null);
 
+/**
+ * «Засчитать задание» under «получил / больше нет предмета» (D-040): such an event repeats — a thing found before the
+ * task, several things at once — so the call must be guarded by «задание открыто» of THE SAME task on its path.
+ * Flow-sensitive, as TypeScript's narrowing / Kotlin's smart casts: a guard holds inside «if (taskOpen(T))», after
+ * «if (!taskOpen(T)) return;», on the right of «taskOpen(T) && …»; and it follows the calls into the scenario's own
+ * functions, their parameters replaced by the caller's arguments (an interprocedural walk over the call graph).
+ * → [{item, step}] — every unguarded call, once.
+ */
+export function unguardedCompletes(ast, code) {
+  const fns = new Map();
+  walk(ast, n => {
+    if (n.type === 'FunctionDeclaration' && n.id) fns.set(n.id.name, n);
+    if (n.type === 'VariableDeclarator' && n.id?.type === 'Identifier' && n.init?.type === 'FunctionExpression') fns.set(n.id.name, n.init);
+  });
+  const text = (n, subst) => {
+    if (!n) return '';
+    if (n.type === 'Identifier' && subst.has(n.name)) return subst.get(n.name);
+    if (n.type === 'Literal') return JSON.stringify(n.value);
+    return code.slice(n.start, n.end).replace(/\s+/g, '');
+  };
+  const isTrue = n => n?.type === 'Literal' && n.value === true;
+  const isFalse = n => n?.type === 'Literal' && n.value === false;
+  // tasks surely open when the test is true / when it is false
+  const yes = (t, subst) => {
+    if (!t) return [];
+    if (callName(t) === 'taskOpen') return [text(t.arguments[0], subst)];
+    if (t.type === 'LogicalExpression' && t.operator === '&&') return [...yes(t.left, subst), ...yes(t.right, subst)];
+    if (t.type === 'UnaryExpression' && t.operator === '!') return no(t.argument, subst);
+    if (t.type === 'BinaryExpression' && ['==', '==='].includes(t.operator)) return isTrue(t.right) ? yes(t.left, subst) : isFalse(t.right) ? no(t.left, subst) : [];
+    if (t.type === 'BinaryExpression' && ['!=', '!=='].includes(t.operator)) return isFalse(t.right) ? yes(t.left, subst) : isTrue(t.right) ? no(t.left, subst) : [];
+    return [];
+  };
+  const no = (t, subst) => {
+    if (!t) return [];
+    if (t.type === 'LogicalExpression' && t.operator === '||') return [...no(t.left, subst), ...no(t.right, subst)];
+    if (t.type === 'UnaryExpression' && t.operator === '!') return yes(t.argument, subst);
+    if (t.type === 'BinaryExpression') return yes({...t, operator: {'==': '!=', '===': '!==', '!=': '==', '!==': '==='}[t.operator] ?? '?'}, subst);
+    return [];
+  };
+  const exits = s => !!s && (s.type === 'ReturnStatement' || s.type === 'ThrowStatement'
+    || (s.type === 'ExpressionStatement' && callName(s.expression) === 'error')
+    || (s.type === 'BlockStatement' && exits(s.body.at(-1))));
+  const out = new Map();
+  const visit = (n, guards, cx) => {
+    if (!n || typeof n.type !== 'string') return;
+    const plus = list => new Set([...guards, ...list]);
+    switch (n.type) {
+      case 'FunctionExpression': case 'FunctionDeclaration': return; // another body: a callback, a declaration
+      case 'BlockStatement': case 'Program': {
+        let g = guards;
+        for (const s of n.body) {
+          visit(s, g, cx);
+          if (s.type === 'IfStatement' && !s.alternate && exits(s.consequent)) g = new Set([...g, ...no(s.test, cx.subst)]);
+        }
+        return;
+      }
+      case 'IfStatement': case 'ConditionalExpression':
+        visit(n.test, guards, cx);
+        visit(n.consequent, plus(yes(n.test, cx.subst)), cx);
+        visit(n.alternate, plus(no(n.test, cx.subst)), cx);
+        return;
+      case 'LogicalExpression':
+        visit(n.left, guards, cx);
+        visit(n.right, plus(n.operator === '&&' ? yes(n.left, cx.subst) : no(n.left, cx.subst)), cx);
+        return;
+      case 'CallExpression': {
+        for (const a of n.arguments) visit(a, guards, cx);
+        const name = callName(n);
+        if (name === 'completeTask') {
+          const step = text(n.arguments[0], cx.subst);
+          if (!guards.has(step)) out.set(`${cx.item}|${step}`, {item: cx.item, step: n.arguments[0]?.type === 'Literal' || /^".*"$/.test(step) ? JSON.parse(step) : step});
+        } else if (name && fns.has(name) && !cx.stack.includes(name) && cx.stack.length < 8) {
+          const f = fns.get(name);
+          const subst = new Map(f.params.map((p, i) => [p.name, n.arguments[i] ? text(n.arguments[i], cx.subst) : 'undefined']));
+          visit(f.body, guards, {...cx, subst, stack: [...cx.stack, name]});
+        }
+        return;
+      }
+      default:
+        for (const key of Object.keys(n)) {
+          if (key === 'type' || key === 'start' || key === 'end' || key === 'loc') continue;
+          const v = n[key];
+          if (Array.isArray(v)) v.forEach(x => visit(x, guards, cx));
+          else if (v && typeof v.type === 'string') visit(v, guards, cx);
+        }
+    }
+  };
+  walk(ast, n => {
+    const name = callName(n);
+    if (name !== 'onGet' && name !== 'onLose') return;
+    const h = n.arguments.at(-1);
+    if (h?.type !== 'FunctionExpression') return;
+    const item = lit(n.arguments[0]);
+    visit(h.body, new Set(), {subst: new Map(), stack: [], item: typeof item === 'string' ? item : '*'});
+  });
+  return [...out.values()];
+}
+
 /** Logic findings of the script: [{level, kind: 'logic'|'build', code, params}] */
 export function logicFindings(quest, code) {
   const out = [];
@@ -202,12 +300,14 @@ export function logicFindings(quest, code) {
       if (!node || node.type !== 'task') add('error', 'an.complete-no-task', {step: a0});
       else if (!(node.checks?.list || []).some(c => c.kind === 'script')) add('error', 'an.complete-no-check', {step: a0});
     }
+    if (name === 'taskOpen' && typeof a0 === 'string' && (quest.nodes || []).find(x => x.id === a0)?.type !== 'task') add('error', 'an.task-open-no-task', {step: a0});
     if (name === 'say' && (a0 === '' || (n.arguments.length === 0))) add('warning', 'an.say-empty');
     if (name === 'points' && n.arguments.length > 1) { const act = lit(n.arguments[1]); if (typeof act === 'string' && !acts.has(act)) add('error', 'an.no-activity', {id: act}); }
     if (name === 'points' && n.arguments.length < 2 && (quest.settings?.scoring ?? 'none') === 'none' && !(quest.activities || []).some(a => a.scoring && a.scoring !== 'none')) add('warning', 'an.points-off');
     if ((name === 'set' || name === 'add') && typeof a0 === 'string') sets.set(a0, (sets.get(a0) || 0) + 1);
     if (name === 'get' && typeof a0 === 'string') gets.add(a0);
   });
+  for (const u of unguardedCompletes(ast, code)) add('warning', 'an.complete-unguarded', u);
   for (const v of sets.keys()) if (!gets.has(v) && !usedInQuest.has(v)) add('warning', 'an.var-never-read', {name: v});
   for (const v of gets) if (!sets.has(v) && !declared.has(v)) add('error', 'an.var-never-set', {name: v});
   // a button nobody listens to does nothing when pressed

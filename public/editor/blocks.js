@@ -56,6 +56,8 @@ export function defineGameBlocks(Blockly, js, ctx) {
   const charOptions = () => (ctx.chars?.().length ? ctx.chars() : [[t('blk.no-chars'), '']]);
   const classOptions = () => (ctx.classes?.().length ? ctx.classes() : [[t('blk.no-classes'), '']]);
   // a button may be heard on one thing or on every thing of a class (item classes, 2026-12-06)
+  // «когда игрок получил предмет»: one thing or any thing of a class (D-040) — the engine hears a copy on its class
+  const itemOrClassOptions = () => { const l = [...(ctx.items?.() || []), ...(ctx.classes?.() || []).map(([label, id]) => [t('blk.class-any', label), id])]; return l.length ? l : [[t('blk.no-items'), '']]; };
   const objOptions = () => { const l = [...(ctx.chars?.() || []), ...(ctx.items?.() || []), ...(ctx.classes?.() || []).map(([label, id]) => [t('blk.class-any', label), id])]; return l.length ? l : [[t('blk.no-chars'), '']]; };
   const placeOptions = () => { const l = [...ctx.steps(), ...(ctx.zones?.() || [])]; return l.length ? l : [[t('blk.no-steps'), '']]; };
   const quote = s => JSON.stringify(String(s ?? ''));
@@ -66,7 +68,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
       init() {
         this.appendDummyInput().appendField(t(`blk.${type}`));
         if (ev.step) this.appendDummyInput().appendField(new Blockly.FieldDropdown(stepOptions(true)), 'STEP');
-        if (ev.item) this.appendDummyInput().appendField(new Blockly.FieldDropdown(itemOptions), 'ITEM');
+        if (ev.item) this.appendDummyInput().appendField(new Blockly.FieldDropdown(itemOrClassOptions), 'ITEM');
         if (ev.ask) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.ask-name')), 'ASK');
         if (ev.zone) this.appendDummyInput().appendField(new Blockly.FieldDropdown(zoneOptions), 'ZONE');
         if (ev.timer) this.appendDummyInput().appendField(new Blockly.FieldTextInput(t('blk.timer-name')), 'TIMER');
@@ -192,6 +194,9 @@ export function defineGameBlocks(Blockly, js, ctx) {
     b => `stopTimer(${slotCode(b, 'TIMER')});\n`);
   reporter('qg_time_left', b => b.appendValueInput('TIMER').appendField(t('blk.qg_time_left')), 'Number',
     b => [`timeLeft(${slotCode(b, 'TIMER')})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  // «задание открыто?» (D-040): the guard of «засчитать задание» — as Skyrim's IsObjectiveDisplayed; only reads
+  reporter('qg_task_open', b => b.appendValueInput('STEP').appendField(t('blk.qg_task_open')), 'Boolean',
+    b => [`taskOpen(${slotCode(b, 'STEP')})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_in_zone', b => b.appendValueInput('ZONE').appendField(t('blk.qg_in_zone')), 'Boolean',
     b => [`inZone(${slotCode(b, 'ZONE')})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_now', b => b.appendDummyInput().appendField(t('blk.qg_now')), 'Number', () => ['now()', js.ORDER_FUNCTION_CALL ?? 2]);
@@ -407,7 +412,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
 const pick = kind => ({shadow: {type: `qg_pick_${kind}`}});
 const textPick = key => ({shadow: {type: 'text', fields: {TEXT: key.startsWith('blk.') ? t(key) : key}}});
 export const SLOTS = Object.freeze({
-  qg_popup: {POPUP: textPick('blk.popup-name')}, qg_close_popup: {POPUP: textPick('blk.popup-name')}, qg_open: {STEP: pick('step')}, qg_complete_task: {STEP: pick('step')},
+  qg_popup: {POPUP: textPick('blk.popup-name')}, qg_close_popup: {POPUP: textPick('blk.popup-name')}, qg_open: {STEP: pick('step')}, qg_complete_task: {STEP: pick('step')}, qg_task_open: {STEP: pick('step')},
   qg_ask: {ASK: textPick('blk.ask-name')}, qg_unask: {ASK: textPick('blk.ask-name')},
   qg_timer: {TIMER: textPick('blk.timer-name')}, qg_stop_timer: {TIMER: textPick('blk.timer-name')}, qg_time_left: {TIMER: textPick('blk.timer-name')},
   qg_in_zone: {ZONE: pick('zone')}, qg_zone_on: {ZONE: pick('zone')}, qg_zone_off: {ZONE: pick('zone')}, qg_zone_show: {ZONE: pick('zone')}, qg_zone_hide: {ZONE: pick('zone')},
@@ -465,7 +470,7 @@ export function toolbox() {
       {kind: 'block', type: 'qg_signal', inputs: {NAME: {shadow: {type: 'text', fields: {TEXT: t('blk.signal-name')}}}}}, block('qg_on_signal'), block('qg_signal_data'),
       {kind: 'block', type: 'qg_end_game', inputs: {TEXT: shadowText(t('play.ended'))}},
       {kind: 'block', type: 'qg_points', inputs: {N: shadowNum(10)}},
-      block('qg_open'), block('qg_complete_task'),
+      block('qg_open'), block('qg_complete_task'), block('qg_task_open'),
       {kind: 'block', type: 'qg_set', inputs: {VALUE: shadowNum(0)}},
       {kind: 'block', type: 'qg_add', inputs: {N: shadowNum(1)}},
       block('qg_get'), block('qg_random'), block('qg_step'),
