@@ -288,6 +288,11 @@ function checkActivities(quest, nodes, err, warn) {
     if (a.timeLimit !== undefined && !(Number.isInteger(a.timeLimit) && a.timeLimit >= 1 && a.timeLimit <= LIMITS.timerSeconds)) err('activity.time-limit', undefined, {id});
     if (a.repeat !== undefined && typeof a.repeat !== 'boolean') err('activity.repeat', undefined, {id});
     if (a.scoring !== undefined && !SUPPORTED.scoring.includes(a.scoring)) err('activity.scoring', undefined, {id});
+    // the card of the quest log (D-043): customer, reward, abandon from the card and its warning
+    if (a.customer !== undefined && !(quest.characters || []).some(c => c?.id === a.customer)) err('activity.customer', undefined, {id, customer: String(a.customer)});
+    if (a.reward !== undefined && !isText(a.reward, LIMITS.title)) err('activity.reward', undefined, {id, max: LIMITS.title});
+    if (a.abandon !== undefined && typeof a.abandon !== 'boolean') err('activity.abandon', undefined, {id});
+    if (a.abandonText !== undefined && !isText(a.abandonText, LIMITS.button * 4)) err('activity.abandon-text', undefined, {id, max: LIMITS.button * 4});
     if (a.start !== undefined && (nodes.get(a.start)?.activity !== id)) err('activity.start', undefined, {id});
     if (a.start === undefined) warn('activity.empty', undefined, {id, title: a.title || id});
     list.push(a);

@@ -1739,6 +1739,20 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(a.repeat), onchange: e => up({repeat: e.target.checked || undefined})}),
         ' ', t('ed.act.repeat')),
       h('small', {}, t('ed.act.repeat-hint')),
+      // the card in the player's quest log (D-043)
+      h('h3', {}, t('ed.act.card')),
+      h('div', {class: 'ed-field', 'data-help': 'act-customer'}, h('span', {}, t('ed.act.customer')),
+        h('select', {onchange: e => up({customer: e.target.value || undefined})},
+          h('option', {value: '', selected: !a.customer}, t('ed.act.customer-none')),
+          (quest.characters || []).map(c => h('option', {value: c.id, selected: c.id === a.customer}, c.title || c.id))),
+        h('small', {}, t('ed.act.customer-hint'))),
+      field(t('ed.act.reward'), h('input', {value: a.reward || '', maxlength: String(LIMITS.title), placeholder: t('ed.act.reward-ph'),
+        oninput: e => apply(E.updateActivity(quest, a.id, {reward: e.target.value || undefined}))}), t('ed.act.reward-hint')),
+      h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(a.abandon), onchange: e => up({abandon: e.target.checked || undefined})}),
+        ' ', t('ed.act.abandon')),
+      h('small', {}, t('ed.act.abandon-hint')),
+      a.abandon ? field(t('ed.act.abandon-text'), h('input', {value: a.abandonText || '', maxlength: String(LIMITS.button * 4), placeholder: t('ed.act.abandon-ph'),
+        oninput: e => apply(E.updateActivity(quest, a.id, {abandonText: e.target.value || undefined}))}), t('ed.act.abandon-text-hint')) : null,
       h('p', {class: 'ed-note'}, t('ed.act.id', a.id)),
       h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
         if (!confirm(t('ed.act.delete-confirm', a.title || a.id, E.tasksOf(quest, a.id).length))) return;

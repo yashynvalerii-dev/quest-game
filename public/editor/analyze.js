@@ -300,6 +300,7 @@ export function logicFindings(quest, code) {
       if (!node || node.type !== 'task') add('error', 'an.complete-no-task', {step: a0});
       else if (!(node.checks?.list || []).some(c => c.kind === 'script')) add('error', 'an.complete-no-check', {step: a0});
     }
+    if (name === 'setProgress' && typeof a0 === 'string' && (quest.nodes || []).find(x => x.id === a0)?.type !== 'task') add('error', 'an.task-open-no-task', {step: a0});
     if (name === 'taskOpen' && typeof a0 === 'string' && (quest.nodes || []).find(x => x.id === a0)?.type !== 'task') add('error', 'an.task-open-no-task', {step: a0});
     if (name === 'say' && (a0 === '' || (n.arguments.length === 0))) add('warning', 'an.say-empty');
     if (name === 'points' && n.arguments.length > 1) { const act = lit(n.arguments[1]); if (typeof act === 'string' && !acts.has(act)) add('error', 'an.no-activity', {id: act}); }
