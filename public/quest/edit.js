@@ -143,6 +143,17 @@ export function moveTask(quest, id, delta) {
 
 // Patch of a task: plain fields, and nested place / show / checks / points merged key by key; `undefined` removes a
 // field. A switched-on quest counts edits (revision), so players and the journal see that a task changed (live edits).
+/** The whole place of a task at once (D-042): a point, a reference {kind: 'zone', zone}, or null — no place. */
+export function setTaskPlace(quest, id, place) {
+  const q = structuredClone(quest);
+  const task = q.nodes.find(n => n.id === id && n.type === 'task');
+  if (!task) return q;
+  if (place) task.place = structuredClone(place); else delete task.place;
+  if (!place && ['map-point', 'distance'].includes(task.show?.mode)) task.show = {...task.show, mode: 'text'};
+  if (q.status !== 'draft') task.revision = (task.revision || 1) + 1;
+  return q;
+}
+
 export function updateTask(quest, id, patch) {
   const q = structuredClone(quest);
   const task = q.nodes.find(n => n.id === id && n.type === 'task');

@@ -20,6 +20,7 @@ import {APP} from '../version.js';
 import {createObjectLayer, OBJECTS_MIN_ZOOM} from '../map/layer.js';
 import {newGame, apply, viewOf} from '../engine/game.js';
 import {toV2, nodeOf} from '../engine/v2.js';
+import {upgraded} from '../quest/format.js';
 import {demoQuest} from '../engine/demo.js';
 import {enqueue, flush, receive, createClock} from '../engine/sync.js';
 import {WALK, toLocal, toLatLon, walk, obstaclesFromObjects, createGpsNoise, bearing} from '../engine/walker.js';
@@ -726,6 +727,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       root.textContent = t('ed.load-error', error?.code || 'unknown');
       return;
     }
+    quest = upgraded(quest); // as it plays: zone references of task places resolved (D-042)
     if (id) areas = areas.filter(a => connectedIds(quest).includes(a.id)); // менеджер участков: only the quest's own
     const first = quest.nodes.find(n => Number.isFinite(n.place?.lat))?.place
       || (quest.zones || []).find(z => Number.isFinite(z.place?.lat))?.place;

@@ -776,6 +776,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('p', {class: 'ed-note'}, t('ed.zone.how')),
       field(t('ed.item.id'), h('input', {value: z.id, readonly: true}), t('ed.zone.id-hint')),
       h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
+        // tasks placed by this zone (D-042) keep the reference — the build shows it; say so before
+        const refs = (quest.nodes || []).filter(n => n.place?.kind === 'zone' && n.place.zone === id).length;
+        if (refs && !confirm(t('ed.zone.delete-refs', refs))) return;
         selected = null; apply({...quest, zones: list.filter(x => x.id !== id)}, {props: true});
       }}, t('ed.zone.delete'))),
     ];
@@ -1638,6 +1641,31 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const upProps = patch => apply(E.updateTask(quest, tk.id, patch), {props: true});
     const p = tk.place || {};
     const custom = !RADIUS_PRESETS.includes(p.radiusM);
+    // «Место» of a task (D-042): none (the objective is not a place), its own on the map, or a reference to a zone —
+    // the zone is the one source of its borders (Skyrim's quest aliases, an Unreal objective on a trigger volume)
+    const zones = quest.zones || [];
+    const placeMode = !tk.place ? 'none' : tk.place.kind === 'zone' ? 'zone' : 'own';
+    const own = placeMode === 'own';
+    const setPlace = place => apply(E.setTaskPlace(quest, tk.id, place), {props: true});
+    const ownAt = () => {
+      const z = placeMode === 'zone' ? zones.find(x => x.id === p.zone)?.place : null;
+      const c = z ? {lat: z.lat, lon: z.lon} : map ? map.getCenter() : null;
+      return c ? {kind: 'circle', lat: c.lat, lon: c.lng ?? c.lon, radiusM: DEFAULTS.radiusM, playerRadiusM: DEFAULTS.playerRadiusM, exitBufferPct: DEFAULTS.exitBufferPct} : null;
+    };
+    const placeSection = h('div', {class: 'ed-field', 'data-help': 'task-place'}, h('span', {}, t('ed.place.mode')),
+      choice(t('ed.place.mode'), ['none', 'own', 'zone'].map(m => [m, t(`ed.place.mode.${m}`)]), placeMode, v => {
+        if (v === placeMode) return;
+        if (v === 'none') setPlace(null);
+        else if (v === 'own') { const at = ownAt(); if (at) setPlace(at); }
+        else if (zones.length) setPlace({kind: 'zone', zone: zones[0].id});
+      }),
+      placeMode === 'zone' ? h('div', {class: 'ed-place-ref'},
+        h('select', {'aria-label': t('ed.place.mode.zone'), onchange: e => setPlace({kind: 'zone', zone: e.target.value})},
+          zones.map(z => h('option', {value: z.id, selected: z.id === p.zone}, `${z.title || z.id} (${z.id})`)),
+          zones.some(z => z.id === p.zone) ? null : h('option', {value: '', selected: true, disabled: true}, t('ed.place.zone-gone', p.zone || '?'))),
+        zones.some(z => z.id === p.zone) ? h('button', {type: 'button', class: 'button', onclick: () => { selected = `zone:${p.zone}`; renderMap(); renderProps(); }}, t('ed.place.open-zone')) : null) : null,
+      h('small', {}, t(placeMode === 'zone' ? 'ed.place.zone-hint' : placeMode === 'none' ? 'ed.place.none-hint' : 'ed.place.own-hint')),
+      placeMode !== 'zone' && !zones.length ? h('small', {}, t('ed.place.no-zones')) : null);
 
     const heading = title => `${t('ed.task-n', n)} · ${title || t('ed.untitled')}`;
     const head = h('h2', {}, heading(tk.title));
@@ -1649,23 +1677,24 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         head.textContent = heading(e.target.value);
       }})),
       field(t('ed.f.text'), h('textarea', {rows: 4, maxlength: String(LIMITS.text), value: tk.text, oninput: e => up({text: e.target.value})})),
-      byContour(p) ? h('div', {class: 'ed-field ed-contour'}, h('span', {}, t('ed.f.zone')),
+      placeSection,
+      own && byContour(p) ? h('div', {class: 'ed-field ed-contour'}, h('span', {}, t('ed.f.zone')),
         h('p', {}, t(p.shape.type === 'area' ? 'ed.f.zone-area' : 'ed.f.zone-line', p.osm || '')),
         h('button', {type: 'button', class: 'button', onclick: () => upProps({place: circlePlace(p)})}, t('ed.f.zone-to-circle')),
         h('small', {}, t('ed.f.zone-hint'))) : null,
-      byContour(p) ? null : h('div', {class: 'ed-field'}, h('span', {}, t('ed.f.radius')),
+      !own || byContour(p) ? null : h('div', {class: 'ed-field'}, h('span', {}, t('ed.f.radius')),
         choice(t('ed.f.radius'), [...RADIUS_PRESETS.map(r => [r, `${r} ${t('unit.m')}`]), ['custom', t('ed.f.custom')]],
           custom ? 'custom' : p.radiusM,
           v => upProps({place: {radiusM: v === 'custom' ? (custom ? p.radiusM : 20) : v}})),
         custom ? h('input', {type: 'number', min: String(LIMITS.radiusMin), max: String(LIMITS.radiusMax), step: '1', value: String(p.radiusM),
           'aria-label': t('ed.f.radius-m'), onchange: e => upProps({place: {radiusM: Number(e.target.value)}})}) : null),
-      h('div', {class: 'ed-field'}, h('span', {}, t('ed.f.show')),
+      tk.place ? h('div', {class: 'ed-field'}, h('span', {}, t('ed.f.show')),
         choice(t('ed.f.show'), ['text', 'map-point', 'distance'].map(m => [m, t(`show.long.${m}`)]), tk.show?.mode,
-          v => upProps({show: {mode: v}}))),
+          v => upProps({show: {mode: v}}))) : null,
       checksSection(tk),
       pointsSection(tk, upProps),
       // Free Play (owner 2026-12-06): no «Простой / Расширенный» — the rare place fields fold here, remembered
-      h('details', {class: 'ed-adv', open: localStorage.getItem('qg.placeDetails') === 'open',
+      own && h('details', {class: 'ed-adv', open: localStorage.getItem('qg.placeDetails') === 'open',
         ontoggle: e => { try { localStorage.setItem('qg.placeDetails', e.target.open ? 'open' : ''); } catch {} }},
         h('summary', {}, t('ed.place-details')),
         coordField(tk, upProps),

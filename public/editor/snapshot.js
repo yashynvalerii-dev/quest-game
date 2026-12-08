@@ -62,6 +62,10 @@ export function worldText(q) {
   const out = ['', '## Мир на местности (точные координаты — только для сценариста; в Git и письма dev-hub не класть)'];
   if (q.settings?.labStart) out.push(`🚩 старт игрока в лаборатории: ${ll(q.settings.labStart)}`);
   for (const s of spots) out.push(`- ${s.id} — ${s.name}: ${placeText(s.place)}${s.extra ? ` · ${s.extra}` : ''}${Object.keys(s.props || {}).length ? ` · свойства ${JSON.stringify(s.props)}` : ''}`);
+  // task places that are not points (D-042): a reference to a zone, or none
+  for (const n of (q.nodes || []).filter(x => x.type === 'task' && !Number.isFinite(x.place?.lat))) {
+    out.push(`- ${n.id} — задание «${n.title || n.id}»: ${n.place?.kind === 'zone' ? `место — зона ${n.place.zone}` : 'без места'}`);
+  }
   const lying = (q.items || []).filter(i => i.of && i.start?.where === 'step').map(i => `${i.id} (${i.title || i.of}) лежит в ${i.start.step}`);
   if (lying.length) out.push(`Вещи на местах: ${lying.join('; ')}`);
   if (spots.length > 1) {

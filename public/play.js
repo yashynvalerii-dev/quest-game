@@ -14,6 +14,7 @@ import {UI_SOUNDS, DETECTOR_SOUND} from './engine/sounds.js';
 import {beepMs} from './engine/nav.js';
 import {PING_KINDS, PING_TTL_MS, PING_EVERY_MS, TEAMS, visibleMembers} from './party/team.js';
 import {distanceM} from './engine/v2.js';
+import {upgraded} from './quest/format.js';
 import {record, errorData} from './diagnostics.js';
 
 const NICK = 'qg.nick';
@@ -43,6 +44,7 @@ export function playView(root, {leaflet}) {
       const p = await cloud.party.read(code);
       if (!p?.quest) { message(t('play.party.none', code)); return; }
       ({meta, quest} = p);
+      quest = upgraded(quest); // as it plays: zone references of task places resolved (D-042)
       const saved = load();
       if (saved?.me && saved.st) {
         me = saved.me; st = saved.st; for (const id of saved.handled || []) handled.add(id);
