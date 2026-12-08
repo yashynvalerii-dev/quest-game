@@ -190,7 +190,7 @@
   },
   "editor": {
     "codeChars": 267,
-    "blocks": 175,
+    "blocks": 180,
     "playing": "#lab",
     "findings": []
   },
@@ -205,7 +205,7 @@
       },
       "me": 1,
       "large": {
-        "street": 2,
+        "street": 3,
         "place": 1
       },
       "scale": "1.3"
