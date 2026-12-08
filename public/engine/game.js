@@ -712,6 +712,20 @@ export function apply(quest, prev, event) {
       zones: () => (quest.zones || []).map(z => z.id),
       characters: () => (quest.characters || []).map(c => c.id),
       // П3 (owner 2026-12-06): the scenario's own events — one part tells, the others listen (broadcast / Godot signals)
+      // «По сценарию» (owner 2026-12-08, D-037): the scenario completes a task's objective, as Wherigo's Task.Complete,
+      // Skyrim's SetObjectiveCompleted — only an active task with this check; the other checks still count as set
+      completeTask: step => {
+        const id = String(step);
+        const node = task(id);
+        if (!node) throw new Error(`task ${id} is not active`);
+        if (!checksOf(node).some(c => c.kind === 'script')) throw new Error(`task ${id} has no «по сценарию» check`);
+        const a = st.active[id];
+        if (a.checks.script === 'ok') return false;
+        a.checks.script = 'ok';
+        note({type: 'checked', node: id, kind: 'script'});
+        progress(id);
+        return true;
+      },
       // mini-games (D-024): one at a time; the puzzle follows from the game's luck (the same in the lab and a replay)
       minigame: (name, kind, params = '') => {
         const n = String(name ?? '').trim().slice(0, MINIGAME_LIMITS.name);
