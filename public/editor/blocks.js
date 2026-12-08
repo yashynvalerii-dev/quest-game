@@ -21,6 +21,8 @@ export const EVENT_BLOCKS = Object.freeze({
   qg_on_answer: {api: 'onAnswer', ask: true}, // «вопрос игроку с вариантами»: the handler gets the answer
   qg_on_enter: {api: 'onEnter', zone: true},  // K3
   qg_on_exit: {api: 'onExit', zone: true},
+  qg_on_item_in: {api: 'onItemEnter', zone: true},  // D-041: a zone is a trigger for things too
+  qg_on_item_out: {api: 'onItemExit', zone: true},
   qg_on_timer: {api: 'onTimer', timer: true},
   qg_on_command: {api: 'onCommand', command: true}, // K4: onCommand(obj, cmd, function (target) {…})
   qg_on_close: {api: 'onClose', popup: true},       // «сообщение на экране» closed by the player
@@ -380,6 +382,8 @@ export function defineGameBlocks(Blockly, js, ctx) {
     b.setInputsInline(true); },
   b => `minigame(${value(b, 'NAME', "''")}, ${quote(b.getFieldValue('KIND'))}, ${quote(b.getFieldValue('PARAMS'))});\n`);
   action('qg_stop_minigame', b => b.appendValueInput('NAME').appendField(t('blk.qg_stop_minigame')), b => `stopMinigame(${value(b, 'NAME', "''")});\n`);
+  // the thing of «когда предмет попал в зону / покинул зону» (D-041) — the handler's argument
+  reporter('qg_event_item', b => b.appendDummyInput().appendField(t('blk.qg_event_item')), 'String', () => ['step', js.ORDER_ATOMIC ?? 0]);
   reporter('qg_signal_data', b => b.appendDummyInput().appendField(t('blk.qg_signal_data')), null, () => ['step', js.ORDER_ATOMIC ?? 0]);
   // queries to the world and the journal (owner 2026-12-06, П1)
   reporter('qg_items_in', b => b.appendValueInput('WHERE').appendField(t('blk.qg_items_in')), 'Array', b => [`itemsIn(${slotCode(b, 'WHERE')})`, js.ORDER_FUNCTION_CALL ?? 2]);
@@ -422,7 +426,7 @@ export const SLOTS = Object.freeze({
   qg_act_start: {ACT: pick('act')}, qg_act_finish: {ACT: pick('act')}, qg_act_fail: {ACT: pick('act')}, qg_act_is: {ACT: pick('act')},
   qg_act_points: {ACT: pick('act')}, qg_act_score: {ACT: pick('act')}, qg_act_time: {ACT: pick('act')},
   qg_hud_show: {IND: pick('ind')}, qg_hud_hide: {IND: pick('ind')}, qg_hud_color: {IND: pick('ind')}, qg_hud_max: {IND: pick('ind')},
-  qg_place: {STEP: pick('step')}, qg_set_prop: {PROP: textPick('weight'), ITEM: pick('thing')}, qg_prop: {PROP: textPick('price'), ITEM: pick('thing')}, qg_prop_names: {ITEM: pick('thing')},
+  qg_place: {STEP: pick('place')}, qg_set_prop: {PROP: textPick('weight'), ITEM: pick('thing')}, qg_prop: {PROP: textPick('price'), ITEM: pick('thing')}, qg_prop_names: {ITEM: pick('thing')},
   qg_count_of: {CLS: pick('cls')}, qg_take_of: {CLS: pick('cls')}, qg_take_of_do: {CLS: pick('cls')},
   qg_navigate: {GOAL: pick('goal')}, qg_distance: {GOAL: pick('goal')},
   qg_spawn: {TPL: pick('cls'), WHERE: pick('where')}, qg_spawn_do: {TPL: pick('cls'), WHERE: pick('where')},
@@ -502,7 +506,7 @@ export function toolbox() {
     ]},
     {kind: 'category', name: t('blk.cat.team'), colour: '120', contents: [block('qg_show_mates'), block('qg_allow_pings'), block('qg_on_ping')]},
     {kind: 'category', name: t('blk.cat.zones'), colour: String(COLOR.zone), contents: [block('qg_pick_zone'), block('qg_pick_step'), 
-      block('qg_on_enter'), block('qg_on_exit'), block('qg_in_zone'),
+      block('qg_on_enter'), block('qg_on_exit'), block('qg_on_item_in'), block('qg_on_item_out'), block('qg_event_item'), block('qg_in_zone'),
       block('qg_zone_on'), block('qg_zone_off'), block('qg_zone_show'), block('qg_zone_hide'),
       block('qg_navigate'), block('qg_nav_off'), block('qg_distance'),
       {kind: 'block', type: 'qg_timer', inputs: {SEC: shadowNum(60)}}, block('qg_on_timer'), block('qg_stop_timer'), block('qg_time_left'), block('qg_now'),

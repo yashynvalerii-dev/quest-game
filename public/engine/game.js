@@ -280,8 +280,14 @@ export function apply(quest, prev, event) {
     const was = v.at;
     v.at = to;
     const title = itemDef(quest, st, item)?.title || String(item);
-    if (to === 'player') { diary('item', null, title, {item: String(item), got: true}); note({type: 'item-got', node: String(item)}); }
+    // a zone is a trigger for things too (D-041; Unity OnTriggerEnter, Godot body_entered): the thing is the handler's
+    // argument. The old place is left first, then the new one is entered (zone to zone: «left A», «came into B»);
+    // the same place again — nothing (returned above)
+    const zoneAt = a => (typeof a === 'string' && a.startsWith('step:') && (quest.zones || []).some(z => z.id === a.slice(5)) ? a.slice(5) : null);
     if (was === 'player') { diary('item', null, title, {item: String(item), got: false}); note({type: 'item-lost', node: String(item)}); }
+    if (zoneAt(was)) note({type: 'item-zone-out', node: zoneAt(was), value: String(item)});
+    if (zoneAt(to)) note({type: 'item-zone-in', node: zoneAt(to), value: String(item)});
+    if (to === 'player') { diary('item', null, title, {item: String(item), got: true}); note({type: 'item-got', node: String(item)}); }
   }
   const charOf = id => {
     if (!characterOf(quest, id)) throw new Error(`no character ${id}`);

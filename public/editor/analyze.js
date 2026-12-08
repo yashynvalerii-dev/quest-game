@@ -216,7 +216,7 @@ export function logicFindings(quest, code) {
       handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`);
       return;
     }
-    if (['onEnter', 'onExit', 'inZone', 'enableZone', 'disableZone', 'showZone', 'hideZone'].includes(name)) {
+    if (['onEnter', 'onExit', 'onItemEnter', 'onItemExit', 'inZone', 'enableZone', 'disableZone', 'showZone', 'hideZone'].includes(name)) {
       if (typeof a0 === 'string' && !zones.has(a0)) add('error', 'an.no-zone', {zone: a0});
       if (name !== 'inZone') { handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`); return; }
     }
