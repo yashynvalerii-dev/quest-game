@@ -1752,10 +1752,12 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
             onchange: e => set('answer', {values: e.target.value.split(',').map(v => v.trim()).filter(Boolean)}, true)}), t('ed.check.answer.hint')),
           field(t('ed.check.answer.attempts'), h('input', {type: 'number', min: '1', max: String(LIMITS.attempts), value: String(c.attempts ?? 3),
             onchange: e => set('answer', {attempts: Math.max(1, Math.round(Number(e.target.value) || 1))}, true)})));
+      } else if (c.kind === 'script') {
+        body = h('small', {}, t('ed.check.script.hint'));
       } else body = h('p', {}, c.kind);
       return h('div', {class: 'ed-brick'}, h('div', {class: 'ed-brick-head'}, h('b', {}, t(`ed.check.${c.kind}.title`)), remove), body);
     });
-    const missing = ['gps', 'code', 'qr', 'answer'].filter(k => !list.some(c => c.kind === k));
+    const missing = ['gps', 'code', 'qr', 'answer', 'script'].filter(k => !list.some(c => c.kind === k));
     const need = tk.checks?.need ?? 'all';
     return h('fieldset', {class: 'ed-group'}, h('legend', {}, t('ed.checks')),
       rows.length ? rows : h('p', {class: 'ed-warn'}, t('issue.checks.none')),

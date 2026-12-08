@@ -260,6 +260,10 @@ function taskCard(it, act, kept, opts) {
             it.show === 'distance' && Number.isFinite(it.distance) ? t('play.go-distance', roundDistance(it.distance)) : t('play.go'))));
       continue;
     }
+    if (c.kind === 'script') { // «по сценарию»: the player does what the task says, the scenario counts it
+      parts.push(h('div', {class: `ph-check${done ? ' is-done' : ''}`}, done ? t('play.check.done') : h('small', {}, t('play.check.script'))));
+      continue;
+    }
     const key = `${it.id}:${c.kind}`;
     const input = h('input', {type: 'text', 'data-key': key, value: kept[key] ?? '', autocomplete: 'off',
       placeholder: t(`play.check.${c.kind}`), 'aria-label': t(`play.check.${c.kind}`)});

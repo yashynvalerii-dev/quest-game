@@ -196,6 +196,12 @@ export function logicFindings(quest, code) {
       handlers.push(`${name}|*|${code.slice(n.arguments[0]?.start ?? 0, n.arguments[0]?.end ?? 0)}`);
     }
     if (name === 'open' && typeof a0 === 'string' && !nodes.has(a0)) add('error', 'an.open-no-step', {step: a0});
+    // «засчитать задание» (D-037): a task of the quest that has the «по сценарию» check
+    if (name === 'completeTask' && typeof a0 === 'string') {
+      const node = (quest.nodes || []).find(x => x.id === a0);
+      if (!node || node.type !== 'task') add('error', 'an.complete-no-task', {step: a0});
+      else if (!(node.checks?.list || []).some(c => c.kind === 'script')) add('error', 'an.complete-no-check', {step: a0});
+    }
     if (name === 'say' && (a0 === '' || (n.arguments.length === 0))) add('warning', 'an.say-empty');
     if (name === 'points' && n.arguments.length > 1) { const act = lit(n.arguments[1]); if (typeof act === 'string' && !acts.has(act)) add('error', 'an.no-activity', {id: act}); }
     if (name === 'points' && n.arguments.length < 2 && (quest.settings?.scoring ?? 'none') === 'none' && !(quest.activities || []).some(a => a.scoring && a.scoring !== 'none')) add('warning', 'an.points-off');

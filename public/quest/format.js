@@ -20,7 +20,7 @@ import {checkHud} from '../engine/hud.js';
 export const SUPPORTED = Object.freeze({
   place: ['circle', 'object'], // object = an object of the Broker map, counted by its contour (Э2)
   show: ['text', 'map-point', 'distance'],
-  checks: ['gps', 'code', 'qr', 'answer'],
+  checks: ['gps', 'code', 'qr', 'answer', 'script'],
   scoring: ['none', 'fixed'], // Free Play (owner 2026-12-06): «с нормой времени» removed — time bonuses are blocks
   mode: ['event', 'self'],
   fog: ['off', 'on'], // Free Play stage 3: the fog of war from the start (blocks switch it any time)

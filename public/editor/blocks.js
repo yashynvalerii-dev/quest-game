@@ -153,6 +153,8 @@ export function defineGameBlocks(Blockly, js, ctx) {
     b => `points(${value(b, 'N', '0')});\n`);
   action('qg_open', b => b.appendValueInput('STEP').appendField(t('blk.qg_open')),
     b => `open(${slotCode(b, 'STEP')});\n`);
+  action('qg_complete_task', b => b.appendValueInput('STEP').appendField(t('blk.qg_complete_task')),
+    b => `completeTask(${slotCode(b, 'STEP')});\n`);
   action('qg_set', b => b.appendValueInput('VALUE').appendField(t('blk.qg_set')).appendField(new Blockly.FieldDropdown(varOptions), 'VAR').appendField('='),
     b => `set(${quote(b.getFieldValue('VAR'))}, ${value(b, 'VALUE', 'null')});\n`);
   action('qg_add', b => b.appendValueInput('N').setCheck('Number').appendField(t('blk.qg_add')).appendField(new Blockly.FieldDropdown(varOptions), 'VAR').appendField(t('blk.by')),
@@ -405,7 +407,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
 const pick = kind => ({shadow: {type: `qg_pick_${kind}`}});
 const textPick = key => ({shadow: {type: 'text', fields: {TEXT: key.startsWith('blk.') ? t(key) : key}}});
 export const SLOTS = Object.freeze({
-  qg_popup: {POPUP: textPick('blk.popup-name')}, qg_close_popup: {POPUP: textPick('blk.popup-name')}, qg_open: {STEP: pick('step')},
+  qg_popup: {POPUP: textPick('blk.popup-name')}, qg_close_popup: {POPUP: textPick('blk.popup-name')}, qg_open: {STEP: pick('step')}, qg_complete_task: {STEP: pick('step')},
   qg_ask: {ASK: textPick('blk.ask-name')}, qg_unask: {ASK: textPick('blk.ask-name')},
   qg_timer: {TIMER: textPick('blk.timer-name')}, qg_stop_timer: {TIMER: textPick('blk.timer-name')}, qg_time_left: {TIMER: textPick('blk.timer-name')},
   qg_in_zone: {ZONE: pick('zone')}, qg_zone_on: {ZONE: pick('zone')}, qg_zone_off: {ZONE: pick('zone')}, qg_zone_show: {ZONE: pick('zone')}, qg_zone_hide: {ZONE: pick('zone')},
@@ -463,7 +465,7 @@ export function toolbox() {
       {kind: 'block', type: 'qg_signal', inputs: {NAME: {shadow: {type: 'text', fields: {TEXT: t('blk.signal-name')}}}}}, block('qg_on_signal'), block('qg_signal_data'),
       {kind: 'block', type: 'qg_end_game', inputs: {TEXT: shadowText(t('play.ended'))}},
       {kind: 'block', type: 'qg_points', inputs: {N: shadowNum(10)}},
-      block('qg_open'),
+      block('qg_open'), block('qg_complete_task'),
       {kind: 'block', type: 'qg_set', inputs: {VALUE: shadowNum(0)}},
       {kind: 'block', type: 'qg_add', inputs: {N: shadowNum(1)}},
       block('qg_get'), block('qg_random'), block('qg_step'),
