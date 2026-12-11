@@ -349,9 +349,15 @@ function questCard(a, act, now) {
     : a.state === 'failed' && a.reason === 'abandon' ? t('play.quests.abandoned') : t(`play.act.state.${a.state}`);
   const short = open.flatMap(x => x.progress || []).map(l => `${l.shown ?? Math.min(l.n, l.of)}/${l.of}`).join(', ');
   const confirming = abandoning === a.id && a.state === 'running';
-  const details = h('details', {class: 'ph-quest', open: openCards.has(a.id),
-    ontoggle: e => { if (e.target.open) openCards.add(a.id); else openCards.delete(a.id); }},
-    h('summary', {},
+  // open / closed is remembered at the press itself: the «toggle» event comes a moment later, and a redraw of the
+  // screen in between would bring back the old state (QA 2026-12-11: a done card would not close)
+  const details = h('details', {class: 'ph-quest', open: openCards.has(a.id)},
+    h('summary', {onclick: e => {
+      e.preventDefault();
+      const d = e.currentTarget.parentElement, open = !d.open;
+      if (open) openCards.add(a.id); else openCards.delete(a.id);
+      d.open = open;
+    }},
       h('b', {}, `${JOURNAL_ICON[a.state]} ${a.title}`),
       sub ? h('small', {}, sub) : null,
       h('small', {}, [status, short || null, a.until && a.state === 'running' ? t('play.act.left', fmtTime(Math.max(0, a.until - now))) : null,
