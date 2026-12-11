@@ -14,6 +14,14 @@ try {
   quest.settings.areas = all.slice(0, Math.max(1, all.length - 1)).map(a => a.id);
   window.areaTotal = all.length;
   quest.names = [{osm: 'way/221602513', name: 'Каменный круг'}]; // a game name on a Broker object (no coordinates)
+  // ?line: two zones, one along a titled line — its title is drawn along it (Leaflet.TextPath); owner's video 2026-12-11
+  if (new URLSearchParams(location.search).has('line')) {
+    const pl = {kind: 'object', lat: 50.9800, lon: 11.0300, radiusM: 30, playerRadiusM: 10, exitBufferPct: 15};
+    quest.zones = [
+      {id: 'zone1', title: 'Терминал', visible: true, place: {...pl, osm: 'way/1', shape: {type: 'area', rings: [[[50.9798, 11.0298], [50.9802, 11.0298], [50.9802, 11.0303], [50.9798, 11.0303], [50.9798, 11.0298]]]}}},
+      {id: 'zone2', title: 'Дверь', place: {...pl, lat: 50.9799, lon: 11.0297, osm: 'way/2', shape: {type: 'line', path: [[50.9799, 11.0296], [50.9799, 11.0298]]}}},
+    ];
+  }
   const cloud = {loadQuest: async () => quest, saveQuest: async () => {}};
   const leaflet = async () => { const L = await loadLeaflet(); return {...L, map: (...a) => (window.__map = L.map(...a))}; };
   const view = constructorView(document.getElementById('ed'), {ensureCloud: async () => cloud, leaflet});

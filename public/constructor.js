@@ -216,8 +216,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     quest = next;
     dirty = true;
     report = null;
-    renderList(); renderMap(); renderIssues(); renderHint();
-    if (props) renderProps();
+    guarded('list', renderList); guarded('map', renderMap); guarded('issues', renderIssues); guarded('hint', renderHint);
+    if (props) guarded('props', renderProps);
+    showRenderErrors();
     scheduleSave();
     if (quest.settings?.check === 'auto') scheduleAutoCheck();
   }
@@ -261,10 +262,23 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     } finally { if (robotRun === run) robotRun = null; }
   }
 
+  // An error boundary per part of the screen (as React error boundaries): a failure in the map must not leave the
+  // properties panel showing the previous object (owner's video 2026-12-11). The error is kept and shown in the hint.
+  let renderErrors = [];
+  function guarded(part, fn) {
+    try { fn(); } catch (error) {
+      record(`editor.${part}`, errorData(error));
+      renderErrors.push(t('ed.render-error', part, String(error?.message || error).slice(0, 160)));
+    }
+  }
+  function showRenderErrors() {
+    if (renderErrors.length) ui.hint?.prepend(...renderErrors.map(text => h('p', {class: 'ed-render-error'}, text)));
+    renderErrors = [];
+  }
   function select(id, {fromBlocks = false} = {}) {
     selected = id;
     if (picked) { picked = null; objects?.select(null); }
-    renderList(); renderMap(); renderProps(); renderHint();
+    guarded('list', renderList); guarded('map', renderMap); guarded('props', renderProps); guarded('hint', renderHint); showRenderErrors();
     if (!fromBlocks && tab === 'logic' && logic && task(id)) logic.showStep(id);
   }
 
