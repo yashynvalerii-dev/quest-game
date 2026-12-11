@@ -196,9 +196,14 @@ function nowView(opts, kept) {
   const out = packInfo ? [packInfo] : [];
   // …an ended activity (Free Play stage 2): «выполнена» / «провалена»; the world and the other activities go on
   // fresh ones (2 minutes) on «Сейчас»; all of them stay in the journal («Дневник»)
-  const over = (view.activities || []).filter(a => (a.state === 'done' || a.state === 'failed') && !(opts.now - a.at > 120000))
+  // until the player closes it («Ознакомлен», QA 2026-12-09): the result stays in «Поручения» and the diary; the id is
+  // the activity and the moment of that run — a new run tells again
+  const gone = new Set(view.dismissed || []);
+  const over = (view.activities || []).filter(a => (a.state === 'done' || a.state === 'failed') && !gone.has(`act:${a.id}@${a.at}`))
     .sort((a, b) => (b.at ?? 0) - (a.at ?? 0));
-  for (const a of over) out.push(h('div', {class: `ph-card ph-finish${a.state === 'failed' ? ' is-failed' : ''}`},
+  for (const a of over) out.push(h('div', {class: `ph-card ph-finish ph-dismissable${a.state === 'failed' ? ' is-failed' : ''}`},
+    h('button', {type: 'button', class: 'ph-dismiss', 'aria-label': t('play.dismiss'), title: t('play.dismiss'),
+      onclick: () => act({type: 'dismiss', id: `act:${a.id}@${a.at}`})}, '×'),
     h('h3', {}, `${a.state === 'done' ? '🏁' : '✖'} ${t(`play.act.${a.state}`, a.title)}`), a.text ? h('p', {}, a.text) : null));
   if (over.length) out.push(h('div', {class: 'ph-card'}, view.points !== null ? h('p', {class: 'ph-big'}, t('play.points', view.points)) : null,
     h('small', {}, t('play.world-goes-on'))));
@@ -332,21 +337,34 @@ function questLog(acts, act, opts) {
   const best = journalView(acts.filter(a => a.repeat && a.best), now);
   return [...out, ...best];
 }
+// Accordion (progressive disclosure; WAI-ARIA APG accordion via the native <details>): the row — title, customer,
+// status, the short progress; open — the tasks and counters, reward, the price of abandoning, the actions, its history.
+// Several may be open; which ones is kept across redraws.
+const openCards = new Set();
 function questCard(a, act, now) {
   const open = (a.tasks || []).filter(x => x.open);
   const ready = open.length > 0 && open.every(x => x.ready);
   const sub = [a.customer ? t('play.quests.customer', a.customer) : null, a.reward || null].filter(Boolean).join(' · ');
   const status = a.state === 'running' ? (ready ? t('play.quests.ready') : t('play.act.state.running'))
     : a.state === 'failed' && a.reason === 'abandon' ? t('play.quests.abandoned') : t(`play.act.state.${a.state}`);
+  const short = open.flatMap(x => x.progress || []).map(l => `${l.shown ?? Math.min(l.n, l.of)}/${l.of}`).join(', ');
   const confirming = abandoning === a.id && a.state === 'running';
-  return h('li', {class: `j-${a.state}${ready ? ' is-ready' : ''}`},
-    h('b', {}, `${JOURNAL_ICON[a.state]} ${a.title}`),
-    sub ? h('small', {}, sub) : null,
-    h('small', {}, [status, a.until && a.state === 'running' ? t('play.act.left', fmtTime(Math.max(0, a.until - now))) : null, a.points ? t('play.points', a.points) : null].filter(Boolean).join(' · ')),
-    a.state === 'running' ? open.map(x => h('div', {class: 'ph-quest-task'}, h('span', {}, x.title || x.text), ...progressLines(x))) : null,
+  const details = h('details', {class: 'ph-quest', open: openCards.has(a.id),
+    ontoggle: e => { if (e.target.open) openCards.add(a.id); else openCards.delete(a.id); }},
+    h('summary', {},
+      h('b', {}, `${JOURNAL_ICON[a.state]} ${a.title}`),
+      sub ? h('small', {}, sub) : null,
+      h('small', {}, [status, short || null, a.until && a.state === 'running' ? t('play.act.left', fmtTime(Math.max(0, a.until - now))) : null,
+        a.points ? t('play.points', a.points) : null].filter(Boolean).join(' · '))),
+    a.state === 'running' ? open.map(x => h('div', {class: 'ph-quest-task'}, h('span', {}, x.title || x.text), x.text && x.title ? h('small', {}, x.text) : null, ...progressLines(x))) : null,
     a.state !== 'running' && a.text ? h('p', {}, a.text) : null,
     ready && a.customer ? h('p', {class: 'ph-ready'}, t('play.ready.back-short', a.customer)) : null,
-    a.state === 'running' && a.abandon ? abandonControl(a, act, confirming) : null);
+    a.abandon && a.abandonText && a.state === 'running' ? h('small', {}, t('play.quests.abandon-cost', a.abandonText)) : null,
+    a.state === 'running' && a.abandon ? abandonControl(a, act, confirming) : null,
+    (a.story || []).length ? h('div', {class: 'ph-quest-history'}, h('small', {}, t('play.quests.history')),
+      h('ol', {}, a.story.map(d => h('li', {}, h('small', {}, new Date(d.at).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'}), ' · ', t(`play.diary.${d.kind}`)),
+        ' ', d.title || d.text || '')))) : null);
+  return h('li', {class: `j-${a.state}${ready ? ' is-ready' : ''}`}, details);
 }
 // the confirmation lives on the card (no browser dialog); it survives the redraws of the screen via «abandoning»
 function abandonControl(a, act, confirming) {
@@ -374,8 +392,22 @@ function journalView(acts, now) {
 }
 const JOURNAL_ICON = {idle: '○', running: '▶', done: '🏁', failed: '✖'};
 
+// The diary: newest first by default, «Старые сверху» on a switch (the player's choice, kept in this browser); only the
+// view is ordered — the stored events stay as they came (QA 2026-12-09)
+const DIARY_ORDER_KEY = 'qg.diaryOrder';
+const diaryOldFirst = () => { try { return localStorage.getItem(DIARY_ORDER_KEY) === 'old'; } catch { return false; } };
 function diaryView(diary) {
   if (!diary.length) return h('p', {class: 'ph-empty'}, t('play.diary.empty'));
+  const oldFirst = diaryOldFirst();
+  const wrap = h('div', {class: 'ph-diary-wrap'},
+    h('button', {type: 'button', class: 'linklike ph-diary-order', onclick: () => {
+      try { localStorage.setItem(DIARY_ORDER_KEY, oldFirst ? 'new' : 'old'); } catch { /* private mode: this view only */ }
+      wrap.replaceWith(diaryView(diary));
+    }}, t(oldFirst ? 'play.diary.order-old' : 'play.diary.order-new')),
+    diaryList(oldFirst ? diary : [...diary].reverse()));
+  return wrap;
+}
+function diaryList(diary) {
   return h('ol', {class: 'ph-diary'}, diary.filter(d => d.text || d.points).map(d =>
     h('li', {class: `d-${d.kind}`},
       h('small', {}, new Date(d.at).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'}), ' · ', t(`play.diary.${d.kind}`)),

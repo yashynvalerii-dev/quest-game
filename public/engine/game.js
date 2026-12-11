@@ -439,6 +439,15 @@ export function apply(quest, prev, event) {
       break;
     }
 
+    case 'dismiss': {
+      // «Ознакомлен» on a notification of «Сейчас» (QA 2026-12-09): only what is shown goes; the history, the result
+      // and its consequences stay. Kept in the save — a closed one does not come back after a reload
+      const id = String(event.id ?? '').slice(0, 120);
+      if (!id) { refuse('no-id'); break; }
+      st.dismissed = [...(st.dismissed || []).filter(x => x !== id), id].slice(-200);
+      break;
+    }
+
     case 'abandon': {
       // «Отказаться» in the card of a running activity (D-043, «Abandon quest» of WoW / ESO): only where the scenario
       // allows it; the same end as «провалить активность» — one «активность закончилась: провалена», one penalty
@@ -1168,6 +1177,9 @@ export function viewOf(quest, st) {
         // the card of the quest log (D-043): who gave it, what it pays, may it be abandoned and what that costs
         customer: a.customer ? (quest.characters || []).find(c => c.id === a.customer)?.title || a.customer : '',
         reward: a.reward || '', abandon: Boolean(a.abandon), abandonText: a.abandonText || '',
+        // its own history (the quest log card): the diary entries of its steps and of itself, newest first
+        story: (st.diary || []).filter(d => d.activity === a.id || (d.node && nodeOf(quest, d.node)?.activity === a.id)).slice(-30).reverse()
+          .map(d => ({at: d.at, kind: d.kind, text: d.text || '', title: nodeOf(quest, d.node)?.title || '', ...(d.result ? {result: d.result} : {})})),
         tasks: quest.nodes.filter(n => n.type === 'task' && n.activity === a.id && (st.active[n.id] || st.done[n.id] || st.progress?.[n.id]))
           .map(n => ({id: n.id, title: n.title || '', text: n.text || '', open: Boolean(st.active[n.id]), done: st.done[n.id] ? (st.done[n.id].failed ? 'failed' : 'ok') : null,
             progress: progressView(st, n.id), ready: progressReady(st, n.id)})),
@@ -1197,6 +1209,7 @@ export function viewOf(quest, st) {
     // «сообщение на экране»: the queue, oldest first (the screen shows the first one)
     // a mini-game over the screen (D-024): the page of its library shows it, the screen reports the end
     mini: st.ended || !st.mini ? null : {name: st.mini.name, kind: st.mini.kind, params: st.mini.params, seed: st.mini.seed, save: st.mini.save ?? null},
+    dismissed: st.dismissed || [],
     popups: st.ended ? [] : (st.popups || []).map(m => ({name: m.name, text: m.text, title: m.title || '', icon: m.icon || '', timed: Number.isFinite(m.until), until: m.until ?? null, ...(m.kind ? {kind: m.kind, customer: m.customer || ''} : {})})),
     // «вопрос игроку с вариантами»: open questions, oldest first
     asks: Object.entries(st.ended ? {} : st.asks || {}).sort(([, a], [, b]) => (a.at ?? 0) - (b.at ?? 0))
