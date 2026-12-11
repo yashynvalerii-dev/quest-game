@@ -1109,7 +1109,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   function renderList() {
     ui.title.value !== quest.title && (ui.title.value = quest.title);
     const tasks = E.tasksOf(quest);
-    ui.list.textContent = '';
+    const listNext = h('div');
     const taskRow = (tk, list) => {
       const i = tasks.indexOf(tk), k = list.indexOf(tk);
       const kinds = (tk.checks?.list || []).filter(c => c.kind !== 'gps').map(c => t(`ed.check.short.${c.kind}`));
@@ -1138,11 +1138,11 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       if (fin) finBtn.append(h('b', {}, `${fin.result === 'failed' ? '✖' : '🏁'} ${t('ed.finish')}`),
         h('small', {}, `${t(`ed.finish.result.${fin.result || 'done'}`)} · ${fin.text || ''}${fin.ends ? ` · ${t('ed.finish.ends-short')}` : ''}`));
       else finBtn.append(t('ed.finish.add'));
-      ui.list.append(h('section', {class: 'ed-act'}, head, h('ol', {class: 'ed-tasks'}, list.map(tk => taskRow(tk, list))),
+      listNext.append(h('section', {class: 'ed-act'}, head, h('ol', {class: 'ed-tasks'}, list.map(tk => taskRow(tk, list))),
         h('button', {type: 'button', class: 'ed-add ed-add-small', onclick: () => addTask(undefined, a.id)}, t('ed.add')), finBtn));
     }
     const loose = tasks.filter(tk => !E.activitiesOf(quest).some(a => a.id === tk.activity));
-    if (loose.length) ui.list.append(h('section', {class: 'ed-act'}, h('p', {class: 'ed-note'}, t('ed.act.loose')),
+    if (loose.length) listNext.append(h('section', {class: 'ed-act'}, h('p', {class: 'ed-note'}, t('ed.act.loose')),
       h('ol', {class: 'ed-tasks'}, loose.map(tk => taskRow(tk, loose)))));
     const st = quest.settings || {};
     ui.settings.className = `ed-finish ed-settings${selected === 'settings' ? ' is-selected' : ''}`;
@@ -1162,7 +1162,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.minis.className = `ed-finish ed-settings${selected === 'minis' ? ' is-selected' : ''}`;
     ui.minis.textContent = '';
     ui.minis.append(h('b', {}, t('ed.minis')), h('small', {}, (quest.minigames || []).map(m => m.title || m.id).join(', ') || t('ed.minis.none')));
-    ui.items.textContent = '';
+    const itemsNext = h('div');
     // classes, each with its instances under it (item classes, 2026-12-06)
     for (const c of itemClasses()) {
       const row = (it, sub) => {
@@ -1173,26 +1173,32 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
             h('span', {class: 'ed-task-text'}, h('b', {}, it.title || c.title || it.id),
               h('small', {}, sub ? itemWhereText(it) : t('ed.class.short', instancesOf(c.id).length)))));
       };
-      ui.items.append(row(c, false), ...instancesOf(c.id).map(i => row(i, true)));
+      itemsNext.append(row(c, false), ...instancesOf(c.id).map(i => row(i, true)));
     }
-    ui.chars.textContent = '';
+    const charsNext = h('div');
     for (const c of quest.characters || []) {
       const key = `char:${c.id}`;
-      ui.chars.append(h('li', {class: `ed-task${selected === key ? ' is-selected' : ''}`},
+      charsNext.append(h('li', {class: `ed-task${selected === key ? ' is-selected' : ''}`},
         h('button', {type: 'button', class: 'ed-task-main', onclick: () => select(key), 'aria-current': selected === key ? 'true' : null},
           h('span', {class: 'ed-num ed-icon'}, c.icon || '🧑'),
           h('span', {class: 'ed-task-text'}, h('b', {}, c.title || c.id),
             h('small', {}, [c.dialog?.trim() ? t('ed.char.has-dialog') : null, (c.commands || []).map(x => x.title).join(', ') || (c.dialog?.trim() ? null : t('ed.char.no-commands')), c.visible === false ? t('ed.char.hidden-short') : null].filter(Boolean).join(' · '))))));
     }
-    ui.zones.textContent = '';
+    const zonesNext = h('div');
     for (const z of quest.zones || []) {
       const key = `zone:${z.id}`;
-      ui.zones.append(h('li', {class: `ed-task${selected === key ? ' is-selected' : ''}`},
+      zonesNext.append(h('li', {class: `ed-task${selected === key ? ' is-selected' : ''}`},
         h('button', {type: 'button', class: 'ed-task-main', onclick: () => select(key), 'aria-current': selected === key ? 'true' : null},
           h('span', {class: 'ed-num ed-icon'}, '◎'),
           h('span', {class: 'ed-task-text'}, h('b', {}, z.title || z.id), h('small', {}, zoneText(z))))));
     }
-  }
+      // Keep the rows that did not change (the «skip an unchanged render» of UI frameworks): an edit committed on blur
+    // re-renders the tree between the mousedown and the mouseup of the next click, and a replaced row would lose that
+    // click — the panel would stay on the old object (owner's video 2026-12-11: two overlapping zones).
+    for (const [el, next] of [[ui.list, listNext], [ui.items, itemsNext], [ui.chars, charsNext], [ui.zones, zonesNext]]) {
+      if (el.innerHTML !== next.innerHTML) el.replaceChildren(...next.childNodes);
+    }
+}
 
   // --- center: map -----------------------------------------------------------------------------------------------
   function renderHint() {

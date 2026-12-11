@@ -247,6 +247,16 @@ async function shots() {
   await shot('17-studio-zones');
   console.log(`studio: ${JSON.stringify(studio)}`);
   if (studio.zones !== 2 || !/нарисованной форме/.test(studio.zoneCard) || !/эту форму/.test(studio.drawMenu) || studio.replace !== 1) throw new Error(`studio zones: ${JSON.stringify(studio)}`);
+  // owner's video 2026-12-11: an edit committed on blur (the GPS margin) must not swallow the click on another zone
+  {
+    const zoneRows = page.locator('.ed-left ol.ed-items').nth(0).locator('li button.ed-task-main');
+    const titles = await zoneRows.allInnerTexts();
+    await zoneRows.nth(0).click();
+    await page.locator('.ed-props input[type=number]').first().fill('9');
+    await zoneRows.nth(1).click();
+    studio.afterBlur = await page.locator('.ed-props h2').first().innerText();
+    if (!studio.afterBlur.includes(titles[1].split('\n')[1] || titles[1])) throw new Error(`studio: a click after an edit was lost ${JSON.stringify({titles, after: studio.afterBlur})}`);
+  }
   // the same «Место» block everywhere: the zone has coordinates and «Править форму на карте»
   studio.placeBlock = await page.locator('.ed-props .ed-place-block').count();
   if (!studio.placeBlock) throw new Error(`studio: no «Место» block ${JSON.stringify(studio)}`);
