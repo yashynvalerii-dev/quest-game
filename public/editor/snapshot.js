@@ -78,6 +78,51 @@ export function worldText(q) {
   return out;
 }
 
+// Effective defaults of optional fields — what the engine does when a field is absent (QA 2026-12-09: the report must
+// tell «not set» from false and 0). Keep in step with public/quest/format.js and the engine.
+export const FIELD_DEFAULTS = Object.freeze({
+  activity: {launch: 'auto', repeat: false, abandon: false, timeLimit: 'нет', scoring: 'как у игры', customer: 'нет', reward: 'нет', abandonText: 'нет'},
+  task: {activity: 'нет', place: 'нет места', show: 'text', ends: false},
+  finish: {ends: false},
+  zone: {visible: false},
+  character: {visible: true, commands: '[]', dialog: 'нет'},
+  item: {hidden: false, props: '{}', start: 'нигде'},
+});
+const KIND_OF = {activities: 'activity', zones: 'zone', characters: 'character', items: 'item'};
+// a place without its coordinates (a report for others); with them only in «Мир на местности» (world: true)
+function redactPlace(p, world) {
+  if (!p || typeof p !== 'object' || world) return p;
+  const {lat, lon, shape, ...rest} = p;
+  return {...rest, ...(Number.isFinite(lat) ? {центр: 'скрыт'} : {}), ...(shape ? {форма: `${shape.type}, ${(shape.rings?.[0] || shape.path || []).length} точек`} : {})};
+}
+/**
+ * Every saved parameter of every component, straight from the scenario model (one source of truth, QA 2026-12-09):
+ * the object as stored, one line each, and which optional fields are absent and so take the engine's default.
+ * New fields of the model appear by themselves. Ink and the code are shown in their own sections.
+ */
+export function paramsText(q, {world = false} = {}) {
+  const out = ['', '## Все параметры (как сохранены в сценарии; «не задано → …» — что движок берёт по умолчанию)',
+    `Формат: ${q.format || '?'} v${q.formatVersion ?? '?'} · статус ${q.status || '?'}${q.updatedAt ? ` · сохранено ${String(q.updatedAt).slice(0, 16)}` : ''}`];
+  const line = (kind, o) => {
+    const shown = {...o};
+    if ('place' in shown) shown.place = redactPlace(shown.place, world);
+    if (kind === 'character' && shown.dialog) shown.dialog = `Ink, ${String(shown.dialog).split('\n').length} строк (ниже)`;
+    const defs = FIELD_DEFAULTS[kind] || {};
+    const absent = Object.entries(defs).filter(([k]) => !(k in o)).map(([k, v]) => `${k} → ${v}`);
+    return `- ${JSON.stringify(shown)}${absent.length ? ` · не задано: ${absent.join(', ')}` : ''}`;
+  };
+  for (const [key, title] of [['activities', 'Активности'], ['nodes', 'Шаги (задания, финалы)'], ['edges', 'Переходы'], ['zones', 'Зоны'],
+    ['characters', 'Персонажи'], ['items', 'Предметы (классы и экземпляры)'], ['vars', 'Переменные'], ['hud', 'Панель игрока'],
+    ['participants', 'Участники'], ['names', 'Имена объектов'], ['labels', 'Подписи карты']]) {
+    const list = Array.isArray(q[key]) ? q[key] : q[key] && typeof q[key] === 'object' ? Object.entries(q[key]).map(([k, v]) => ({[k]: v})) : [];
+    out.push('', `### ${title}: ${list.length}`);
+    for (const o of list) out.push(line(key === 'nodes' ? o.type : KIND_OF[key], o));
+  }
+  out.push('', `### Настройки игры`, `- ${JSON.stringify(q.settings || {})}`);
+  out.push(`### Сценарий: ${q.script?.mode === 'code' ? 'ведётся кодом JS' : 'кубики Blockly → JS'} · кода ${String(q.script?.code || '').length} знаков`);
+  return out;
+}
+
 /** The text for the clipboard. */
 export function snapshotText({quest, stacks, code, findings = [], build = '', now = new Date(), world = false}) {
   const q = quest || {};
@@ -98,6 +143,7 @@ export function snapshotText({quest, stacks, code, findings = [], build = '', no
     ...list('Панель игрока', (q.hud || []).map(x => `${x.id} «${x.title || ''}»${x.source ? ` (${x.source.kind}${x.source.ref ? ` ${x.source.ref}` : ''}${x.source.prop ? `.${x.source.prop}` : ''})` : ''}`)),
     `Настройки: ${JSON.stringify(q.settings || {})}`,
     ...(world ? worldText(q) : []),
+    ...paramsText(q, {world}),
     '',
     stacks ? `## Блоки на экране (${stacks.length} ${plural(stacks.length, 'группа', 'группы', 'групп')}; сверху вниз, слева направо; отступ — вложенность)` : '## Блоки',
   ];

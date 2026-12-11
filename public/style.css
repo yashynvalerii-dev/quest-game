@@ -430,6 +430,15 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-journal li.is-ready { border-color: #4f9a5c; }
 .ph-abandon { margin-top: 6px; padding: 8px; border-radius: 8px; background: #fbecea; color: #4a1712; }
 .ph-abandon-btn { margin-top: 6px; align-self: flex-start; }
+.ph-quest summary { cursor: pointer; display: flex; flex-direction: column; gap: 2px; list-style: none; }
+.ph-quest summary::-webkit-details-marker { display: none; }
+.ph-quest summary b::after { content: ' ▾'; color: #6b776f; }
+.ph-quest[open] summary b::after { content: ' ▴'; }
+.ph-quest-history ol { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+.ph-dismissable { position: relative; padding-right: 36px; }
+.ph-dismiss { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border: 0; border-radius: 16px; background: rgba(0,0,0,.08); font-size: 20px; line-height: 1; cursor: pointer; }
+.ph-diary-order { align-self: flex-end; margin-bottom: 6px; font-size: 13px; }
+.ph-diary-wrap { display: flex; flex-direction: column; }
 .ph-journal { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ph-journal li { background: #fff; color: #14231c; display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; border: 1px solid #d6ddd5; }
 .ph-journal li.j-done { border-color: #2f9e44; }

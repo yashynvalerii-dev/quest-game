@@ -144,3 +144,30 @@ test('the counter is shown not above the goal; the real count stays for the logi
   const r = play(q, [cmd('scrap'), cmd('scrap'), cmd('scrap'), cmd('scrap'), cmd('scrap'), cmd('bolt'), cmd('job'), cmd('sell'), cmd('sell'), cmd('sell')]);
   assert.ok(!card(q, r.st).tasks[0].ready, '5 → 2: not ready any more');
 });
+
+test('«Ознакомлен»: a closed notification stays closed after a reload; the result and the history stay', () => {
+  const q = quest();
+  const done = play(q, [cmd('job'), cmd('bolt'), cmd('scrap'), cmd('scrap'), cmd('scrap'), cmd('hand')]);
+  const a = card(q, done.st);
+  const id = `act:a1@${a.at}`;
+  const r = play(q, [{type: 'dismiss', id}], JSON.parse(JSON.stringify(done.st)));
+  const saved = JSON.parse(JSON.stringify(r.st));
+  assert.deepEqual(viewOf(q, saved).dismissed, [id]);
+  assert.equal(saved.acts.a1.state, 'done');
+  assert.ok(saved.diary.some(d => d.kind === 'finish'));
+  assert.ok(play(q, [{type: 'dismiss', id: ''}], saved).refused.includes('no-id'));
+});
+
+test('the card has its own history, newest first, without other activities', () => {
+  const q = quest();
+  q.activities.push({id: 'a2', title: 'Другое', start: 't9', launch: 'block'});
+  q.nodes.push({id: 't9', type: 'task', activity: 'a2', title: 'Чужое', text: 'z', revision: 1, show: {mode: 'text'}, checks: {need: 'all', list: [{kind: 'script'}]}});
+  q.script.code += 'onCommand("npc", "other", function () { startActivity("a2"); });';
+  q.characters[0].commands.push({id: 'other', title: 'o'});
+  const r = play(q, [cmd('job'), cmd('other'), cmd('bolt'), cmd('scrap'), cmd('scrap'), cmd('scrap')]);
+  const h = card(q, r.st).story;
+  assert.ok(h.length >= 2);
+  assert.ok(h.every(d => d.title !== 'Чужое'));
+  assert.ok(h[0].at >= h.at(-1).at, 'newest first');
+  assert.ok(h.some(d => d.kind === 'ready'));
+});
