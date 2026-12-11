@@ -8,3 +8,5 @@ export {autocompletion, snippetCompletion, completeFromList} from '@codemirror/a
 export {linter, lintGutter} from '@codemirror/lint';
 export {syntaxTree} from '@codemirror/language';
 export {indentWithTab} from '@codemirror/commands';
+export {oneDark} from '@codemirror/theme-one-dark';
+export {syntaxHighlighting, defaultHighlightStyle} from '@codemirror/language';

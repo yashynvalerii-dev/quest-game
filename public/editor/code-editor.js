@@ -9,6 +9,20 @@ const PHRASE_KEYS = ['Find', 'Replace', 'next', 'previous', 'all', 'match case',
   'Go to line', 'go', 'Folded lines', 'Unfolded lines', 'to', 'folded code', 'unfold', 'fold code', 'unfold code', 'Diagnostics', 'No diagnostics',
   'Completions', 'current match', 'on line', 'replaced match on line', 'replaced $ matches'];
 
+// Light or dark (owner 2026-12-11: the colours were hard to read on the dark page): One Dark (MIT) by default, as the
+// studio is dark; the choice is kept in this browser
+const THEME_KEY = 'qg.codeTheme';
+export const codeTheme = () => { try { return localStorage.getItem(THEME_KEY) === 'light' ? 'light' : 'dark'; } catch { return 'dark'; } };
+const keepTheme = v => { try { localStorage.setItem(THEME_KEY, v); } catch { /* private mode: this page only */ } };
+function themeOf(cm, kind) {
+  return kind === 'light'
+    // explicit colours: the page's own light text must not leak into a white editor (faint brackets and names)
+    ? [cm.EditorView.theme({'&': {color: '#1f2328', backgroundColor: '#ffffff'}, '.cm-gutters': {backgroundColor: '#f6f8fa', color: '#57606a', border: 'none'},
+      '.cm-activeLine': {backgroundColor: '#eef4ff'}, '.cm-activeLineGutter': {backgroundColor: '#e2ebfa'}, '&.cm-focused .cm-cursor': {borderLeftColor: '#1f2328'}}, {dark: false}),
+    cm.syntaxHighlighting(cm.defaultHighlightStyle)]
+    : [cm.oneDark];
+}
+
 let lib = null;
 export const loadCodeMirror = () => (lib ??= import('../vendor/codemirror/codemirror.js').catch(e => { lib = null; throw e; }));
 
@@ -36,6 +50,8 @@ export async function mountCodeEditor(host, {code = '', readOnly = false, quest 
     return diagnosticsOf(text, r, n => (n >= 1 && n <= view.state.doc.lines ? view.state.doc.line(n) : null));
   };
   const phrases = Object.fromEntries(PHRASE_KEYS.map(k => [k, t(`cm.${k}`)]));
+  const theme = new cm.Compartment();
+  let kind = codeTheme();
   const view = new cm.EditorView({
     parent: host,
     doc: code,
@@ -46,11 +62,14 @@ export async function mountCodeEditor(host, {code = '', readOnly = false, quest 
       cm.javascriptLanguage.data.of({autocomplete: complete}),
       cm.EditorState.phrases.of(phrases),
       cm.EditorState.tabSize.of(2),
-      cm.EditorView.theme({'&': {height: '62vh', border: '1px solid #c9d1c8', borderRadius: '8px', fontSize: '14px'},
+      theme.of(themeOf(cm, kind)),
+      cm.EditorView.theme({'&': {height: '62vh', border: '1px solid #3d4a42', borderRadius: '8px', fontSize: '14px'},
         '.cm-scroller': {fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'}}),
       ...(readOnly ? [cm.EditorState.readOnly.of(true), cm.EditorView.editable.of(false)]
         : [cm.linter(lint, {delay: 400}), cm.lintGutter(), cm.EditorView.updateListener.of(u => { if (u.docChanged) onChange(u.state.doc.toString()); })]),
     ],
   });
-  return {getCode: () => view.state.doc.toString(), focus: () => view.focus(), destroy: () => view.destroy()};
+  const setTheme = k => { kind = k; keepTheme(k); view.dispatch({effects: theme.reconfigure(themeOf(cm, k))}); };
+  return {getCode: () => view.state.doc.toString(), focus: () => view.focus(), destroy: () => view.destroy(),
+    theme: () => kind, setTheme, toggleTheme: () => setTheme(kind === 'dark' ? 'light' : 'dark')};
 }

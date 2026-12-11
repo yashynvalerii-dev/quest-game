@@ -408,6 +408,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   // П3 (owner 2026-12-06): the quest may be written in code — the same API as the blocks; one source at a time
   const codeMode = () => quest.script?.mode === 'code';
   let codeEditor = null; // CodeMirror (stage A, 2026-12-11); the plain text box when it cannot load
+  const themeButton = ed => {
+    const b = h('button', {type: 'button', class: 'button ed-code-theme', onclick: () => { ed.toggleTheme(); b.textContent = t(`se.theme.${ed.theme()}`); }}, t(`se.theme.${ed.theme()}`));
+    return b;
+  };
   function renderCode() {
     codeEditor?.destroy(); codeEditor = null;
     ui.codeBox.textContent = '';
@@ -428,7 +432,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const host = h('div', {class: 'ed-code-cm'});
       const pre = h('pre', {class: 'se-code'}, shown || t('se.code-empty'));
       ui.codeBox.append(shown ? host : pre);
-      if (shown) mountCodeEditor(host, {code: shown, readOnly: true}).then(ed => { codeEditor = ed; })
+      if (shown) mountCodeEditor(host, {code: shown, readOnly: true}).then(ed => { codeEditor = ed; host.before(themeButton(ed)); })
         .catch(error => { record('studio.codemirror', errorData(error)); host.replaceWith(pre); });
       return;
     }
@@ -449,7 +453,11 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const initial = area.value;
     mountCodeEditor(host, {code: initial, quest: () => quest, onChange: changed,
       check: code => { const r = inspectScript(code); return {syntax: r.ok ? null : r.error, findings: r.ok ? logicFindings(quest, code).map(f => ({...f, text: t(f.code, f.params)})) : []}; }})
-      .then(ed => { if (!area.isConnected || area.value !== initial) { ed.destroy(); return; } codeEditor = ed; area.replaceWith(host); })
+      .then(ed => {
+        if (!area.isConnected || area.value !== initial) { ed.destroy(); return; }
+        codeEditor = ed; area.replaceWith(host);
+        host.before(themeButton(ed));
+      })
       .catch(error => record('studio.codemirror', errorData(error)));
     ui.codeBox.append(h('p', {class: 'ed-note'}, t('se.code-mode')), h('p', {class: 'ed-note'}, t('se.code-hints')), status, area, api,
       h('button', {type: 'button', class: 'button', onclick: () => {
