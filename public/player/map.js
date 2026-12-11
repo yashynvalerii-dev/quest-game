@@ -19,16 +19,13 @@ const COLOR = {active: '#e67700', done: '#868e96'};
  * host — a DOM element that lives as long as the map (the phone screen re-renders around it).
  * objects — Broker objects of the area (or null); quest — v2.
  */
-export function createPlayerMap(L, host, {objects = null, quest, storage = globalThis.localStorage, onSettings = () => {}} = {}) {
+export function createPlayerMap(L, host, {objects = null, quest, storage = globalThis.localStorage, onSettings = () => {}, onFollow = () => {}} = {}) {
   let settings = loadMapSettings(storage);
   host.classList.add('pmap');
   const box = h('div', {class: 'pmap-map'});
   const panel = h('div', {class: 'pmap-panel', hidden: true});
-  const layersBtn = h('button', {type: 'button', class: 'pmap-btn', 'aria-expanded': 'false', onclick: () => {
-    panel.hidden = !panel.hidden; layersBtn.setAttribute('aria-expanded', String(!panel.hidden)); renderPanel();
-  }}, t('pmap.layers'));
-  const meBtn = h('button', {type: 'button', class: 'pmap-btn', onclick: () => { follow = true; centre(true); }}, t('pmap.me'));
-  host.append(box, h('div', {class: 'pmap-tools'}, meBtn, layersBtn), panel);
+  // «Ко мне» and «Слои» live in the screen's toolbar with the team signals (owner 2026-12-11): the map stays clear
+  host.append(box, panel);
 
   const map = L.map(box, {zoomControl: false, attributionControl: true, maxZoom: 20});
   const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 20, maxNativeZoom: 19,
@@ -65,7 +62,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   const credit = t('ed.objects.credit');
 
   // The player moves the map by hand → stop following until «Ко мне».
-  map.on('dragstart', () => { follow = false; });
+  map.on('dragstart', () => { if (follow) { follow = false; onFollow(false); } });
 
   function meBox() {
     if (!fix) return [];
@@ -172,6 +169,12 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   map.setView(first ? [first.lat, first.lon] : [50.98, 11.03], 17); // until the first GPS fix
 
   return {
+    /** «Ко мне»: follow the player again. */
+    me() { const was = follow; follow = true; centre(true); if (!was) onFollow(true); },
+    /** «Слои»: open / close the panel of layers over the map. */
+    toggleLayers() { panel.hidden = !panel.hidden; renderPanel(); return !panel.hidden; },
+    following: () => follow,
+    layersOpen: () => !panel.hidden,
     /** view — engine viewOf; state — the player's state; gps — {lat, lon, accuracy} or null; dir — heading in degrees. */
     update({view, state, gps, dir = 0, team = null}) {
       fog.set(state?.fog);
