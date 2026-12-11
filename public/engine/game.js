@@ -343,6 +343,9 @@ export function apply(quest, prev, event) {
         if (r.inside && !prevC.inside) note({type: 'char-near', node: c.id});
         if (!r.inside && prevC.inside) note({type: 'char-far', node: c.id});
         st.chars[c.id] = {...prevC, inside: r.inside, goodSince: r.goodSince};
+        // walked away from the one he talks to: the conversation ends, as in Skyrim / Fallout (QA 2026-12-09); the
+        // exit buffer of the arrival rules keeps GPS jitter at the border from cutting it
+        if (!r.inside && prevC.inside && st.talk?.local && st.talk.char === c.id) { delete st.talk; note({type: 'dialog-ended', node: c.id}); }
       }
       break;
     }
@@ -357,7 +360,7 @@ export function apply(quest, prev, event) {
       // «Поговорить» (Ink dialogue, owner 2026-12-06): a character with a dialogue, the player near
       if (char && cmdId === TALK && char.dialog) {
         if (!(charShown(quest, st, obj) && st.chars?.[obj]?.inside)) { refuse('not-near'); break; }
-        startTalk(obj);
+        startTalk(obj, {local: true}); // the player came and talks: bound to being near
         break;
       }
       if (item && cmdId === TAKE) {
@@ -459,6 +462,10 @@ export function apply(quest, prev, event) {
     case 'talk-choice': {
       const i = Number(event.option);
       if (!st.talk || !Number.isInteger(i) || i < 0 || i >= st.talk.choices.length) { refuse('no-such-answer'); break; }
+      // every action is validated when it is made, not only when the menu opened: away from the character — no deal
+      if (st.talk.local && !(charShown(quest, st, st.talk.char) && st.chars?.[st.talk.char]?.inside)) {
+        const char = st.talk.char; delete st.talk; note({type: 'dialog-ended', node: char}); refuse('not-near'); break;
+      }
       diary('talk', null, st.talk.choices[i], {char: st.talk.char, me: true});
       talkStep(st.talk.char, d => d.choose(i));
       break;
@@ -667,11 +674,14 @@ export function apply(quest, prev, event) {
   }
 
   // --- Ink dialogues: start, a step (choice), the lines into the diary; an error stops the talk ------------------------
-  function startTalk(char) {
+  // local — opened by the player beside the character: it ends when he walks away; a talk opened by the scenario
+  // («начать диалог»: a call, a radio) is remote by the scenario's choice and is not bound to the distance
+  function startTalk(char, {local = false} = {}) {
     if (st.ended) return;
     if (st.talk && st.talk.char !== char) note({type: 'dialog-ended', node: st.talk.char});
     note({type: 'dialog-started', node: char});
     talkStep(char, d => d.start());
+    if (st.talk?.char === char && local) st.talk.local = true;
   }
   function talkStep(char, step) {
     const c = characterOf(quest, char);
@@ -692,7 +702,7 @@ export function apply(quest, prev, event) {
       own?.close();
       (st.talks ??= {})[char] = r.state;
       for (const l of r.lines) diary('talk', null, l, {char});
-      st.talk = {char, lines: r.lines, choices: r.choices, ended: !r.choices.length};
+      st.talk = {char, lines: r.lines, choices: r.choices, ended: !r.choices.length, ...(st.talk?.char === char && st.talk.local ? {local: true} : {})};
     } catch (e) {
       rollback(tx); // nothing of this step stays: no price taken, no thing given
       delete st.talk;
@@ -1113,7 +1123,8 @@ function itemsWhere(quest, st, test) {
 function rank(r) { return r ? [r.state === 'done' ? 1 : 0, r.points ?? 0, -(r.ms ?? Infinity)] : [-1, 0, 0]; }
 function better(a, b) { const x = rank(a), y = rank(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i] ? a : b; return a; }
 const ACT_RUNS = 50, ACT_LOG = 200; // runs kept per activity; check points / score lines per run
-const progressView = (st, id) => Object.entries(st.progress?.[id] || {}).map(([label, l]) => ({label, n: l.n, of: l.of}));
+// shown: never above the goal (WoW shows 3/3 with 5 in the bags); n — the real count, for the logic and «готово»
+const progressView = (st, id) => Object.entries(st.progress?.[id] || {}).map(([label, l]) => ({label, n: l.n, of: l.of, shown: Math.min(l.n, l.of)}));
 const progressReady = (st, id) => { const l = Object.values(st.progress?.[id] || {}); return l.length > 0 && l.every(x => x.n >= x.of); };
 function bestOf(s) {
   const runs = (s.history || []).map(r => ({state: r.state, points: r.points ?? 0, ms: r.ms ?? null}));

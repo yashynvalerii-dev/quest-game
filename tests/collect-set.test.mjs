@@ -142,3 +142,9 @@ test('analyzer: a guard of another task, a guard somewhere off the path, none �
   assert.deepEqual(ung('onCommand("npc1", "give3", function () { if (takeOf("scrap", 3)) completeTask("t1"); });'), []);
   assert.deepEqual(ung('function f() { f(); } onGet("scrap", function () { f(); });'), []);
 });
+
+test('the robot does not submit a «По сценарию» check (QA 2026-12-09: false no-such-check)', () => {
+  const r = explore(quest(RECIPE));
+  assert.ok(!(r.refused || []).some(x => x.reason === 'no-such-check'));
+  assert.deepEqual(r.scriptErrors, []);
+});

@@ -31,12 +31,14 @@ function movesOf(quest, st) {
     const here = Number.isFinite(node.place?.lat) ? (byContour(node.place) ? pointIn(node.place.shape, node.place) : node.place) : null;
     const at = here ? [1, 2, 3, 4].map(() => ({type: 'gps', lat: here.lat, lon: here.lon, accuracy: 3})) : [];
     const right = [];
+    // «По сценарию» is completed by the scenario (completeTask), never by the player — the robot gets there through the
+    // world's moves (commands, items, zones), not by a submit (QA 2026-12-09: false «no-such-check»)
     for (const c of checks) {
       if (c.kind === 'gps') right.push({type: 'confirm', node: id});
-      else right.push({type: 'submit', node: id, kind: c.kind, value: c.kind === 'answer' ? (c.values || [])[0] ?? '' : c.value ?? ''});
+      else if (c.kind !== 'script') right.push({type: 'submit', node: id, kind: c.kind, value: c.kind === 'answer' ? (c.values || [])[0] ?? '' : c.value ?? ''});
     }
-    moves.push({label: `задание ${id}: верно`, events: [...at, ...right]});
-    const asked = checks.filter(c => c.kind !== 'gps');
+    if (at.length || right.length) moves.push({label: `задание ${id}: верно`, events: [...at, ...right]});
+    const asked = checks.filter(c => c.kind !== 'gps' && c.kind !== 'script');
     // wrong answers: until the attempts run out (then the «wrong» exit), or once when attempts are unlimited
     const maxWrong = Math.max(1, ...asked.map(c => Number(c.attempts) || 0));
     if (asked.length && (st.active[id]?.attempts ?? 0) < maxWrong) moves.push({label: `задание ${id}: неверно`, events: [...at, ...asked.map(c => ({type: 'submit', node: id, kind: c.kind, value: WRONG}))]});
