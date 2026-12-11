@@ -84,7 +84,7 @@
         "ping": {
           ".read": "auth != null && (root.child('parties').child($code).child('mem').child(auth.uid).exists() || root.child('parties').child($code).child('meta').child('owner').val() === auth.uid)",
           "$id": {
-            ".write": "auth != null && root.child('parties').child($code).child('mem').child(auth.uid).exists() && !data.exists()",
+            ".write": "auth != null && root.child('parties').child($code).child('mem').child(auth.uid).exists() && ((!data.exists() && newData.exists()) || (data.exists() && !newData.exists() && data.child('by').val() === auth.uid))",
             ".validate": "newData.hasChildren(['by', 'team', 'kind', 'lat', 'lng', 't']) && newData.child('by').val() === auth.uid && newData.child('team').val() === root.child('parties').child($code).child('mem').child(auth.uid).child('team').val() && newData.child('kind').isString() && newData.child('kind').val().matches(/^(here|danger|found|help)$/) && newData.child('lat').isNumber() && newData.child('lng').isNumber() && newData.child('t').isNumber() && newData.child('t').val() <= now + 60000",
             "by": {
               ".validate": true

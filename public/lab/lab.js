@@ -8,7 +8,7 @@ import {cacheQuestEmoji, ASSET_CACHE} from '../ui/emoji.js';
 import {playSound, unlockOnTouch, soundOn, setSoundOn, cacheSounds} from '../ui/sounds.js';
 import {UI_SOUNDS, DETECTOR_SOUND} from '../engine/sounds.js';
 import {beepMs} from '../engine/nav.js';
-import {newParty, addPing, seePing, pingsFor, visibleMembers, PING_KINDS, TEAMS} from '../party/team.js';
+import {newParty, addPing, seePing, unPing, pingsFor, visibleMembers, PING_KINDS, TEAMS} from '../party/team.js';
 import {t, hasKey} from '../i18n.js';
 import {record, errorData} from '../diagnostics.js';
 import {createAreaSource, BROKER_MIRRORS} from '../map/areas.js';
@@ -241,6 +241,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
         fix: x.online ? {...(x.fix || {lat: x.pos.lat, lon: x.pos.lon}), at: now} : null})), p.id, rules.mates, now),
       onPing: kind => ping(p, kind),
       onSee: id => { party = seePing(party, id, p.id); paint(true); },
+      onUnping: id => { party = unPing(party, id, p.id); paint(true); },
     };
   }
 

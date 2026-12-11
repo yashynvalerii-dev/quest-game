@@ -449,6 +449,8 @@ export default Object.freeze({
   'play.ping.see': '👍 Вижу',
   'play.ping.seen-by': 'видят: {0}',
   'play.ping.unseen': 'пока никто не видел',
+  'play.ping.unping': 'Убрать свой сигнал с карты — у всех',
+  'play.ping.unping-short': '× убрать',
   'lab.ping.often': 'метку можно ставить раз в 10 секунд',
   'lab.ping.place': 'нет места для метки',
   'lab.ping.kind': 'нет такой метки',

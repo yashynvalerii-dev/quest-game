@@ -88,5 +88,13 @@ test('party (stage 5a-2): codes without look-alike letters; the database rules c
   const party = rules.parties.$code;
   for (const k of ['meta', 'quest', 'mem', 'pos', 'ping', 'seen']) assert.ok(party[k], k);
   assert.match(party.meta['.write'], /organizers/); // only organizers start a party
-  assert.match(party.ping.$id['.write'], /!data\.exists\(\)/); // a ping is never rewritten
+  assert.match(party.ping.$id['.write'], /!data\.exists\(\) && newData\.exists\(\)/); // a ping is never rewritten…
+  assert.match(party.ping.$id['.write'], /!newData\.exists\(\) && data\.child\('by'\)\.val\(\) === auth\.uid/); // …only taken back by its author
+});
+
+test('«× убрать»: only the author takes his ping back, for everybody (owner 2026-12-11)', async () => {
+  const {newParty, addPing, unPing, pingsFor} = await import('../public/party/team.js');
+  const r = addPing(newParty(), {by: 'p1', team: 'A', kind: 'here', lat: 50, lon: 10, now: 0});
+  assert.equal(pingsFor(unPing(r.party, r.ping.id, 'p2'), 'A', 1000).length, 1, 'not someone else');
+  assert.equal(pingsFor(unPing(r.party, r.ping.id, 'p1'), 'A', 1000).length, 0);
 });

@@ -24,6 +24,11 @@ export function addPing(party, {by, team, kind, lat, lon, now}) {
   return {party: {...party, seq: party.seq + 1, pings}, ping};
 }
 
+/** «× убрать»: the author takes his own ping back before it fades (as a second press cancels a ping in Apex Legends). */
+export function unPing(party, id, who) {
+  return {...party, pings: party.pings.filter(p => !(p.id === id && p.by === who))};
+}
+
 /** «👍 Вижу». */
 export function seePing(party, id, who) {
   return {...party, pings: party.pings.map(p => (p.id === id && !p.seen.includes(who) ? {...p, seen: [...p.seen, who]} : p))};
