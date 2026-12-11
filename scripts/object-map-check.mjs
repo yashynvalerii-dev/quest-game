@@ -554,11 +554,11 @@ async function lineZoneCheck(browser, base, errors) {
   const margin = await page.locator('.ed-props input[type=number]').evaluateAll(els => els.map(e => e.value));
   const renderErrors = await page.locator('.ed-render-error').allInnerTexts();
   await page.screenshot({path: join(OUT, '32-line-zone.png')});
-  const out = {seen, renderErrors, text, before, after, margin};
+  const out = {seen, renderErrors, text, moved: Boolean(before && after && before !== after), marginKept: margin.includes('7')}; // no coordinates in the report
   console.log(`line zone: ${JSON.stringify(out)}`);
   await page.close();
   if (seen.join('|') !== '◎ Терминал|◎ Дверь|◎ Терминал|◎ Дверь' || renderErrors.length || !text) throw new Error(`line zone: ${JSON.stringify(out)}`);
-  if (!before || !after || before === after || !margin.includes('7')) throw new Error(`line zone drag after an edit: ${JSON.stringify(out)}`);
+  if (!out.moved || !out.marginKept) throw new Error(`line zone drag after an edit: ${JSON.stringify(out)}`);
   return out;
 }
 
