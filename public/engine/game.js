@@ -1003,6 +1003,15 @@ export const COPY_LIMIT = 500;
 // A thing = its template (the class: «Механические детали») + what this one changed (the instance: «Шестерёнка»).
 // The instance keeps only its differences — title, icon, description (and its props); the rest comes from the
 // template, as items work in Minecraft, Diablo, RPG Maker (owner 2026-12-06).
+/**
+ * The world still plays (QA 2026-12-09): started and not ended. A finish of an activity is the player's result for the
+ * rating (`finished`), not the end of the world — only `ended` (a finish «ends», «завершить игру», the organizer) is.
+ * Every client feeds GPS and the clock while this holds.
+ */
+export function isPlaying(st) {
+  return Boolean(st?.startedAt) && !st?.ended;
+}
+
 export function itemDef(quest, st, id) {
   const s = String(id);
   const v = st?.items?.[s];

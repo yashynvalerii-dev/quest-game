@@ -18,7 +18,7 @@ import {downloadArea, packRecord, packFits, sizeText, AREA_CACHE} from '../offli
 import {createUpdateGuard} from '../offline/update.js';
 import {APP} from '../version.js';
 import {createObjectLayer, OBJECTS_MIN_ZOOM} from '../map/layer.js';
-import {newGame, apply, viewOf} from '../engine/game.js';
+import {newGame, apply, viewOf, isPlaying} from '../engine/game.js';
 import {toV2, nodeOf} from '../engine/v2.js';
 import {upgraded} from '../quest/format.js';
 import {demoQuest} from '../engine/demo.js';
@@ -287,7 +287,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
           fix = {...toLatLon(p.pos, {x: e.ex, y: e.ey}), accuracy: e.accuracy};
         }
         p.fix = fix;
-        if (p.state.startedAt && !p.state.finished) {
+        if (isPlaying(p.state)) { // a finished activity is a result, not the end of the world
           const sendPos = p.sincePos >= POS_SYNC_MS;
           if (sendPos) p.sincePos = 0;
           dispatch(p, {type: 'gps', ...fix}, {sync: sendPos});
@@ -296,7 +296,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       }
     }
     moveMarkers();
-    updates.set(players.some(p => p.state.startedAt && !p.state.finished)); // a new app version waits for the game's end
+    updates.set(players.some(p => isPlaying(p.state))); // a new app version waits for the game's end
     const real = performance.now();
     if (real - lastPaint > 500) paint();
     if (real - lastSave > 2000) { lastSave = real; save(); }
@@ -551,7 +551,8 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     ui.players.textContent = '';
     for (const p of players) {
       const v = viewOf(quest, p.state);
-      const now1 = v.finished ? t('lab.finished') : v.items.map(i => i.title).filter(Boolean).join(', ') || (v.started ? t('lab.waiting') : t('lab.not-started'));
+      const doing = v.items.map(i => i.title).filter(Boolean).join(', ') || (v.started ? t('lab.waiting') : t('lab.not-started'));
+      const now1 = v.ended ? t('lab.ended') : v.finished ? `${doing} · ${t('lab.finished')}` : doing;
       const queued = p.outbox.items?.length || 0;
       ui.players.append(h('li', {class: p.id === selected ? 'is-sel' : ''},
         h('button', {type: 'button', onclick: () => { selected = p.id; paint(true); }},
