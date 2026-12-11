@@ -11,7 +11,7 @@ mkdir -p "$out"
 npx esbuild entry.js --bundle --format=esm --minify --target=es2020 --legal-comments=eof --outfile="$out/codemirror.js"
 : > "$out/LICENSE.txt"
 for p in codemirror @codemirror/autocomplete @codemirror/commands @codemirror/lang-javascript @codemirror/language @codemirror/lint \
-         @codemirror/search @codemirror/state @codemirror/view @lezer/common @lezer/highlight @lezer/javascript @lezer/lr crelt style-mod w3c-keyname; do
+         @codemirror/search @codemirror/state @codemirror/theme-one-dark @codemirror/view @lezer/common @lezer/highlight @lezer/javascript @lezer/lr crelt style-mod w3c-keyname; do
   if [ -d "node_modules/$p" ]; then
     v=$(node -p "require('./node_modules/$p/package.json').version")
     l=$(node -p "require('./node_modules/$p/package.json').license")
