@@ -34,10 +34,12 @@ service cloud.firestore {
         && (!('characters' in d) || (d.characters is list && d.characters.size() <= 100)) // K4: characters (2026-11-30)
         && (!('activities' in d) || (d.activities is list && d.activities.size() <= 50)) // Free Play stage 2 (2026-12-05)
         && (!('hud' in d) || (d.hud is list && d.hud.size() <= 20)) // Free Play stage 4: «Панель игрока» (2026-12-05)
-        // the scenario script: generated JavaScript (≤ 50 000 chars) + its Blockly blocks (docs/SCENARIO_LANGUAGE.md)
-        && (!('script' in d) || (d.script is map && d.script.keys().hasOnly(['code', 'blocks'])
+        // the scenario script: generated JavaScript (≤ 50 000 chars) + its Blockly blocks (docs/SCENARIO_LANGUAGE.md);
+        // «Вести квест кодом» (§34): mode 'code' — the code is the source, no blocks; no other value
+        && (!('script' in d) || (d.script is map && d.script.keys().hasOnly(['code', 'blocks', 'mode'])
             && d.script.code is string && d.script.code.size() <= 50000
-            && (!('blocks' in d.script) || d.script.blocks is map)))
+            && (!('blocks' in d.script) || d.script.blocks is map)
+            && (!('mode' in d.script) || d.script.mode == 'code')))
         && d.id == questId
         && d.title is string && d.title.size() <= 120
         && d.status in ['draft', 'active', 'disabled']
