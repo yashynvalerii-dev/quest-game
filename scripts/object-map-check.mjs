@@ -554,11 +554,37 @@ async function lineZoneCheck(browser, base, errors) {
   const margin = await page.locator('.ed-props input[type=number]').evaluateAll(els => els.map(e => e.value));
   const renderErrors = await page.locator('.ed-render-error').allInnerTexts();
   await page.screenshot({path: join(OUT, '32-line-zone.png')});
-  const out = {seen, renderErrors, text, moved: Boolean(before && after && before !== after), marginKept: margin.includes('7')}; // no coordinates in the report
+  // scenarist's QA 2026-12-12: ten drags in a row — after each the pin, the zone's circle and the saved coordinates agree
+  const drags = [];
+  for (let k = 0; k < 10; k++) {
+    const bb = await page.locator('.leaflet-marker-icon[title="Дверь"]').boundingBox();
+    const dx = (k % 2 ? -1 : 1) * 40, dy = 12;
+    await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
+    await page.mouse.down();
+    for (let i = 1; i <= 6; i++) { await page.mouse.move(bb.x + bb.width / 2 + dx * i / 6, bb.y + bb.height / 2 + dy * i / 6); await page.waitForTimeout(25); }
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    drags.push(await page.evaluate(() => {
+      const r6 = ll => `${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`;
+      let pin = null; const centres = [];
+      window.__map.eachLayer(l => {
+        if (l.options?.title === 'Дверь' && l.getLatLng) pin = r6(l.getLatLng());
+        if (l.getRadius && !l.options.dashArray) centres.push(r6(l.getLatLng()));
+      });
+      const saved = [...document.querySelectorAll('.ed-props input')].map(e => e.value).find(v => /^\d+\.\d+, \d+\.\d+$/.test(v));
+      const s6 = saved ? saved.split(', ').map(Number).map(n => n.toFixed(6)).join(',') : null;
+      return {pinIsCircle: centres.includes(pin), savedIsPin: s6 === pin, pin};
+    }));
+  }
+  const pins = drags.map(d => d.pin);
+  const dragsOk = drags.every(d => d.pinIsCircle && d.savedIsPin) && new Set(pins).size === pins.length;
+  const out = {seen, renderErrors, text, moved: Boolean(before && after && before !== after), marginKept: margin.includes('7'),
+    drags: drags.map(d => (d.pinIsCircle && d.savedIsPin ? 'ok' : `pin=circle ${d.pinIsCircle}, saved=pin ${d.savedIsPin}`)), dragsOk}; // no coordinates in the report
   console.log(`line zone: ${JSON.stringify(out)}`);
   await page.close();
   if (seen.join('|') !== '◎ Терминал|◎ Дверь|◎ Терминал|◎ Дверь' || renderErrors.length || !text) throw new Error(`line zone: ${JSON.stringify(out)}`);
   if (!out.moved || !out.marginKept) throw new Error(`line zone drag after an edit: ${JSON.stringify(out)}`);
+  if (!dragsOk) throw new Error(`ten drags: ${JSON.stringify(out.drags)}`);
   return out;
 }
 
