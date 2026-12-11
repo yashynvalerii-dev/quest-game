@@ -61,3 +61,14 @@ test('the scenarist\'s link: a 24-character secret, a stable address, a short li
   assert.equal(l[0].questId, 'q5');
   assert.equal(l.filter(x => x.questId === 'q5').length, 1);
 });
+
+test('the report shows the properties of characters and zones as they are now (QA 2026-12-11: npc1.reputation)', () => {
+  const q = {...Q, characters: [{id: 'npc1', title: 'Торговец', place: at(50, 10), props: {reputation: 0}}],
+    script: {code: 'onStart(function () { setProp("npc1", "reputation", -5); });'}};
+  let st = newGame(q, 'p');
+  st = apply(q, st, {type: 'start', at: Date.UTC(2026, 0, 3, 10)}).state;
+  const r = buildLabReport({quest: q, players: [{id: 'p1', name: 'Игрок 1', online: true, outbox: {items: []}, state: st}], log: [], gpsMode: 'ideal', speed: 1,
+    now: Date.UTC(2026, 0, 3, 10, 1), builds: [], version: 'v'});
+  assert.deepEqual(r.players[0].props, {npc1: {reputation: -5}});
+  assert.ok(reportMarkdown(r).includes('Свойства объектов: npc1 {"reputation":-5}'));
+});

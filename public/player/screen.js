@@ -129,8 +129,8 @@ function popupView(view, act, now) {
 }
 
 /**
- * The team (stage 5a): the newest ping of a teammate not yet seen — «⚠️ Игрок 2: опасность · 👍 Вижу»; on the map and
- * «Сейчас» tabs four ping buttons (сюда / опасность / нашёл / помощь) when the scenario allows pings.
+ * The team (stage 5a): the newest ping of a teammate not yet seen — «⚠️ Игрок 2: опасность · 👍 Вижу»; on the map
+ * tab four ping buttons (сюда / опасность / нашёл / помощь) when the scenario allows pings.
  */
 export function teamBar(team, tab) {
   if (!team) return null;
@@ -142,7 +142,8 @@ export function teamBar(team, tab) {
   else if (mine) parts.push(h('div', {class: 'ph-ping-banner is-mine'}, h('span', {}, pic(mine.icon), ' ', t(`play.ping.${mine.kind}`), ' · ',
     mine.seenBy.length ? t('play.ping.seen-by', mine.seenBy.join(', ')) : t('play.ping.unseen')),
     team.onUnping ? h('button', {type: 'button', class: 'button ph-unping', title: t('play.ping.unping'), onclick: () => team.onUnping(mine.id)}, t('play.ping.unping-short')) : null));
-  if (team.canPing && (tab === 'map' || tab === 'now')) parts.push(h('div', {class: 'ph-pingbar'},
+  // the ping buttons put a mark on the map — on the map tab only (owner 2026-12-11: elsewhere they take room)
+  if (team.canPing && tab === 'map') parts.push(h('div', {class: 'ph-pingbar'},
     Object.entries({here: '📍', danger: '⚠️', found: '💎', help: '🆘'}).map(([k, icon]) => h('button', {type: 'button', class: 'button', title: t(`play.ping.${k}`),
       onclick: () => team.onPing(k)}, pic(icon), h('small', {}, t(`play.ping.${k}`))))));
   return parts.length ? h('div', {class: 'ph-team'}, ...parts) : null;
