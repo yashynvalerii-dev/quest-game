@@ -429,7 +429,8 @@ async function labCheck(browser, base, shotOf, errors) {
     m.playView(box, {leaflet: null}).open(''); return {view: typeof m.playView, form: Boolean(box.querySelector('.play-code'))}; });
   if (playPage.view !== 'function' || !playPage.form) throw new Error(`play page: ${JSON.stringify(playPage)}`);
   // stage 5a: a team ping from the phone — the banner «пока никто не видел» shows on the phone
-  await page.locator('.phone .ph-tabs button', {hasText: 'Сейчас'}).click();
+  // the ping buttons live on the map tab only (owner 2026-12-11); the lab phone has the map tab when a map is shown
+  await page.locator('.phone .ph-tabs button', {hasText: 'Карта'}).click();
   await page.locator('.phone .ph-pingbar button[title="сюда"]').click();
   await page.waitForTimeout(400);
   const pinged = await page.locator('.phone .ph-ping-banner.is-mine').count();
