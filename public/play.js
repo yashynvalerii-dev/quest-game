@@ -178,6 +178,7 @@ export function playView(root, {leaflet}) {
         cloud.party.ping(code, {team: me.team, kind, lat: fix.lat, lon: fix.lon}).catch(error => record('play.ping', errorData(error)));
       },
       onSee: id => { cloud.party.see(code, id).catch(error => record('play.see', errorData(error))); },
+      onUnping: id => { cloud.party.unping(code, id).catch(error => record('play.unping', errorData(error))); },
     };
   }
 

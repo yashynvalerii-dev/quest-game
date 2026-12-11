@@ -140,7 +140,8 @@ export function teamBar(team, tab) {
   if (fresh) parts.push(h('div', {class: 'ph-ping-banner'}, h('span', {}, pic(fresh.icon), ' ', h('b', {}, fresh.name), ': ', t(`play.ping.${fresh.kind}`)),
     h('button', {type: 'button', class: 'button', onclick: () => team.onSee(fresh.id)}, t('play.ping.see'))));
   else if (mine) parts.push(h('div', {class: 'ph-ping-banner is-mine'}, h('span', {}, pic(mine.icon), ' ', t(`play.ping.${mine.kind}`), ' · ',
-    mine.seenBy.length ? t('play.ping.seen-by', mine.seenBy.join(', ')) : t('play.ping.unseen'))));
+    mine.seenBy.length ? t('play.ping.seen-by', mine.seenBy.join(', ')) : t('play.ping.unseen')),
+    team.onUnping ? h('button', {type: 'button', class: 'button ph-unping', title: t('play.ping.unping'), onclick: () => team.onUnping(mine.id)}, t('play.ping.unping-short')) : null));
   if (team.canPing && (tab === 'map' || tab === 'now')) parts.push(h('div', {class: 'ph-pingbar'},
     Object.entries({here: '📍', danger: '⚠️', found: '💎', help: '🆘'}).map(([k, icon]) => h('button', {type: 'button', class: 'button', title: t(`play.ping.${k}`),
       onclick: () => team.onPing(k)}, pic(icon), h('small', {}, t(`play.ping.${k}`))))));

@@ -210,6 +210,8 @@ function partyApi(db, rt, uid) {
       await rt.push(at(`parties/${code}/ping`), {by: uid(), team, kind, lat, lng: lon, t: Date.now()});
     },
     async see(code, pingId) { await rt.set(at(`parties/${code}/seen/${pingId}/${uid()}`), true); },
+    // «× убрать» (owner 2026-12-11): the author takes his ping back (database.rules.json: only his own)
+    async unping(code, pingId) { await rt.remove(at(`parties/${code}/ping/${pingId}`)); },
     /** Live: cb({mem, pos, ping, seen}) on every change; returns stop(). */
     watch(code, cb) {
       const now = {mem: {}, pos: {}, ping: {}, seen: {}};

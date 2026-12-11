@@ -50,6 +50,20 @@ jobs:
             grep -v "^\s*$" rules.log | tail -c 3500 | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g' | sed 's/^/::error title=firestore.rules::/'
             exit $status
           fi
+      - name: Realtime Database rules test
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock --no-audit --no-fund @firebase/rules-unit-testing firebase firebase-tools > npm.log 2>&1
+          set +e
+          npx firebase emulators:exec --only database --project demo-quest-game "node tests/rules/database-rules.emulator.mjs" > db-rules.log 2>&1
+          status=$?
+          set -e
+          grep -E "PASS database.rules" db-rules.log || true
+          if [ $status -ne 0 ]; then
+            grep -v "^\s*$" db-rules.log | tail -c 3500 | sed ':a;N;$!ba;s/%/%25/g;s/\r/%0D/g;s/\n/%0A/g' | sed 's/^/::error title=database.rules.json::/'
+            exit $status
+          fi
   preview:
     needs: [tests, firestore-rules]
     if: ${{ github.event.pull_request.head.repo.full_name == github.repository && !github.event.pull_request.draft }}
