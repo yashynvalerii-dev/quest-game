@@ -174,6 +174,8 @@
     "placeBlock": 1,
     "chars": 2,
     "dialogMark": 1,
+    "miniPreview": "Соедини руны",
+    "miniLeft": 0,
     "areaCards": 3,
     "areaTotal": 3,
     "areaNoMatch": 2,
@@ -224,6 +226,11 @@
     "canvas": [
       374,
       374
+    ],
+    "corner": [
+      32,
+      48,
+      64
     ],
     "acts": [
       {
