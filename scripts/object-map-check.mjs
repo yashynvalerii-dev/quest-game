@@ -476,17 +476,20 @@ async function labCheck(browser, base, shotOf, errors) {
   const pmap = {};
   pmap.normal = JSON.parse(await page.locator('.phone canvas.qg-texts').getAttribute('data-placed') || '{}');
   pmap.me = await page.locator('.phone .pmap-me').count();
+  // owner 2026-12-11: «Ко мне» and «Слои» are in the toolbar with the signals, nothing floats over the map
+  pmap.tools = await page.locator('.phone .ph-pingbar [data-tool="me"], .phone .ph-pingbar [data-tool="layers"]').count();
+  pmap.overMap = await page.locator('.phone .pmap-tools').count();
   await shot('8-phone-map');
-  await page.locator('.phone .pmap-btn', {hasText: 'Слои'}).click();
+  await page.locator('.phone .ph-pingbar [data-tool="layers"]').click();
   await page.locator('.phone .pmap-size button', {hasText: 'А+'}).click();
   await page.locator('.phone .pmap-row', {hasText: 'Подложка OSM'}).locator('input').uncheck();
   await page.waitForTimeout(1200);
   pmap.large = JSON.parse(await page.locator('.phone canvas.qg-texts').getAttribute('data-placed') || '{}');
   pmap.scale = await page.locator('.phone .pmap').evaluate(e => e.style.getPropertyValue('--pm-scale'));
   await shot('9-phone-map-large');
-  await page.locator('.phone .pmap-btn', {hasText: 'Слои'}).click();
+  await page.locator('.phone .ph-pingbar [data-tool="layers"]').click();
   console.log(`phone map: ${JSON.stringify(pmap)}`);
-  if (!pmap.me || pmap.scale !== '1.3') throw new Error(`phone map: ${JSON.stringify(pmap)}`);
+  if (!pmap.me || pmap.scale !== '1.3' || pmap.tools !== 2 || pmap.overMap) throw new Error(`phone map: ${JSON.stringify(pmap)}`);
   const players = await page.locator('.lab-players').innerText();
   // Without a connection: reload → the app from the service worker, the area from the pack, the game where it was.
   await page.waitForTimeout(2500); // the lab saves its state every 2 s

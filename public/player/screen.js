@@ -16,7 +16,7 @@ const fmtTime = ms => {
 const roundDistance = d => (d < 100 ? Math.round(d / 5) * 5 : Math.round(d / 10) * 10);
 
 /**
- * opts: {view, diary, now, online, queued, onAction(event), tab, onTab(tab), mapHost?, onMapShown?()}
+ * opts: {view, diary, now, online, queued, onAction(event), tab, onTab(tab), mapHost?, onMapShown?(), mapTools?}
  * mapHost — the player's map (public/player/map.js) lives in it; given → a «Карта» tab. The map is never rebuilt:
  * while the tab stays open only the status line and the tabs are redrawn (a drag on the map is not interrupted).
  * Re-rendering keeps what the player is typing (inputs carry data-key).
@@ -43,7 +43,7 @@ export function renderPlayerScreen(root, opts) {
     h('span', {class: opts.online ? 'ph-online' : 'ph-offline'}, opts.online ? t('play.online') : t('play.offline', opts.queued || 0)));
   const hud = hudBar(view.hud || [], opts.now);
   const nav = navBar(view.nav, opts.heading ?? null);
-  const team = teamBar(opts.team, tab);
+  const team = teamBar(opts.team, tab, opts.mapTools);
   // a message first; otherwise an open talk with a character (Ink) — both over any tab
   const popup = popupView(view, ev => opts.onAction?.(ev), opts.now) || talkView(view, ev => opts.onAction?.(ev));
   if (tab === 'map' && opts.mapHost && prevBody?.dataset.tab === 'map' && prevBody.contains(opts.mapHost)) {
@@ -130,23 +130,34 @@ function popupView(view, act, now) {
 
 /**
  * The team (stage 5a): the newest ping of a teammate not yet seen — «⚠️ Игрок 2: опасность · 👍 Вижу»; on the map
- * tab four ping buttons (сюда / опасность / нашёл / помощь) when the scenario allows pings.
+ * tab one toolbar (owner 2026-12-11): the four team signals (when the scenario allows pings) │ the map tools «Ко мне»
+ * and «Слои» (tools: {me(), layers(), following(), layersOpen()}). Equal buttons; on a narrow screen icons only.
  */
-export function teamBar(team, tab) {
-  if (!team) return null;
+export function teamBar(team, tab, tools = null) {
+  if (!team && !(tools && tab === 'map')) return null;
+  const parts = [];
+  if (team) teamBanner(team, parts);
+  if (tab === 'map') {
+    const btn = (key, icon, label, onclick, extra = {}) => h('button', {type: 'button', class: `button${extra.on ? ' is-on' : ''}`, title: label, 'aria-label': label,
+      'data-tool': key, ...(extra.pressed !== undefined ? {'aria-pressed': String(extra.pressed)} : {}), onclick}, pic(icon), h('small', {}, label));
+    const pings = team?.canPing ? Object.entries({here: '📍', danger: '⚠️', found: '💎', help: '🆘'})
+      .map(([k, icon]) => btn(k, icon, t(`play.ping.${k}`), () => team.onPing(k))) : [];
+    // «Ко мне» lights up when the map no longer follows the player (Google Maps, Pokémon GO: the re-centre button)
+    const mapBtns = tools ? [btn('me', '🎯', t('pmap.me'), () => tools.me(), {on: !tools.following()}),
+      btn('layers', '🗺️', t('pmap.layers'), () => tools.layers(), {pressed: tools.layersOpen()})] : [];
+    if (pings.length || mapBtns.length) parts.push(h('div', {class: `ph-pingbar${pings.length && mapBtns.length ? ' is-full' : ''}`},
+      ...pings, pings.length && mapBtns.length ? h('span', {class: 'ph-toolsep', 'aria-hidden': 'true'}) : null, ...mapBtns));
+  }
+  return parts.length ? h('div', {class: 'ph-team'}, ...parts) : null;
+}
+function teamBanner(team, parts) {
   const fresh = team.pings.find(p => !p.mine && !p.seenByMe);
   const mine = team.pings.find(p => p.mine);
-  const parts = [];
   if (fresh) parts.push(h('div', {class: 'ph-ping-banner'}, h('span', {}, pic(fresh.icon), ' ', h('b', {}, fresh.name), ': ', t(`play.ping.${fresh.kind}`)),
     h('button', {type: 'button', class: 'button', onclick: () => team.onSee(fresh.id)}, t('play.ping.see'))));
   else if (mine) parts.push(h('div', {class: 'ph-ping-banner is-mine'}, h('span', {}, pic(mine.icon), ' ', t(`play.ping.${mine.kind}`), ' · ',
     mine.seenBy.length ? t('play.ping.seen-by', mine.seenBy.join(', ')) : t('play.ping.unseen')),
     team.onUnping ? h('button', {type: 'button', class: 'button ph-unping', title: t('play.ping.unping'), onclick: () => team.onUnping(mine.id)}, t('play.ping.unping-short')) : null));
-  // the ping buttons put a mark on the map — on the map tab only (owner 2026-12-11: elsewhere they take room)
-  if (team.canPing && tab === 'map') parts.push(h('div', {class: 'ph-pingbar'},
-    Object.entries({here: '📍', danger: '⚠️', found: '💎', help: '🆘'}).map(([k, icon]) => h('button', {type: 'button', class: 'button', title: t(`play.ping.${k}`),
-      onclick: () => team.onPing(k)}, pic(icon), h('small', {}, t(`play.ping.${k}`))))));
-  return parts.length ? h('div', {class: 'ph-team'}, ...parts) : null;
 }
 
 /**

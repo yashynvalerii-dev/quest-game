@@ -183,14 +183,16 @@ export function playView(root, {leaflet}) {
     };
   }
 
+  // «Ко мне» / «Слои» in the screen's toolbar (owner 2026-12-11); the map is made when its tab opens
+  const mapTools = {me: () => pmap?.me(), layers: () => { pmap?.toggleLayers(); paint(); }, following: () => pmap?.following() ?? true, layersOpen: () => pmap?.layersOpen() ?? false};
   function paint() {
     if (!st) return;
     const view = viewOf(quest, st);
     const team = teamView();
     renderPlayerScreen(phone, {view, diary: st.diary, now: Date.now(), online: navigator.onLine, queued: 0, tab, onTab: k => { tab = k; paint(); },
-      onAction: ev => dispatch(ev), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team,
+      onAction: ev => dispatch(ev), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools,
       onMapShown: async () => {
-        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest}); }
+        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest, onFollow: () => paint()}); }
         pmap.resize();
         pmap.update({view, state: st, gps: fix, dir: compassHeading() ?? 0, team});
       }});

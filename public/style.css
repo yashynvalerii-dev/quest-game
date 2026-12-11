@@ -522,11 +522,7 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-body.is-map { padding: 0; overflow: hidden; }
 .ph-map, .pmap { position: relative; flex: 1; display: flex; min-height: 0; }
 .pmap-map { flex: 1; min-height: 0; background: #f2efe9; }
-.pmap-tools { position: absolute; top: 8px; right: 8px; z-index: 800; display: flex; gap: 6px; }
-.pmap-btn { min-height: calc(36px * var(--pm-scale, 1)); padding: 0 calc(12px * var(--pm-scale, 1)); font-size: calc(14px * var(--pm-scale, 1));
-  border: 1px solid #c9cfc8; border-radius: 10px; background: #fff; color: #14231c; font-weight: 600; cursor: pointer;
-  box-shadow: 0 1px 4px rgba(0,0,0,.2); }
-.pmap-panel { position: absolute; top: calc(50px * var(--pm-scale, 1)); right: 8px; left: 8px; z-index: 800; background: #fff; color: #14231c;
+.pmap-panel { position: absolute; top: 8px; right: 8px; left: 8px; z-index: 800; background: #fff; color: #14231c;
   border-radius: 12px; padding: 10px; box-shadow: 0 4px 16px rgba(0,0,0,.25); display: grid; gap: 8px; font-size: calc(14px * var(--pm-scale, 1)); }
 .pmap-row { display: flex; gap: 8px; align-items: flex-start; }
 .pmap-row input { width: calc(20px * var(--pm-scale, 1)); height: calc(20px * var(--pm-scale, 1)); margin: 0; flex: none; }
@@ -693,8 +689,12 @@ body.ed-logic-full { overflow: hidden; }
 .ph-team { display: flex; flex-direction: column; gap: 4px; padding: 4px 8px; border-bottom: 1px solid rgba(255,255,255,.08); }
 .ph-ping-banner { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 8px; border-radius: 8px; background: rgba(240,140,46,.22); }
 .ph-ping-banner.is-mine { background: rgba(255,255,255,.06); font-size: 13px; }
-.ph-pingbar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.ph-pingbar .button { display: flex; flex-direction: column; align-items: center; padding: 4px 2px; }
+.ph-pingbar { display: flex; gap: 4px; align-items: stretch; container-type: inline-size; }
+.ph-pingbar .button { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4px 2px; }
+.phone .ph-pingbar .button.is-on, .phone .ph-pingbar .button[aria-pressed=true], .ph-pingbar .button.is-on { background: #fff3bf; border-color: #e0a800; }
+.ph-toolsep { flex: none; width: 1px; margin: 4px 2px; background: rgba(255,255,255,.35); }
+/* a narrow phone: icons only (the name stays for the screen reader and the long press) */
+@container (max-width: 359px) { .ph-pingbar.is-full small { display: none; } .ph-pingbar.is-full .button { font-size: 20px; } }
 .ph-pingbar small { font-size: 11px; }
 .lab-team { opacity: .7; font-weight: 400; }
 .pmap-mate { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }

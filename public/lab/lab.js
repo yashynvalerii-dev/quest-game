@@ -614,14 +614,16 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     ui.controls.append(h('small', {class: 'lab-tip'}, map && map.getZoom() < OBJECTS_MIN_ZOOM ? t('ed.objects.zoom') : t('lab.tip')));
   }
 
+  // «Ко мне» / «Слои» in the phone's toolbar (owner 2026-12-11)
+  const mapTools = {me: () => pmap?.me(), layers: () => { pmap?.toggleLayers(); paintPhone(); }, following: () => pmap?.following() ?? true, layersOpen: () => pmap?.layersOpen() ?? false};
   function paintPhone() {
     const p = P();
     if (!p) { ui.phone.textContent = ''; return; }
     renderPlayerScreen(ui.phone, {view: viewOf(quest, p.state), diary: p.state.diary, now: clock.now(), online: p.online,
       queued: p.outbox.items?.length || 0, tab: phoneTab, onTab: tab => { phoneTab = tab; paint(true); },
       onAction: ev => dispatch(p, ev), mapHost: L ? ui.mapHost : null, heading: p.heading, // the virtual player's way = its compass
-      team: teamView(p),
-      onMapShown: () => { if (!pmap) pmap = createPlayerMap(L, ui.mapHost, {objects: pack.state === 'ready' ? objects : null, quest, storage}); pmap.resize(); },
+      team: teamView(p), mapTools,
+      onMapShown: () => { if (!pmap) pmap = createPlayerMap(L, ui.mapHost, {objects: pack.state === 'ready' ? objects : null, quest, storage, onFollow: () => paintPhone()}); pmap.resize(); },
       pack, onPack: downloadPack});
     // The phone's GPS: what the engine gets (noise in «real GPS» mode), not the true position.
     if (phoneTab === 'map' && pmap) pmap.update({view: viewOf(quest, p.state), state: p.state, dir: p.heading, team: teamView(p),
