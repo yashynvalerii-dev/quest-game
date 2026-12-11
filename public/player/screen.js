@@ -60,20 +60,28 @@ export function renderPlayerScreen(root, opts) {
     syncMinigame(root, view.mini ?? null, ev => opts.onAction?.(ev));
     return;
   }
-  // everything goes but an open mini-game: its frame must stay in the page (taken out, the puzzle would restart)
-  for (const c of [...root.childNodes]) if (!c.classList?.contains('ph-mini')) c.remove();
   holdPresses(root);
-  const body = h('div', {class: `ph-body${tab === 'map' ? ' is-map' : ''}`, 'data-tab': tab});
-  if (tab === 'map' && opts.mapHost) body.append(opts.mapHost);
-  else if (tab === 'bag') body.append(bagView(view.bag || [], ev => opts.onAction?.(ev)));
-  else if (tab === 'quests') body.append(...questLog(view.activities || [], ev => opts.onAction?.(ev), opts));
-  else if (tab === 'diary') body.append(diaryView(opts.diary || []));
-  else body.append(nowView(opts, kept));
+  const fresh = h('div', {class: `ph-body${tab === 'map' ? ' is-map' : ''}`, 'data-tab': tab});
+  if (tab === 'map' && opts.mapHost) fresh.append(opts.mapHost);
+  else if (tab === 'bag') fresh.append(bagView(view.bag || [], ev => opts.onAction?.(ev)));
+  else if (tab === 'quests') fresh.append(...questLog(view.activities || [], ev => opts.onAction?.(ev), opts));
+  else if (tab === 'diary') fresh.append(diaryView(opts.diary || []));
+  else fresh.append(nowView(opts, kept));
+  // Nothing changed in the tab — the old body stays in place, untouched (memoized render, as React.memo /
+  // shouldComponentUpdate): a scrollbar being dragged or a wheel scroll is not cut by the redraw (QA 2026-12-09)
+  const same = Boolean(prevBody && tab !== 'map' && prevBody.dataset.tab === tab && prevBody.className === fresh.className
+    && prevBody.innerHTML === fresh.innerHTML);
+  const body = same ? prevBody : fresh;
+  // everything else goes but an open mini-game: its frame must stay in the page (taken out, the puzzle would restart)
+  for (const c of [...root.childNodes]) if (c !== body && !c.classList?.contains('ph-mini')) c.remove();
   const keep = root.querySelector(':scope > .ph-mini');
-  for (const x of [status, hud, nav, team, body, tabs, popup].filter(Boolean)) root.insertBefore(x, keep);
+  if (!same) root.insertBefore(body, keep);
+  for (const x of [status, hud, nav, team].filter(Boolean)) root.insertBefore(x, body);
+  const after = body.nextSibling;
+  for (const x of [tabs, popup].filter(Boolean)) root.insertBefore(x, after);
   syncMinigame(root, view.mini ?? null, ev => opts.onAction?.(ev));
   if (tab === 'map') opts.onMapShown?.();
-  if (scroll) body.scrollTop = scroll;
+  if (scroll && !same) body.scrollTop = scroll;
   if (focusKey) root.querySelector(`input[data-key="${CSS.escape(focusKey)}"]`)?.focus();
 }
 
