@@ -21,6 +21,7 @@ import {mountLogic} from './editor/logic.js';
 import {buildReport, reportMarkdown, logicFindings} from './editor/analyze.js';
 import {runRobot} from './editor/robot-run.js';
 import {snapshotText} from './editor/snapshot.js';
+import {mountCodeEditor} from './editor/code-editor.js';
 import {renderReport} from './editor/report-view.js';
 import {displayVersion} from './version.js';
 import {pic} from './ui/emoji.js';
@@ -406,7 +407,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   }
   // П3 (owner 2026-12-06): the quest may be written in code — the same API as the blocks; one source at a time
   const codeMode = () => quest.script?.mode === 'code';
+  let codeEditor = null; // CodeMirror (stage A, 2026-12-11); the plain text box when it cannot load
   function renderCode() {
+    codeEditor?.destroy(); codeEditor = null;
     ui.codeBox.textContent = '';
     const api = h('details', {class: 'ed-api'}, h('summary', {}, t('se.api')),
       h('p', {}, h('b', {}, t('se.api.events')), ' ', Object.keys(SCRIPT_EVENTS).join(', ')),
@@ -420,7 +423,13 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           logic?.dispose(); logic = null; ui.logicTools = null;
           apply({...quest, script: {mode: 'code', code}});
           renderCode();
-        }}, t('se.to-code')), api, h('pre', {class: 'se-code'}, currentCode() || t('se.code-empty')));
+        }}, t('se.to-code')), api);
+      const shown = currentCode();
+      const host = h('div', {class: 'ed-code-cm'});
+      const pre = h('pre', {class: 'se-code'}, shown || t('se.code-empty'));
+      ui.codeBox.append(shown ? host : pre);
+      if (shown) mountCodeEditor(host, {code: shown, readOnly: true}).then(ed => { codeEditor = ed; })
+        .catch(error => { record('studio.codemirror', errorData(error)); host.replaceWith(pre); });
       return;
     }
     const status = h('p', {class: 'ed-code-status'});
@@ -431,10 +440,18 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       status.classList.toggle('is-bad', !r.ok || f.length > 0);
     };
     let timer = null;
+    const changed = code => { check(code); clearTimeout(timer); timer = setTimeout(() => apply({...quest, script: {mode: 'code', code}}), 500); };
     const area = h('textarea', {class: 'se-code ed-code-edit', spellcheck: false, value: quest.script?.code || '', 'aria-label': t('ed.tab.code'),
-      oninput: e => { const code = e.target.value; check(code); clearTimeout(timer); timer = setTimeout(() => apply({...quest, script: {mode: 'code', code}}), 500); },
+      oninput: e => changed(e.target.value),
       onkeydown: e => { if (e.key === 'Tab') { e.preventDefault(); const a = e.target, s = a.selectionStart; a.setRangeText('  ', s, a.selectionEnd, 'end'); a.dispatchEvent(new Event('input')); } }});
-    ui.codeBox.append(h('p', {class: 'ed-note'}, t('se.code-mode')), status, area, api,
+    // the editor with hints over the plain box: the same text, the same saving; the box stays if it cannot load
+    const host = h('div', {class: 'ed-code-cm'});
+    const initial = area.value;
+    mountCodeEditor(host, {code: initial, quest: () => quest, onChange: changed,
+      check: code => { const r = inspectScript(code); return {syntax: r.ok ? null : r.error, findings: r.ok ? logicFindings(quest, code).map(f => ({...f, text: t(f.code, f.params)})) : []}; }})
+      .then(ed => { if (!area.isConnected || area.value !== initial) { ed.destroy(); return; } codeEditor = ed; area.replaceWith(host); })
+      .catch(error => record('studio.codemirror', errorData(error)));
+    ui.codeBox.append(h('p', {class: 'ed-note'}, t('se.code-mode')), h('p', {class: 'ed-note'}, t('se.code-hints')), status, area, api,
       h('button', {type: 'button', class: 'button', onclick: () => {
         if (!confirm(t('se.to-blocks-confirm'))) return;
         apply({...quest, script: {code: ''}});

@@ -435,6 +435,8 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-quest summary b::after { content: ' ▾'; color: #6b776f; }
 .ph-quest[open] summary b::after { content: ' ▴'; }
 .ph-quest-history ol { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
+.ed-code-cm { margin: 8px 0; }
+.ed-code-cm .cm-editor { background: #fff; }
 .ph-dismissable { position: relative; padding-right: 36px; }
 .ph-dismiss { position: absolute; top: 6px; right: 6px; width: 32px; height: 32px; border: 0; border-radius: 16px; background: rgba(0,0,0,.08); font-size: 20px; line-height: 1; cursor: pointer; }
 .ph-diary-order { align-self: flex-end; margin-bottom: 6px; font-size: 13px; }
