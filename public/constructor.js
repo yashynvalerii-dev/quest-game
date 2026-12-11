@@ -264,6 +264,18 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
 
   // An error boundary per part of the screen (as React error boundaries): a failure in the map must not leave the
   // properties panel showing the previous object (owner's video 2026-12-11). The error is kept and shown in the hint.
+  // A row of the tree selects on press, as list and tree views do (VS Code explorer, file managers): the field being
+  // edited in the panel is committed first (its «change» fires on blur), then the new object is selected. On a click
+  // the list may be redrawn by that commit between the press and the release and the click would be lost (owner's
+  // video 2026-12-11). The keyboard still selects with Enter / Space (click).
+  function pressSelect(key) {
+    return e => {
+      if (e.button !== 0) return;
+      const a = document.activeElement;
+      if (a && a !== document.body && ui.props.contains(a)) a.blur();
+      if (selected !== key) select(key);
+    };
+  }
   let renderErrors = [];
   function guarded(part, fn) {
     try { fn(); } catch (error) {
@@ -1129,7 +1141,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const kinds = (tk.checks?.list || []).filter(c => c.kind !== 'gps').map(c => t(`ed.check.short.${c.kind}`));
       const sub = [hasPoint(tk) ? `${t(`show.${tk.show.mode}`)} · ${tk.place.radiusM} ${t('unit.m')}` : t('ed.no-point'), ...kinds].filter(Boolean).join(' · ');
       const row = h('li', {class: `ed-task${tk.id === selected ? ' is-selected' : ''}`},
-        h('button', {type: 'button', class: 'ed-task-main', onclick: () => select(tk.id), 'aria-current': tk.id === selected ? 'true' : null},
+        h('button', {type: 'button', class: 'ed-task-main', onpointerdown: pressSelect(tk.id), onclick: () => select(tk.id), 'aria-current': tk.id === selected ? 'true' : null},
           h('span', {class: 'ed-num'}, String(i + 1)),
           h('span', {class: 'ed-task-text'}, h('b', {}, tk.title || t('ed.untitled')), h('small', {}, sub))),
         tk.id === selected ? h('span', {class: 'ed-task-move'},
@@ -1143,7 +1155,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const list = E.tasksOf(quest, a.id);
       const key = `act:${a.id}`, endKey = `end:${a.id}`;
       const fin = E.finishOf(quest, a.id);
-      const head = h('button', {type: 'button', class: `ed-act-head${selected === key ? ' is-selected' : ''}`, onclick: () => select(key),
+      const head = h('button', {type: 'button', class: `ed-act-head${selected === key ? ' is-selected' : ''}`, onpointerdown: pressSelect(key), onclick: () => select(key),
         'aria-current': selected === key ? 'true' : null},
         h('b', {}, a.title || a.id), h('small', {}, [t(`ed.act.launch.${a.launch || 'auto'}`), t('ed.act.count', list.length),
           a.timeLimit ? t('ed.act.limit-short', Math.round(a.timeLimit / 6) / 10) : null, a.repeat ? t('ed.act.repeat-short') : null].filter(Boolean).join(' · ')));
@@ -1182,7 +1194,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const row = (it, sub) => {
         const key = `item:${it.id}`;
         return h('li', {class: `ed-task${sub ? ' ed-inst' : ''}${selected === key ? ' is-selected' : ''}`},
-          h('button', {type: 'button', class: 'ed-task-main', onclick: () => select(key), 'aria-current': selected === key ? 'true' : null},
+          h('button', {type: 'button', class: 'ed-task-main', onpointerdown: pressSelect(key), onclick: () => select(key), 'aria-current': selected === key ? 'true' : null},
             h('span', {class: 'ed-num ed-icon'}, it.icon || c.icon || '📦'),
             h('span', {class: 'ed-task-text'}, h('b', {}, it.title || c.title || it.id),
               h('small', {}, sub ? itemWhereText(it) : t('ed.class.short', instancesOf(c.id).length)))));
@@ -1193,7 +1205,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     for (const c of quest.characters || []) {
       const key = `char:${c.id}`;
       charsNext.append(h('li', {class: `ed-task${selected === key ? ' is-selected' : ''}`},
-        h('button', {type: 'button', class: 'ed-task-main', onclick: () => select(key), 'aria-current': selected === key ? 'true' : null},
+        h('button', {type: 'button', class: 'ed-task-main', onpointerdown: pressSelect(key), onclick: () => select(key), 'aria-current': selected === key ? 'true' : null},
           h('span', {class: 'ed-num ed-icon'}, c.icon || '🧑'),
           h('span', {class: 'ed-task-text'}, h('b', {}, c.title || c.id),
             h('small', {}, [c.dialog?.trim() ? t('ed.char.has-dialog') : null, (c.commands || []).map(x => x.title).join(', ') || (c.dialog?.trim() ? null : t('ed.char.no-commands')), c.visible === false ? t('ed.char.hidden-short') : null].filter(Boolean).join(' · '))))));
@@ -1202,7 +1214,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     for (const z of quest.zones || []) {
       const key = `zone:${z.id}`;
       zonesNext.append(h('li', {class: `ed-task${selected === key ? ' is-selected' : ''}`},
-        h('button', {type: 'button', class: 'ed-task-main', onclick: () => select(key), 'aria-current': selected === key ? 'true' : null},
+        h('button', {type: 'button', class: 'ed-task-main', onpointerdown: pressSelect(key), onclick: () => select(key), 'aria-current': selected === key ? 'true' : null},
           h('span', {class: 'ed-num ed-icon'}, '◎'),
           h('span', {class: 'ed-task-text'}, h('b', {}, z.title || z.id), h('small', {}, zoneText(z))))));
     }
