@@ -157,13 +157,15 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     const copy = s.match(/^(.+)#(\d+)$/); // a copy of an item: «Аптечка #3»
     if (copy) return `${itemOf(copy[1])?.title || copy[1]} #${copy[2]}`;
     return nodeOf(quest, s)?.title || itemOf(s)?.title || (quest.zones || []).find(x => x.id === s)?.title
+      || (quest.activities || []).find(x => x.id === s)?.title
       || (quest.characters || []).find(x => x.id === s)?.title || s;
   }
   function noteToLog(p, n) {
     if (n.type === 'refused' && ['not-inside', 'finished'].includes(n.reason)) return;
     const last = n.type === 'message' ? [...(p.state.diary || [])].reverse().find(d => d.kind === 'message')?.text ?? '' : '';
     const value = n.value === undefined || n.value === null ? '' : typeof n.value === 'string' ? nameOf(n.value) : String(n.value);
-    journal(p, t(`lab.note.${n.type}`, {title: nameOf(n.node), id: n.node ?? '', value: n.type === 'command' && value ? ` → ${value}` : value, text: last, points: n.points ?? '', reason: n.reason ?? '', kind: n.kind ?? '',
+    const said = n.type === 'activity-ended' && hasKey(`play.act.state.${n.value}`) ? t(`play.act.state.${n.value}`) : value;
+    journal(p, t(`lab.note.${n.type}`, {title: nameOf(n.node), id: n.node ?? '', value: n.type === 'command' && value ? ` → ${value}` : said, text: last, points: n.points ?? '', reason: n.reason ?? '', kind: n.kind ?? '',
       attempts: n.attempts ?? '', cost: n.cost ?? '', message: `${n.message ?? ''}${n.type === 'script-error' && hasKey(`lab.why.${n.reason}`) ? ` — ${t(`lab.why.${n.reason}`)}` : ''}`}), n.type);
   }
 
