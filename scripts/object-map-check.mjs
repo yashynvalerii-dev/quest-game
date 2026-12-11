@@ -537,13 +537,28 @@ async function lineZoneCheck(browser, base, errors) {
   const rows = page.locator('.ed-left ol.ed-items').nth(0).locator('li button.ed-task-main');
   const seen = [];
   for (const i of [0, 1, 0, 1]) { await rows.nth(i).click(); await page.waitForTimeout(200); seen.push(await page.locator('.ed-props h2').first().innerText()); }
-  const renderErrors = await page.locator('.ed-render-error').allInnerTexts();
   const text = await page.locator('.ed-map textPath').count();
+  // owner's video 2026-12-12: a field edited, then the zone's pin dragged — the drag works and the edit stays
+  await page.evaluate(() => window.__map.setView([50.9799, 11.0297], 18));
+  await page.waitForTimeout(500);
+  const coords = () => page.locator('.ed-props input[aria-label]').evaluateAll(els => els.map(e => e.value).find(v => /^\d+\.\d+, \d+\.\d+$/.test(v)));
+  const before = await coords();
+  await page.locator('.ed-props input[type=number]').first().fill('7');
+  const pin = await page.locator('.leaflet-marker-icon[title="Дверь"]').boundingBox();
+  await page.mouse.move(pin.x + pin.width / 2, pin.y + pin.height / 2);
+  await page.mouse.down();
+  for (let i = 1; i <= 10; i++) { await page.mouse.move(pin.x + pin.width / 2 + i * 8, pin.y + pin.height / 2 + i * 4); await page.waitForTimeout(30); }
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  const after = await coords();
+  const margin = await page.locator('.ed-props input[type=number]').evaluateAll(els => els.map(e => e.value));
+  const renderErrors = await page.locator('.ed-render-error').allInnerTexts();
   await page.screenshot({path: join(OUT, '32-line-zone.png')});
-  const out = {seen, renderErrors, text};
+  const out = {seen, renderErrors, text, moved: Boolean(before && after && before !== after), marginKept: margin.includes('7')}; // no coordinates in the report
   console.log(`line zone: ${JSON.stringify(out)}`);
   await page.close();
   if (seen.join('|') !== '◎ Терминал|◎ Дверь|◎ Терминал|◎ Дверь' || renderErrors.length || !text) throw new Error(`line zone: ${JSON.stringify(out)}`);
+  if (!out.moved || !out.marginKept) throw new Error(`line zone drag after an edit: ${JSON.stringify(out)}`);
   return out;
 }
 
