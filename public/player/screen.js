@@ -222,8 +222,12 @@ function nowView(opts, kept) {
   }
   // K4: who and what is near — with their buttons (a command «с чем» opens its list of targets)
   for (const o of view.near || []) {
-    out.push(h('div', {class: 'ph-card ph-near'}, h('h3', {}, withPic(o.icon, o.title)), o.text ? h('p', {}, o.text) : null,
-      o.commands.length ? commandButtons(o, act) : null));
+    // a zone as an object (D-049): «в зоне», its story state, «заблокировано» — the buttons wait while locked
+    const zone = o.kind === 'zone';
+    out.push(h('div', {class: `ph-card ph-near${zone ? ` ph-zone is-${o.locked ? 'locked' : o.state}` : ''}`}, h('h3', {}, withPic(o.icon, o.title)),
+      zone ? h('small', {class: 'ph-zone-state'}, [t('play.zone.inside'), o.state !== 'new' ? t(`blk.zstate.${o.state}`) : null, o.locked ? t('play.zone.locked') : null].filter(Boolean).join(' · ')) : null,
+      o.text ? h('p', {}, o.text) : null,
+      o.commands.length ? (zone && o.locked ? h('div', {class: 'ph-cmds is-locked'}, o.commands.map(c => h('button', {type: 'button', class: 'button', disabled: true}, c.title || c.id))) : commandButtons(o, act)) : null));
   }
   if (!view.items.length && !(view.asks || []).length && !(view.near || []).length) out.push(h('div', {class: 'ph-card'}, h('p', {}, view.waiting ? t('play.waiting') : t('play.nothing'))));
   for (const it of view.items) {

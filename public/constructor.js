@@ -798,6 +798,12 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(z.visible), onchange: e => updateZone(id, {visible: e.target.checked || undefined})}),
         ' ', t('ed.zone.visible')),
       propsEditor(z.props, next => updateZone(id, {props: Object.keys(next).length ? next : undefined}), t('ed.obj.props-hint')),
+      // D-049: a zone is an object — a card in «Сейчас» with its own buttons while the player is inside
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.icon')), iconPicker(ZONE_ICONS, z.icon, ic => updateZone(id, {icon: ic}), '📍')),
+      field(t('ed.zone.text'), h('textarea', {rows: 3, maxlength: String(LIMITS.text), value: z.text || '', oninput: e => updateZone(id, {text: e.target.value || undefined}, false)}), t('ed.zone.text-hint')),
+      h('label', {class: 'ed-check', title: t('ed.zone.alert-hint')}, h('input', {type: 'checkbox', checked: Boolean(z.alert), onchange: e => updateZone(id, {alert: e.target.checked || undefined})}),
+        ' ', t('ed.zone.alert')),
+      commandsEditor(z.commands, (next, re) => updateZone(id, {commands: next}, re)),
       h('p', {class: 'ed-note'}, t('ed.zone.how')),
       field(t('ed.item.id'), h('input', {value: z.id, readonly: true}), t('ed.zone.id-hint')),
       h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
@@ -811,6 +817,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
 
   // K4: characters (Wherigo Character) and the buttons (commands) of characters and items. A command «с чем» asks
   // the player for a target: from the backpack, from what is near, or either (owner «да» 2026-11-30).
+  const ZONE_ICONS = ['📍', '🚪', '🔒', '📦', '🧰', '⚠️', '☢️', '🔥', '💧', '🏚️', '🗝️', '💻', '📡', '⛺', '🕳️', '🌲'];
   const CHAR_ICONS = ['🧑', '🧙', '🧝', '🧔', '👩', '👵', '👮', '💂', '🧛', '🧟', '👻', '🤖', '🐉', '🦊', '🐱', '🦉'];
   function commandsEditor(list, onChange) {
     const cmds = list || [];

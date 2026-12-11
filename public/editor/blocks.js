@@ -60,7 +60,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
   // a button may be heard on one thing or on every thing of a class (item classes, 2026-12-06)
   // «когда игрок получил предмет»: one thing or any thing of a class (D-040) — the engine hears a copy on its class
   const itemOrClassOptions = () => { const l = [...(ctx.items?.() || []), ...(ctx.classes?.() || []).map(([label, id]) => [t('blk.class-any', label), id])]; return l.length ? l : [[t('blk.no-items'), '']]; };
-  const objOptions = () => { const l = [...(ctx.chars?.() || []), ...(ctx.items?.() || []), ...(ctx.classes?.() || []).map(([label, id]) => [t('blk.class-any', label), id])]; return l.length ? l : [[t('blk.no-chars'), '']]; };
+  const objOptions = () => { const l = [...(ctx.chars?.() || []), ...(ctx.items?.() || []), ...(ctx.classes?.() || []).map(([label, id]) => [t('blk.class-any', label), id]), ...(ctx.zones?.() || []).map(([label, id]) => [t('blk.zone-obj', label), id])]; return l.length ? l : [[t('blk.no-chars'), '']]; };
   const placeOptions = () => { const l = [...ctx.steps(), ...(ctx.zones?.() || [])]; return l.length ? l : [[t('blk.no-steps'), '']]; };
   const quote = s => JSON.stringify(String(s ?? ''));
   const body = (block, name = 'DO') => js.statementToCode(block, name);
@@ -215,6 +215,18 @@ export function defineGameBlocks(Blockly, js, ctx) {
     action(type, b => b.appendValueInput('ZONE').appendField(t(`blk.${type}`)),
       b => `${api}(${slotCode(b, 'ZONE')});\n`);
   }
+  // a zone as an object (D-049): its story state and its lock — they stay when the player walks out
+  const ZSTATE = () => [[t('blk.zstate.new'), 'new'], [t('blk.zstate.active'), 'active'], [t('blk.zstate.done'), 'done']];
+  action('qg_zone_state_set', b => { b.appendValueInput('ZONE').appendField(t('blk.qg_zone_state_set'));
+    b.appendDummyInput().appendField('=').appendField(new Blockly.FieldDropdown(ZSTATE), 'STATE'); b.setInputsInline(true); },
+  b => `setZoneState(${slotCode(b, 'ZONE')}, ${quote(b.getFieldValue('STATE'))});\n`);
+  reporter('qg_zone_state_is', b => { b.appendValueInput('ZONE').appendField(t('blk.qg_zone_state_is'));
+    b.appendDummyInput().appendField(new Blockly.FieldDropdown(ZSTATE), 'STATE'); b.setInputsInline(true); }, 'Boolean',
+  b => [`zoneState(${slotCode(b, 'ZONE')}) === ${quote(b.getFieldValue('STATE'))}`, js.ORDER_EQUALITY ?? 9]);
+  action('qg_zone_lock', b => b.appendValueInput('ZONE').appendField(t('blk.qg_zone_lock')), b => `lockZone(${slotCode(b, 'ZONE')});\n`);
+  action('qg_zone_unlock', b => b.appendValueInput('ZONE').appendField(t('blk.qg_zone_unlock')), b => `unlockZone(${slotCode(b, 'ZONE')});\n`);
+  reporter('qg_zone_locked', b => b.appendValueInput('ZONE').appendField(t('blk.qg_zone_locked')), 'Boolean',
+    b => [`zoneLocked(${slotCode(b, 'ZONE')})`, js.ORDER_FUNCTION_CALL ?? 2]);
   // Туман войны (stage 3)
   const fogPlaces = () => [[t('blk.fog.player'), 'player'], ...placeOptions().filter(([, v]) => v), ...(ctx.chars?.() || [])];
   action('qg_fog_on', b => b.appendDummyInput().appendField(t('blk.qg_fog_on')), () => 'fogOn();\n');
@@ -227,7 +239,8 @@ export function defineGameBlocks(Blockly, js, ctx) {
   for (const type of ['qg_fog_on', 'qg_fog_off', 'qg_fog_reveal', 'qg_fog_known']) {
     const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.fog); };
   }
-  for (const type of ['qg_timer', 'qg_stop_timer', 'qg_time_left', 'qg_in_zone', 'qg_now', 'qg_zone_on', 'qg_zone_off', 'qg_zone_show', 'qg_zone_hide']) {
+  for (const type of ['qg_timer', 'qg_stop_timer', 'qg_time_left', 'qg_in_zone', 'qg_now', 'qg_zone_on', 'qg_zone_off', 'qg_zone_show', 'qg_zone_hide',
+    'qg_zone_state_set', 'qg_zone_state_is', 'qg_zone_lock', 'qg_zone_unlock', 'qg_zone_locked']) {
     const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.zone); };
   }
   // K4 — characters and commands (Wherigo Character / Commands)
@@ -428,6 +441,7 @@ export const SLOTS = Object.freeze({
   qg_ask: {ASK: textPick('blk.ask-name')}, qg_unask: {ASK: textPick('blk.ask-name')},
   qg_timer: {TIMER: textPick('blk.timer-name')}, qg_stop_timer: {TIMER: textPick('blk.timer-name')}, qg_time_left: {TIMER: textPick('blk.timer-name')},
   qg_in_zone: {ZONE: pick('zone')}, qg_zone_on: {ZONE: pick('zone')}, qg_zone_off: {ZONE: pick('zone')}, qg_zone_show: {ZONE: pick('zone')}, qg_zone_hide: {ZONE: pick('zone')},
+  qg_zone_state_set: {ZONE: pick('zone')}, qg_zone_state_is: {ZONE: pick('zone')}, qg_zone_lock: {ZONE: pick('zone')}, qg_zone_unlock: {ZONE: pick('zone')}, qg_zone_locked: {ZONE: pick('zone')},
   qg_fog_reveal: {PLACE: pick('fog')}, qg_fog_known: {PLACE: pick('fog')},
   qg_show: {CHAR: pick('char')}, qg_talk: {CHAR: pick('char')}, qg_hide: {CHAR: pick('char')}, qg_move_to: {CHAR: pick('char'), WHERE: pick('place')},
   qg_enable_cmd: {CMD: textPick('talk'), OBJ: pick('obj')}, qg_disable_cmd: {CMD: textPick('talk'), OBJ: pick('obj')}, qg_is_near: {OBJ: pick('obj')},
@@ -517,6 +531,7 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.zones'), colour: String(COLOR.zone), contents: [block('qg_pick_zone'), block('qg_pick_step'), 
       block('qg_on_enter'), block('qg_on_exit'), block('qg_on_item_in'), block('qg_on_item_out'), block('qg_event_item'), block('qg_in_zone'),
       block('qg_zone_on'), block('qg_zone_off'), block('qg_zone_show'), block('qg_zone_hide'),
+      block('qg_zone_state_set'), block('qg_zone_state_is'), block('qg_zone_lock'), block('qg_zone_unlock'), block('qg_zone_locked'),
       block('qg_navigate'), block('qg_nav_off'), block('qg_distance'),
       {kind: 'block', type: 'qg_timer', inputs: {SEC: shadowNum(60)}}, block('qg_on_timer'), block('qg_stop_timer'), block('qg_time_left'), block('qg_now'),
     ]},

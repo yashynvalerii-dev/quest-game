@@ -331,7 +331,11 @@ export function apply(quest, prev, event) {
         const prevZ = st.zones[z.id] || {inside: false, goodSince: null};
         if (prevZ.off) continue; // «выключить зону»: it does not fire even with the player inside
         const r = arrivalStep(z.place, st.pos, at, prevZ);
-        if (r.inside && !prevZ.inside) note({type: 'zone-in', node: z.id});
+        if (r.inside && !prevZ.inside) {
+          note({type: 'zone-in', node: z.id});
+          // «звук при входе» (D-049): the player notices the object; once per entering, never for a hidden zone
+          if (z.alert && (prevZ.shown ?? z.visible)) { note({type: 'sound', node: ZONE_ALERT_SOUND}); note({type: 'vibrate', node: z.id}); }
+        }
         if (!r.inside && prevZ.inside) note({type: 'zone-out', node: z.id});
         st.zones[z.id] = {...prevZ, inside: r.inside, goodSince: r.goodSince};
       }
@@ -356,6 +360,18 @@ export function apply(quest, prev, event) {
       const cmdId = String(event.command ?? '');
       const char = characterOf(quest, obj);
       const item = st.items?.[obj] ? itemDef(quest, st, obj) : null;
+      const zone = !char && !item ? zoneDef(quest, obj) : null;
+      if (zone) {
+        // a zone's button (D-049): presence checked again at the press, with the same rules as the engine's «inside»
+        const zs = st.zones?.[obj] || {};
+        const cmd = zone.commands?.find(c => c.id === cmdId);
+        if (!cmd || !commandOn(quest, st, obj, cmdId)) { refuse('no-such-command'); break; }
+        if (!zs.inside || zs.off || !zoneShown(quest, st, obj)) { refuse('not-inside'); break; }
+        if (zs.locked) { refuse('locked'); break; }
+        diary('command', null, `${cmd.title}: ${zone.title || obj}`, {obj, command: cmdId});
+        note({type: 'command', node: `${obj}>${cmdId}`, value: null, subject: obj});
+        break;
+      }
       if (!char && !item) { refuse('no-such-object'); break; }
       // «Поговорить» (Ink dialogue, owner 2026-12-06): a character with a dialogue, the player near
       if (char && cmdId === TALK && char.dialog) {
@@ -902,6 +918,17 @@ export function apply(quest, prev, event) {
       talk: char => { const c = characterOf(quest, String(char)); if (!c?.dialog) throw new Error(`${char} has no dialogue`); if (!talksLater.includes(String(char))) talksLater.push(String(char)); },
       // a scenarist's own error (owner 2026-12-07): «нет цены у товара» stops the talk / handler with this text
       error: message => { throw new Error(String(message ?? 'error').slice(0, 200)); },
+      // the story state and the lock of a zone (D-049): kept when the player walks out; a hidden zone stays hidden
+      setZoneState: (zone, state) => {
+        const id = String(zone ?? '');
+        if (!zoneDef(quest, id)) throw new Error(`no zone ${zone}`);
+        if (!ZONE_STATES.includes(String(state))) throw new Error(`setZoneState ${id}: ${ZONE_STATES.join(' / ')}`);
+        st.zones ??= {}; st.zones[id] = {...(st.zones[id] || {inside: false, goodSince: null}), story: String(state)};
+      },
+      zoneState: zone => { const id = String(zone ?? ''); if (!zoneDef(quest, id)) throw new Error(`no zone ${zone}`); return st.zones?.[id]?.story || 'new'; },
+      lockZone: zone => { const id = String(zone ?? ''); if (!zoneDef(quest, id)) throw new Error(`no zone ${zone}`); st.zones ??= {}; st.zones[id] = {...(st.zones[id] || {inside: false, goodSince: null}), locked: true}; },
+      unlockZone: zone => { const id = String(zone ?? ''); if (!zoneDef(quest, id)) throw new Error(`no zone ${zone}`); st.zones ??= {}; st.zones[id] = {...(st.zones[id] || {inside: false, goodSince: null}), locked: false}; },
+      zoneLocked: zone => { const id = String(zone ?? ''); if (!zoneDef(quest, id)) throw new Error(`no zone ${zone}`); return Boolean(st.zones?.[id]?.locked); },
       sound: name => { if (!SOUNDS.includes(String(name))) throw new Error(`no sound ${name}`); note({type: 'sound', node: String(name)}); },
       popup: (name, text, opts = {}) => {
         if (st.ended) return;
@@ -1052,6 +1079,11 @@ export function itemIds(quest, st) {
 // --- K4: characters and commands (Wherigo Character / Commands), shared by the engine, the view and the robot ------
 /** The built-in command of an item lying at a step's place: «Взять» (owner 2026-11-30); a scenario may switch it off. */
 export const TAKE = 'take';
+export const ZONE_ALERT_SOUND = 'maximize_004';
+/** The story state of a zone (D-049): not explored / being explored / explored — independent of the player being inside. */
+export const ZONE_STATES = Object.freeze(['new', 'active', 'done']);
+const zoneDef = (quest, id) => (quest.zones || []).find(z => z.id === id) || null;
+const zoneShown = (quest, st, id) => st.zones?.[id]?.shown ?? Boolean(zoneDef(quest, id)?.visible);
 /** A goal of navigation: a zone, a step, a character, or a thing lying at a place (its place now; null if carried). */
 export function isGoal(quest, st, id) {
   return (quest.zones || []).some(z => z.id === id) || Boolean(nodeOf(quest, id)?.place) || Boolean(characterOf(quest, id)) || Boolean(st.items?.[id]);
@@ -1085,7 +1117,7 @@ export function commandOn(quest, st, obj, cmd) {
   const v = st.cmds?.[`${obj}>${cmd}`];
   if (v !== undefined) return v;
   if (cmd === TAKE) return itemDef(quest, st, obj)?.take !== false;
-  const o = characterOf(quest, obj) || itemDef(quest, st, obj);
+  const o = characterOf(quest, obj) || itemDef(quest, st, obj) || zoneDef(quest, obj);
   return o?.commands?.find(c => c.id === cmd)?.on !== false;
 }
 /** The place a thing can lie at: a step's place or a zone (Free Play). */
@@ -1194,12 +1226,17 @@ export function viewOf(quest, st) {
       ...(quest.characters || []).filter(c => charShown(quest, st, c.id) && st.chars?.[c.id]?.inside)
         .map(c => ({id: c.id, kind: 'char', title: c.title, icon: c.icon || '🧑', text: c.text || '',
           commands: [...(c.dialog ? [{id: TALK, title: null, with: null, targets: []}] : []), ...commandsView(quest, st, c.id, c.commands).filter(x => !(c.dialog && x.id === TALK))]})),
+      // zones as objects (D-049): a card while the player is inside a shown, switched-on zone that has a card or buttons
+      ...(quest.zones || []).filter(z => (z.text || z.commands?.length) && st.zones?.[z.id]?.inside && !st.zones[z.id].off && zoneShown(quest, st, z.id))
+        .map(z => ({id: z.id, kind: 'zone', title: z.title || z.id, icon: z.icon || '📍', text: z.text || '', state: st.zones[z.id].story || 'new',
+          locked: Boolean(st.zones[z.id].locked), commands: commandsView(quest, st, z.id, z.commands)})),
       ...itemIds(quest, st).filter(id => itemNear(quest, st, id)).map(id => ({id, def: itemDef(quest, st, id) || {}}))
         .map(({id, def: i}) => ({id, kind: 'item', title: i.title || id, icon: i.icon || '📦', text: '',
           commands: commandOn(quest, st, id, TAKE) ? [{id: TAKE, title: null, with: null, targets: []}] : []})),
     ],
     // K3: zones the player sees on the map (the organizer chose «видна игроку»)
-    zones: (quest.zones || []).filter(z => st.zones?.[z.id]?.shown ?? z.visible).map(z => ({id: z.id, title: z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside)})),
+    zones: (quest.zones || []).filter(z => st.zones?.[z.id]?.shown ?? z.visible).map(z => ({id: z.id, title: z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside),
+      state: st.zones?.[z.id]?.story || 'new', locked: Boolean(st.zones?.[z.id]?.locked), icon: z.icon || ''})),
     nav: navView(quest, st),
     // team (stage 5a): the scenario's choice — whom to show, may the team ping
     party: {mates: st.party?.mates ?? 'team', pings: st.party?.pings ?? true},

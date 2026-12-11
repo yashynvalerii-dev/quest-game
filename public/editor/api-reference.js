@@ -282,6 +282,13 @@ export const API_REFERENCE = Object.freeze([
   "ink": false
  },
  {
+  "name": "lockZone",
+  "kind": "action",
+  "code": "lockZone(‹ZONE›);",
+  "tip": "Кнопки зоны недоступны (красная подсветка на карте и «заблокировано» в карточке), пока её не разблокируют. Сюжетное состояние не меняется.",
+  "ink": false
+ },
+ {
   "name": "log",
   "kind": "action",
   "code": "log(‹VALUE›);",
@@ -611,6 +618,13 @@ export const API_REFERENCE = Object.freeze([
   "ink": false
  },
  {
+  "name": "setZoneState",
+  "kind": "action",
+  "code": "setZoneState(‹ZONE›, \"‹STATE›\");",
+  "tip": "Сюжетное состояние зоны-объекта: не исследована / исследуется / исследована. Остаётся, когда игрок уходит; на карте — свой цвет (жёлтый — исследуется, зелёный с ✓ — исследована).",
+  "ink": true
+ },
+ {
   "name": "show",
   "kind": "action",
   "code": "show(‹CHAR›);",
@@ -737,11 +751,32 @@ export const API_REFERENCE = Object.freeze([
   "ink": false
  },
  {
+  "name": "unlockZone",
+  "kind": "action",
+  "code": "unlockZone(‹ZONE›);",
+  "tip": "Кнопки зоны снова доступны.",
+  "ink": false
+ },
+ {
   "name": "whereIs",
   "kind": "read",
   "code": "",
   "tip": "",
   "ink": false
+ },
+ {
+  "name": "zoneLocked",
+  "kind": "read",
+  "code": "zoneLocked(‹ZONE›)",
+  "tip": "Да, если зона заблокирована кубиком «заблокировать зону».",
+  "ink": true
+ },
+ {
+  "name": "zoneState",
+  "kind": "read",
+  "code": "zoneState(‹ZONE›) === \"‹STATE›\"",
+  "tip": "Да, если сюжетное состояние зоны такое (по умолчанию — «не исследована»). Только чтение, можно в Ink (zoneState).",
+  "ink": true
  },
  {
   "name": "zones",

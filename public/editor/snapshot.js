@@ -84,7 +84,7 @@ export const FIELD_DEFAULTS = Object.freeze({
   activity: {launch: 'auto', repeat: false, abandon: false, timeLimit: 'нет', scoring: 'как у игры', customer: 'нет', reward: 'нет', abandonText: 'нет'},
   task: {activity: 'нет', place: 'нет места', show: 'text', ends: false},
   finish: {ends: false},
-  zone: {visible: false},
+  zone: {visible: false, alert: false, commands: '[]', text: 'нет'},
   character: {visible: true, commands: '[]', dialog: 'нет'},
   item: {hidden: false, props: '{}', start: 'нигде'},
 });

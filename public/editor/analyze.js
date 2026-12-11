@@ -159,7 +159,7 @@ export function logicFindings(quest, code) {
   // items: a class carries the commands; its instances answer them too (item classes, 2026-12-06)
   const classOf = new Map((quest.items || []).filter(i => !i.of).map(i => [i.id, i]));
   const objects = new Map([...(quest.items || []).map(i => i.of ? [i.id, {...i, commands: classOf.get(i.of)?.commands}] : [i.id, i]),
-    ...(quest.characters || []).map(c => [c.id, c])]);
+    ...(quest.characters || []).map(c => [c.id, c]), ...(quest.zones || []).map(z => [z.id, z])]);
   const heard = new Set();
   let heardAny = false;
   const sent = new Set(), listened = new Set(); let sentAny = false, listenedAny = false; // П3 signals
