@@ -288,6 +288,7 @@ export default Object.freeze({
   'lab.pult.end': 'Завершить игру этому игроку',
   'lab.state.vars': 'Переменные',
   'lab.state.timers': 'Таймеры (осталось)',
+  'lab.state.props': 'Свойства объектов',
   'lab.state.zones': 'В зонах',
   'lab.state.near': 'Рядом с персонажами',
   'lab.state.bag': 'Рюкзак',

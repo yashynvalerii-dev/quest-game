@@ -67,6 +67,8 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
         near: (v.near || []).map(o => ({id: o.id, kind: o.kind, commands: o.commands.map(c => c.id)})),
         chars: Object.fromEntries((quest.characters || []).map(c => [c.id, {shown: st.chars?.[c.id]?.shown ?? (c.visible !== false), moved: Boolean(st.chars?.[c.id]?.place)}])),
         commandsOff: Object.entries(st.cmds || {}).filter(([, on]) => on === false).map(([k]) => k),
+        // the properties of zones, characters, activities as they are now (QA 2026-12-11: npc1.reputation was not seen)
+        props: objectProps(quest, st),
         done: Object.entries(st.done).map(([id, d]) => ({id, title: title(id), minutes: Math.round((d.ms || 0) / 6000) / 10, points: d.points ?? null, failed: Boolean(d.failed)})),
         waiting: Object.keys(st.waiting).map(title),
         wrong: Object.values(st.active).reduce((s, a) => s + (a.attempts || 0), 0),
@@ -102,6 +104,7 @@ export function reportMarkdown(r) {
       `- Таймеры (осталось, с): ${Object.keys(p.timers).length ? Object.entries(p.timers).map(([k, v]) => `${k}: ${v}`).join('; ') : '—'}`,
       `- Открытые вопросы: ${p.asks.length ? p.asks.map(a => `${a.id} «${a.text}» [${a.options.join(' | ')}]`).join('; ') : '—'}`,
       `- Рядом с кнопками: ${p.near.length ? p.near.map(o => `${o.id} [${o.commands.join(', ')}]`).join('; ') : '—'}`,
+      `- Свойства объектов: ${Object.keys(p.props || {}).length ? Object.entries(p.props).map(([k, v]) => `${k} ${JSON.stringify(v)}`).join('; ') : '—'}`,
       `- Персонажи: ${Object.keys(p.chars).length ? Object.entries(p.chars).map(([k, c]) => `${k}: ${c.shown ? 'виден' : 'скрыт'}${c.moved ? ', перемещён' : ''}`).join('; ') : '—'}${p.commandsOff.length ? `; выключены команды: ${p.commandsOff.join(', ')}` : ''}`,
       `- Выполнено: ${p.done.length ? p.done.map(d => `${d.title}${d.failed ? ' (не справился)' : ''} ${d.minutes} мин${d.points !== null ? `, ${d.points} б.` : ''}`).join('; ') : '—'}`,
       `- Неверных ответов: ${p.wrong}; прошёл ${p.walkedM} м, переносов ${p.teleports}, очередь без связи ${p.queued}`, '',
@@ -111,4 +114,16 @@ export function reportMarkdown(r) {
   if (r.tests) out.push('## Тест-файлы', '', '```json', JSON.stringify(r.tests, null, 1), '```', '');
   out.push('## Код сценария', '', '```js', r.script || '', '```', '');
   return out.join('\n');
+}
+
+/** Zones, characters and activities with properties: what the scenario set (setProp), else what the quest declares. */
+export function objectProps(quest, st) {
+  const out = {};
+  for (const list of [quest.zones, quest.characters, quest.activities]) {
+    for (const o of list || []) {
+      const v = st.oprops?.[o.id] ?? o.props;
+      if (v && Object.keys(v).length) out[o.id] = v;
+    }
+  }
+  return out;
 }

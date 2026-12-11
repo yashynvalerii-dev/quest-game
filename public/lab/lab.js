@@ -28,7 +28,7 @@ import {zoneRadius, byContour} from '../engine/arrival.js';
 import {zonePieces, zoneOutline} from '../engine/shape.js';
 import {renderPlayerScreen} from '../player/screen.js';
 import {createPlayerMap} from '../player/map.js';
-import {buildLabReport, reportMarkdown} from './report.js';
+import {buildLabReport, reportMarkdown, objectProps} from './report.js';
 import {displayVersion} from '../version.js';
 import {SHARE_RE, newShareToken, shareUrl} from './share.js';
 import {runLab} from '../engine/runner.js';
@@ -673,6 +673,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
         row(t('lab.state.vars'), vars.length ? vars.map(([k, v]) => `${k} = ${typeof v === 'object' ? JSON.stringify(v) : v}`).join('; ') : '—'),
         row(t('lab.state.mem'), Object.keys(p.state.mem || {}).length ? Object.entries(p.state.mem).map(([k, v]) => `${k} = ${JSON.stringify(v)}`).join('; ').slice(0, 600) : '—'),
         row(t('lab.state.timers'), timers.length ? timers.map(([k, due]) => `${k}: ${Math.max(0, Math.ceil((due - now) / 1000))} с`).join('; ') : '—'),
+        row(t('lab.state.props'), Object.keys(objectProps(quest, st)).length ? Object.entries(objectProps(quest, st)).map(([k, v]) => `${k}: ${Object.entries(v).map(([n, x]) => `${n} = ${typeof x === 'object' ? JSON.stringify(x) : x}`).join(', ')}`).join('; ') : '—'),
         row(t('lab.state.zones'), zones.length ? zones.join(', ') : '—'),
         row(t('lab.state.near'), near.length ? near.join(', ') : '—'),
         row(t('lab.state.bag'), bag.length ? bag.join('; ') : '—'),
