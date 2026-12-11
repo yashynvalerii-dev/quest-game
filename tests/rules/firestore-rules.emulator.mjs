@@ -50,6 +50,10 @@ await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {names: 'oo
 await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {script: {code: "onStart(function () { say('x'); });", blocks: {blocks: {languageVersion: 0}}}})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {script: {code: 'x'.repeat(50001)}})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {script: {code: 'x', evil: true}})));
+// «Вести квест кодом» (SCENARIO_LANGUAGE §34): mode 'code' saves; any other mode is refused
+await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {script: {mode: 'code', code: "onStart(function () { say('x'); });"}})));
+await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {script: {mode: 'blocks', code: 'x'}})));
+await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {script: {mode: true, code: 'x'}})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {script: 'x'})));
 // K2 items (2026-11-29)
 await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {items: [{id: 'key', title: 'Ключ', icon: '🗝️', props: {weight: 0.1}, start: {where: 'nowhere'}}]})));
