@@ -999,9 +999,11 @@ export function apply(quest, prev, event) {
       now: () => at,
     };
     function checkCommand(o, c) {
-      const obj = characterOf(quest, String(o)) || itemDef(quest, st, String(o));
-      if (!obj) throw new Error(`no character or item ${o}`);
-      if (String(c) !== TAKE && !obj.commands?.some(x => x.id === String(c))) throw new Error(`${o} has no command ${c}`);
+      // a button of a character, a thing or a zone (D-049: a zone is an object with buttons too)
+      const zone = zoneDef(quest, String(o));
+      const obj = characterOf(quest, String(o)) || itemDef(quest, st, String(o)) || zone;
+      if (!obj) throw new Error(`no character, item or zone ${o}`);
+      if ((String(c) !== TAKE || zone) && !obj.commands?.some(x => x.id === String(c))) throw new Error(`${o} has no command ${c}`);
     }
     return api;
   }

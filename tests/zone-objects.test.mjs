@@ -101,3 +101,17 @@ test('format checks the card fields; the analyzer knows zone buttons', () => {
   assert.ok(f.some(x => x.code === 'an.no-command'), 'an unknown zone button is reported');
   assert.equal(logicFindings(quest(HACK), HACK).filter(x => x.level === 'error').length, 0);
 });
+
+test('enableCommand / disableCommand work on a zone\'s buttons (QA 2026-12-11)', () => {
+  const q = quest(`onCommand("door", "hack", function () { disableCommand("door", "hack"); set("n", 1); });
+onExit("door", function () { enableCommand("door", "hack"); });`);
+  let r = play(q, [[0, {type: 'start'}], ...walkIn(1000), press(6000)]);
+  assert.equal(r.st.vars.n, 1, 'the handler ran to its end (no «no character or item»)');
+  assert.equal(r.view.near.find(x => x.kind === 'zone').commands.length, 0, 'the switched-off button is gone from the card');
+  assert.ok(play(q, [[0, {type: 'start'}], ...walkIn(1000), press(6000), press(7000)]).notes.some(n => n.reason === 'no-such-command'));
+  r = play(q, [[0, {type: 'start'}], ...walkIn(1000), press(6000), ...walkOut(7000), ...walkIn(12000)]);
+  assert.deepEqual(r.view.near.find(x => x.kind === 'zone').commands.map(c => c.id), ['hack'], 'switched on again');
+  // a zone has no built-in «Взять»; an unknown button is the scenario's error
+  assert.equal(play(quest(`onStart(function () { disableCommand("door", "take"); set("n", 5); });`), [[0, {type: 'start'}]]).st.vars.n, 0);
+  assert.equal(play(quest(`onStart(function () { disableCommand("door", "nope"); set("n", 5); });`), [[0, {type: 'start'}]]).st.vars.n, 0);
+});
