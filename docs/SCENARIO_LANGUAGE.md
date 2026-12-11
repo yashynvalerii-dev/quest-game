@@ -566,6 +566,7 @@ Scratch, расширения MakeCode. Слой «рецепты» из при�
   Скрытая зона не даёт ни карточки, ни сигнала, ни ответа на кнопки.
 - Кнопка: событие `{type: 'command', obj: <зона>, command}` → `onCommand(zone, cmd, fn)`. Присутствие проверяется
   ещё раз в момент нажатия (отказы `not-inside`, `locked`, `no-such-command`).
+- `enableCommand` / `disableCommand` — и для кнопок зоны (как у персонажей и предметов); встроенной «take» у зоны нет.
 - `setZoneState(zone, 'new' | 'active' | 'done')`, `zoneState(zone)` (по умолчанию `new`); `lockZone`, `unlockZone`,
   `zoneLocked`. Хранятся в сохранении, остаются, когда игрок вышел. `zoneState`/`zoneLocked` — и в Ink, и в Pure.
 - Карта игрока: синий — обычная, жёлтый — `active`, зелёный — `done` или игрок внутри, красный — заблокирована;
