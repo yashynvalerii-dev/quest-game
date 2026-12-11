@@ -124,6 +124,7 @@ export function playView(root, {leaflet}) {
     if (!quiet || r.notes.length) { sounds(r.notes); save(); paint(); }
   }
   function sounds(notes) {
+    if (notes.some(n => n.type === 'vibrate')) try { navigator.vibrate?.([120, 60, 120]); } catch { /* not every browser */ }
     const own = notes.filter(n => n.type === 'sound').slice(0, 3);
     if (own.length) { for (const n of own) playSound(n.node); return; }
     const kinds = notes.map(n => n.type === 'item-got' ? 'got' : n.type === 'item-lost' ? 'lost' : n.type === 'popup' ? 'popup' : n.type === 'asked' ? 'ask'

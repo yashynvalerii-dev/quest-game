@@ -526,6 +526,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   // the phone shown in the lab sounds like a real one: the scenario's sounds, else the interface's own feedback
   function soundsOf(p, notes) {
     if (p !== P() || !notes.length) return;
+    if (notes.some(n => n.type === 'vibrate')) try { navigator.vibrate?.([120, 60, 120]); } catch { /* not every browser */ }
     const own = notes.filter(n => n.type === 'sound').slice(0, 3);
     if (own.length) { for (const n of own) playSound(n.node); return; }
     const kinds = notes.map(n => n.type === 'item-got' ? 'got' : n.type === 'item-lost' ? 'lost' : n.type === 'popup' ? 'popup' : n.type === 'asked' ? 'ask'

@@ -490,6 +490,11 @@ function checkZones(quest, err) {
       && (p.kind === 'circle' || (isShape(p.shape) && pointCount(p.shape) <= LIMITS.shapePoints));
     if (!ok) err('zone.place', undefined, {id});
     if (z.visible !== undefined && typeof z.visible !== 'boolean') err('zone.place', undefined, {id});
+    // a zone as an object to interact with (D-049, proximity interaction): its card in «Сейчас» while the player is inside
+    if (z.icon !== undefined && (typeof z.icon !== 'string' || z.icon.length > 16)) err('zone.card', undefined, {id});
+    if (z.text !== undefined && !(typeof z.text === 'string' && z.text.length <= LIMITS.text)) err('zone.card', undefined, {id});
+    if (z.alert !== undefined && typeof z.alert !== 'boolean') err('zone.card', undefined, {id});
+    checkCommands(z.commands, id, err);
   }
 }
 

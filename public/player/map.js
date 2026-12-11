@@ -8,7 +8,8 @@ import {t} from '../i18n.js';
 import {createObjectLayer} from '../map/layer.js';
 import {createTextLayer} from '../map/textlayer.js';
 import {realTexts, gameTexts} from '../map/text.js';
-import {byContour} from '../engine/arrival.js';
+import {byContour, zoneRadius} from '../engine/arrival.js';
+import {zoneOutline} from '../engine/shape.js';
 import {playerPlaces, loadMapSettings, saveMapSettings, SIZES} from './mapdata.js';
 import {createFogLayer} from '../map/foglayer.js';
 
@@ -124,7 +125,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
 
   function drawPlaces(view, state) {
     const list = playerPlaces(quest, view, state);
-    const sig = JSON.stringify([list.map(p => [p.id, p.status]), (view?.onMap || []).map(i => i.id + i.at), (view?.zones || []).map(z => [z.id, z.inside]), (view?.chars || []).map(c => [c.id, c.near, c.place?.lat, c.place?.lon]), view?.nav?.marker ?? null]);
+    const sig = JSON.stringify([list.map(p => [p.id, p.status]), (view?.onMap || []).map(i => i.id + i.at), (view?.zones || []).map(z => [z.id, z.inside, z.state, z.locked]), (view?.chars || []).map(c => [c.id, c.near, c.place?.lat, c.place?.lon]), view?.nav?.marker ?? null]);
     if (sig === placesSig) return;
     placesSig = sig;
     zones.clearLayers();
@@ -136,13 +137,21 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
         (sh.type === 'area' ? L.polygon(sh.rings, opts) : L.polyline(sh.path, {...opts, weight: opts.weight + 3})).addTo(zones);
       } else L.circle([p.place.lat, p.place.lon], {...opts, radius: p.place.radiusM || 20}).addTo(zones);
     }
-    // K3: zones the organizer made visible — blue, brighter while the player is inside
+    // K3: zones the organizer made visible. D-049: the colour tells the state — outside blue, inside green, being
+    // explored yellow, explored green, locked red; a thin dashed line shows the margin the GPS gets (where «inside» starts)
     for (const z of view?.zones || []) {
-      const opts = {pane: 'pmap-zones', color: '#2a6fb0', weight: z.inside ? 3 : 1.5, fillColor: '#5b9bd5', fillOpacity: z.inside ? 0.22 : 0.1, dashArray: '6 4', interactive: false};
+      const c = zoneColour(z);
+      const opts = {pane: 'pmap-zones', color: c, weight: z.inside ? 3 : 1.5, fillColor: c, fillOpacity: z.inside || z.state === 'done' ? 0.22 : 0.1, dashArray: z.inside ? null : '6 4', interactive: false};
+      const margin = zoneRadius(z.place); // the engine's own margin: the line where «inside» starts
+      const edge = {pane: 'pmap-zones', color: c, weight: 1, opacity: 0.7, fill: false, dashArray: '2 6', interactive: false};
       if (byContour(z.place)) {
         const sh = z.place.shape;
         (sh.type === 'area' ? L.polygon(sh.rings, opts) : L.polyline(sh.path, {...opts, weight: opts.weight + 3})).addTo(zones);
-      } else L.circle([z.place.lat, z.place.lon], {...opts, radius: z.place.radiusM || 20}).addTo(zones);
+        if (margin) L.polyline(zoneOutline(sh, margin), edge).addTo(zones);
+      } else {
+        L.circle([z.place.lat, z.place.lon], {...opts, radius: z.place.radiusM || 20}).addTo(zones);
+        if (Number(z.place.playerRadiusM) > 0) L.circle([z.place.lat, z.place.lon], {...edge, radius: margin}).addTo(zones);
+      }
     }
     // navigation (owner 2026-12-06): the goal's marker — a ring «примерно» (the goal is somewhere inside) or a 🎯 label
     const mk = view?.nav?.marker;
@@ -198,4 +207,12 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     get settings() { return settings; },
     get map() { return map; },
   };
+}
+
+// D-049: the state of a zone on the player's map (the scenario department's table)
+export function zoneColour(z) {
+  if (z.locked) return '#c92a2a';
+  if (z.state === 'active') return '#e0a800';
+  if (z.state === 'done' || z.inside) return '#2f9e44';
+  return '#2a6fb0';
 }
