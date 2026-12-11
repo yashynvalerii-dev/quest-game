@@ -85,10 +85,11 @@ export const FIELD_DEFAULTS = Object.freeze({
   task: {activity: 'нет', place: 'нет места', show: 'text', ends: false},
   finish: {ends: false},
   zone: {visible: false, alert: false, commands: '[]', text: 'нет'},
+  minigame: {params: 'по умолчанию вида', rules: 'стандартные', colours: 'стандартные'},
   character: {visible: true, commands: '[]', dialog: 'нет'},
   item: {hidden: false, props: '{}', start: 'нигде'},
 });
-const KIND_OF = {activities: 'activity', zones: 'zone', characters: 'character', items: 'item'};
+const KIND_OF = {activities: 'activity', zones: 'zone', characters: 'character', items: 'item', minigames: 'minigame'};
 // a place without its coordinates (a report for others); with them only in «Мир на местности» (world: true)
 function redactPlace(p, world) {
   if (!p || typeof p !== 'object' || world) return p;
@@ -112,7 +113,7 @@ export function paramsText(q, {world = false} = {}) {
     return `- ${JSON.stringify(shown)}${absent.length ? ` · не задано: ${absent.join(', ')}` : ''}`;
   };
   for (const [key, title] of [['activities', 'Активности'], ['nodes', 'Шаги (задания, финалы)'], ['edges', 'Переходы'], ['zones', 'Зоны'],
-    ['characters', 'Персонажи'], ['items', 'Предметы (классы и экземпляры)'], ['vars', 'Переменные'], ['hud', 'Панель игрока'],
+    ['characters', 'Персонажи'], ['items', 'Предметы (классы и экземпляры)'], ['vars', 'Переменные'], ['hud', 'Панель игрока'], ['minigames', 'Мини-игры'],
     ['participants', 'Участники'], ['names', 'Имена объектов'], ['labels', 'Подписи карты']]) {
     const list = Array.isArray(q[key]) ? q[key] : q[key] && typeof q[key] === 'object' ? Object.entries(q[key]).map(([k, v]) => ({[k]: v})) : [];
     out.push('', `### ${title}: ${list.length}`);

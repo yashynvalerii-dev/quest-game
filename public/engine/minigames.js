@@ -8,8 +8,16 @@
 
 /** kind → {lib, puzzle, params (default), presets} — presets are the collection's own «Type» menu entries. */
 export const MINIGAMES = Object.freeze({
-  net: {lib: 'tatham', puzzle: 'net', params: '5x5', presets: ['3x3', '5x5', '7x7', '9x9', '5x5w', '7x7w']},
+  net: {lib: 'tatham', puzzle: 'net', params: '5x5', presets: ['3x3', '5x5', '7x7', '9x9', '5x5w', '7x7w'],
+    // role → {palette index: factor}: net.c derives the tile border (×0.5) and locked tiles (×0.75) from the background
+    colours: {bg: {0: 1, 2: 0.5, 1: 0.75}, wire: {3: 1}, lit: {5: 1}}},
 });
+/** The colour roles a scenarist sets (D-050): background, lines, the «live» part; each kind maps them to its palette. */
+export const MINIGAME_COLOURS = Object.freeze(['bg', 'wire', 'lit']);
+const HEX = /^#[0-9a-fA-F]{6}$/;
+export const isHexColour = v => typeof v === 'string' && HEX.test(v);
+/** A mini-game of the quest's list (D-050, a data asset): its kind, difficulty, title, rules and colours by id. */
+export const presetOf = (quest, id) => (Array.isArray(quest?.minigames) ? quest.minigames : []).find(m => m.id === String(id)) || null;
 export const MINIGAME_RESULTS = Object.freeze(['solved', 'gaveup', 'stopped']);
 export const MINIGAME_LIMITS = Object.freeze({name: 40, params: 60, save: 20000});
 
@@ -20,9 +28,13 @@ export function cleanParams(kind, params) {
   return p;
 }
 
+const scale = (hex, f) => [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
 /** The address of the puzzle page for a running mini-game (relative to the site root). */
 export function minigameUrl(mini) {
   const m = MINIGAMES[mini.kind];
   if (!m) return null;
-  return `minigame/${m.lib}.html?puzzle=${m.puzzle}#${encodeURIComponent(`${mini.params}#${mini.seed}`)}`;
+  // colours: the collection's own palette override (<PUZZLE>_COLOUR_<n>, midend.c) — «index:rrggbb» pairs
+  const col = MINIGAME_COLOURS.filter(r => isHexColour(mini.colours?.[r]) && m.colours?.[r])
+    .flatMap(r => Object.entries(m.colours[r]).map(([i, f]) => `${i}:${scale(mini.colours[r], f)}`)).join(',');
+  return `minigame/${m.lib}.html?puzzle=${m.puzzle}${col ? `&col=${col}` : ''}#${encodeURIComponent(`${mini.params}#${mini.seed}`)}`;
 }

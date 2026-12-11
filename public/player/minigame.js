@@ -11,7 +11,7 @@ const live = new WeakMap(); // screen root → the open mini-game
 /** Show / keep / remove the mini-game of the view in the screen root. act(event) reports to the game. */
 export function syncMinigame(root, mini, act) {
   const cur = live.get(root);
-  const key = mini ? `${mini.name}|${mini.kind}|${mini.params}|${mini.seed}` : null;
+  const key = mini ? `${mini.name}|${mini.kind}|${mini.params}|${mini.seed}|${mini.title ?? ''}|${mini.rules ?? ''}|${JSON.stringify(mini.colours ?? null)}` : null;
   if (cur && cur.key === key) return;
   cur?.close();
   live.delete(root);
@@ -19,12 +19,14 @@ export function syncMinigame(root, mini, act) {
   const url = minigameUrl(mini);
   if (!url) return;
   let latest = null, sent = mini.save ?? null, done = false;
-  const frame = h('iframe', {class: 'ph-mini-frame', src: new URL(url, new URL('../', import.meta.url)).href, title: t(`mini.${mini.kind}`)});
+  // the scenarist's title and rules (D-050), else the kind's own
+  const title = mini.title || t(`mini.${mini.kind}`), rules = mini.rules || t(`mini.${mini.kind}.help`);
+  const frame = h('iframe', {class: 'ph-mini-frame', src: new URL(url, new URL('../', import.meta.url)).href, title});
   const state = h('span', {class: 'ph-mini-state'}, t('play.mini.loading'));
   const giveUp = h('button', {type: 'button', class: 'button', onclick: () => { if (done) return; done = true; act({type: 'minigame-end', name: mini.name, result: 'gaveup'}); }}, t('play.mini.giveup'));
-  const el = h('div', {class: 'ph-mini', role: 'dialog', 'aria-label': t(`mini.${mini.kind}`)},
-    h('div', {class: 'ph-mini-head'}, h('b', {}, t(`mini.${mini.kind}`)), state),
-    h('p', {class: 'ph-mini-help'}, t(`mini.${mini.kind}.help`)),
+  const el = h('div', {class: 'ph-mini', role: 'dialog', 'aria-label': title},
+    h('div', {class: 'ph-mini-head'}, h('b', {}, title), state),
+    h('p', {class: 'ph-mini-help'}, rules),
     frame,
     h('div', {class: 'ph-mini-foot'}, giveUp));
   const flush = () => { if (!done && latest !== null && latest !== sent) { sent = latest; act({type: 'minigame-save', name: mini.name, save: latest}); } };
@@ -45,6 +47,7 @@ export function syncMinigame(root, mini, act) {
   window.addEventListener('message', onMessage);
   document.addEventListener('visibilitychange', onHide);
   window.addEventListener('pagehide', flush);
+  if (mini.colours?.bg) frame.style.background = mini.colours.bg;
   root.append(el);
   live.set(root, {key, close() {
     window.removeEventListener('message', onMessage);

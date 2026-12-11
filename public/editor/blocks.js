@@ -398,7 +398,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
     b => `signal(${value(b, 'NAME', "''")}${js.valueToCode(b, 'DATA', js.ORDER_NONE ?? 99) ? `, ${js.valueToCode(b, 'DATA', js.ORDER_NONE ?? 99)}` : ''});\n`);
   // mini-games (D-024): one at a time over the player's screen; the end — «когда мини-игра завершилась»
   action('qg_minigame', b => { b.appendValueInput('NAME').appendField(t('blk.qg_minigame'));
-    b.appendDummyInput().appendField(t('blk.qg_minigame.kind')).appendField(new Blockly.FieldDropdown(Object.keys(MINIGAMES).map(k => [t(`mini.${k}`), k])), 'KIND')
+    b.appendDummyInput().appendField(t('blk.qg_minigame.kind')).appendField(new Blockly.FieldDropdown(() => [...(ctx.minis?.() || []), ...Object.keys(MINIGAMES).map(k => [t(`mini.${k}`), k])]), 'KIND')
       .appendField(t('blk.qg_minigame.params')).appendField(new Blockly.FieldTextInput(''), 'PARAMS');
     b.setInputsInline(true); },
   b => `minigame(${value(b, 'NAME', "''")}, ${quote(b.getFieldValue('KIND'))}, ${quote(b.getFieldValue('PARAMS'))});\n`);
@@ -579,6 +579,10 @@ export function actChoices(quest) {
 }
 export function charChoices(quest) {
   return (quest?.characters || []).map(c => [`${c.icon || '🧑'} ${c.title || c.id} (${c.id})`, c.id]);
+}
+/** The quest's mini-games (D-050) for «начать мини-игру»: first in the list, before the bare kinds. */
+export function miniChoices(quest) {
+  return (Array.isArray(quest?.minigames) ? quest.minigames : []).map(m => [`🧩 ${m.title || m.id} (${m.id})`, m.id]);
 }
 export function zoneChoices(quest) {
   return (quest?.zones || []).map(z => [`◎ ${z.title || z.id} (${z.id})`, z.id]);

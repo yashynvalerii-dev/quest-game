@@ -4,14 +4,14 @@
 import {t} from '../i18n.js';
 import {attachLibrary} from './library.js';
 import {workspaceStacks} from './snapshot.js';
-import {defineGameBlocks, migrateSlots, toolbox, stepChoices, varChoices, itemChoices, classChoices, zoneChoices, charChoices, actChoices, hudChoices, EVENT_BLOCKS} from './blocks.js';
+import {defineGameBlocks, migrateSlots, toolbox, stepChoices, varChoices, itemChoices, classChoices, zoneChoices, miniChoices, charChoices, actChoices, hudChoices, EVENT_BLOCKS} from './blocks.js';
 
 /**
  * container — the tab's element; blockly — {Blockly, js} (loadBlockly()); getQuest() — the quest now;
  * onChange(script) — after every real edit; onSelectStep(id) — a block with a step was selected.
  */
 export function mountLogic(container, {Blockly: B, js, getQuest, onChange, onSelectStep = () => {}, media, library = null}) {
-  defineGameBlocks(B, js, {steps: () => stepChoices(getQuest()), vars: () => varChoices(getQuest()), items: () => itemChoices(getQuest()), classes: () => classChoices(getQuest()), zones: () => zoneChoices(getQuest()), chars: () => charChoices(getQuest()), acts: () => actChoices(getQuest()), hud: () => hudChoices(getQuest())});
+  defineGameBlocks(B, js, {steps: () => stepChoices(getQuest()), vars: () => varChoices(getQuest()), items: () => itemChoices(getQuest()), classes: () => classChoices(getQuest()), zones: () => zoneChoices(getQuest()), minis: () => miniChoices(getQuest()), chars: () => charChoices(getQuest()), acts: () => actChoices(getQuest()), hud: () => hudChoices(getQuest())});
   const ws = B.inject(container, {toolbox: toolbox(), media, trashcan: true, scrollbars: true,
     zoom: {controls: true, wheel: true, startScale: 0.9}, grid: {spacing: 24, length: 2, colour: '#e3e7e1', snap: true}});
   const saved = getQuest().script?.blocks;

@@ -49,6 +49,23 @@
       savefile_read_callback = null;
     }
   });
+  // the scenarist's colours (D-050): the collection's own override <PUZZLE>_COLOUR_<n>=rrggbb (midend.c), passed
+  // to its front end the documented way — a JSON <script id="environment"> read by emccpre.js before the puzzle starts
+  // the page around the puzzle takes the background; its text stays readable on a dark one
+  function page(hex) {
+    var n = parseInt(hex, 16), lum = (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+    document.documentElement.style.background = document.body.style.background = '#' + hex;
+    var bar = document.getElementById('statusbar');
+    if (bar) bar.style.color = lum < 0.5 ? '#e8ece9' : '#444';
+  }
+  var col = params.get('col') || '';
+  if (/^\d{1,2}:[0-9a-f]{6}(,\d{1,2}:[0-9a-f]{6}){0,9}$/.test(col)) {
+    var env = {};
+    col.split(',').forEach(function (pair) { var kv = pair.split(':'); env[puzzle.toUpperCase() + '_COLOUR_' + kv[0]] = kv[1]; if (kv[0] === '0') page(kv[1]); });
+    var es = document.createElement('script');
+    es.type = 'application/json'; es.id = 'environment'; es.textContent = JSON.stringify(env);
+    document.head.appendChild(es);
+  }
   var s = document.createElement('script');
   s.src = '../vendor/puzzles/' + puzzle + '.js';
   s.onload = function () { Module.qgStatus = onStatus; };

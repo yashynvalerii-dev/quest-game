@@ -31,6 +31,8 @@ import {withBuild} from './lab/report.js';
 import {HUD_SOURCES, HUD_SHOWS, HUD_LIMITS} from './engine/hud.js';
 import {newGame, viewOf} from './engine/game.js';
 import {hudBar} from './player/screen.js';
+import {syncMinigame} from './player/minigame.js';
+import {MINIGAMES, MINIGAME_COLOURS} from './engine/minigames.js';
 import {sizeText} from './map/osm.js';
 import {verdictOf, bboxOf, freezeOk, sizeText as bytesText, withOrder, ORDER_DONE, ORDER_LIMITS} from './map/order.js';
 import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
@@ -164,6 +166,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.codeBox = h('div', {class: 'ed-codetab', hidden: true});
     ui.vars = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('vars')});
     ui.hud = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('hud')});
+    ui.minis = h('button', {type: 'button', class: 'ed-finish ed-settings', onclick: () => select('minis')});
     ui.items = h('ol', {class: 'ed-tasks ed-items'});
     ui.zones = h('ol', {class: 'ed-tasks ed-items'});
     ui.chars = h('ol', {class: 'ed-tasks ed-items'});
@@ -188,6 +191,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           ui.areaBtn,
           ui.vars,
           ui.hud,
+          ui.minis,
           // Free Play (owner 2026-12-05): the world first — zones, characters, items; the line of tasks is optional
           h('h2', {}, t('ed.zones')),
           ui.zones,
@@ -905,6 +909,69 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   }
 
   // Variables of the quest (game memory: number, text, yes/no, list) — in the tree like any object.
+  // «Мини-игры» (D-050): the quest's mini-games as data — id (never changes), kind, difficulty, title, rules, colours;
+  // the logic calls them by id. «👁 Как увидит игрок» opens the very player overlay here, without the lab.
+  const MINI_DEFAULT_COLOURS = Object.freeze({bg: '#ffffff', wire: '#000000', lit: '#00ffff'}); // net.c's own palette
+  function minisPanel() {
+    const list = quest.minigames || [];
+    const setList = (next, props = true) => apply({...quest, minigames: next.length ? next : undefined}, {props});
+    const up = (i, patch, props = true) => setList(list.map((x, j) => {
+      if (j !== i) return x;
+      const m = {...x, ...patch};
+      for (const k of Object.keys(m)) if (m[k] === undefined) delete m[k];
+      return m;
+    }), props);
+    const card = (m, i) => {
+      const kind = MINIGAMES[m.kind] || MINIGAMES.net;
+      const colours = m.colours || {};
+      const setColour = (role, v) => { const c = {...colours}; if (v) c[role] = v; else delete c[role]; up(i, {colours: Object.keys(c).length ? c : undefined}); };
+      return h('li', {class: 'ed-mini'},
+        h('h3', {}, `🧩 ${m.title || m.id}`),
+        field(t('ed.mini.title'), h('input', {value: m.title || '', maxlength: String(LIMITS.title), onchange: e => up(i, {title: e.target.value.trim() || m.title})})),
+        field(t('ed.mini.kind'), h('select', {onchange: e => up(i, {kind: e.target.value, params: undefined})},
+          Object.keys(MINIGAMES).map(k => h('option', {value: k, selected: m.kind === k}, t(`mini.${k}`))))),
+        field(t('ed.mini.params'), h('select', {onchange: e => up(i, {params: e.target.value || undefined})},
+          [h('option', {value: '', selected: !m.params}, t('ed.mini.params-default', kind.params)),
+            ...kind.presets.map(p => h('option', {value: p, selected: m.params === p}, t(`mini.${m.kind}.preset.${p}`)))]), t('ed.mini.params-hint')),
+        field(t('ed.mini.rules'), h('textarea', {rows: 3, maxlength: String(LIMITS.text), value: m.rules || '', placeholder: t(`mini.${m.kind}.help`),
+          onchange: e => up(i, {rules: e.target.value.trim() || undefined}, false)}), t('ed.mini.rules-hint')),
+        h('div', {class: 'ed-field ed-mini-colours'}, h('span', {}, t('ed.mini.colours')),
+          ...MINIGAME_COLOURS.map(role => h('label', {class: 'ed-mini-colour'},
+            h('input', {type: 'color', value: colours[role] || MINI_DEFAULT_COLOURS[role], onchange: e => setColour(role, e.target.value)}), ' ', t(`ed.mini.colour.${role}`),
+            colours[role] ? h('button', {type: 'button', class: 'button', title: t('ed.mini.colour.reset'), 'aria-label': t('ed.mini.colour.reset'), onclick: () => setColour(role, null)}, '↺') : null))),
+        h('div', {class: 'ed-field ed-mini-actions'},
+          h('button', {type: 'button', class: 'button primary', onclick: () => previewMini(m)}, t('ed.mini.preview')),
+          field(t('ed.item.id'), h('input', {value: m.id, readonly: true}), t('ed.mini.id-hint')),
+          h('button', {type: 'button', class: 'button danger', onclick: () => {
+            const used = String(quest.script?.code || '').includes(`"${m.id}"`) || String(quest.script?.code || '').includes(`'${m.id}'`);
+            if (used && !confirm(t('ed.mini.delete-used'))) return;
+            setList(list.filter((_, j) => j !== i));
+          }}, t('ed.mini.delete'))));
+    };
+    return [
+      h('h2', {}, t('ed.minis')),
+      h('p', {class: 'ed-note'}, t('ed.minis.hint')),
+      h('ol', {class: 'ed-minis'}, list.map(card)),
+      list.length < LIMITS.minigames ? h('button', {type: 'button', class: 'ed-add', onclick: () => {
+        let n = list.length + 1; while (list.some(m => m.id === `mini${n}`)) n++;
+        setList([...list, {id: `mini${n}`, kind: 'net', title: t('ed.mini.new', n)}]);
+      }}, t('ed.mini.add')) : null,
+    ];
+  }
+  // the player's own overlay (player/minigame.js) in a phone-sized frame over the editor; a new puzzle each time
+  function previewMini(m) {
+    const close = () => { syncMinigame(phone, null, () => {}); box.remove(); };
+    const phone = h('div', {class: 'ed-mini-phone'});
+    const box = h('div', {class: 'ed-mini-preview', role: 'dialog', 'aria-label': t('ed.mini.preview')},
+      h('div', {class: 'ed-mini-preview-bar'}, h('b', {}, t('ed.mini.preview')), h('button', {type: 'button', class: 'button', onclick: close}, t('ed.mini.preview-close'))),
+      phone);
+    document.body.append(box);
+    syncMinigame(phone, {name: 'preview', kind: m.kind, params: m.params || MINIGAMES[m.kind]?.params, seed: String(Math.floor(Math.random() * 1e9)),
+      save: null, title: m.title, rules: m.rules || '', colours: m.colours || null}, ev => {
+      if (ev.type === 'minigame-end') { box.querySelector('.ed-mini-preview-bar b').textContent = t(`ed.mini.preview-${ev.result}`); setTimeout(close, ev.result === 'solved' ? 1500 : 0); }
+    });
+  }
+
   function varsPanel() {
     const vars = quest.vars || [];
     const setVars = (list, props = true) => apply({...quest, vars: list}, {props});
@@ -1092,6 +1159,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     ui.hud.className = `ed-finish ed-settings${selected === 'hud' ? ' is-selected' : ''}`;
     ui.hud.textContent = '';
     ui.hud.append(h('b', {}, t('ed.hud')), h('small', {}, (quest.hud || []).map(x => `${x.icon || ''}${x.title}`).join(', ') || t('ed.hud.none')));
+    ui.minis.className = `ed-finish ed-settings${selected === 'minis' ? ' is-selected' : ''}`;
+    ui.minis.textContent = '';
+    ui.minis.append(h('b', {}, t('ed.minis')), h('small', {}, (quest.minigames || []).map(m => m.title || m.id).join(', ') || t('ed.minis.none')));
     ui.items.textContent = '';
     // classes, each with its instances under it (item classes, 2026-12-06)
     for (const c of itemClasses()) {
@@ -1663,6 +1733,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     if (selected === 'area') { ui.props.append(...areaPanel()); return; }
     if (selected === 'vars') { ui.props.append(...varsPanel()); return; }
     if (selected === 'hud') { ui.props.append(...hudPanel()); return; }
+    if (selected === 'minis') { ui.props.append(...minisPanel()); return; }
     if (String(selected).startsWith('item:')) { ui.props.append(...itemPanel(selected.slice(5))); return; }
     if (String(selected).startsWith('zone:')) { ui.props.append(...zonePanel(selected.slice(5))); return; }
     if (String(selected).startsWith('char:')) { ui.props.append(...charPanel(selected.slice(5))); return; }

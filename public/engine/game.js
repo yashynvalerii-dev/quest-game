@@ -10,7 +10,7 @@ import {arrivalStep, zoneDistance, zoneRadius} from './arrival.js';
 import {MATES_MODES, PING_KINDS} from '../party/team.js';
 import {NAV_MODES, NAV_MARKERS, TREND_M, navLevel, goalDistance, bearingDeg, centreOf, areaMarker} from './nav.js';
 import {TALK, openDialog, DIALOG_API} from './dialog.js';
-import {MINIGAMES, MINIGAME_LIMITS, cleanParams} from './minigames.js';
+import {MINIGAMES, MINIGAME_LIMITS, cleanParams, presetOf} from './minigames.js';
 import {SOUNDS} from './sounds.js';
 import {evaluate} from './conditions.js';
 import {calc} from './logic.js';
@@ -817,12 +817,17 @@ export function apply(quest, prev, event) {
         return true;
       },
       // mini-games (D-024): one at a time; the puzzle follows from the game's luck (the same in the lab and a replay)
+      // the second argument: a kind of puzzle («net») or a mini-game of the quest's list by id (D-050) — its kind,
+      // difficulty, title, rules and colours; a third argument overrides the difficulty for this call only
       minigame: (name, kind, params = '') => {
         const n = String(name ?? '').trim().slice(0, MINIGAME_LIMITS.name);
         if (!n) throw new Error('minigame: no name');
-        if (!MINIGAMES[String(kind)]) throw new Error(`minigame: no such kind ${kind}`);
+        const preset = MINIGAMES[String(kind)] ? null : presetOf(quest, kind);
+        const k = preset ? preset.kind : String(kind);
+        if (!MINIGAMES[k]) throw new Error(`minigame: no such kind or mini-game ${kind}`);
         if (st.mini) throw new Error(`minigame: «${st.mini.name}» is still open`);
-        st.mini = {name: n, kind: String(kind), params: cleanParams(String(kind), params), seed: String(Math.floor(seededRandom(st) * 1e9))};
+        st.mini = {name: n, kind: k, params: cleanParams(k, params || preset?.params), seed: String(Math.floor(seededRandom(st) * 1e9)),
+          ...(preset ? {look: preset.id} : {})};
         note({type: 'minigame-started', node: n});
       },
       stopMinigame: name => {
@@ -1079,6 +1084,11 @@ export function itemIds(quest, st) {
 // --- K4: characters and commands (Wherigo Character / Commands), shared by the engine, the view and the robot ------
 /** The built-in command of an item lying at a step's place: «Взять» (owner 2026-11-30); a scenario may switch it off. */
 export const TAKE = 'take';
+/** How a mini-game of the quest's list looks to the player (D-050): its title, rules and colours. */
+function lookOf(quest, id) {
+  const m = id ? presetOf(quest, id) : null;
+  return m ? {title: m.title, rules: m.rules || '', colours: m.colours || null} : {title: null, rules: '', colours: null};
+}
 export const ZONE_ALERT_SOUND = 'maximize_004';
 /** The story state of a zone (D-049): not explored / being explored / explored — independent of the player being inside. */
 export const ZONE_STATES = Object.freeze(['new', 'active', 'done']);
@@ -1245,7 +1255,8 @@ export function viewOf(quest, st) {
       return {char: st.talk.char, title: c.title || st.talk.char, icon: c.icon || '🧑', lines: st.talk.lines, choices: st.talk.choices, ended: st.talk.ended}; })(),
     // «сообщение на экране»: the queue, oldest first (the screen shows the first one)
     // a mini-game over the screen (D-024): the page of its library shows it, the screen reports the end
-    mini: st.ended || !st.mini ? null : {name: st.mini.name, kind: st.mini.kind, params: st.mini.params, seed: st.mini.seed, save: st.mini.save ?? null},
+    mini: st.ended || !st.mini ? null : {name: st.mini.name, kind: st.mini.kind, params: st.mini.params, seed: st.mini.seed, save: st.mini.save ?? null,
+      ...lookOf(quest, st.mini.look)},
     dismissed: st.dismissed || [],
     popups: st.ended ? [] : (st.popups || []).map(m => ({name: m.name, text: m.text, title: m.title || '', icon: m.icon || '', timed: Number.isFinite(m.until), until: m.until ?? null, ...(m.kind ? {kind: m.kind, customer: m.customer || ''} : {})})),
     // «вопрос игроку с вариантами»: open questions, oldest first

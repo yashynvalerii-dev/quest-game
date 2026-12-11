@@ -16,6 +16,7 @@ import {compileDialog, DIALOG_LIMIT} from '../engine/dialog.js';
 import {scriptFunctions} from '../engine/script.js';
 import {isShape, pointCount} from '../engine/shape.js';
 import {checkHud} from '../engine/hud.js';
+import {MINIGAMES, MINIGAME_COLOURS, isHexColour, cleanParams} from '../engine/minigames.js';
 
 export const SUPPORTED = Object.freeze({
   place: ['circle', 'object'], // object = an object of the Broker map, counted by its contour (Э2)
@@ -33,7 +34,7 @@ export const RADIUS_PRESETS = Object.freeze([15, 30, 50]);
 export const LIMITS = Object.freeze({
   title: 120, text: 2000, button: 40, nodes: 200, participants: 500,
   radiusMin: 1, radiusMax: 1000, radiusGpsWarn: 10, playerRadiusMax: 200, exitBufferMax: 100,
-  checks: 6, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50, names: 500, labels: 200, shapePoints: 2000, items: 200, itemProps: 30, zones: 100, timers: 20, timerSeconds: 86400, characters: 100, commands: 10, command: 40, activities: 50,
+  checks: 6, answers: 20, answer: 200, contact: 200, points: 10000, attempts: 99, vars: 50, names: 500, labels: 200, shapePoints: 2000, items: 200, itemProps: 30, zones: 100, timers: 20, timerSeconds: 86400, characters: 100, commands: 10, command: 40, activities: 50, minigames: 50,
 });
 
 // Participant codes: 6 symbols without look-alikes (no 0/O, 1/I/L), owner decision 2026-11-01.
@@ -171,6 +172,7 @@ export function validateQuest(input) {
     || quest.labels.some(l => !isObj(l) || !num(l.lat, -90, 90) || !num(l.lon, -180, 180) || !isText(l.text, LIMITS.title)))) err('quest.labels');
   checkItems(quest, err);
   checkZones(quest, err);
+  checkMinigames(quest, err);
   checkCharacters(quest, err);
   checkHud(quest, (code, params) => err(code, undefined, params)); // «Панель игрока» (Free Play stage 4)
 
@@ -473,6 +475,24 @@ function checkItems(quest, err) {
 // Zones (K3, docs/SCENARIO_LANGUAGE.md §13): a named place on the map with no task — a circle or an object's contour
 // (the same place record as a task's, so the same arrival rules and drawing), as Wherigo Zone / GDevelop regions.
 export const ZONE_DEFAULTS = Object.freeze({radiusM: 50, playerRadiusM: 10, exitBufferPct: 15});
+// Mini-games of the quest (D-050): settings by id — kind, difficulty, title, rules, colours; the logic calls them by id.
+function checkMinigames(quest, err) {
+  if (quest.minigames === undefined) return;
+  if (!Array.isArray(quest.minigames) || quest.minigames.length > LIMITS.minigames) { err('quest.minigames'); return; }
+  const seen = new Set();
+  for (const m of quest.minigames) {
+    const id = String(m?.id ?? '');
+    if (!isObj(m) || !ID_RE.test(id) || seen.has(id) || MINIGAMES[id]) { err('minigame.id', undefined, {id}); continue; }
+    seen.add(id);
+    let ok = Boolean(MINIGAMES[m.kind]) && isText(m.title, LIMITS.title)
+      && (m.rules === undefined || (typeof m.rules === 'string' && m.rules.length <= LIMITS.text))
+      && (m.colours === undefined || (isObj(m.colours) && Object.entries(m.colours).every(([k, v]) => MINIGAME_COLOURS.includes(k) && isHexColour(v))));
+    if (ok && m.params !== undefined) { try { cleanParams(m.kind, m.params); } catch { ok = false; } }
+    if (ok && Object.keys(m).some(k => !['id', 'kind', 'title', 'params', 'rules', 'colours'].includes(k))) ok = false;
+    if (!ok) err('minigame.fields', undefined, {id});
+  }
+}
+
 function checkZones(quest, err) {
   if (quest.zones === undefined) return;
   if (!Array.isArray(quest.zones) || quest.zones.length > LIMITS.zones) { err('quest.zones'); return; }
