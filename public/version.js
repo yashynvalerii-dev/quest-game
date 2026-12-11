@@ -1,8 +1,8 @@
 // Single source of the app version. Bump on every build that reaches a preview.
 export const APP = Object.freeze({
   name: 'Quest Game',
-  version: '0.75.5',
-  build: 'b0115',
+  version: '0.75.6',
+  build: 'b0116',
 });
 
 export const displayVersion = `v${APP.version} ${APP.build}`;
