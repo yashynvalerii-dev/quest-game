@@ -2,7 +2,7 @@
 // Network-first keeps every phone on the newest build; Firebase reserved paths (/__/) always go to the network.
 // During a game (Э2 step 4, public/offline/update.js) the app comes from the cache and a new version waits until
 // the game ends: the page sends {type: 'qg-game', until}; the mark lives in the 'quest-game-flags' cache.
-const CACHE_NAME = 'quest-game-b0112';
+const CACHE_NAME = 'quest-game-b0113';
 const APP_SHELL = [
   '/', '/index.html', '/style.css', '/app.js', '/version.js', '/i18n.js', '/locales/ru.js',
   '/organizer.js', '/constructor.js', '/cloud.js', '/diagnostics.js', '/quest/format.js', '/quest/edit.js', '/quest/nodered.js', '/quest/store.js', '/quest/remove.js',
@@ -50,6 +50,16 @@ self.addEventListener('activate', event => {
   })());
 });
 
+// The cache key of a request. A navigation to an app route gets the app (/index.html) — the navigation fallback of a
+// single-page app; a navigation to a page of its own in the shell (the mini-game page in its frame) gets that page,
+// by its path (its query and hash only set the puzzle). As Workbox's NavigationRoute with a denylist. Before
+// 2026-12-11 every navigation took /index.html: the mini-game frame showed the app during a game, and a frame loaded
+// from the network was stored as /index.html.
+function cacheKey(request, url) {
+  if (request.mode !== 'navigate') return request;
+  return url.pathname !== '/' && url.pathname !== '/index.html' && APP_SHELL.includes(url.pathname) ? url.pathname : '/index.html';
+}
+
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
@@ -71,17 +81,17 @@ self.addEventListener('fetch', event => {
   if (!isShell) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    const key = request.mode === 'navigate' ? '/index.html' : request;
+    const key = cacheKey(request, url);
     if (markActive(await gameMark(), Date.now())) { // in a game: the version the game started with
       const cached = await cache.match(key);
       if (cached) return cached;
     }
     try {
       const response = await fetch(request, {cache: 'no-store'});
-      if (response.ok) cache.put(request.mode === 'navigate' ? '/index.html' : request, response.clone());
+      if (response.ok) cache.put(key, response.clone());
       return response;
     } catch (error) {
-      const cached = await cache.match(request.mode === 'navigate' ? '/index.html' : request);
+      const cached = await cache.match(key);
       if (cached) return cached;
       throw error;
     }
