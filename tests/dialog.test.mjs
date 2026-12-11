@@ -144,3 +144,22 @@ test('talk() from a handler opens after the handler — its functions see what t
   const {view} = play(q, []);
   assert.deepEqual(view.talk.lines, ['Здравствуй, путник.']);
 });
+
+test('walking away from the one you talk to ends the talk; a choice away is refused; a scenario-opened talk is remote', () => {
+  const q = quest('onDialogEnd("trader", function () { add("talked", 1); });');
+  const talk = {type: 'command', obj: 'trader', command: 'talk'};
+  const away = [1, 2, 3, 4].map(() => ({type: 'gps', lat: 50.01, lon: 10, accuracy: 3}));
+  let r = play(q, [...near, talk, ...away]);
+  assert.equal(r.view.talk, null, 'closed when he left');
+  assert.equal(r.st.vars.talked, 1, 'onDialogEnd once');
+  assert.ok(r.notes.some(n => n.type === 'char-far'));
+  r = play(q, [...near, talk, ...away, {type: 'talk-choice', option: 0}]);
+  assert.ok(r.notes.some(n => n.type === 'refused' && n.reason === 'no-such-answer'), 'nothing to choose — the talk is over');
+  assert.equal(r.st.vars.talked, 1);
+  // a small GPS jitter at the border does not cut it (the exit buffer)
+  r = play(q, [...near, talk, ...[1, 2, 3].map(() => ({type: 'gps', lat: 50.0001, lon: 10, accuracy: 3}))]);
+  assert.ok(r.view.talk);
+  // opened by the scenario (a call): not bound to the distance
+  const remote = play(quest('onStart(function () { talk("trader"); });'), [...away, {type: 'talk-choice', option: 0}]);
+  assert.ok(!remote.notes.some(n => n.type === 'refused'));
+});

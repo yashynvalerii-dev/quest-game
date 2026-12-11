@@ -133,3 +133,14 @@ test('the hand-in does not flash «снова не хватает»: the things 
   const r = play(q, [cmd('job'), cmd('bolt'), cmd('scrap'), cmd('scrap'), cmd('scrap'), cmd('hand')]);
   assert.deepEqual(r.st.diary.filter(d => d.kind === 'unready'), []);
 });
+
+test('the counter is shown not above the goal; the real count stays for the logic (QA 2026-12-09: 5/3)', () => {
+  const q = quest();
+  for (const [k, want] of [[0, 0], [2, 2], [3, 3], [5, 3]]) {
+    const r = play(q, [...Array.from({length: k}, () => cmd('scrap')), cmd('bolt'), cmd('job')]);
+    const l = card(q, r.st).tasks[0].progress[0];
+    assert.equal(l.shown, want); assert.equal(l.n, k);
+  }
+  const r = play(q, [cmd('scrap'), cmd('scrap'), cmd('scrap'), cmd('scrap'), cmd('scrap'), cmd('bolt'), cmd('job'), cmd('sell'), cmd('sell'), cmd('sell')]);
+  assert.ok(!card(q, r.st).tasks[0].ready, '5 → 2: not ready any more');
+});

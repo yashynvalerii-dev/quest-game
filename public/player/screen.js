@@ -304,7 +304,7 @@ function bagView(bag, act) {
 function progressLines(it) {
   if (!it.progress?.length) return [];
   return [h('ul', {class: 'ph-progress-lines'}, it.progress.map(l => h('li', {class: l.n >= l.of ? 'is-done' : ''},
-    h('span', {}, l.label), h('b', {}, `${Math.min(l.n, 99999)}/${l.of}`)))),
+    h('span', {}, l.label), h('b', {}, `${l.shown ?? Math.min(l.n, l.of)}/${l.of}`)))),
   it.ready ? h('p', {class: 'ph-ready'}, t('play.ready.short')) : null].filter(Boolean);
 }
 
