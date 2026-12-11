@@ -1,0 +1,27 @@
+# Bundles CodeMirror 6 (MIT) for the scenario code editor from tools/codemirror (pinned by package-lock.json) and
+# commits public/vendor/codemirror (+ the lock file on the first build) to the same branch — reproducible, nothing
+# built by hand, as build-puzzles.yml (owner 2026-12-11, stage A of the plan audit).
+name: Build CodeMirror
+on:
+  push:
+    branches: ['feature/**']
+    paths: ['tools/codemirror/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: tools/codemirror/build.sh
+      - name: Commit the build
+        run: |
+          git config user.name "quest-game-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add public/vendor/codemirror tools/codemirror/package-lock.json
+          git diff --cached --quiet || git commit -m "Build CodeMirror: $(tr '\n' ' ' < public/vendor/codemirror/BUILD.txt | cut -c1-200)"
+          git push

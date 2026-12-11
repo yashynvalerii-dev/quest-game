@@ -184,8 +184,27 @@ async function shots() {
   await page.evaluate(() => { window.confirm = () => true; });
   await page.locator('.ed-tabs button', {hasText: 'Код JS'}).click();
   await page.locator('.ed-codetab button', {hasText: 'Вести квест кодом'}).click();
-  await page.locator('.ed-code-edit').fill('onStart(function () { signal("alarm", 1); });\nonSignal("alarm", function (d) { log(d); });');
-  await page.waitForTimeout(800);
+  // CodeMirror (stage A, 2026-12-11): the editor replaces the plain box; hints for the API and for ids inside strings
+  await page.waitForSelector('.ed-code-cm .cm-content', {timeout: 30000});
+  await page.locator('.ed-code-cm .cm-content').click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.press('Delete');
+  await page.keyboard.type('giv');
+  await page.waitForSelector('.cm-tooltip-autocomplete', {timeout: 10000});
+  studio.apiHint = (await page.locator('.cm-tooltip-autocomplete').innerText()).replace(/\s+/g, ' ').slice(0, 120);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+A');
+  await page.keyboard.insertText('say("');
+  await page.keyboard.press('Control+Space');
+  await page.waitForSelector('.cm-tooltip-autocomplete', {timeout: 10000});
+  studio.idHint = (await page.locator('.cm-tooltip-autocomplete').innerText()).replace(/\s+/g, ' ').slice(0, 160);
+  await shot('15b-studio-code-hints');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Control+A');
+  await page.keyboard.insertText('onStart(function () { signal("alarm", 1); });\nonSignal("alarm", function (d) { log(d); });');
+  await page.waitForTimeout(1200);
+  console.log(`code hints: api «${studio.apiHint}» · ids «${studio.idHint}»`);
+  if (!/give/.test(studio.apiHint) || !studio.idHint) throw new Error(`code editor hints: ${JSON.stringify({api: studio.apiHint, ids: studio.idHint})}`);
   studio.codeStatus = await page.locator('.ed-code-status').innerText();
   await shot('15c-studio-code-mode');
   await page.locator('.ed-tabs button', {hasText: 'Логика'}).click();
@@ -195,7 +214,8 @@ async function shots() {
   if (!/Код в порядке: обработчиков событий — 2/.test(studio.codeStatus) || studio.logicIsCode !== 1) throw new Error(`studio code mode: ${JSON.stringify({status: studio.codeStatus, logic: studio.logicIsCode})}`);
   await page.locator('.ed-tabs button', {hasText: 'Логика'}).click();
   await page.locator('.ed-tabs button', {hasText: 'Код JS'}).click();
-  studio.codeTab = await page.locator('.ed-codetab pre').count();
+  await page.waitForSelector('.ed-codetab pre, .ed-codetab .cm-editor', {timeout: 30000});
+  studio.codeTab = await page.locator('.ed-codetab pre, .ed-codetab .cm-editor').count(); // the generated code, read-only
   await page.locator('.ed-bar button', {hasText: 'Играть'}).click();
   await page.waitForTimeout(2000);
   studio.report = (await page.locator('.ed-issues').innerText()).replace(/\s+/g, ' ').slice(0, 160);
