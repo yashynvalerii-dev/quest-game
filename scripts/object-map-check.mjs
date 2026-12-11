@@ -562,9 +562,16 @@ async function lineZoneCheck(browser, base, errors) {
     await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2);
     await page.mouse.down();
     for (let i = 1; i <= 6; i++) { await page.mouse.move(bb.x + bb.width / 2 + dx * i / 6, bb.y + bb.height / 2 + dy * i / 6); await page.waitForTimeout(25); }
+    // while dragged the circle follows its pin (live feedback; owner's video 2026-12-12)
+    const midFollows = await page.evaluate(() => {
+      const r6 = ll => `${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`;
+      let pin = null; const centres = [];
+      window.__map.eachLayer(l => { if (l.options?.title === 'Дверь' && l.getLatLng) pin = r6(l.getLatLng()); if (l.getRadius) centres.push(r6(l.getLatLng())); });
+      return centres.filter(c => c === pin).length === 2;
+    });
     await page.mouse.up();
     await page.waitForTimeout(300);
-    drags.push(await page.evaluate(() => {
+    drags.push(await page.evaluate(midFollows => ({midFollows, ...(() => {
       const r6 = ll => `${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`;
       let pin = null; const centres = [];
       window.__map.eachLayer(l => {
@@ -574,12 +581,12 @@ async function lineZoneCheck(browser, base, errors) {
       const saved = [...document.querySelectorAll('.ed-props input')].map(e => e.value).find(v => /^\d+\.\d+, \d+\.\d+$/.test(v));
       const s6 = saved ? saved.split(', ').map(Number).map(n => n.toFixed(6)).join(',') : null;
       return {pinIsCircle: centres.includes(pin), savedIsPin: s6 === pin, pin};
-    }));
+    })()}), midFollows));
   }
   const pins = drags.map(d => d.pin);
-  const dragsOk = drags.every(d => d.pinIsCircle && d.savedIsPin) && new Set(pins).size === pins.length;
+  const dragsOk = drags.every(d => d.pinIsCircle && d.savedIsPin && d.midFollows) && new Set(pins).size === pins.length;
   const out = {seen, renderErrors, text, moved: Boolean(before && after && before !== after), marginKept: margin.includes('7'),
-    drags: drags.map(d => (d.pinIsCircle && d.savedIsPin ? 'ok' : `pin=circle ${d.pinIsCircle}, saved=pin ${d.savedIsPin}`)), dragsOk}; // no coordinates in the report
+    drags: drags.map(d => (d.pinIsCircle && d.savedIsPin && d.midFollows ? 'ok' : `pin=circle ${d.pinIsCircle}, saved=pin ${d.savedIsPin}, follows ${d.midFollows}`)), dragsOk}; // no coordinates in the report
   console.log(`line zone: ${JSON.stringify(out)}`);
   await page.close();
   if (seen.join('|') !== '◎ Терминал|◎ Дверь|◎ Терминал|◎ Дверь' || renderErrors.length || !text) throw new Error(`line zone: ${JSON.stringify(out)}`);

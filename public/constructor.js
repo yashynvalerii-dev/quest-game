@@ -279,6 +279,12 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       if (selected !== key) select(key);
     };
   }
+  // A circle follows its pin while it is dragged (live feedback, as every map editor does); the place is saved on drop.
+  // A contour stays with its map object; on drop the zone becomes a circle at the new point.
+  function followPin(pin, shapes) {
+    const live = shapes.filter(Boolean);
+    if (live.length) pin.on('drag', () => { const ll = pin.getLatLng(); for (const s of live) s.setLatLng(ll); });
+  }
   // A press in the editor (mouse, pen, finger): views that would be rebuilt under it wait for the release.
   let pressing = false, mapStale = false;
   root.addEventListener('pointerdown', () => { pressing = true; }, true);
@@ -1294,6 +1300,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       line.push(at);
       if (tk.activity) routes.set(tk.activity, [...(routes.get(tk.activity) || []), at]);
       const isSel = tk.id === selected;
+      const follow = [];
       if (byContour(tk.place)) {
         const sh = tk.place.shape;
         add(L.polygon(zonePieces(sh, zoneRadius(tk.place)), {pane, renderer, stroke: false, fillColor: '#f2b544', fillOpacity: 0.12, fillRule: 'nonzero', interactive: false}));
@@ -1303,8 +1310,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           : L.polyline(sh.path, {pane, renderer, color: '#c98a12', weight: isSel ? 4 : 3, interactive: false}));
         if (isSel && sh.type === 'area') editForm(tk.id, tk.place, null, tshape, place => apply(E.updateTask(quest, tk.id, {place}), {props: true}));
       } else {
-        add(L.circle(at, {pane, renderer, radius: tk.place.radiusM + tk.place.playerRadiusM, color: '#9a6a0e', weight: 1.5, dashArray: '4 6', fill: false, interactive: false}));
+        follow.push(add(L.circle(at, {pane, renderer, radius: tk.place.radiusM + tk.place.playerRadiusM, color: '#9a6a0e', weight: 1.5, dashArray: '4 6', fill: false, interactive: false})));
         const tbody = add(L.circle(at, {pane, renderer, radius: tk.place.radiusM, color: '#c98a12', weight: isSel ? 3 : 2, fillColor: '#f2b544', fillOpacity: isSel ? 0.3 : 0.18, interactive: false}));
+        follow.push(tbody);
         if (isSel) editForm(tk.id, tk.place, tbody, null, place => apply(E.updateTask(quest, tk.id, {place}), {props: true}));
       }
       const marker = add(L.marker(at, {
@@ -1312,6 +1320,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         icon: L.divIcon({className: '', html: `<span class="ed-pin${isSel ? ' is-selected' : ''}"><b>${i + 1}</b></span>`, iconSize: [34, 34], iconAnchor: [17, 34]}),
       }));
       marker.on('click', () => select(tk.id));
+      followPin(marker, follow);
       marker.on('dragend', () => {
         const ll = marker.getLatLng();
         selected = tk.id;
@@ -1329,14 +1338,14 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       if (byContour(cp)) {
         if (editing !== `char:${c.id}` || cp.shape.type !== 'area') add(cp.shape.type === 'area' ? L.polygon(cp.shape.rings, cstyle) : L.polyline(cp.shape.path, {...cstyle, weight: cstyle.weight + 2}));
         add(L.polyline(zoneOutline(cp.shape, zoneRadius(cp)), {pane, renderer, color: '#a61e4d', weight: 1.5, dashArray: '4 6', interactive: false}));
-      } else {
-        add(L.circle([cp.lat, cp.lon], {pane, renderer, radius: zoneRadius(cp), color: '#a61e4d', weight: 1.5, dashArray: '4 6', fill: false, interactive: false}));
       }
+      const cring = byContour(cp) ? null : add(L.circle([cp.lat, cp.lon], {pane, renderer, radius: zoneRadius(cp), color: '#a61e4d', weight: 1.5, dashArray: '4 6', fill: false, interactive: false}));
       const cbody = byContour(cp) ? null : add(L.circle([cp.lat, cp.lon], {...cstyle, radius: cp.radiusM}));
       editForm(`char:${c.id}`, cp, cbody, editing === `char:${c.id}` && cp.shape?.type === 'area' ? add(L.polygon(cp.shape.rings, {...cstyle, fillOpacity: 0})) : null, place => updateChar(c.id, {place}));
       const cm = add(L.marker([cp.lat, cp.lon], {pane, draggable: true, keyboard: true, title: c.title || c.id,
         icon: L.divIcon({className: '', html: `<span class="ed-char-pin${isSel ? ' is-selected' : ''}">${c.icon || '🧑'}</span>`, iconSize: [30, 30], iconAnchor: [15, 15]})}));
       cm.on('click', () => select(`char:${c.id}`));
+      followPin(cm, [cring, cbody]);
       // the place as it is now (a field may have been committed since this pin was drawn), moved to the new point
       cm.on('dragend', () => { const ll = cm.getLatLng(); selected = `char:${c.id}`;
         const now = (quest.characters || []).find(x => x.id === c.id)?.place || cp;
@@ -1348,7 +1357,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const zp = z.place;
       const style = {pane, renderer, color: '#2a6fb0', weight: isSel ? 3 : 2, fillColor: '#5b9bd5', fillOpacity: isSel ? 0.25 : 0.12};
       const pick = layer => { layer.on('click', () => select(`zone:${z.id}`)); return layer; };
-      let body;
+      let body, ring = null;
       if (byContour(zp)) {
         add(L.polyline(zoneOutline(zp.shape, zoneRadius(zp)), {pane, renderer, color: '#2a6fb0', weight: 1.5, dashArray: '4 6', interactive: false}));
         body = add(pick(zp.shape.type === 'area' ? L.polygon(zp.shape.rings, style) : L.polyline(zp.shape.path, {...style, weight: isSel ? 5 : 4})));
@@ -1357,7 +1366,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           body.setText(z.title, {center: true, offset: -6, attributes: {fill: '#1d4f80', 'font-size': '13', 'font-weight': '600'}});
         }
       } else {
-        add(L.circle([zp.lat, zp.lon], {pane, renderer, radius: zp.radiusM + zp.playerRadiusM, color: '#2a6fb0', weight: 1.5, dashArray: '4 6', fill: false, interactive: false}));
+        ring = add(L.circle([zp.lat, zp.lon], {pane, renderer, radius: zp.radiusM + zp.playerRadiusM, color: '#2a6fb0', weight: 1.5, dashArray: '4 6', fill: false, interactive: false}));
         body = add(pick(L.circle([zp.lat, zp.lon], {...style, radius: zp.radiusM})));
       }
       // «Править форму»: the corners (or the radius) of the selected zone move; one outer ring, no holes
@@ -1365,6 +1374,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const zm = add(L.marker([zp.lat, zp.lon], {pane, draggable: true, keyboard: true, title: z.title || z.id,
         icon: L.divIcon({className: '', html: `<span class="ed-zone-pin${isSel ? ' is-selected' : ''}">◎</span>`, iconSize: [26, 26], iconAnchor: [13, 13]})}));
       zm.on('click', () => select(`zone:${z.id}`));
+      followPin(zm, byContour(zp) ? [] : [ring, body]);
       // a moved contour zone becomes a circle at the new point (its object stayed where it was)
       zm.on('dragend', () => { const ll = zm.getLatLng(); selected = `zone:${z.id}`;
         const now = (quest.zones || []).find(x => x.id === z.id)?.place || zp;
