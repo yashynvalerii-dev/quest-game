@@ -256,6 +256,18 @@ async function shots() {
   studio.dialogMark = await page.locator('.ed-left li', {hasText: '💬 диалог'}).count();
   if (studio.dialogMark !== 1) throw new Error(`studio dialog mark: ${JSON.stringify(studio)}`);
   if (studio.chars !== 2) throw new Error(`studio chars: ${JSON.stringify(studio)}`);
+  // D-050: «Мини-игры» — a new one, its look, and «👁 Как увидит игрок» opens the player's overlay right in the editor
+  await page.locator('.ed-left button', {hasText: 'Мини-игры'}).click();
+  await page.locator('.ed-props button', {hasText: '+ Мини-игра'}).click();
+  await page.locator('.ed-props .ed-mini input').first().fill('Соедини руны');
+  await page.locator('.ed-props .ed-mini input').first().dispatchEvent('change');
+  await page.locator('.ed-props button', {hasText: 'Как увидит игрок'}).click();
+  await page.locator('.ed-mini-preview .ph-mini-frame').waitFor({timeout: 15000});
+  studio.miniPreview = await page.locator('.ed-mini-preview .ph-mini-head b').innerText();
+  await shot('18-studio-minigame-preview');
+  await page.locator('.ed-mini-preview button', {hasText: 'Закрыть'}).click();
+  studio.miniLeft = await page.locator('.ed-mini-preview').count();
+  if (studio.miniPreview !== 'Соедини руны' || studio.miniLeft) throw new Error(`studio minigame: ${JSON.stringify(studio)}`);
   // менеджер участков: connected cards, the catalogue with a search, connect one more
   await page.locator('.ed-left button', {hasText: 'Участок карты'}).click();
   studio.areaCards = await page.locator('.ed-props .ed-area-card').count();
@@ -507,19 +519,24 @@ async function minigameCheck(browser, base, errors) {
     const {syncMinigame} = await import('/player/minigame.js');
     document.body.innerHTML = '<div id="ph" style="position:relative;width:390px;height:740px"></div>';
     window.acts = [];
-    syncMinigame(document.getElementById('ph'), {name: 'взлом', kind: 'net', params: '3x3', seed: '42', save: null}, ev => window.acts.push(ev));
+    // the scenarist's look (D-050): title, rules, colours — the colours through the collection's own palette override
+    syncMinigame(document.getElementById('ph'), {name: 'взлом', kind: 'net', params: '3x3', seed: '42', save: null,
+      title: 'Восстанови контур', rules: 'Замкни контур.', colours: {bg: '#203040', lit: '#ffaa00'}}, ev => window.acts.push(ev));
   });
   const frame = page.frameLocator('.ph-mini-frame');
   await frame.locator('#puzzlecanvas').waitFor({timeout: 30000});
   await page.waitForFunction(() => document.querySelector('.ph-mini-state')?.textContent === '', null, {timeout: 30000});
   const size = await frame.locator('#puzzlecanvas').boundingBox();
   await page.screenshot({path: join(OUT, '30-minigame-net.png')});
+  const title = await page.locator('.ph-mini-head b').textContent();
+  const corner = await frame.locator('#puzzlecanvas').evaluate(c => Array.from(c.getContext('2d').getImageData(2, 2, 1, 1).data.slice(0, 3)));
+  if (title !== 'Восстанови контур' || corner.join() !== '32,48,64') throw new Error(`minigame look: title «${title}», corner ${corner}`);
   await page.mouse.click(size.x + size.width / 2, size.y + size.height / 2); // a move (the box is in page coordinates)
   await frame.locator('#solve').evaluate(b => b.click()); // hidden from the player; the check presses it
   await page.waitForFunction(() => window.acts.some(a => a.type === 'minigame-end'), null, {timeout: 15000});
   await page.screenshot({path: join(OUT, '31-minigame-solved.png')});
   const acts = await page.evaluate(() => window.acts.map(a => a.type === 'minigame-save' ? {type: a.type, size: a.save.length} : a));
-  const out = {canvas: [Math.round(size.width), Math.round(size.height)], acts};
+  const out = {canvas: [Math.round(size.width), Math.round(size.height)], corner, acts};
   console.log(`minigame: ${JSON.stringify(out)}`);
   if (!acts.some(a => a.type === 'minigame-end' && a.result === 'solved') || size.width < 100) throw new Error(`minigame: ${JSON.stringify(out)}`);
   await page.close();

@@ -729,3 +729,16 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .ed-code-edit { width: 100%; min-height: 60vh; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; background: #0b120e; color: #e9efe9; border: 1px solid #2c3a32; border-radius: 6px; padding: 10px; tab-size: 2; }
 .ed-code-status.is-bad { color: #ffb4a8; }
 .ed-api p { margin: 4px 0; font-size: 12px; word-break: break-word; }
+
+/* «Мини-игры» in the editor (D-050) and its «👁 Как увидит игрок» */
+.ed-minis { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.ed-mini { border: 1px solid #d5ddd8; border-radius: 8px; padding: 8px 12px; }
+.ed-mini h3 { margin: 0 0 6px; font-size: 1em; }
+.ed-mini-colours { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.ed-mini-colours > span { width: 100%; }
+.ed-mini-colour { display: inline-flex; align-items: center; gap: 4px; }
+.ed-mini-colour input[type=color] { width: 36px; height: 28px; padding: 0; border: 1px solid #9aa9a1; border-radius: 4px; }
+.ed-mini-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.ed-mini-preview { position: fixed; inset: 0; z-index: 2000; background: rgba(0, 0, 0, .55); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.ed-mini-preview-bar { display: flex; gap: 12px; align-items: center; color: #fff; }
+.ed-mini-phone { position: relative; width: min(380px, 94vw); height: min(720px, 86vh); background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); }

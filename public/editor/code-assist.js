@@ -41,7 +41,7 @@ export function apiOptions(ref = API_REFERENCE, tr = k => k) {
 // aware completion (as IntelliSense offers only the members that fit a parameter's type). Free names (‹TIMER›, ‹TEXT›…)
 // get no list.
 const SOCKET_KINDS = {ZONE: ['zone'], ACT: ['activity'], STEP: ['task', 'finish'], CLS: ['class'], TPL: ['class'], ITEM: ['item', 'class'],
-  VAR: ['var'], CHAR: ['character'], OBJ: ['character', 'class', 'item'], IND: ['hud'], CMD: ['cmd'], PROP: ['prop'],
+  VAR: ['var'], CHAR: ['character'], OBJ: ['character', 'class', 'item', 'zone'], IND: ['hud'], KIND: ['minigame'], CMD: ['cmd'], PROP: ['prop'],
   PLACE: ['task', 'zone'], WHERE: ['zone', 'task', 'where'], GOAL: ['task', 'zone', 'character', 'item']};
 const PARAMS = new Map(API_REFERENCE.map(e => [e.name,
   splitArgs(callOf(e.code)).map(a => { const m = /‹([A-Z_]+)›/.exec(a); return m ? SOCKET_KINDS[m[1]] ?? null : null; })]));
@@ -106,10 +106,11 @@ export function idOptions(quest, tr = k => k, kinds = null) {
   add((q.nodes || []).filter(n => n.type === 'finish'), 'finish', n => n.text?.slice(0, 40));
   add(q.vars, 'var', v => v.kind);
   add(q.hud, 'hud');
+  add(q.minigames, 'minigame');
   if (!kinds) for (const c of q.characters || []) for (const cmd of c.commands || []) out.push({label: `${c.id}>${cmd.id}`, type: 'constant', detail: `${tr('cm.id.command')} · ${c.title || c.id}: ${cmd.title || cmd.id}`});
   if (want('cmd') && kinds) { // the command of «enableCommand(obj, cmd)», «onCommand(obj, cmd, …)»: its own id
     const seen = new Set();
-    for (const o of [...(q.characters || []), ...(q.items || [])]) for (const cmd of o.commands || []) {
+    for (const o of [...(q.characters || []), ...(q.items || []), ...(q.zones || [])]) for (const cmd of o.commands || []) {
       if (seen.has(cmd.id)) continue; seen.add(cmd.id);
       out.push({label: String(cmd.id), type: 'constant', detail: `${tr('cm.id.command')} · ${o.title || o.id}: ${cmd.title || cmd.id}`});
     }

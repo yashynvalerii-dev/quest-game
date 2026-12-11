@@ -97,7 +97,7 @@ test('format checks the card fields; the analyzer knows zone buttons', () => {
   assert.equal(validateQuest(quest(HACK)).ok ?? true, true);
   const bad = validateQuest(quest(HACK, {icon: 'x'.repeat(40)}));
   assert.ok(JSON.stringify(bad).includes('zone.card'));
-  const f = logicFindings(quest(`onCommand("door", "nope", function () {});`));
-  assert.ok(f.length > 0, 'an unknown zone button is reported');
-  assert.equal(logicFindings(quest(HACK)).filter(x => /door/.test(JSON.stringify(x)) && x.level === 'error').length, 0);
+  const f = logicFindings(quest(''), `onCommand("door", "nope", function () {});`);
+  assert.ok(f.some(x => x.code === 'an.no-command'), 'an unknown zone button is reported');
+  assert.equal(logicFindings(quest(HACK), HACK).filter(x => x.level === 'error').length, 0);
 });

@@ -61,6 +61,9 @@ await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {items: 'oo
 // K3 zones (2026-11-30)
 await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {zones: [{id: 'z1', title: 'Лес', place: {kind: 'circle', lat: 1, lon: 2, radiusM: 50, playerRadiusM: 10, exitBufferPct: 15}}]})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {zones: 'oops'})));
+// D-050 mini-games of the quest (2026-12-11)
+await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {minigames: [{id: 'hack', kind: 'net', title: 'Взлом'}]})));
+await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {minigames: 'oops'})));
 // K4 characters (2026-11-30)
 await assertSucceeds(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {characters: [{id: 'trader', title: 'Торговец', place: {kind: 'circle', lat: 1, lon: 2, radiusM: 20, playerRadiusM: 10, exitBufferPct: 15}, commands: [{id: 'talk', title: 'Поговорить'}]}]})));
 await assertFails(setDoc(doc(organizer, 'quests', 'q1'), quest('U1', {characters: 'oops'})));
