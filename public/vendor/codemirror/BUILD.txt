@@ -1,0 +1,16 @@
+codemirror 6.0.2 MIT
+@codemirror/autocomplete 6.20.4 MIT
+@codemirror/commands 6.11.2 MIT
+@codemirror/lang-javascript 6.2.5 MIT
+@codemirror/language 6.13.1 MIT
+@codemirror/lint 6.9.8 MIT
+@codemirror/search 6.7.3 MIT
+@codemirror/state 6.7.6 MIT
+@codemirror/view 6.44.3 MIT
+@lezer/common 1.5.7 MIT
+@lezer/highlight 1.2.5 MIT
+@lezer/javascript 1.5.8 MIT
+@lezer/lr 1.4.13 MIT
+crelt 1.0.7 MIT
+style-mod 4.1.5 MIT
+w3c-keyname 2.2.8 MIT
