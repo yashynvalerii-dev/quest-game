@@ -1,7 +1,8 @@
-/* Leaflet.TextPath 1.0.1 — MIT, Makina Corpus — https://github.com/makinacorpus/Leaflet.TextPath (licence: LICENSES.md) */
+/* Leaflet.TextPath 1.3.2 — MIT, Makina Corpus — https://github.com/makinacorpus/Leaflet.TextPath (licence: LICENSES.md) */
 /*
+ * Leaflet.TextPath - Shows text along a polyline
  * Inspired by Tom Mac Wright article :
- * http://mapbox.com/osmdev/2012/11/20/getting-serious-about-svg/
+ * https://web.archive.org/web/20130312131812/http://mapbox.com/osmdev/2012/11/20/getting-serious-about-svg/
  */
 
 (function () {
@@ -21,8 +22,8 @@ var PolylineTextPath = {
 
     onRemove: function (map) {
         map = map || this._map;
-        if (map && this._textNode)
-            map._pathRoot.removeChild(this._textNode);
+        if (map && this._textNode && this._renderer._container)
+            this._renderer._container.removeChild(this._textNode);
         __onRemove.call(this, map);
     },
 
@@ -62,25 +63,30 @@ var PolylineTextPath = {
         };
         options = L.Util.extend(defaults, options);
 
+        /* Remove the current text, if any: a new node is created below for a non-empty text */
+        if (this._textNode && this._textNode.parentNode) {
+            this._renderer._container.removeChild(this._textNode);
+
+            /* delete the node, so it will not be removed a 2nd time if the layer is later removed from the map */
+            delete this._textNode;
+        }
+
         /* If empty text, hide */
         if (!text) {
-            if (this._textNode && this._textNode.parentNode) {
-                this._map._pathRoot.removeChild(this._textNode);
-                
-                /* delete the node, so it will not be removed a 2nd time if the layer is later removed from the map */
-                delete this._textNode;
-            }
             return this;
         }
 
         text = text.replace(/ /g, '\u00A0');  // Non breakable spaces
         var id = 'pathdef-' + L.Util.stamp(this);
-        var svg = this._map._pathRoot;
+        var svg = this._renderer._container;
         this._path.setAttribute('id', id);
 
         if (options.repeat) {
+            if (options.repeat!=true && options.repeat>=1) {
+                text=text.padStart(options.repeat, '\u00A0');
+            }
             /* Compute single pattern length */
-            var pattern = L.Path.prototype._createElement('text');
+            var pattern = L.SVG.create('text');
             for (var attr in options.attributes)
                 pattern.setAttribute(attr, options.attributes[attr]);
             pattern.appendChild(document.createTextNode(text));
@@ -89,14 +95,14 @@ var PolylineTextPath = {
             svg.removeChild(pattern);
 
             /* Create string as long as path */
-            text = new Array(Math.ceil(this._path.getTotalLength() / alength)).join(text);
+            text = new Array(Math.ceil(isNaN(this._path.getTotalLength() / alength) ? 0 : this._path.getTotalLength() / alength)).join(text);
         }
 
         /* Put it along the path using textPath */
-        var textNode = L.Path.prototype._createElement('text'),
-            textPath = L.Path.prototype._createElement('textPath');
+        var textNode = L.SVG.create('text'),
+            textPath = L.SVG.create('textPath');
 
-        var dy = options.offset || this._path.getAttribute('stroke-width');
+        var dy = options.offset != null ? options.offset : this._path.getAttribute('stroke-width');
 
         textPath.setAttributeNS("http://www.w3.org/1999/xlink", "xlink:href", '#'+id);
         textNode.setAttribute('dy', dy);
@@ -121,18 +127,35 @@ var PolylineTextPath = {
             textNode.setAttribute('dx', ((pathLength / 2) - (textLength / 2)));
         }
 
-        /* Initialize mouse events for the additional nodes */
-        if (this.options.clickable) {
-            if (L.Browser.svg || !L.Browser.vml) {
-                textPath.setAttribute('class', 'leaflet-clickable');
+        /* Change label rotation (if required) */
+        if (options.orientation) {
+            var rotateAngle = 0;
+            switch (options.orientation) {
+                case 'flip':
+                    rotateAngle = 180;
+                    break;
+                case 'perpendicular':
+                    rotateAngle = 90;
+                    break;
+                default:
+                    rotateAngle = options.orientation;
             }
 
-            L.DomEvent.on(textNode, 'click', this._onMouseClick, this);
+            var rotatecenterX = (textNode.getBBox().x + textNode.getBBox().width / 2);
+            var rotatecenterY = (textNode.getBBox().y + textNode.getBBox().height / 2);
+            textNode.setAttribute('transform','rotate(' + rotateAngle + ' '  + rotatecenterX + ' ' + rotatecenterY + ')');
+        }
 
-            var events = ['dblclick', 'mousedown', 'mouseover',
+        /* Initialize mouse events for the additional nodes */
+        if (this.options.interactive) {
+            if (L.Browser.svg || !L.Browser.vml) {
+                textPath.setAttribute('class', 'leaflet-interactive');
+            }
+
+            var events = ['click', 'dblclick', 'mousedown', 'mouseover',
                           'mouseout', 'mousemove', 'contextmenu'];
             for (var i = 0; i < events.length; i++) {
-                L.DomEvent.on(textNode, events[i], this._fireMouseEvent, this);
+                L.DomEvent.on(textNode, events[i], this.fire, this);
             }
         }
 
@@ -152,5 +175,7 @@ L.LayerGroup.include({
         return this;
     }
 });
+
+
 
 })();

@@ -247,6 +247,16 @@ async function shots() {
   await shot('17-studio-zones');
   console.log(`studio: ${JSON.stringify(studio)}`);
   if (studio.zones !== 2 || !/нарисованной форме/.test(studio.zoneCard) || !/эту форму/.test(studio.drawMenu) || studio.replace !== 1) throw new Error(`studio zones: ${JSON.stringify(studio)}`);
+  // owner's video 2026-12-11: an edit committed on blur (the GPS margin) must not swallow the click on another zone
+  {
+    const zoneRows = page.locator('.ed-left ol.ed-items').nth(0).locator('li button.ed-task-main');
+    const titles = await zoneRows.allInnerTexts();
+    await zoneRows.nth(0).click();
+    await page.locator('.ed-props input[type=number]').first().fill('9');
+    await zoneRows.nth(1).click();
+    studio.afterBlur = await page.locator('.ed-props h2').first().innerText();
+    if (!studio.afterBlur.includes(titles[1].split('\n')[1] || titles[1])) throw new Error(`studio: a click after an edit was lost ${JSON.stringify({titles, after: studio.afterBlur})}`);
+  }
   // the same «Место» block everywhere: the zone has coordinates and «Править форму на карте»
   studio.placeBlock = await page.locator('.ed-props .ed-place-block').count();
   if (!studio.placeBlock) throw new Error(`studio: no «Место» block ${JSON.stringify(studio)}`);
@@ -334,14 +344,17 @@ async function shots() {
   console.log(`area panel: ${studio.areaPanel}`);
   if (!/Площадь ≈/.test(studio.areaPanel)) throw new Error(`area panel: ${studio.areaPanel}`);
   if (studio.vars !== 1 || studio.items !== 1 || !studio.toolbox || !studio.codeTab || !/Отчёт сборки/.test(studio.report)) throw new Error(`studio: ${JSON.stringify(studio)}`);
+  const studioErrors = await page.locator('.ed-render-error').allInnerTexts();
+  if (studioErrors.length) throw new Error(`studio: editor errors ${studioErrors.join(' | ')}`);
   const status = await page.locator('.ed-area-status').innerText();
   const credit = await page.locator('.leaflet-control-attribution').innerText();
   const editor = await editorCheck(browser, base, errors);
   const lab = await labCheck(browser, base, shot, errors);
   const minigame = await minigameCheck(browser, base, errors);
+  const lineZone = await lineZoneCheck(browser, base, errors);
   await browser.close();
   server.close();
-  const report = {status, credit, probes, texts, studio, editor, lab, minigame, errors};
+  const report = {status, credit, probes, texts, studio, editor, lab, minigame, lineZone, errors};
   writeFileSync(join(OUT, 'probes.json'), assertSafe(JSON.stringify(report, null, 2)) + '\n');
   console.log(`status: ${status}; probes with a card: ${probes.filter(p => p.card).length}/${probes.length}; page errors: ${errors.length}`);
   if (errors.length) throw new Error(`page errors: ${errors.join(' | ')}`);
@@ -514,6 +527,26 @@ async function labCheck(browser, base, shotOf, errors) {
 
 // D-024: a mini-game of Simon Tatham's collection (WebAssembly) in a phone-sized frame — it loads, a move reaches the
 // game as progress, a solved puzzle reaches the game as «solved» (the collection's own «Solve» presses the end here).
+// Owner's video 2026-12-11: with a titled line zone the map failed on every redraw and the properties panel stayed on
+// the old zone. Switching zones must switch the panel, with no editor error shown.
+async function lineZoneCheck(browser, base, errors) {
+  const page = await browser.newPage({viewport: {width: 1440, height: 860}, deviceScaleFactor: 1});
+  page.on('pageerror', e => errors.push(`line zone: ${e}`));
+  await page.goto(`${base}/harness.html?line`);
+  await page.waitForFunction(() => window.ready === true || window.failed, null, {timeout: 60000});
+  const rows = page.locator('.ed-left ol.ed-items').nth(0).locator('li button.ed-task-main');
+  const seen = [];
+  for (const i of [0, 1, 0, 1]) { await rows.nth(i).click(); await page.waitForTimeout(200); seen.push(await page.locator('.ed-props h2').first().innerText()); }
+  const renderErrors = await page.locator('.ed-render-error').allInnerTexts();
+  const text = await page.locator('.ed-map textPath').count();
+  await page.screenshot({path: join(OUT, '32-line-zone.png')});
+  const out = {seen, renderErrors, text};
+  console.log(`line zone: ${JSON.stringify(out)}`);
+  await page.close();
+  if (seen.join('|') !== '◎ Терминал|◎ Дверь|◎ Терминал|◎ Дверь' || renderErrors.length || !text) throw new Error(`line zone: ${JSON.stringify(out)}`);
+  return out;
+}
+
 async function minigameCheck(browser, base, errors) {
   const page = await browser.newPage({viewport: {width: 390, height: 780}, deviceScaleFactor: 2});
   page.on('pageerror', e => errors.push(`minigame: ${e}`));

@@ -742,3 +742,4 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .ed-mini-preview { position: fixed; inset: 0; z-index: 2000; background: rgba(0, 0, 0, .55); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
 .ed-mini-preview-bar { display: flex; gap: 12px; align-items: center; color: #fff; }
 .ed-mini-phone { position: relative; width: min(380px, 94vw); height: min(720px, 86vh); background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); }
+.ed-render-error { margin: 0 0 4px; padding: 4px 8px; border-radius: 6px; background: #fff0f0; color: #a61e1e; font-size: .9em; }
