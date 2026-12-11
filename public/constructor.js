@@ -216,7 +216,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     quest = next;
     dirty = true;
     report = null;
-    guarded('list', renderList); guarded('map', renderMap); guarded('issues', renderIssues); guarded('hint', renderHint);
+    guarded('list', renderList); guarded('issues', renderIssues); guarded('hint', renderHint);
+    // the map is not rebuilt under a press: a field committed on blur when the organizer presses a pin of the map would
+    // take the pin away under the mouse and the drag would never start (owner's video 2026-12-12) — after the release
+    if (pressing) mapStale = true; else guarded('map', renderMap);
     if (props) guarded('props', renderProps);
     showRenderErrors();
     scheduleSave();
@@ -276,6 +279,17 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       if (selected !== key) select(key);
     };
   }
+  // A press in the editor (mouse, pen, finger): views that would be rebuilt under it wait for the release.
+  let pressing = false, mapStale = false;
+  root.addEventListener('pointerdown', () => { pressing = true; }, true);
+  // after the release has been handled (Leaflet ends a drag on mouseup, after pointerup): then the deferred map
+  const release = () => {
+    if (!pressing) return;
+    pressing = false;
+    setTimeout(() => { if (!pressing && mapStale && root.isConnected) { mapStale = false; guarded('map', renderMap); showRenderErrors(); } }, 0);
+  };
+  window.addEventListener('pointerup', release, true);
+  window.addEventListener('pointercancel', release, true);
   let renderErrors = [];
   function guarded(part, fn) {
     try { fn(); } catch (error) {
@@ -1323,8 +1337,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const cm = add(L.marker([cp.lat, cp.lon], {pane, draggable: true, keyboard: true, title: c.title || c.id,
         icon: L.divIcon({className: '', html: `<span class="ed-char-pin${isSel ? ' is-selected' : ''}">${c.icon || '🧑'}</span>`, iconSize: [30, 30], iconAnchor: [15, 15]})}));
       cm.on('click', () => select(`char:${c.id}`));
+      // the place as it is now (a field may have been committed since this pin was drawn), moved to the new point
       cm.on('dragend', () => { const ll = cm.getLatLng(); selected = `char:${c.id}`;
-        updateChar(c.id, {place: {...cp, ...(byContour(cp) ? {...circlePlace(cp), radiusM: 20} : {}), lat: E.round(ll.lat), lon: E.round(ll.lng)}}); });
+        const now = (quest.characters || []).find(x => x.id === c.id)?.place || cp;
+        updateChar(c.id, {place: {...now, ...(byContour(now) ? {...circlePlace(now), radiusM: 20} : {}), lat: E.round(ll.lat), lon: E.round(ll.lng)}}); });
     }
     for (const z of quest.zones || []) {
       const {name: pane, renderer} = paneOf('zones');
@@ -1351,7 +1367,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       zm.on('click', () => select(`zone:${z.id}`));
       // a moved contour zone becomes a circle at the new point (its object stayed where it was)
       zm.on('dragend', () => { const ll = zm.getLatLng(); selected = `zone:${z.id}`;
-        updateZone(z.id, {place: {...zp, ...(byContour(zp) ? {...circlePlace(zp), radiusM: ZONE_DEFAULTS.radiusM} : {}), lat: E.round(ll.lat), lon: E.round(ll.lng)}}); });
+        const now = (quest.zones || []).find(x => x.id === z.id)?.place || zp;
+        updateZone(z.id, {place: {...now, ...(byContour(now) ? {...circlePlace(now), radiusM: ZONE_DEFAULTS.radiusM} : {}), lat: E.round(ll.lat), lon: E.round(ll.lng)}}); });
     }
     // K3.3: what Broker would build for the new order — the real rectangle (rounded outwards), red dashed
     if (draft?.estimate?.bbox || draft?.bbox) {
