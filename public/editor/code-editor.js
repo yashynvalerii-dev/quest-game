@@ -3,7 +3,7 @@
 // and hints: the game API with its block's description, the quest's ids inside strings (Ctrl+Space, or by typing),
 // errors underlined in place. Loaded only when the «Код JS» tab opens; without it the plain text box stays.
 import {t} from '../i18n.js';
-import {apiOptions, idOptions, diagnosticsOf} from './code-assist.js';
+import {apiOptions, idOptions, diagnosticsOf, callContext, paramKinds, isFreeParam as PARAM_FREE} from './code-assist.js';
 
 const PHRASE_KEYS = ['Find', 'Replace', 'next', 'previous', 'all', 'match case', 'regexp', 'by word', 'replace', 'replace all', 'close',
   'Go to line', 'go', 'Folded lines', 'Unfolded lines', 'to', 'folded code', 'unfold', 'fold code', 'unfold code', 'Diagnostics', 'No diagnostics',
@@ -38,7 +38,11 @@ export async function mountCodeEditor(host, {code = '', readOnly = false, quest 
     if (node.name === 'String') { // inside "…": the quest's ids
       const from = node.from + 1;
       if (ctx.pos < from) return null;
-      return {from, options: idOptions(quest(), t), validFor: /^[\w#.>-]*$/};
+      // context-aware: only what this parameter takes (onEnter → zones); unknown call → everything
+      const at = callContext(ctx.state.sliceDoc(0, node.from));
+      const kinds = at ? paramKinds(at.name, at.index) : null;
+      if (at && PARAM_FREE(at.name, at.index)) return null; // a free name (a timer, a text): nothing to offer
+      return {from, options: idOptions(quest(), t, kinds), validFor: /^[\w#.>-]*$/};
     }
     const word = ctx.matchBefore(/[A-Za-z_]\w*/);
     if (!word && !ctx.explicit) return null;

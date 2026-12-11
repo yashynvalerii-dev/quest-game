@@ -574,6 +574,8 @@ export default Object.freeze({
   'cm.id.var': 'переменная',
   'cm.id.hud': 'индикатор',
   'cm.id.command': 'кнопка',
+  'cm.id.prop': 'свойство',
+  'cm.id.player': 'рюкзак игрока',
   'cm.Find': 'Найти',
   'cm.Replace': 'Заменить',
   'cm.next': 'дальше',

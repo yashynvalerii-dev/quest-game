@@ -194,7 +194,7 @@ async function shots() {
   studio.apiHint = (await page.locator('.cm-tooltip-autocomplete').innerText()).replace(/\s+/g, ' ').slice(0, 120);
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+A');
-  await page.keyboard.insertText('say("');
+  await page.keyboard.insertText('get("'); // context-aware: get() takes a variable — only the quest's variables are offered
   await page.keyboard.press('Control+Space');
   await page.waitForSelector('.cm-tooltip-autocomplete', {timeout: 10000});
   studio.idHint = (await page.locator('.cm-tooltip-autocomplete').innerText()).replace(/\s+/g, ' ').slice(0, 160);

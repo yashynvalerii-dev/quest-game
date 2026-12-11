@@ -43,3 +43,25 @@ test('findings are placed: a syntax error at its line, a finding at the quoted i
   assert.equal(code.slice(d[1].from, d[1].to), '"t9"');
   assert.equal(d[1].severity, 'error');
 });
+
+test('context-aware ids: each parameter offers only what it takes', async () => {
+  const {callContext, paramKinds, isFreeParam} = await import('../public/editor/code-assist.js');
+  assert.deepEqual(callContext('onEnter('), {name: 'onEnter', index: 0});
+  assert.deepEqual(callContext('x = 1;\nmoveTo("npc1", '), {name: 'moveTo', index: 1});
+  assert.deepEqual(callContext('if (taskOpen("t1") && countOf('), {name: 'countOf', index: 0});
+  assert.deepEqual(callContext('say(get("a") + ", " + itemTitle('), {name: 'itemTitle', index: 0});
+  assert.equal(callContext('var a = '), null);
+  assert.deepEqual(paramKinds('onEnter', 0), ['zone']);
+  assert.deepEqual(paramKinds('startActivity', 0), ['activity']);
+  assert.ok(paramKinds('completeTask', 0).includes('task'));
+  assert.deepEqual(paramKinds('countOf', 0), ['class']);
+  assert.deepEqual(paramKinds('get', 0), ['var']);
+  assert.ok(isFreeParam('timer', 0), 'a timer name is free');
+  assert.equal(paramKinds('nosuch', 0), null);
+  const q = {zones: [{id: 'zone1', title: 'Свалка'}], activities: [{id: 'a1', title: 'Сбор'}], items: [{id: 'class1', title: 'Металлолом'}],
+    vars: [{id: 'coins', kind: 'number'}], characters: [{id: 'npc1', title: 'Торговец', props: {reputation: 0}, commands: [{id: 'buy', title: 'Купить'}]}]};
+  assert.deepEqual(idOptions(q, k => k, ['zone']).map(o => o.label), ['zone1']);
+  assert.deepEqual(idOptions(q, k => k, ['cmd']).map(o => o.label), ['buy']);
+  assert.deepEqual(idOptions(q, k => k, ['prop']).map(o => o.label), ['reputation']);
+  assert.ok(idOptions(q, k => k, paramKinds('moveTo', 1)).some(o => o.label === 'player'));
+});
