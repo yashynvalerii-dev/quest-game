@@ -206,7 +206,7 @@
     "pmap": {
       "normal": {
         "street": 3,
-        "place": 5
+        "place": 4
       },
       "me": 1,
       "tools": 2,
@@ -266,7 +266,8 @@
       "ok",
       "ok"
     ],
-    "dragsOk": true
+    "dragsOk": true,
+    "pinOnTop": "pin"
   },
   "errors": []
 }
