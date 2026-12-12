@@ -462,6 +462,13 @@ export function apply(quest, prev, event) {
       break;
     }
 
+    case 'focus': {
+      // D-057: the player pins the goal he follows (📌, the tracked quest of Witcher 3 / RDR2); only an open task
+      const id = String(event.node ?? '');
+      if (!st.active[id] || st.active[id].type !== 'task') { refuse('not-open'); break; }
+      st.focus = id;
+      break;
+    }
     case 'dismiss': {
       // «Ознакомлен» on a notification of «Сейчас» (QA 2026-12-09): only what is shown goes; the history, the result
       // and its consequences stay. Kept in the save — a closed one does not come back after a reload
@@ -1230,6 +1237,8 @@ export function viewOf(quest, st) {
         checks: checksOf(node).map(c => ({kind: c.kind, state: a.checks[c.kind] || null, confirm: c.confirm})),
         need: need(node), inside: a.inside, distance: a.distance, attempts: a.attempts,
         since: a.since, progress: progressView(st, id), ready: progressReady(st, id),
+        // D-057: its activity (the tracker groups and orders goals: main ones first)
+        activity: node.activity || null, main: Boolean((quest.activities || []).find(x => x.id === node.activity)?.main),
       });
     } else if (a.type === 'choice') {
       items.push({id, kind: 'choice', title: node.title || '', text: node.text || '',
@@ -1262,6 +1271,7 @@ export function viewOf(quest, st) {
             progress: progressView(st, n.id), ready: progressReady(st, n.id)})),
         kp: s.kp || [], log: s.log || [], history: s.history || []};
     }),
+    focusPref: st.focus ?? null, // D-057: the goal the player pinned (if still open — player/goals.js decides)
     items, points: (settings.scoring || 'none') === 'none' && !(quest.activities || []).some(a => a.scoring && a.scoring !== 'none') ? null : st.points, startedAt: st.startedAt,
     waiting: Object.keys(st.waiting).length > 0 && !items.length && !Object.keys(st.asks || {}).length,
     // K4: characters on the map (shown), and what is near the player with its buttons

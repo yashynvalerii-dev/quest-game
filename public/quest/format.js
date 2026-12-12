@@ -291,6 +291,8 @@ function checkActivities(quest, nodes, err, warn) {
     if (a.launch !== undefined && !SUPPORTED.launch.includes(a.launch)) err('activity.launch', undefined, {id});
     if (a.timeLimit !== undefined && !(Number.isInteger(a.timeLimit) && a.timeLimit >= 1 && a.timeLimit <= LIMITS.timerSeconds)) err('activity.time-limit', undefined, {id});
     if (a.repeat !== undefined && typeof a.repeat !== 'boolean') err('activity.repeat', undefined, {id});
+    // D-057: a main activity stands first in the player's goal tracker
+    if (a.main !== undefined && typeof a.main !== 'boolean') err('activity.repeat', undefined, {id});
     if (a.scoring !== undefined && !SUPPORTED.scoring.includes(a.scoring)) err('activity.scoring', undefined, {id});
     // the card of the quest log (D-043): customer, reward, abandon from the card and its warning
     if (a.customer !== undefined && !(quest.characters || []).some(c => c?.id === a.customer)) err('activity.customer', undefined, {id, customer: String(a.customer)});
