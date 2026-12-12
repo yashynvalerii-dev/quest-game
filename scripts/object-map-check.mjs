@@ -583,15 +583,25 @@ async function lineZoneCheck(browser, base, errors) {
       return {pinIsCircle: centres.includes(pin), savedIsPin: s6 === pin, pin};
     })()}), midFollows));
   }
+  // owner's video 2026-12-12: after the map was panned north the pin slipped under the zone's circle (negative z-index)
+  await page.evaluate(() => window.__map.setView([50.9760, 11.0297], 18));
+  for (let i = 0; i < 12; i++) await page.evaluate(() => window.__map.panBy([0, -100], {animate: false}));
+  await page.waitForTimeout(300);
+  const pinOnTop = await page.evaluate(() => {
+    const el = document.querySelector('.leaflet-marker-icon[title="Дверь"]'); if (!el) return 'no pin';
+    const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    return el.contains(hit) ? 'pin' : `${hit?.tagName} (z ${el.style.zIndex})`;
+  });
   const pins = drags.map(d => d.pin);
   const dragsOk = drags.every(d => d.pinIsCircle && d.savedIsPin && d.midFollows) && new Set(pins).size === pins.length;
   const out = {seen, renderErrors, text, moved: Boolean(before && after && before !== after), marginKept: margin.includes('7'),
-    drags: drags.map(d => (d.pinIsCircle && d.savedIsPin && d.midFollows ? 'ok' : `pin=circle ${d.pinIsCircle}, saved=pin ${d.savedIsPin}, follows ${d.midFollows}`)), dragsOk}; // no coordinates in the report
+    drags: drags.map(d => (d.pinIsCircle && d.savedIsPin && d.midFollows ? 'ok' : `pin=circle ${d.pinIsCircle}, saved=pin ${d.savedIsPin}, follows ${d.midFollows}`)), dragsOk, pinOnTop}; // no coordinates in the report
   console.log(`line zone: ${JSON.stringify(out)}`);
   await page.close();
   if (seen.join('|') !== '◎ Терминал|◎ Дверь|◎ Терминал|◎ Дверь' || renderErrors.length || !text) throw new Error(`line zone: ${JSON.stringify(out)}`);
   if (!out.moved || !out.marginKept) throw new Error(`line zone drag after an edit: ${JSON.stringify(out)}`);
   if (!dragsOk) throw new Error(`ten drags: ${JSON.stringify(out.drags)}`);
+  if (pinOnTop !== 'pin') throw new Error(`pin under the shapes after panning north: ${pinOnTop}`);
   return out;
 }
 

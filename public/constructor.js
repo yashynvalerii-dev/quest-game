@@ -38,6 +38,11 @@ import {verdictOf, bboxOf, freezeOk, sizeText as bytesText, withOrder, ORDER_DON
 import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
 
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/';
+// Pins share a pane with the shapes of their layer (one layer = one row of the layer panel). Leaflet gives a marker the
+// CSS z-index of its pixel row (to stack markers north-to-south); north of where the view was first set that number
+// is negative and the pin slips under the shapes' SVG: a press on the pin catches the zone's circle and pans the map
+// (owner's video 2026-12-12). zIndexOffset (Leaflet's own option) keeps every pin above the shapes.
+const PIN_Z = 1000000;
 const START_VIEW = {lat: 50.98, lon: 11.03, zoom: 12}; // Erfurt, Thuringia — where the field tests are
 const SAVE_DELAY_MS = 1000;
 const LAYERS_KEY = 'quest-game.layers.'; // + quest id. Per-viewer convenience only: the organizer's layer panel
@@ -1316,7 +1321,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         if (isSel) editForm(tk.id, tk.place, tbody, null, place => apply(E.updateTask(quest, tk.id, {place}), {props: true}));
       }
       const marker = add(L.marker(at, {
-        pane, draggable: true, keyboard: true, title: tk.title || t('ed.untitled'), alt: `${i + 1}`,
+        pane, zIndexOffset: PIN_Z, draggable: true, keyboard: true, title: tk.title || t('ed.untitled'), alt: `${i + 1}`,
         icon: L.divIcon({className: '', html: `<span class="ed-pin${isSel ? ' is-selected' : ''}"><b>${i + 1}</b></span>`, iconSize: [34, 34], iconAnchor: [17, 34]}),
       }));
       marker.on('click', () => select(tk.id));
@@ -1342,7 +1347,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       const cring = byContour(cp) ? null : add(L.circle([cp.lat, cp.lon], {pane, renderer, radius: zoneRadius(cp), color: '#a61e4d', weight: 1.5, dashArray: '4 6', fill: false, interactive: false}));
       const cbody = byContour(cp) ? null : add(L.circle([cp.lat, cp.lon], {...cstyle, radius: cp.radiusM}));
       editForm(`char:${c.id}`, cp, cbody, editing === `char:${c.id}` && cp.shape?.type === 'area' ? add(L.polygon(cp.shape.rings, {...cstyle, fillOpacity: 0})) : null, place => updateChar(c.id, {place}));
-      const cm = add(L.marker([cp.lat, cp.lon], {pane, draggable: true, keyboard: true, title: c.title || c.id,
+      const cm = add(L.marker([cp.lat, cp.lon], {pane, zIndexOffset: PIN_Z, draggable: true, keyboard: true, title: c.title || c.id,
         icon: L.divIcon({className: '', html: `<span class="ed-char-pin${isSel ? ' is-selected' : ''}">${c.icon || '🧑'}</span>`, iconSize: [30, 30], iconAnchor: [15, 15]})}));
       cm.on('click', () => select(`char:${c.id}`));
       followPin(cm, [cring, cbody]);
@@ -1371,7 +1376,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       }
       // «Править форму»: the corners (or the radius) of the selected zone move; one outer ring, no holes
       if (isSel) editForm(`zone:${z.id}`, zp, byContour(zp) ? null : body, byContour(zp) ? body : null, place => updateZone(z.id, {place}));
-      const zm = add(L.marker([zp.lat, zp.lon], {pane, draggable: true, keyboard: true, title: z.title || z.id,
+      const zm = add(L.marker([zp.lat, zp.lon], {pane, zIndexOffset: PIN_Z, draggable: true, keyboard: true, title: z.title || z.id,
         icon: L.divIcon({className: '', html: `<span class="ed-zone-pin${isSel ? ' is-selected' : ''}">◎</span>`, iconSize: [26, 26], iconAnchor: [13, 13]})}));
       zm.on('click', () => select(`zone:${z.id}`));
       followPin(zm, byContour(zp) ? [] : [ring, body]);
