@@ -521,6 +521,9 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 /* The player's map in the phone (Э2 step 3); --pm-scale — the player's size setting */
 .ph-body.is-map { padding: 0; overflow: hidden; }
 .ph-map, .pmap { position: relative; flex: 1; display: flex; min-height: 0; }
+/* Leaflet's panes and controls carry z-index 400–1000; without their own stacking context they rose above the phone's
+   popup (30) and mini-game (40) on the «Карта» tab (scenarist's report 2026-12-12). isolation keeps them inside the map. */
+.ph-map { isolation: isolate; }
 .pmap-map { flex: 1; min-height: 0; background: #f2efe9; }
 .pmap-panel { position: absolute; top: 8px; right: 8px; left: 8px; z-index: 800; background: #fff; color: #14231c;
   border-radius: 12px; padding: 10px; box-shadow: 0 4px 16px rgba(0,0,0,.25); display: grid; gap: 8px; font-size: calc(14px * var(--pm-scale, 1)); }
