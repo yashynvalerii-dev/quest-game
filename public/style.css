@@ -427,6 +427,23 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .phone button:not(:disabled):active, .phone button.is-pressed { transform: scale(.96); filter: brightness(.82); }
 .phone button.is-pressed { box-shadow: inset 0 0 0 2px rgba(20, 35, 28, .35); }
 .phone button:disabled:not(.is-pressed) { opacity: .45; cursor: not-allowed; filter: grayscale(.6); }
+/* D-057: the goal tracker — the goal in focus, its steps, the other goals as rows, idle neighbours as a line */
+.ph-card.is-focus { border-left: 4px solid #c98a12; }
+.ph-steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: #4b5a51; }
+.ph-steps li.is-done { color: #2f9e44; }
+.ph-steps li.is-failed { color: #c92a2a; }
+.ph-steps li.is-focus { color: #14231c; font-weight: 700; }
+.ph-goals { display: flex; flex-direction: column; gap: 6px; }
+.ph-goals-head { color: #4b5a51; padding: 0 4px; }
+.ph-goal-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 12px; text-align: left;
+  border: 1px solid #e3e7e1; border-radius: 10px; background: #fff; color: #14231c; font: inherit; cursor: pointer;
+}
+.ph-goal-row.is-main { border-left: 4px solid #c98a12; }
+.ph-goal-row small { color: #4b5a51; white-space: nowrap; }
+.ph-goal-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-near-line { margin: 0; padding: 0 4px; color: #4b5a51; font-size: 14px; }
+.ph-recap-head { color: #4b5a51; }
 .ph-group { padding: 8px 4px 0; color: #4b5a51; display: flex; flex-direction: column; gap: 2px; }
 .ph-distance { font-weight: 700; color: #1c6b46; }
 .ph-hint-line, .ph-need, .ph-eggs { color: #6b776f; font-size: 13px; }

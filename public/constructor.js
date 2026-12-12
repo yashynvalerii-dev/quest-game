@@ -1911,6 +1911,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(a.repeat), onchange: e => up({repeat: e.target.checked || undefined})}),
         ' ', t('ed.act.repeat')),
       h('small', {}, t('ed.act.repeat-hint')),
+      h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(a.main), onchange: e => up({main: e.target.checked || undefined})}),
+        ' ', t('ed.act.main')),
+      h('small', {}, t('ed.act.main-hint')),
       // the card in the player's quest log (D-043)
       h('h3', {}, t('ed.act.card')),
       h('div', {class: 'ed-field', 'data-help': 'act-customer'}, h('span', {}, t('ed.act.customer')),

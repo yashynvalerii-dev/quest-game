@@ -4,6 +4,7 @@
 // (public/engine/game.js viewOf) and reports actions — it never changes the game itself.
 import {h} from '../ui/h.js';
 import {badgeText} from './invites.js';
+import {goalsOf, stepsOf, knownDistance, recapOf} from './goals.js';
 import {pic, withPic} from '../ui/emoji.js';
 import {t} from '../i18n.js';
 import {hudShown} from '../engine/hud.js';
@@ -243,8 +244,38 @@ function nowView(opts, kept) {
       h('div', {class: 'ph-options'}, q.options.map((o, i) => h('button', {type: 'button', class: 'button',
         onclick: () => act({type: 'answer', ask: q.id, option: i})}, o)))));
   }
-  // K4: who and what is near — with their buttons (a command «с чем» opens its list of targets)
-  for (const o of (view.near || []).filter(x => !(x.kind === 'char' && asking.has(x.id)))) {
+  // choices of the story («развилка»): a decision waits — as a question, before the goals
+  for (const it of view.items.filter(x => x.kind === 'choice')) {
+    out.push(h('div', {class: 'ph-card'}, h('h3', {}, it.title || t('play.choice')), it.text ? h('p', {}, it.text) : null,
+      h('div', {class: 'ph-options'}, it.options.map(o => h('button', {type: 'button', class: 'button',
+        onclick: () => act({type: 'choose', node: it.id, option: o.id})}, o.title)))));
+  }
+  // D-057: the goal tracker — the goal in focus as a card (with its activity's steps), the others as rows; a task the
+  // player stands at is always a full card (its buttons are needed now)
+  const goals = goalsOf(view);
+  if (goals.focus) {
+    const steps = stepsOf(view, goals.focus);
+    out.push(taskCard(goals.focus, act, kept, opts, {focus: view.items.filter(x => x.kind === 'task').length > 1, steps}));
+  }
+  for (const it of view.items.filter(x => x.kind === 'task' && x !== goals.focus && x.inside)) out.push(taskCard(it, act, kept, opts));
+  const rows = goals.rows.filter(x => !x.inside);
+  if (rows.length || goals.more) {
+    out.push(h('div', {class: 'ph-goals'}, h('small', {class: 'ph-goals-head'}, t('play.goals.other')),
+      rows.map(g => { const d = knownDistance(g);
+        return h('button', {type: 'button', class: `ph-goal-row${g.main ? ' is-main' : ''}`, title: t('play.goals.pin'),
+          onclick: () => act({type: 'focus', node: g.id})},
+        h('span', {class: 'ph-goal-title'}, g.title || t('play.task')), d !== null ? h('small', {}, t('play.goals.dist', roundDistance(d))) : null); }),
+      goals.more ? h('button', {type: 'button', class: 'linklike', onclick: () => opts.onTab?.('quests')}, t('play.goals.more', goals.more)) : null));
+  }
+  for (const it of view.items.filter(x => x.kind === 'parallel')) {
+    out.push(h('div', {class: 'ph-group'}, h('b', {}, it.title), it.text ? h('p', {}, it.text) : null,
+      h('small', {}, t('play.parallel', it.count, it.target))));
+  }
+  // K4: who and what is near — with their buttons (a command «с чем» opens its list of targets). D-057: one with
+  // nothing to do (no buttons, no text) takes no card — a line «Рядом: …» (an NPC without «!» in MMOs)
+  const near = (view.near || []).filter(x => !(x.kind === 'char' && asking.has(x.id)));
+  const idle = near.filter(o => o.kind !== 'zone' && !o.commands.length && !o.text);
+  for (const o of near.filter(x => !idle.includes(x))) {
     // a zone as an object (D-049): «в зоне», its story state, «заблокировано» — the buttons wait while locked
     const zone = o.kind === 'zone';
     out.push(h('div', {class: `ph-card ph-near${zone ? ` ph-zone is-${o.locked ? 'locked' : o.state}` : ''}`}, h('h3', {}, withPic(o.icon, o.title)),
@@ -252,21 +283,13 @@ function nowView(opts, kept) {
       o.text ? h('p', {}, o.text) : null,
       o.commands.length ? (zone && o.locked ? h('div', {class: 'ph-cmds is-locked'}, o.commands.map(c => h('button', {type: 'button', class: 'button', disabled: true}, c.title || c.id))) : commandButtons(o, act)) : null));
   }
-  if (!view.items.length && !(view.asks || []).length && !(view.near || []).length) out.push(h('div', {class: 'ph-card'}, h('p', {}, view.waiting ? t('play.waiting') : t('play.nothing'))));
-  for (const it of view.items) {
-    if (it.kind === 'parallel') {
-      out.push(h('div', {class: 'ph-group'}, h('b', {}, it.title), it.text ? h('p', {}, it.text) : null,
-        h('small', {}, t('play.parallel', it.count, it.target))));
-      continue;
-    }
-    if (it.kind === 'choice') {
-      out.push(h('div', {class: 'ph-card'}, h('h3', {}, it.title || t('play.choice')), it.text ? h('p', {}, it.text) : null,
-        h('div', {class: 'ph-options'}, it.options.map(o => h('button', {type: 'button', class: 'button',
-          onclick: () => act({type: 'choose', node: it.id, option: o.id})}, o.title)))));
-      continue;
-    }
-    out.push(taskCard(it, act, kept, opts));
+  // nothing open: the last story line instead of «nothing to do» (a recap), so the player keeps the thread
+  if (!view.items.length && !(view.asks || []).length && near.length === idle.length) {
+    const recap = view.waiting ? '' : recapOf(opts.diary);
+    out.push(h('div', {class: 'ph-card'}, recap ? [h('small', {class: 'ph-recap-head'}, t('play.recap')), h('p', {}, recap)]
+      : h('p', {}, view.waiting ? t('play.waiting') : t('play.nothing'))));
   }
+  if (idle.length) out.push(h('p', {class: 'ph-near-line'}, t('play.near-line'), ' ', idle.map((o, i) => [i ? ', ' : '', withPic(o.icon, o.title)])));
   return h('div', {class: 'ph-now'}, out);
 }
 
@@ -284,8 +307,11 @@ function packLine(pk, opts) {
       'aria-valuenow': pct === null ? null : String(pct)}, h('i', {style: {width: pct === null ? '40%' : `${pct}%`}})));
 }
 
-function taskCard(it, act, kept, opts) {
-  const parts = [h('h3', {}, it.title || t('play.task')), h('p', {}, it.text), ...progressLines(it)];
+function taskCard(it, act, kept, opts, {focus = false, steps = null} = {}) {
+  const parts = [h('h3', {}, focus ? `📌 ${it.title || t('play.task')}` : it.title || t('play.task')), h('p', {}, it.text), ...progressLines(it)];
+  // D-057: the steps of its activity (only those the player knows) — the checklist of the tracked quest
+  if (steps) parts.push(h('ul', {class: 'ph-steps', 'aria-label': steps.title}, steps.steps.map(x =>
+    h('li', {class: x.done === 'ok' ? 'is-done' : x.done === 'failed' ? 'is-failed' : x.focus ? 'is-focus' : ''}, x.done === 'ok' ? '✓ ' : x.done === 'failed' ? '✖ ' : '○ ', x.title || t('play.task')))));
   // What the player sees on the way is the organizer's choice per task (text / map point / distance) — the distance
   // is shown only in the "distance" mode, and only once.
   if (it.show === 'map-point') {
@@ -317,7 +343,7 @@ function taskCard(it, act, kept, opts) {
       done ? t('play.check.done') : [h('div', {class: 'ph-row'}, input, h('button', {type: 'button', class: 'button', onclick: send}, t('play.send'))),
         c.state === 'wrong' ? h('small', {class: 'ph-wrong'}, t('play.wrong', it.attempts)) : null]));
   }
-  return h('div', {class: `ph-card${it.inside ? ' is-here' : ''}`}, parts);
+  return h('div', {class: `ph-card${it.inside ? ' is-here' : ''}${focus ? ' is-focus' : ''}`}, parts);
 }
 
 /** K4: the buttons of a character or an item; «с чем» → a list of targets to tap. */

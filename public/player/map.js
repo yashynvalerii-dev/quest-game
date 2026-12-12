@@ -13,9 +13,10 @@ import {zoneOutline} from '../engine/shape.js';
 import {playerPlaces, loadMapSettings, saveMapSettings, SIZES} from './mapdata.js';
 import {createFogLayer} from '../map/foglayer.js';
 import {spotsOf} from './invites.js';
+import {goalsOf} from './goals.js';
 import {goalDistance} from '../engine/nav.js';
 
-const COLOR = {active: '#e67700', done: '#868e96'};
+const COLOR = {active: '#e67700', other: '#d9a066', done: '#868e96'};
 
 /**
  * host — a DOM element that lives as long as the map (the phone screen re-renders around it).
@@ -153,8 +154,10 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   }
 
   function drawPlaces(view, state) {
-    const list = playerPlaces(quest, view, state);
-    const spotList = spotsOf(view, list.filter(p => p.status === 'active').map(p => p.id));
+    // D-057: the goal in focus is bright, the other open goals are muted (the tracked quest of Witcher 3 / RDR2)
+    const focusId = goalsOf(view).focus?.id ?? null;
+    const list = playerPlaces(quest, view, state).map(p => (p.status === 'active' && p.id !== focusId ? {...p, status: 'other'} : p));
+    const spotList = spotsOf(view, list.filter(p => p.status !== 'done').map(p => p.id));
     const sig = JSON.stringify([spotList.map(x => [x.key, x.ready, x.place.lat, x.place.lon]), settings.size, list.map(p => [p.id, p.status]), (view?.onMap || []).map(i => i.id + i.at), (view?.zones || []).map(z => [z.id, z.inside, z.state, z.locked]), (view?.chars || []).map(c => [c.id, c.near, c.place?.lat, c.place?.lon]), view?.nav?.marker ?? null]);
     if (sig === placesSig) return;
     placesSig = sig;
@@ -194,7 +197,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     // K4: characters — their emoji and name where they stand
     const people = (view?.chars || []).filter(c => Number.isFinite(c.place?.lat)).map(c => ({kind: 'label', text: c.title, icon: c.icon, at: [c.place.lat, c.place.lon]}));
     texts.setGame([...gameBase, ...goal, ...teamTexts, ...things, ...people, ...(view?.zones || []).filter(z => z.title).map(z => ({kind: 'label', text: z.title, at: [z.place.lat, z.place.lon]})),
-      ...list.filter(p => p.status === 'active' && p.title)
+      ...list.filter(p => p.status !== 'done' && p.title)
       .map(p => ({kind: 'label', text: p.title, at: [p.place.lat, p.place.lon]}))]);
   }
 
