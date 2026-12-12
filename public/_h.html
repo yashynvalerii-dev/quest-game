@@ -1,0 +1,18 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><link rel="stylesheet" href="/style.css"></head>
+<body><main id="ed" class="editor"></main>
+<script type="module">
+import {constructorView, loadLeaflet} from '/constructor.js';
+import {createQuest} from '/quest/edit.js';
+try {
+  const quest = createQuest('T', 'q-t');
+  quest.settings.areas = [];
+  const c = (id, lat, lon, r) => ({id, title: id, visible: false, place: {kind: 'circle', lat, lon, radiusM: r, playerRadiusM: 10, exitBufferPct: 15}});
+  quest.zones = [{id: 'zone1', title: 'Терминал', visible: true, place: {kind: 'object', lat: 51.0106, lon: 11.0042, radiusM: 30, playerRadiusM: 8, exitBufferPct: 15, osm: 'way/1', shape: {type: 'area', rings: [[[51.0104, 11.0041], [51.0108, 11.0041], [51.0108, 11.0044], [51.0104, 11.0044], [51.0104, 11.0041]]]}}},
+    c('zone2', 51.0106, 11.0030, 3), c('zone3', 51.0107, 11.0033, 2)];
+  const cloud = {loadQuest: async () => quest, saveQuest: async () => {}};
+  const leaflet = async () => { const L = await loadLeaflet(); return {...L, map: (...a) => (window.__map = L.map(...a))}; };
+  const view = constructorView(document.getElementById('ed'), {ensureCloud: async () => cloud, leaflet});
+  await view.open('q-t');
+  window.ready = true;
+} catch (error) { window.failed = String(error); }
+</script></body></html>
