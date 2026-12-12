@@ -15,7 +15,9 @@ import {beepMs} from './engine/nav.js';
 import {PING_KINDS, PING_TTL_MS, PING_EVERY_MS, TEAMS, visibleMembers} from './party/team.js';
 import {distanceM} from './engine/v2.js';
 import {upgraded} from './quest/format.js';
-import {record, errorData} from './diagnostics.js';
+import {record, errorData, entries as diagEntries} from './diagnostics.js';
+import {FIELD, newFieldLog, addEvent, gpsFix, engineNotes, fieldMarkdown, fieldKml, deviceFromUserAgent} from './player/fieldlog.js';
+import {APP} from './version.js';
 
 const NICK = 'qg.nick';
 const POS_EVERY_MS = 5000, POS_MOVE_M = 5, POS_BEAT_MS = 30000; // Trip Group: every 5 s while moving
@@ -28,6 +30,45 @@ export function playView(root, {leaflet}) {
   const phone = h('div', {class: 'phone'});
   const mapHost = h('div', {class: 'ph-map'});
   const key = () => `qg.play.${code}.${cloud?.uid?.() || ''}`;
+
+  // --- the field report (D-051): the journal of this walk, on this phone only ----------------------------------------
+  let field = null, fieldSaved = 0, batteryTimer = null;
+  const fieldKey = () => `qg.field.${code}.${cloud?.uid?.() || ''}`;
+  function fieldSave(force = false) {
+    if (!field || (!force && Date.now() - fieldSaved < 10000)) return;
+    fieldSaved = Date.now();
+    try { localStorage.setItem(fieldKey(), JSON.stringify(field)); } catch { /* full or private: the journal stays in memory */ }
+  }
+  function fieldStart() {
+    try { field = JSON.parse(localStorage.getItem(fieldKey()) || 'null'); } catch { field = null; }
+    if (field?.v === FIELD.v && field.questId === quest.id) addEvent(field, 'resume');
+    else {
+      field = newFieldLog({questId: quest.id, title: meta?.title || quest.title, code, version: `${APP.version} ${APP.build}`, device: deviceFromUserAgent(navigator.userAgent)});
+      addEvent(field, 'start', {online: navigator.onLine, vibrate: typeof navigator.vibrate === 'function'});
+      navigator.userAgentData?.getHighEntropyValues?.(['model', 'platformVersion', 'fullVersionList'])
+        .then(v => { field.device = deviceFromUserAgent(navigator.userAgent, v); }).catch(() => {});
+    }
+    const battery = () => navigator.getBattery?.().then(b => { addEvent(field, 'battery', {level: Math.round(b.level * 100), charging: b.charging}); fieldSave(); }).catch(() => {});
+    battery(); batteryTimer = setInterval(battery, FIELD.batteryEveryMs);
+    fieldSave(true);
+  }
+  const onOnline = () => { addEvent(field, 'online'); fieldSave(); };
+  const onOffline = () => { addEvent(field, 'offline'); fieldSave(); };
+  const onVisibility = () => { if (!field) return; addEvent(field, document.hidden ? 'hidden' : 'visible'); fieldSave(document.hidden); };
+  const onPageError = e => { if (field) { addEvent(field, 'app-error', {message: String(e.message || e.reason || '').slice(0, 200)}); fieldSave(true); } };
+  const fieldText = () => fieldMarkdown(field, {quest, st, name: me?.name, version: `${APP.version} ${APP.build}`, now: Date.now(),
+    errors: diagEntries().filter(e => Date.parse(e.at) >= field.startedAt)});
+  const fileName = ext => `quest-game-${code}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.${ext}`;
+  const fieldTools = {
+    copy: async () => { try { await navigator.clipboard.writeText(fieldText()); return true; } catch { return false; } },
+    download: kind => {
+      const [body, type] = kind === 'kml' ? [fieldKml(field, quest), 'application/vnd.google-earth.kml+xml'] : [fieldText(), 'text/markdown'];
+      const url = URL.createObjectURL(new Blob([body], {type: `${type};charset=utf-8`}));
+      const a = h('a', {href: url, download: fileName(kind === 'kml' ? 'kml' : 'md')});
+      document.body.append(a);
+      try { a.click(); } finally { a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
+    },
+  };
 
   function save() { try { localStorage.setItem(key(), JSON.stringify({st, me, handled: [...handled].slice(-300)})); } catch { /* private mode */ } }
   function load() { try { return JSON.parse(localStorage.getItem(key()) || 'null'); } catch { return null; } }
@@ -99,10 +140,15 @@ export function playView(root, {leaflet}) {
     phone.addEventListener('pointerdown', e => { if (e.target.closest?.('button, summary, .button')) playSound(UI_SOUNDS.press); }, {capture: true});
     startCompass();
     onHeading(() => { if (!document.hidden) paint(); });
+    fieldStart();
+    window.addEventListener('online', onOnline); window.addEventListener('offline', onOffline);
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('error', onPageError); window.addEventListener('unhandledrejection', onPageError);
     stopWatch = cloud.party.watch(code, now => { live = now; teamEvents(); paint(); });
     if ('geolocation' in navigator) {
       watchId = navigator.geolocation.watchPosition(p => {
         fix = {lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy};
+        if (field) gpsFix(field, fix);
         dispatch({type: 'gps', ...fix});
         sendPosition();
       }, error => record('play.gps', {code: error.code}), {enableHighAccuracy: true, maximumAge: 1000, timeout: 15000});
@@ -115,12 +161,18 @@ export function playView(root, {leaflet}) {
     if (watchId !== null) navigator.geolocation?.clearWatch(watchId);
     watchId = null;
     clearInterval(timer); timer = null;
+    clearInterval(batteryTimer); batteryTimer = null;
+    window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline);
+    document.removeEventListener('visibilitychange', onVisibility);
+    window.removeEventListener('error', onPageError); window.removeEventListener('unhandledrejection', onPageError);
+    fieldSave(true);
   }
 
   function dispatch(event, {quiet = false} = {}) {
     if (!st) return;
     const r = apply(quest, st, {...event, at: Date.now()});
     st = r.state;
+    if (field && r.notes.length) { engineNotes(field, quest, st, r.notes, fix); fieldSave(r.notes.some(n => ['finished', 'ended', 'script-error', 'minigame-ended'].includes(n.type))); }
     if (!quiet || r.notes.length) { sounds(r.notes); save(); paint(); }
   }
   function sounds(notes) {
@@ -190,7 +242,7 @@ export function playView(root, {leaflet}) {
     const view = viewOf(quest, st);
     const team = teamView();
     renderPlayerScreen(phone, {view, diary: st.diary, now: Date.now(), online: navigator.onLine, queued: 0, tab, onTab: k => { tab = k; paint(); },
-      onAction: ev => dispatch(ev), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools,
+      onAction: ev => dispatch(ev), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools, field: field ? fieldTools : null,
       onMapShown: async () => {
         if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest, onFollow: () => paint()}); }
         pmap.resize();

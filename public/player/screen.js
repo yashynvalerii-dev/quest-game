@@ -16,7 +16,7 @@ const fmtTime = ms => {
 const roundDistance = d => (d < 100 ? Math.round(d / 5) * 5 : Math.round(d / 10) * 10);
 
 /**
- * opts: {view, diary, now, online, queued, onAction(event), tab, onTab(tab), mapHost?, onMapShown?(), mapTools?}
+ * opts: {view, diary, now, online, queued, onAction(event), tab, onTab(tab), mapHost?, onMapShown?(), mapTools?, field?: {copy(), download(kind)}}
  * mapHost — the player's map (public/player/map.js) lives in it; given → a «Карта» tab. The map is never rebuilt:
  * while the tab stays open only the status line and the tabs are redrawn (a drag on the map is not interrupted).
  * Re-rendering keeps what the player is typing (inputs carry data-key).
@@ -65,7 +65,7 @@ export function renderPlayerScreen(root, opts) {
   if (tab === 'map' && opts.mapHost) fresh.append(opts.mapHost);
   else if (tab === 'bag') fresh.append(bagView(view.bag || [], ev => opts.onAction?.(ev)));
   else if (tab === 'quests') fresh.append(...questLog(view.activities || [], ev => opts.onAction?.(ev), opts));
-  else if (tab === 'diary') fresh.append(diaryView(opts.diary || []));
+  else if (tab === 'diary') fresh.append(diaryView(opts.diary || []), ...(opts.field ? [fieldButtons(opts.field)] : []));
   else fresh.append(nowView(opts, kept));
   // Nothing changed in the tab — the old body stays in place, untouched (memoized render, as React.memo /
   // shouldComponentUpdate): a scrollbar being dragged or a wheel scroll is not cut by the redraw (QA 2026-12-09)
@@ -414,6 +414,19 @@ function journalView(acts, now) {
     a.repeat && a.best ? h('small', {}, t('play.act.best', t(`play.act.state.${a.best.state}`), a.best.points, a.best.ms !== null ? fmtTime(a.best.ms) : '—')) : null)))];
 }
 const JOURNAL_ICON = {idle: '○', running: '▶', done: '🏁', failed: '✖'};
+
+// The field report (D-051): the journal of this walk for the debrief — copy as text, or download the text / the KML.
+function fieldButtons(field) {
+  const status = h('small', {class: 'ph-field-status', role: 'status'});
+  const say = text => { status.textContent = text; };
+  return h('div', {class: 'ph-field'},
+    h('p', {class: 'ph-field-lead'}, t('play.field.lead')),
+    h('div', {class: 'ph-field-buttons'},
+      h('button', {type: 'button', class: 'button', onclick: async () => say(await field.copy() ? t('play.field.copied') : t('play.field.copy-failed'))}, t('play.field.copy')),
+      h('button', {type: 'button', class: 'button', onclick: () => { field.download('md'); say(t('play.field.saved')); }}, t('play.field.md')),
+      h('button', {type: 'button', class: 'button', onclick: () => { field.download('kml'); say(t('play.field.saved')); }}, t('play.field.kml'))),
+    status);
+}
 
 // The diary: newest first by default, «Старые сверху» on a switch (the player's choice, kept in this browser); only the
 // view is ordered — the stored events stay as they came (QA 2026-12-09)
