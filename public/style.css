@@ -743,3 +743,9 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .ed-mini-preview-bar { display: flex; gap: 12px; align-items: center; color: #fff; }
 .ed-mini-phone { position: relative; width: min(380px, 94vw); height: min(720px, 86vh); background: #fff; border-radius: 18px; overflow: hidden; box-shadow: 0 8px 30px rgba(0, 0, 0, .4); }
 .ed-render-error { margin: 0 0 4px; padding: 4px 8px; border-radius: 6px; background: #fff0f0; color: #a61e1e; font-size: .9em; }
+
+/* the field report in the diary (D-051) */
+.ph-field { margin-top: 14px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,.15); }
+.ph-field-lead { margin: 0 0 6px; font-size: .85em; opacity: .8; }
+.ph-field-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+.ph-field-status { display: block; min-height: 1.2em; margin-top: 4px; }

@@ -90,7 +90,17 @@ export function reportMarkdown(r) {
     out.push('## Сборки «▶ Играть» (новые сверху)', '');
     for (const b of r.builds) out.push(`### ${b.at} · ${b.version || ''}`, '', b.markdown ? b.markdown.replace(/```js[\s\S]*?```/g, '').trim() : (b.findings || []).map(f => `- ${f.text}`).join('\n') || 'без замечаний', '');
   }
-  for (const p of r.players) {
+  for (const p of r.players) out.push(...playerMarkdown(p));
+  out.push('## Журнал лаборатории', '', ...(r.journal.length ? r.journal.map(j => `- ${j.t} ${j.who ? `[${j.who}] ` : ''}${j.text}`) : ['- пусто']), '');
+  if (r.tests) out.push('## Тест-файлы', '', '```json', JSON.stringify(r.tests, null, 1), '```', '');
+  out.push('## Код сценария', '', '```js', r.script || '', '```', '');
+  return out.join('\n');
+}
+
+/** One player's state in lines — the lab report and the field report (D-051) show it the same way. */
+export function playerMarkdown(p) {
+  const out = [];
+  {
     out.push(`## Игрок «${p.name}»${p.online ? '' : ' (без связи)'}`, '',
       `- Старт: ${show(p.started)}; первый финал «выполнена»: ${p.finished ? `${p.finished.title} за ${p.finished.minutes} мин` : '—'}; игра окончена: ${p.ended ? `«${p.ended.text}» на ${p.ended.minutes} мин` : 'нет (мир идёт)'}; баллы: ${show(p.points)}`,
       `- Активности: ${p.activities?.length ? p.activities.map(a => `${a.title} (${a.id}): ${ACT_STATE[a.state] || a.state}${a.minutes !== null ? `, ${a.minutes} мин` : ''}${a.points ? `, баллы ${a.points}` : ''}${a.runs > 1 ? `, заход ${a.runs}` : ''}${a.leftSec !== undefined ? `, осталось ${a.leftSec} с` : ''}`).join('; ') : '—'}`,
@@ -110,10 +120,7 @@ export function reportMarkdown(r) {
       `- Неверных ответов: ${p.wrong}; прошёл ${p.walkedM} м, переносов ${p.teleports}, очередь без связи ${p.queued}`, '',
       'Дневник игрока (последние записи):', '', ...(p.diary.length ? p.diary.map(d => `- ${d.kind}: ${d.text}`) : ['- пусто']), '');
   }
-  out.push('## Журнал лаборатории', '', ...(r.journal.length ? r.journal.map(j => `- ${j.t} ${j.who ? `[${j.who}] ` : ''}${j.text}`) : ['- пусто']), '');
-  if (r.tests) out.push('## Тест-файлы', '', '```json', JSON.stringify(r.tests, null, 1), '```', '');
-  out.push('## Код сценария', '', '```js', r.script || '', '```', '');
-  return out.join('\n');
+  return out;
 }
 
 /** Zones, characters and activities with properties: what the scenario set (setProp), else what the quest declares. */
