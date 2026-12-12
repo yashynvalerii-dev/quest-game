@@ -383,6 +383,37 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid #e3e7e1; }
 .ph-tabs button { min-height: 44px; border: 0; background: none; font: inherit; color: #4b5a51; cursor: pointer; }
 .ph-tabs button.is-on { color: #14231c; font-weight: 700; box-shadow: inset 0 3px 0 #c98a12; }
+.ph-tabs button { position: relative; }
+/* D-055: unread invitations — a blue counter as a messenger's badge; it breathes slowly (not a flash: WCAG 2.3.1) */
+.ph-badge {
+  position: absolute; top: 3px; right: 3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
+  display: inline-grid; place-items: center; background: #1c7ed6; color: #fff; font: 700 11px/1 system-ui, sans-serif; font-style: normal;
+  box-shadow: 0 0 0 2px #fff; animation: qg-breathe 1.8s ease-in-out infinite;
+}
+@keyframes qg-breathe {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 2px #fff, 0 0 0 0 rgba(28,126,214,.55); }
+  50% { transform: scale(1.12); box-shadow: 0 0 0 2px #fff, 0 0 0 6px rgba(28,126,214,0); }
+}
+/* D-055: places on the player's map — in range: a large badge with a pulsing ring and «нажми»; else an invisible tap target */
+.pmap-spot { width: var(--s); height: var(--s); border-radius: 50%; cursor: pointer; }
+.pmap-spot.is-ready { position: relative; display: grid; place-items: center; }
+.pmap-spot.is-ready b {
+  width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; font-size: calc(var(--s) * .5); line-height: 1;
+  background: #fff; border: 3px solid #1c7ed6; animation: qg-ring 1.8s ease-out infinite;
+}
+.pmap-spot.is-ready span {
+  position: absolute; top: 100%; margin-top: 3px; padding: 1px 7px; border-radius: 8px; background: #1c7ed6; color: #fff;
+  font: 700 11px/1.5 system-ui, sans-serif; white-space: nowrap;
+}
+@keyframes qg-ring {
+  0% { box-shadow: 0 1px 4px rgba(0,0,0,.35), 0 0 0 0 rgba(28,126,214,.6); }
+  100% { box-shadow: 0 1px 4px rgba(0,0,0,.35), 0 0 0 14px rgba(28,126,214,0); }
+}
+.pmap-toast {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 1000; max-width: calc(100% - 24px);
+  padding: 8px 12px; border-radius: 10px; background: rgba(20,35,28,.92); color: #fff; font: 600 13px/1.35 system-ui, sans-serif; text-align: center;
+}
+@media (prefers-reduced-motion: reduce) { .ph-badge, .pmap-spot.is-ready b { animation: none; } }
 .ph-now { display: flex; flex-direction: column; gap: 10px; }
 .ph-card { background: #fff; border: 1px solid #e3e7e1; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .ph-card.is-here { border-color: #2f9e44; box-shadow: 0 0 0 2px #b9f0cd; }

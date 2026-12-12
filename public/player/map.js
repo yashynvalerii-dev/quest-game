@@ -12,6 +12,8 @@ import {byContour, zoneRadius} from '../engine/arrival.js';
 import {zoneOutline} from '../engine/shape.js';
 import {playerPlaces, loadMapSettings, saveMapSettings, SIZES} from './mapdata.js';
 import {createFogLayer} from '../map/foglayer.js';
+import {spotsOf} from './invites.js';
+import {goalDistance} from '../engine/nav.js';
 
 const COLOR = {active: '#e67700', done: '#868e96'};
 
@@ -19,13 +21,16 @@ const COLOR = {active: '#e67700', done: '#868e96'};
  * host — a DOM element that lives as long as the map (the phone screen re-renders around it).
  * objects — Broker objects of the area (or null); quest — v2.
  */
-export function createPlayerMap(L, host, {objects = null, quest, storage = globalThis.localStorage, onSettings = () => {}, onFollow = () => {}} = {}) {
+export function createPlayerMap(L, host, {objects = null, quest, storage = globalThis.localStorage, onSettings = () => {}, onFollow = () => {}, onOpenNow = () => {}} = {}) {
   let settings = loadMapSettings(storage);
   host.classList.add('pmap');
   const box = h('div', {class: 'pmap-map'});
   const panel = h('div', {class: 'pmap-panel', hidden: true});
   // «Ко мне» and «Слои» live in the screen's toolbar with the team signals (owner 2026-12-11): the map stays clear
-  host.append(box, panel);
+  // D-055: «подойди ближе — N м» after a tap on a place out of range (a short line over the map, as a snackbar)
+  const toast = h('div', {class: 'pmap-toast', role: 'status', hidden: true});
+  let toastTimer = null;
+  host.append(box, panel, toast);
 
   const map = L.map(box, {zoomControl: false, attributionControl: true, maxZoom: 20});
   const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 20, maxNativeZoom: 19,
@@ -35,6 +40,8 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   const byKey = new Map((objects || []).map(o => [o.key, o]));
   if (!map.getPane('pmap-zones')) map.createPane('pmap-zones').style.zIndex = '420';
   const zones = L.layerGroup().addTo(map);
+  // D-055: tappable places — in range they change their look and open «Сейчас»
+  const spots = L.layerGroup().addTo(map);
   // stage 5a: teammates (squad markers) and the team's pings
   const mates = L.layerGroup().addTo(map);
   let teamSig = '';
@@ -120,12 +127,39 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     if (force || follow) map.setView([fix.lat, fix.lon], force ? Math.max(map.getZoom(), 17) : map.getZoom(), {animate: false});
   }
 
+  // D-055: a place in range — a large badge with its emoji, a pulsing ring and «нажми»; out of range — an invisible
+  // tap target over its label (the label itself is drawn by the text layer). The game never switches the tab itself.
+  function drawSpots(list) {
+    spots.clearLayers();
+    const k = SIZES[settings.size];
+    for (const sp of list) {
+      const s = Math.round((sp.ready ? 44 : 36) * k);
+      // DOM nodes, not an HTML string: the scenarist's emoji and titles are never parsed as markup
+      const html = h('div', {class: sp.ready ? 'pmap-spot is-ready' : 'pmap-spot', style: `--s:${s}px`},
+        sp.ready ? [h('b', {}, sp.icon), h('span', {}, t('pmap.spot.tap'))] : []);
+      // in range the badge stands over the place like a pin (the player's own mark is usually right on it)
+      const m = L.marker([sp.place.lat, sp.place.lon], {keyboard: false, zIndexOffset: sp.ready ? 1100 : 0, title: sp.title,
+        icon: L.divIcon({className: '', iconSize: [s, s], iconAnchor: sp.ready ? [s / 2, s + 34] : [s / 2, s / 2], html})});
+      m.on('click', () => (sp.ready ? onOpenNow(sp) : closer(sp)));
+      m.addTo(spots);
+    }
+  }
+  function closer(sp) {
+    const d = fix ? goalDistance(sp.place, fix) : null;
+    toast.textContent = d === null ? t('pmap.spot.no-gps') : d >= 1 ? t('pmap.spot.closer', sp.title || sp.icon, Math.round(d)) : t('pmap.spot.almost', sp.title || sp.icon);
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 2600);
+  }
+
   function drawPlaces(view, state) {
     const list = playerPlaces(quest, view, state);
-    const sig = JSON.stringify([list.map(p => [p.id, p.status]), (view?.onMap || []).map(i => i.id + i.at), (view?.zones || []).map(z => [z.id, z.inside, z.state, z.locked]), (view?.chars || []).map(c => [c.id, c.near, c.place?.lat, c.place?.lon]), view?.nav?.marker ?? null]);
+    const spotList = spotsOf(view, list.filter(p => p.status === 'active').map(p => p.id));
+    const sig = JSON.stringify([spotList.map(x => [x.key, x.ready, x.place.lat, x.place.lon]), settings.size, list.map(p => [p.id, p.status]), (view?.onMap || []).map(i => i.id + i.at), (view?.zones || []).map(z => [z.id, z.inside, z.state, z.locked]), (view?.chars || []).map(c => [c.id, c.near, c.place?.lat, c.place?.lon]), view?.nav?.marker ?? null]);
     if (sig === placesSig) return;
     placesSig = sig;
     zones.clearLayers();
+    drawSpots(spotList);
     for (const p of list) {
       const c = COLOR[p.status];
       const opts = {pane: 'pmap-zones', color: c, weight: p.status === 'active' ? 3 : 1.5, fillColor: c, fillOpacity: p.status === 'active' ? 0.18 : 0.08, interactive: false};

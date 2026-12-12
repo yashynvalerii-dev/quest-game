@@ -3,6 +3,7 @@
 // The same module draws the phone in the lab and (Э3) the real player's screen; it only reads the engine's view
 // (public/engine/game.js viewOf) and reports actions — it never changes the game itself.
 import {h} from '../ui/h.js';
+import {badgeText} from './invites.js';
 import {pic, withPic} from '../ui/emoji.js';
 import {t} from '../i18n.js';
 import {hudShown} from '../engine/hud.js';
@@ -16,7 +17,7 @@ const fmtTime = ms => {
 const roundDistance = d => (d < 100 ? Math.round(d / 5) * 5 : Math.round(d / 10) * 10);
 
 /**
- * opts: {view, diary, now, online, queued, onAction(event), tab, onTab(tab), mapHost?, onMapShown?(), mapTools?, field?: {copy(), download(kind)}}
+ * opts: {view, diary, now, online, queued, onAction(event), tab, onTab(tab), badges?: {tab: count} (D-055), mapHost?, onMapShown?(), mapTools?, field?: {copy(), download(kind)}}
  * mapHost — the player's map (public/player/map.js) lives in it; given → a «Карта» tab. The map is never rebuilt:
  * while the tab stays open only the status line and the tabs are redrawn (a drag on the map is not interrupted).
  * Re-rendering keeps what the player is typing (inputs carry data-key).
@@ -36,7 +37,9 @@ export function renderPlayerScreen(root, opts) {
   const names = [...(opts.mapHost ? ['now', 'map'] : ['now']), ...(view.bag ? ['bag'] : []), ...((view.activities || []).length ? ['quests'] : []), 'diary'];
   const tabs = h('nav', {class: 'ph-tabs', role: 'tablist', style: {gridTemplateColumns: `repeat(${names.length}, 1fr)`}},
     names.map(k => h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k),
-      class: tab === k ? 'is-on' : '', onclick: () => opts.onTab?.(k)}, t(`play.tab.${k}`))));
+      class: tab === k ? 'is-on' : '', onclick: () => opts.onTab?.(k)}, t(`play.tab.${k}`),
+      // D-055: the invitations not seen yet — a blue counter as an unread chat (a shared badge for any tab later)
+      tabBadge(opts.badges?.[k]))));
   const status = h('div', {class: 'ph-status'},
     h('span', {}, view.startedAt ? t('play.time', fmtTime(opts.now - view.startedAt)) : ''),
     view.points !== null ? h('b', {}, t('play.points', view.points)) : null,
@@ -111,6 +114,12 @@ export function hudBar(items, now) {
       h('b', {class: 'ph-ind-value'}, s.text),
       s.ratio !== undefined ? h('span', {class: 'ph-ind-bar'}, h('i', {style: {width: `${Math.round(s.ratio * 100)}%`}})) : null);
   }));
+}
+
+/** A tab's counter (D-055): nothing at 0, a number, «9+»; it breathes slowly (no motion with «reduce motion»). */
+function tabBadge(n) {
+  const text = badgeText(Number(n) || 0);
+  return text ? h('i', {class: 'ph-badge', 'aria-label': t('play.badge', text)}, text) : null;
 }
 
 /** «Сообщение на экране»: the first message of the queue over any tab; OK (or × for a timed one) closes it. */

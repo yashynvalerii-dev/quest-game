@@ -852,6 +852,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       placeBlock(`zone:${id}`, p, place => updateZone(id, {place})),
       h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(z.visible), onchange: e => updateZone(id, {visible: e.target.checked || undefined})}),
         ' ', t('ed.zone.visible')),
+      // D-055: «звать игрока» — the badge on «Сейчас» and the tappable spot on the map (off for a quiet zone)
+      h('label', {class: 'ed-check', title: t('ed.invite.hint')}, h('input', {type: 'checkbox', checked: z.invite !== false, onchange: e => updateZone(id, {invite: e.target.checked ? undefined : false})}),
+        ' ', t('ed.invite')),
       propsEditor(z.props, next => updateZone(id, {props: Object.keys(next).length ? next : undefined}), t('ed.obj.props-hint')),
       // D-049: a zone is an object — a card in «Сейчас» with its own buttons while the player is inside
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.item.icon')), iconPicker(ZONE_ICONS, z.icon, ic => updateZone(id, {icon: ic}), '📍')),
@@ -950,6 +953,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       dialogField(c),
       h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: c.visible !== false, onchange: e => updateChar(id, {visible: e.target.checked ? undefined : false})}),
         ' ', t('ed.char.visible')),
+      h('label', {class: 'ed-check', title: t('ed.invite.hint')}, h('input', {type: 'checkbox', checked: c.invite !== false, onchange: e => updateChar(id, {invite: e.target.checked ? undefined : false})}),
+        ' ', t('ed.invite')),
       commandsEditor(c.commands, (next, re) => updateChar(id, {commands: next}, re)),
       h('p', {class: 'ed-note'}, t('ed.char.how')),
       field(t('ed.item.id'), h('input', {value: c.id, readonly: true}), t('ed.char.id-hint')),
