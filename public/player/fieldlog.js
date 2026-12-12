@@ -94,7 +94,7 @@ export function fieldMarkdown(log, {quest, st, name = '', version = '', now = Da
   const pct = n => (g.n ? `${Math.round((n / g.n) * 100)} %` : '—');
   const bat = ev.filter(e => e.type === 'battery');
   const out = [`# Полевой отчёт: ${log.title || log.questId} (${log.questId})`, '',
-    `Сайт ${version || log.version} · игра ${log.code || '—'} · отчёт v${log.v} · время — Берлин`,
+    `Сайт ${version || log.version} · игра ${log.code || '—'} · прохождение ${st?.run || 'на игрока'} · отчёт v${log.v} · время — Берлин`,
     `Телефон: ${[log.device?.model, log.device?.os, log.device?.browser].filter(Boolean).join(' · ') || 'неизвестно'}`,
     `Начало ${new Date(log.startedAt).toISOString()} · снято ${new Date(now).toISOString()} · длится ${mins(now - log.startedAt)}`, '',
     '## GPS', '',

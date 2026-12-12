@@ -22,11 +22,17 @@ import {newFog, fogVisit, fogReveal, fogRankAt} from './fog.js';
 
 export const STATE_VERSION = 1;
 
-export function newGame(quest, player = 'p1', profile = null) {
+// The random stream (D-053, as Unreal's RandomStream / Godot's RandomNumberGenerator): «player» — the seed comes from
+// the quest and the player (every playthrough of that player draws the same); «run» — the caller gives a playthrough
+// {id, seed} (a new one on «Начать заново», drawn with crypto.getRandomValues: player/run.js) and the seed is saved
+// in the game, so a resumed game keeps its draws. Without a run (robot, previews) — the player's seed, reproducible.
+export function newGame(quest, player = 'p1', profile = null, run = null) {
+  const perRun = quest.settings?.random === 'run' && run && Number.isInteger(run.seed);
   return {
+    ...(perRun ? {run: String(run.id || '').slice(0, 24)} : {}),
     v: STATE_VERSION, questId: quest.id, player, ...(profile ? {me: cleanProfile(profile)} : {}), startedAt: null, finished: null,
     active: {}, done: {}, waiting: {}, closed: [], vars: initialVars(quest), points: 0,
-    pos: null, diary: [], seq: 0, lastAt: null, seed: seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {}, zones: {}, timers: {}, chars: {}, cmds: {}, popups: [], acts: {}, hud: {}, fog: newFog(quest.settings?.fog === 'on'),
+    pos: null, diary: [], seq: 0, lastAt: null, seed: perRun ? run.seed >>> 0 : seedOf(`${quest.id}|${player}`), rand: 0, items: initialItems(quest), asks: {}, zones: {}, timers: {}, chars: {}, cmds: {}, popups: [], acts: {}, hud: {}, fog: newFog(quest.settings?.fog === 'on'),
   };
 }
 
