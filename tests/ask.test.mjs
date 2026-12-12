@@ -47,7 +47,7 @@ function play(q, events) {
 test('a menu, a list built from the backpack, values instead of labels, back to the menu', () => {
   const q = quest(TRADER);
   let r = play(q, [{type: 'start'}]);
-  assert.deepEqual(r.view.asks, [{id: 'menu', text: 'Привет! Что будем делать?', options: ['Продать', 'Уйти']}]);
+  assert.deepEqual(r.view.asks, [{id: 'menu', text: 'Привет! Что будем делать?', options: ['Продать', 'Уйти'], from: null}]);
   r = play(q, [{type: 'start'}, {type: 'answer', ask: 'menu', option: 0}]);
   assert.deepEqual(r.view.asks.map(a => a.id), ['sell']);
   assert.deepEqual(r.view.asks[0].options, ['Ракушка — 60', 'Камень — 10', 'Назад']);

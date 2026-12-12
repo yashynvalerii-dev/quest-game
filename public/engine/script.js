@@ -145,10 +145,11 @@ export function inspectScript(code) {
 /**
  * Run the handlers for these triggers ([{type, step}]) — e.g. after the engine's notes.
  * api: {get, set, add, say, points, open, random, now} — native functions acting on the game state.
+ * onRun(trigger): called before each handler run (the engine keeps the event's context, e.g. the character pressed).
  * onTriggers(cb): handlers may cause new triggers (open → opened); the engine feeds them back through `more()`.
  * → {runs, error?}
  */
-export function runScript(code, api, triggers, {more = () => [], memory = null} = {}) {
+export function runScript(code, api, triggers, {more = () => [], memory = null, onRun = () => {}} = {}) {
   const meta = inspectScript(code);
   if (!meta.ok || !meta.handlers.length) return {runs: 0, error: meta.ok ? null : meta.error};
   const matches = t => meta.handlers.map((h, i) => ({h, i})).filter(({h}) => h.type === t.type && (h.step === null || [t.step, plain(t.step), t.alias].filter(x => x !== undefined).some(x => h.step === x
@@ -167,6 +168,7 @@ export function runScript(code, api, triggers, {more = () => [], memory = null} 
       const t = queue.shift();
       for (const {i} of matches(t)) {
         if (++runs > SCRIPT_LIMITS.runs) throw Object.assign(new Error('too many handler runs'), {code: 'script/too-many'});
+        onRun(t); // the engine learns which event this handler answers (D-056: who is speaking in ask())
         interp.appendCode(`__qgHandlers[${i}](${JSON.stringify(t.arg !== undefined ? t.arg : t.step)}${t.arg2 !== undefined ? `, ${JSON.stringify(t.arg2)}` : ''});`);
         runLimited(interp, budget);
         queue.push(...more());

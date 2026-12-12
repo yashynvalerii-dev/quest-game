@@ -235,13 +235,16 @@ function nowView(opts, kept) {
     out.push(h('div', {class: `ph-card ph-timer${left < 60000 ? ' is-low' : ''}`}, h('b', {}, `⏱ ${a.title}`), ' ', t('play.act.left', fmtTime(left))));
   }
   // «вопрос игроку с вариантами» — on top: the game waits for the player's choice
+  // D-056: a character's question starts with the character's own plate (who speaks, then the line, then the
+  // answers — the dialogue box of RPGs); its separate card waits under the question until it is answered
+  const asking = new Set((view.asks || []).map(q => q.from?.id).filter(Boolean));
   for (const q of view.asks || []) {
-    out.push(h('div', {class: 'ph-card ph-ask'}, h('h3', {}, t('play.ask')), q.text ? h('p', {}, q.text) : null,
+    out.push(h('div', {class: `ph-card ph-ask${q.from ? ' is-from' : ''}`}, q.from ? h('h3', {class: 'ph-speaker'}, withPic(q.from.icon, q.from.title)) : h('h3', {}, t('play.ask')), q.text ? h('p', {}, q.text) : null,
       h('div', {class: 'ph-options'}, q.options.map((o, i) => h('button', {type: 'button', class: 'button',
         onclick: () => act({type: 'answer', ask: q.id, option: i})}, o)))));
   }
   // K4: who and what is near — with their buttons (a command «с чем» opens its list of targets)
-  for (const o of view.near || []) {
+  for (const o of (view.near || []).filter(x => !(x.kind === 'char' && asking.has(x.id)))) {
     // a zone as an object (D-049): «в зоне», its story state, «заблокировано» — the buttons wait while locked
     const zone = o.kind === 'zone';
     out.push(h('div', {class: `ph-card ph-near${zone ? ` ph-zone is-${o.locked ? 'locked' : o.state}` : ''}`}, h('h3', {}, withPic(o.icon, o.title)),

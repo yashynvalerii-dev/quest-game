@@ -93,6 +93,7 @@ export function apply(quest, prev, event) {
   const st = structuredClone(prev);
   const notes = [];
   const talksLater = []; // talk() from the script starts after the handlers (their memory is saved first)
+  let speaker = null; // D-056: the character whose button the running handler answers (ask() names it)
   const at = Number.isFinite(event?.at) ? event.at : st.lastAt ?? 0;
   st.lastAt = at;
   const settings = settingsOf(quest);
@@ -874,7 +875,7 @@ export function apply(quest, prev, event) {
       itemText: item => { itemOf(item); return itemDef(quest, st, item)?.text || ''; },
       prop: (obj, name) => propsOf(obj)[String(name)] ?? null,
       setProp: (obj, name, value) => { propsOf(obj)[String(name)] = value ?? null; },
-      ask: (id, text, options, values) => {
+      ask: (id, text, options, values, o) => {
         if (st.ended) return;
         const key = String(id ?? '').trim();
         if (!key || key.length > ASK_LIMITS.id) throw new Error('ask: name the question');
@@ -886,8 +887,15 @@ export function apply(quest, prev, event) {
           if (!values.every(v => v === null || ['string', 'number', 'boolean'].includes(typeof v))) throw new Error(`ask ${key}: values are text, numbers or yes/no`);
           vals = values;
         }
+        // D-056: who asks — {from: 'npc1'} names the character, {from: null} keeps it neutral («Ваш ответ?»);
+        // without «from» a handler of a character's button speaks for that character
+        let from = speaker;
+        if (o && typeof o === 'object' && 'from' in o) {
+          from = o.from === null || o.from === undefined ? null : String(o.from);
+          if (from !== null && !characterOf(quest, from)) throw new Error(`ask ${key}: no character ${from}`);
+        }
         st.asks ??= {};
-        st.asks[key] = {text: String(text ?? '').slice(0, ASK_LIMITS.text), options: opts, ...(vals ? {values: vals} : {}), at};
+        st.asks[key] = {text: String(text ?? '').slice(0, ASK_LIMITS.text), options: opts, ...(vals ? {values: vals} : {}), ...(from ? {from} : {}), at};
         if (text) diary('ask', null, String(text).slice(0, ASK_LIMITS.text));
         note({type: 'asked', node: key});
       },
@@ -1041,7 +1049,10 @@ export function apply(quest, prev, event) {
     // the scenario's reaction to this event is one transaction (D-034): an error — nothing of it stays
     const react = list => {
       const tx = begin();
-      const r = runScript(quest.script.code, api, list, {more: fresh, memory});
+      // D-056: a handler of a character's button speaks for that character (ask() without «from» names it)
+      const onRun = t => { const o = t.type === 'command' ? String(t.step ?? '').split('>')[0] : ''; speaker = o && characterOf(quest, o) ? o : null; };
+      const r = runScript(quest.script.code, api, list, {more: fresh, memory, onRun});
+      speaker = null;
       if (r.error) {
         rollback(tx);
         seen = Math.min(seen, notes.length);
@@ -1287,7 +1298,8 @@ export function viewOf(quest, st) {
     popups: st.ended ? [] : (st.popups || []).map(m => ({name: m.name, text: m.text, title: m.title || '', icon: m.icon || '', timed: Number.isFinite(m.until), until: m.until ?? null, ...(m.kind ? {kind: m.kind, customer: m.customer || ''} : {})})),
     // «вопрос игроку с вариантами»: open questions, oldest first
     asks: Object.entries(st.ended ? {} : st.asks || {}).sort(([, a], [, b]) => (a.at ?? 0) - (b.at ?? 0))
-      .map(([id, q]) => ({id, text: q.text, options: q.options})),
+      .map(([id, q]) => { const c = q.from ? characterOf(quest, q.from) : null;
+        return {id, text: q.text, options: q.options, from: c ? {id: c.id, title: c.title || c.id, icon: c.icon || '🧑'} : null}; }),
     // K2: the backpack and the things lying at steps' places (for the phone's «Рюкзак» tab and map)
     bag: itemsWhere(quest, st, at => at === 'player').map(i => ({...i, commands: st.ended ? [] : commandsView(quest, st, i.id, itemDef(quest, st, i.id)?.commands)})),
     onMap: itemsWhere(quest, st, at => at.startsWith('step:')).filter(i => !itemDef(quest, st, i.id)?.hidden)
