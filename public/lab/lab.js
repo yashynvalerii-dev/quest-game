@@ -30,6 +30,7 @@ import {zoneRadius, byContour} from '../engine/arrival.js';
 import {zonePieces, zoneOutline} from '../engine/shape.js';
 import {renderPlayerScreen} from '../player/screen.js';
 import {createPlayerMap} from '../player/map.js';
+import {invitesOf, badgeStep, EMPTY_BADGE} from '../player/invites.js';
 import {buildLabReport, reportMarkdown, objectProps} from './report.js';
 import {displayVersion} from '../version.js';
 import {SHARE_RE, newShareToken, shareUrl} from './share.js';
@@ -605,11 +606,17 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   function paintPhone() {
     const p = P();
     if (!p) { ui.phone.textContent = ''; return; }
-    renderPlayerScreen(ui.phone, {view: viewOf(quest, p.state), diary: p.state.diary, now: clock.now(), online: p.online,
+    // D-055: the invitations of this player — a counter on «Сейчас»; a new one buzzes (here: a line in the journal)
+    const pv = viewOf(quest, p.state);
+    const inv = badgeStep(p.badge || EMPTY_BADGE, invitesOf(pv), phoneTab === 'now');
+    p.badge = inv.state;
+    if (inv.added.length) journal(p, t('lab.log.invite', inv.added.map(k => nameOfKey(pv, k)).join(', ')));
+    renderPlayerScreen(ui.phone, {view: pv, diary: p.state.diary, now: clock.now(), online: p.online, badges: {now: inv.count},
       queued: p.outbox.items?.length || 0, tab: phoneTab, onTab: tab => { phoneTab = tab; paint(true); },
       onAction: ev => dispatch(p, ev), mapHost: L ? ui.mapHost : null, heading: p.heading, // the virtual player's way = its compass
       team: teamView(p), mapTools,
-      onMapShown: () => { if (!pmap) pmap = createPlayerMap(L, ui.mapHost, {objects: pack.state === 'ready' ? objects : null, quest, storage, onFollow: () => paintPhone()}); pmap.resize(); },
+      onMapShown: () => { if (!pmap) pmap = createPlayerMap(L, ui.mapHost, {objects: pack.state === 'ready' ? objects : null, quest, storage, onFollow: () => paintPhone(),
+        onOpenNow: () => { phoneTab = 'now'; paint(true); }}); pmap.resize(); },
       pack, onPack: downloadPack});
     // The phone's GPS: what the engine gets (noise in «real GPS» mode), not the true position.
     if (phoneTab === 'map' && pmap) pmap.update({view: viewOf(quest, p.state), state: p.state, dir: p.heading, team: teamView(p),
@@ -767,6 +774,12 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   }
 
   return {open, close, get players() { return players; }, get quest() { return quest; }, flush: save};
+}
+
+// the name of an invitation for the journal: the zone's, character's, thing's or task's title
+function nameOfKey(view, key) {
+  const id = key.slice(key.indexOf(':') + 1);
+  return (view.near || []).find(n => `${n.kind}:${n.id}` === key)?.title || (view.items || []).find(i => i.id === id)?.title || id;
 }
 
 function escapeHtml(s) {

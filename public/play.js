@@ -8,6 +8,7 @@ import {sharedCloud, PARTY_CODE_RE} from './cloud.js';
 import {newGame, apply, viewOf} from './engine/game.js';
 import {renderPlayerScreen} from './player/screen.js';
 import {createPlayerMap} from './player/map.js';
+import {invitesOf, badgeStep, EMPTY_BADGE, INVITE_VIBRATION} from './player/invites.js';
 import {startCompass, compassHeading, onHeading} from './ui/compass.js';
 import {playSound, unlockOnTouch} from './ui/sounds.js';
 import {UI_SOUNDS, DETECTOR_SOUND} from './engine/sounds.js';
@@ -24,7 +25,7 @@ const NICK = 'qg.nick';
 const POS_EVERY_MS = 5000, POS_MOVE_M = 5, POS_BEAT_MS = 30000; // Trip Group: every 5 s while moving
 
 export function playView(root, {leaflet}) {
-  let code = null, cloud = null, meta = null, quest = null, me = null, st = null, fix = null, tab = 'now';
+  let code = null, cloud = null, meta = null, quest = null, me = null, st = null, fix = null, tab = 'now', badge = EMPTY_BADGE;
   let live = {mem: {}, pos: {}, ping: {}, seen: {}}, stopWatch = null, watchId = null, timer = null, lastSent = null, lastPing = -Infinity, lastBeep = 0;
   let pmap = null;
   const handled = new Set();
@@ -242,10 +243,15 @@ export function playView(root, {leaflet}) {
     if (!st) return;
     const view = viewOf(quest, st);
     const team = teamView();
+    // D-055: the invitations — a counter on «Сейчас», one vibration of its own for each new one
+    const inv = badgeStep(badge, invitesOf(view), tab === 'now');
+    badge = inv.state;
+    if (inv.added.length) try { navigator.vibrate?.(INVITE_VIBRATION); } catch { /* not every browser */ }
     renderPlayerScreen(phone, {view, diary: st.diary, now: Date.now(), online: navigator.onLine, queued: 0, tab, onTab: k => { tab = k; paint(); },
+      badges: {now: inv.count},
       onAction: ev => dispatch(ev), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools, field: field ? fieldTools : null,
       onMapShown: async () => {
-        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest, onFollow: () => paint()}); }
+        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest, onFollow: () => paint(), onOpenNow: () => { tab = 'now'; paint(); }}); }
         pmap.resize();
         pmap.update({view, state: st, gps: fix, dir: compassHeading() ?? 0, team});
       }});

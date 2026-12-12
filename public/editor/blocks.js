@@ -126,7 +126,9 @@ export function defineGameBlocks(Blockly, js, ctx) {
   const pickers = {zone: zoneOptions, char: charOptions, act: actOptions, cls: () => classOptions(), goal: () => goalOptions(), where: () => whereOptions(),
     place: placeOptions, step: () => stepOptions(false)(), obj: () => objOptions(), fog: () => fogPlaces(), ind: hudOptions,
     // П2: any object that has properties — a thing, a zone, a character, an activity
-    thing: () => [...(ctx.items?.() || []), ...(ctx.zones?.() || []), ...(ctx.chars?.() || []), ...(ctx.acts?.() || [])]};
+    thing: () => [...(ctx.items?.() || []), ...(ctx.zones?.() || []), ...(ctx.chars?.() || []), ...(ctx.acts?.() || [])],
+    // D-055: what can invite the player — a zone or a character
+    inv: () => [...(ctx.zones?.() || []), ...(ctx.chars?.() || [])]};
   for (const [kind, opts] of Object.entries(pickers)) {
     Blockly.Blocks[`qg_pick_${kind}`] = {init() { this.appendDummyInput().appendField(new Blockly.FieldDropdown(() => { const o = opts(); return o.length ? o : [['—', '']]; }), 'V');
       this.setOutput(true, 'String'); this.setColour(COLOR.data); this.setTooltip(t('blk.pick.tip')); }};
@@ -215,6 +217,9 @@ export function defineGameBlocks(Blockly, js, ctx) {
     action(type, b => b.appendValueInput('ZONE').appendField(t(`blk.${type}`)),
       b => `${api}(${slotCode(b, 'ZONE')});\n`);
   }
+  // D-055: «звать игрока» on / off — the badge on «Сейчас» and the tappable map spot of a zone or a character
+  action('qg_invite_on', b => b.appendValueInput('OBJ').appendField(t('blk.qg_invite_on')), b => `enableInvite(${slotCode(b, 'OBJ')});\n`);
+  action('qg_invite_off', b => b.appendValueInput('OBJ').appendField(t('blk.qg_invite_off')), b => `disableInvite(${slotCode(b, 'OBJ')});\n`);
   // a zone as an object (D-049): its story state and its lock — they stay when the player walks out
   const ZSTATE = () => [[t('blk.zstate.new'), 'new'], [t('blk.zstate.active'), 'active'], [t('blk.zstate.done'), 'done']];
   action('qg_zone_state_set', b => { b.appendValueInput('ZONE').appendField(t('blk.qg_zone_state_set'));
@@ -441,6 +446,7 @@ export const SLOTS = Object.freeze({
   qg_ask: {ASK: textPick('blk.ask-name')}, qg_unask: {ASK: textPick('blk.ask-name')},
   qg_timer: {TIMER: textPick('blk.timer-name')}, qg_stop_timer: {TIMER: textPick('blk.timer-name')}, qg_time_left: {TIMER: textPick('blk.timer-name')},
   qg_in_zone: {ZONE: pick('zone')}, qg_zone_on: {ZONE: pick('zone')}, qg_zone_off: {ZONE: pick('zone')}, qg_zone_show: {ZONE: pick('zone')}, qg_zone_hide: {ZONE: pick('zone')},
+  qg_invite_on: {OBJ: pick('inv')}, qg_invite_off: {OBJ: pick('inv')},
   qg_zone_state_set: {ZONE: pick('zone')}, qg_zone_state_is: {ZONE: pick('zone')}, qg_zone_lock: {ZONE: pick('zone')}, qg_zone_unlock: {ZONE: pick('zone')}, qg_zone_locked: {ZONE: pick('zone')},
   qg_fog_reveal: {PLACE: pick('fog')}, qg_fog_known: {PLACE: pick('fog')},
   qg_show: {CHAR: pick('char')}, qg_talk: {CHAR: pick('char')}, qg_hide: {CHAR: pick('char')}, qg_move_to: {CHAR: pick('char'), WHERE: pick('place')},
@@ -521,7 +527,7 @@ export function toolbox() {
     ]},
     {kind: 'category', name: t('blk.cat.chars'), colour: String(COLOR.char), contents: [block('qg_pick_char'), 
       block('qg_on_command'), block('qg_target'), block('qg_command_obj'), block('qg_is_near'), block('qg_show'), block('qg_hide'), block('qg_move_to'), block('qg_talk'), block('qg_on_dialog_end'),
-      block('qg_enable_cmd'), block('qg_disable_cmd'),
+      block('qg_enable_cmd'), block('qg_disable_cmd'), block('qg_invite_on'), block('qg_invite_off'),
     ]},
     {kind: 'category', name: t('blk.cat.minigames'), colour: '20', contents: [
       {kind: 'block', type: 'qg_minigame', inputs: {NAME: {shadow: {type: 'text', fields: {TEXT: t('blk.mini-name')}}}}}, block('qg_on_minigame_end'),
@@ -530,7 +536,7 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.team'), colour: '120', contents: [block('qg_show_mates'), block('qg_allow_pings'), block('qg_on_ping')]},
     {kind: 'category', name: t('blk.cat.zones'), colour: String(COLOR.zone), contents: [block('qg_pick_zone'), block('qg_pick_step'), 
       block('qg_on_enter'), block('qg_on_exit'), block('qg_on_item_in'), block('qg_on_item_out'), block('qg_event_item'), block('qg_in_zone'),
-      block('qg_zone_on'), block('qg_zone_off'), block('qg_zone_show'), block('qg_zone_hide'),
+      block('qg_zone_on'), block('qg_zone_off'), block('qg_zone_show'), block('qg_zone_hide'), block('qg_invite_on'), block('qg_invite_off'),
       block('qg_zone_state_set'), block('qg_zone_state_is'), block('qg_zone_lock'), block('qg_zone_unlock'), block('qg_zone_locked'),
       block('qg_navigate'), block('qg_nav_off'), block('qg_distance'),
       {kind: 'block', type: 'qg_timer', inputs: {SEC: shadowNum(60)}}, block('qg_on_timer'), block('qg_stop_timer'), block('qg_time_left'), block('qg_now'),

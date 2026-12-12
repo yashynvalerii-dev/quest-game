@@ -51,7 +51,7 @@ export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points
   'show', 'hide', 'moveTo', 'isNear', 'enableCommand', 'disableCommand', 'popup', 'closePopup', 'spawn', 'destroy', 'templateOf', 'endGame',
   'startActivity', 'finishActivity', 'failActivity', 'activityState', 'activityPoints', 'activityTime',
   'showIndicator', 'hideIndicator', 'indicatorColor', 'indicatorMax',
-  'enableZone', 'disableZone', 'showZone', 'hideZone', 'fogOn', 'fogOff', 'fogReveal', 'fogKnown',
+  'enableInvite', 'disableInvite', 'enableZone', 'disableZone', 'showZone', 'hideZone', 'fogOn', 'fogOff', 'fogReveal', 'fogKnown',
   'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'countOf', 'takeOf', 'sound', 'talk', 'navigate', 'navOff', 'distanceTo', 'showMates', 'allowPings', 'itemsIn', 'itemsOf', 'propNames', 'zones', 'characters', 'log', 'signal', 'playerName', 'playerTeam', 'error', 'minigame', 'stopMinigame', 'minigameOpen', 'completeTask', 'taskOpen', 'setProgress', 'setZoneState', 'zoneState', 'lockZone', 'unlockZone', 'zoneLocked']);
 
 const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'onStart' || name === 'onFinish'

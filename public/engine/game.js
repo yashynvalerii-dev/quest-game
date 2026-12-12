@@ -976,6 +976,9 @@ export function apply(quest, prev, event) {
       disableCommand: (o, c) => { checkCommand(o, c); (st.cmds ??= {})[`${o}>${c}`] = false; },
       // K3 zones and time
       // «уровни» on one ground (owner 2026-12-06): a zone switched off never fires; on again → the next fix decides
+      // D-055: the invitation (badge on «Сейчас», tappable map spot) of a zone or a character, on / off by the scenario
+      enableInvite: o => { inviteTarget(quest, o); (st.invites ??= {})[String(o)] = true; },
+      disableInvite: o => { inviteTarget(quest, o); (st.invites ??= {})[String(o)] = false; },
       enableZone: zone => { zoneOf(zone).off = false; },
       disableZone: zone => { Object.assign(zoneOf(zone), {off: true, inside: false, goodSince: null}); },
       showZone: zone => { zoneOf(zone).shown = true; },
@@ -1190,6 +1193,19 @@ function bestOf(s) {
   return runs.length ? runs.reduce(better) : null;
 }
 
+// D-055: may this zone / character invite the player (badge on «Сейчас», tappable map spot)? The scenario's command
+// wins over the editor's flag; a hidden one never invites (it is not on the map, not in «Сейчас»).
+function inviteTarget(quest, id) {
+  const k = String(id);
+  const def = (quest.zones || []).find(z => z.id === k) || characterOf(quest, k);
+  if (!def) throw new Error(`no zone or character ${id}`);
+  return def;
+}
+function inviteOn(quest, st, id) {
+  const def = (quest.zones || []).find(z => z.id === id) || characterOf(quest, id);
+  return st.invites?.[id] ?? (def?.invite !== false);
+}
+
 export function viewOf(quest, st) {
   quest = upgraded(quest);
   const settings = settingsOf(quest);
@@ -1239,22 +1255,24 @@ export function viewOf(quest, st) {
     waiting: Object.keys(st.waiting).length > 0 && !items.length && !Object.keys(st.asks || {}).length,
     // K4: characters on the map (shown), and what is near the player with its buttons
     chars: (quest.characters || []).filter(c => charShown(quest, st, c.id)).map(c => ({id: c.id, title: c.title, icon: c.icon || '🧑',
-      place: charPlace(quest, st, c.id), near: Boolean(st.chars?.[c.id]?.inside)})),
+      place: charPlace(quest, st, c.id), near: Boolean(st.chars?.[c.id]?.inside),
+      act: Boolean(c.dialog || c.commands?.length), invite: inviteOn(quest, st, c.id), radiusM: charPlace(quest, st, c.id)?.radiusM ?? null})),
     near: st.ended ? [] : [
       ...(quest.characters || []).filter(c => charShown(quest, st, c.id) && st.chars?.[c.id]?.inside)
-        .map(c => ({id: c.id, kind: 'char', title: c.title, icon: c.icon || '🧑', text: c.text || '',
+        .map(c => ({id: c.id, kind: 'char', title: c.title, icon: c.icon || '🧑', text: c.text || '', invite: inviteOn(quest, st, c.id),
           commands: [...(c.dialog ? [{id: TALK, title: null, with: null, targets: []}] : []), ...commandsView(quest, st, c.id, c.commands).filter(x => !(c.dialog && x.id === TALK))]})),
       // zones as objects (D-049): a card while the player is inside a shown, switched-on zone that has a card or buttons
       ...(quest.zones || []).filter(z => (z.text || z.commands?.length) && st.zones?.[z.id]?.inside && !st.zones[z.id].off && zoneShown(quest, st, z.id))
-        .map(z => ({id: z.id, kind: 'zone', title: z.title || z.id, icon: z.icon || '📍', text: z.text || '', state: st.zones[z.id].story || 'new',
+        .map(z => ({id: z.id, kind: 'zone', title: z.title || z.id, icon: z.icon || '📍', text: z.text || '', state: st.zones[z.id].story || 'new', invite: inviteOn(quest, st, z.id),
           locked: Boolean(st.zones[z.id].locked), commands: commandsView(quest, st, z.id, z.commands)})),
       ...itemIds(quest, st).filter(id => itemNear(quest, st, id)).map(id => ({id, def: itemDef(quest, st, id) || {}}))
-        .map(({id, def: i}) => ({id, kind: 'item', title: i.title || id, icon: i.icon || '📦', text: '',
+        .map(({id, def: i}) => ({id, kind: 'item', title: i.title || id, icon: i.icon || '📦', text: '', invite: true,
           commands: commandOn(quest, st, id, TAKE) ? [{id: TAKE, title: null, with: null, targets: []}] : []})),
     ],
     // K3: zones the player sees on the map (the organizer chose «видна игроку»)
     zones: (quest.zones || []).filter(z => st.zones?.[z.id]?.shown ?? z.visible).map(z => ({id: z.id, title: z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside),
-      state: st.zones?.[z.id]?.story || 'new', locked: Boolean(st.zones?.[z.id]?.locked), icon: z.icon || ''})),
+      state: st.zones?.[z.id]?.story || 'new', locked: Boolean(st.zones?.[z.id]?.locked), icon: z.icon || '',
+      card: Boolean(z.text || z.commands?.length), off: Boolean(st.zones?.[z.id]?.off), invite: inviteOn(quest, st, z.id)})),
     nav: navView(quest, st),
     // team (stage 5a): the scenario's choice — whom to show, may the team ping
     party: {mates: st.party?.mates ?? 'team', pings: st.party?.pings ?? true},

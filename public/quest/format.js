@@ -512,6 +512,8 @@ function checkZones(quest, err) {
       && (p.kind === 'circle' || (isShape(p.shape) && pointCount(p.shape) <= LIMITS.shapePoints));
     if (!ok) err('zone.place', undefined, {id});
     if (z.visible !== undefined && typeof z.visible !== 'boolean') err('zone.place', undefined, {id});
+    // D-055: «звать игрока» — the invitation badge and the tappable map spot; off = a quiet zone
+    if (z.invite !== undefined && typeof z.invite !== 'boolean') err('zone.place', undefined, {id});
     // a zone as an object to interact with (D-049, proximity interaction): its card in «Сейчас» while the player is inside
     if (z.icon !== undefined && (typeof z.icon !== 'string' || z.icon.length > 16)) err('zone.card', undefined, {id});
     if (z.text !== undefined && !(typeof z.text === 'string' && z.text.length <= LIMITS.text)) err('zone.card', undefined, {id});
@@ -555,6 +557,7 @@ function checkCharacters(quest, err) {
       && num(p.exitBufferPct, 0, LIMITS.exitBufferMax) && (p.kind === 'circle' || (isShape(p.shape) && pointCount(p.shape) <= LIMITS.shapePoints));
     if (!ok) err('character.place', undefined, {id});
     if (c.visible !== undefined && typeof c.visible !== 'boolean') err('character.place', undefined, {id});
+    if (c.invite !== undefined && typeof c.invite !== 'boolean') err('character.place', undefined, {id});
     // Ink dialogue (owner 2026-12-06): plain text that must compile; the first error with its line
     if (c.dialog !== undefined) {
       if (typeof c.dialog !== 'string' || c.dialog.length > DIALOG_LIMIT) err('character.dialog', undefined, {id, error: `≤ ${DIALOG_LIMIT}`});
