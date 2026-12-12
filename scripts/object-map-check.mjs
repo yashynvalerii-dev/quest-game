@@ -503,6 +503,19 @@ async function labCheck(browser, base, shotOf, errors) {
   await page.locator('.phone .ph-pingbar [data-tool="layers"]').click();
   console.log(`phone map: ${JSON.stringify(pmap)}`);
   if (!pmap.me || pmap.scale !== '1.3' || pmap.tools !== 2 || pmap.overMap) throw new Error(`phone map: ${JSON.stringify(pmap)}`);
+  // scenarist's report 2026-12-12: on the «Карта» tab a popup's window stayed under the map. A popup (as the screen draws
+  // it) must be on top: its button is what a press at its centre hits.
+  const popupOnTop = await page.evaluate(() => {
+    const root = document.querySelector('.phone'); const pop = document.createElement('div');
+    pop.className = 'ph-popup'; pop.innerHTML = '<div class="ph-popup-card"><p>Проверка</p><div class="ph-popup-foot"><button class="button primary">OK</button></div></div>';
+    root.append(pop);
+    const ok = pop.querySelector('button'), r = ok.getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+    const out = ok.contains(hit) ? 'ok' : `covered by ${hit?.className}`;
+    pop.remove();
+    return out;
+  });
+  console.log(`popup over the phone map: ${popupOnTop}`);
+  if (popupOnTop !== 'ok') throw new Error(`popup over the phone map: ${popupOnTop}`);
   const players = await page.locator('.lab-players').innerText();
   // Without a connection: reload → the app from the service worker, the area from the pack, the game where it was.
   await page.waitForTimeout(2500); // the lab saves its state every 2 s
