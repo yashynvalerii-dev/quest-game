@@ -18,6 +18,7 @@ import {upgraded} from './quest/format.js';
 import {record, errorData, entries as diagEntries} from './diagnostics.js';
 import {FIELD, newFieldLog, addEvent, gpsFix, engineNotes, fieldMarkdown, fieldKml, deviceFromUserAgent} from './player/fieldlog.js';
 import {APP} from './version.js';
+import {newRun} from './player/run.js';
 
 const NICK = 'qg.nick';
 const POS_EVERY_MS = 5000, POS_MOVE_M = 5, POS_BEAT_MS = 30000; // Trip Group: every 5 s while moving
@@ -123,7 +124,7 @@ export function playView(root, {leaflet}) {
       try {
         await cloud.party.join(code, n, team.value);
         me = {name: n, team: team.value};
-        st = newGame(quest, cloud.uid(), me); // the name and the team go into the game: playerName(), playerTeam()
+        st = newGame(quest, cloud.uid(), me, newRun()); // the name and the team go into the game: playerName(), playerTeam(); D-053: a new playthrough
         dispatch({type: 'start'});
         start();
       } catch (error) { record('play.join', errorData(error)); message(t('play.party.error', error?.code || 'join')); }

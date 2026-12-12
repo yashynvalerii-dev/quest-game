@@ -25,6 +25,7 @@ export const SUPPORTED = Object.freeze({
   scoring: ['none', 'fixed'], // Free Play (owner 2026-12-06): «с нормой времени» removed — time bonuses are blocks
   mode: ['event', 'self'],
   fog: ['off', 'on'], // Free Play stage 3: the fog of war from the start (blocks switch it any time)
+  random: ['player', 'run'], // D-053: one stream per player (as before) or a new one per playthrough
   check: ['off', 'button', 'auto'], // Free Play: the robot check — off / on «▶ Играть» (default) / after every change
   launch: ['auto', 'block'], // Free Play stage 2: an activity starts with the game or by the block «начать активность»
   result: ['done', 'failed'], // a finish of an activity: «выполнена» / «провалена»
@@ -85,7 +86,7 @@ export function newTask(id, {lat, lon} = {}) {
 export function newQuest(id, title = '') {
   return {
     format: FORMAT, formatVersion: FORMAT_VERSION, id, title, status: 'draft',
-    settings: {scoring: 'none', mode: 'event', contact: ''}, vars: [],
+    settings: {scoring: 'none', mode: 'event', contact: '', random: 'run'}, vars: [], // D-053: new quests — a new draw per playthrough
     // Free Play (owner 2026-12-05): a new quest is an empty world — no start, no tasks, no finish
     participants: [],
     nodes: [],
@@ -313,6 +314,7 @@ function checkSettings(quest, err, warn) {
   if (s.mode !== undefined && !SUPPORTED.mode.includes(s.mode)) err('settings.mode');
   if (s.check !== undefined && !SUPPORTED.check.includes(s.check)) err('settings.mode');
   if (s.fog !== undefined && !SUPPORTED.fog.includes(s.fog)) err('settings.mode');
+  if (s.random !== undefined && !SUPPORTED.random.includes(s.random)) err('settings.mode');
   if (s.contact !== undefined && (typeof s.contact !== 'string' || s.contact.length > LIMITS.contact)) err('settings.contact');
   // Owner 2026-11-19: a player in trouble must have a way to reach the organizer — no switching on without it.
   if (!isText(s.contact ?? '', LIMITS.contact)) (quest.status === 'active' ? err : warn)('settings.contact-missing');

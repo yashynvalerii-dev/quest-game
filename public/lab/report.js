@@ -34,7 +34,7 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
       const v = viewOf(quest, st);
       const at = now;
       return {
-        name: p.name, online: p.online, queued: p.outbox?.items?.length || 0,
+        name: p.name, online: p.online, queued: p.outbox?.items?.length || 0, run: p.state?.run || null,
         walkedM: Math.round(p.stats?.walkedM || 0), teleports: p.stats?.teleports || 0, blocked: p.stats?.blocked || 0,
         started: st.startedAt ? new Date(st.startedAt).toISOString() : null,
         finished: st.finished ? {node: st.finished.node, title: st.finished.node ? title(st.finished.node) : (quest.activities || []).find(a => a.id === st.finished.activity)?.title || st.finished.activity, minutes: Math.round((st.finished.at - st.startedAt) / 6000) / 10} : null,
@@ -102,6 +102,7 @@ export function playerMarkdown(p) {
   const out = [];
   {
     out.push(`## Игрок «${p.name}»${p.online ? '' : ' (без связи)'}`, '',
+      `- Прохождение: ${p.run ? `${p.run} (случайность — на прохождение)` : 'случайность — на игрока (одна и та же раскладка)'}`,
       `- Старт: ${show(p.started)}; первый финал «выполнена»: ${p.finished ? `${p.finished.title} за ${p.finished.minutes} мин` : '—'}; игра окончена: ${p.ended ? `«${p.ended.text}» на ${p.ended.minutes} мин` : 'нет (мир идёт)'}; баллы: ${show(p.points)}`,
       `- Активности: ${p.activities?.length ? p.activities.map(a => `${a.title} (${a.id}): ${ACT_STATE[a.state] || a.state}${a.minutes !== null ? `, ${a.minutes} мин` : ''}${a.points ? `, баллы ${a.points}` : ''}${a.runs > 1 ? `, заход ${a.runs}` : ''}${a.leftSec !== undefined ? `, осталось ${a.leftSec} с` : ''}`).join('; ') : '—'}`,
       ...(p.protocol || []).flatMap(a => a.runs.map(r => `- Протокол «${a.title}» (${a.id}), заход ${r.n}: ${ACT_STATE[r.state] || r.state}${r.reason ? ` (${ACT_REASON[r.reason] || r.reason})` : ''}, время ${r.time}, баллы ${r.points}; КП: ${r.kp.length ? r.kp.map(k => `${k.order}. ${k.title} ${k.time}${k.points ? ` +${k.points}` : ''}${k.checks?.length ? ` [${k.checks.join(', ')}]` : ''}`).join('; ') : '—'}; пропущено: ${r.missed.length ? r.missed.join(', ') : '—'}; баллы по причинам: ${r.log.length ? r.log.map(l => `${l.time} ${l.n > 0 ? '+' : ''}${l.n} ${l.why}`).join('; ') : '—'}`)),

@@ -2146,6 +2146,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.check-mode')),
         choice(t('ed.check-mode'), ['off', 'button', 'auto'].map(k => [k, t(`ed.check-mode.${k}`)]), st.check || 'button', v => set({check: v})),
         h('small', {}, t('ed.check-mode.hint'))),
+      // D-053: the random stream per player (old quests) or per playthrough (new quests; may be switched on here)
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.random')),
+        choice(t('ed.random'), ['run', 'player'].map(k => [k, t(`ed.random.${k}`)]), st.random || 'player', v => set({random: v})),
+        h('small', {}, t('ed.random.hint'))),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.fog')),
         choice(t('ed.fog'), ['off', 'on'].map(k => [k, t(`ed.fog.${k}`)]), st.fog || 'off', v => set({fog: v})),
         h('small', {}, t('ed.fog.hint'))),

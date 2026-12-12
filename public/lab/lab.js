@@ -11,6 +11,7 @@ import {beepMs} from '../engine/nav.js';
 import {newParty, addPing, seePing, unPing, pingsFor, visibleMembers, PING_KINDS, TEAMS} from '../party/team.js';
 import {t, hasKey} from '../i18n.js';
 import {nameOf as nameOfQ, noteWords, itemOf as itemOfQ} from './notes.js';
+import {newRun} from '../player/run.js';
 import {record, errorData} from '../diagnostics.js';
 import {createAreaSource, BROKER_MIRRORS} from '../map/areas.js';
 import {connectedIds, areaAt} from '../map/areaset.js';
@@ -98,7 +99,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     if (players.length >= MAX_PLAYERS) return;
     const n = players.reduce((m, p) => Math.max(m, Number(p.id.slice(1)) || 0), 0) + 1;
     const p = {id: `p${n}`, name: t('lab.player-n', n), color: COLORS[(n - 1) % COLORS.length], pos: startPoint(players.length),
-      heading: 0, mult: 1, walking: false, target: null, online: true, seed: n * 7919, state: newGame(quest, `p${n}`, {name: t('lab.player-n', n), team: 'A'}),
+      heading: 0, mult: 1, walking: false, target: null, online: true, seed: n * 7919, state: newGame(quest, `p${n}`, {name: t('lab.player-n', n), team: 'A'}, newRun()),
       outbox: {}, sinceGps: 0, sincePos: 0, team: 'A'};
     players.push(p);
     selected = p.id;
@@ -109,9 +110,9 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   }
 
   function resetPlayer(p) {
-    Object.assign(p, {pos: startPoint(players.indexOf(p)), walking: false, target: null, state: newGame(quest, p.id, {name: p.name, team: p.team || 'A'}), outbox: {}});
+    Object.assign(p, {pos: startPoint(players.indexOf(p)), walking: false, target: null, state: newGame(quest, p.id, {name: p.name, team: p.team || 'A'}, newRun()), outbox: {}});
     noises.delete(p.id);
-    journal(p, t('lab.log.reset'));
+    journal(p, t('lab.log.reset', p.state.run || '—'));
     dispatch(p, {type: 'start'});
     paint(true);
   }
