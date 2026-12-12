@@ -347,6 +347,16 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
   display: inline-block; max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 6px;
   border-radius: 6px; background: rgba(255,255,255,.9); color: var(--c); font: 600 11px/1.4 system-ui, sans-serif; border: 1px solid var(--c);
 }
+.lab-char { display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
+.lab-char b {
+  width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: 16px; line-height: 1;
+  background: #fff; border: 2px solid #a61e4d; box-shadow: 0 1px 4px rgba(0,0,0,.4);
+}
+.lab-char b.is-hidden { opacity: .45; border-style: dashed; }
+.lab-char span {
+  max-width: 140px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 1px 6px; border-radius: 6px;
+  background: #a61e4d; color: #fff; font: 600 11px/1.4 system-ui, sans-serif;
+}
 .lab-side { display: flex; flex-direction: column; gap: 10px; }
 .lab-side summary { cursor: pointer; font-weight: 700; }
 .lab-side select, .lab-side input {
