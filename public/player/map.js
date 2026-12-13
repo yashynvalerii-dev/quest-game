@@ -45,13 +45,16 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   // an arrow drawn, not a glyph: emoji fonts draw «➤» in their own direction
   edge.firstChild.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 12h12M11 6l6 6-6 6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   host.append(edge);
+  // D-065: «помехи» — the scenario closed the map: the tab stays, its reason covers the map (mapOff)
+  const offBox = h('div', {class: 'pmap-off', role: 'status', hidden: true}, h('b', {}, '📡'), h('p', {}));
+  host.append(offBox);
   // D-063: the player's trail (only on this phone; the scenarist may forbid it)
   const trailLayer = L.layerGroup().addTo(map);
   const trailKey = `qg.trail.${quest?.id || 'lab'}`;
   let trail = [];
   try { trail = JSON.parse(storage?.getItem(trailKey) || '[]'); if (!Array.isArray(trail)) trail = []; } catch { trail = []; }
   let trailSaved = trail.length, trailSig = '';
-  let refollowTimer = null, lastView = null, lastAt = Date.now();
+  let refollowTimer = null, lastView = null, lastAt = Date.now(), mapSig = 'null';
   const layer = createObjectLayer(L, map, {interactive: false});
   if (objects) layer.setObjects(objects);
   const byKey = new Map((objects || []).map(o => [o.key, o]));
@@ -103,7 +106,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   function apply() {
     const scale = SIZES[settings.size];
     host.style.setProperty('--pm-scale', String(scale));
-    const id = pickBasemap(quest, settings.base);
+    const id = pickBasemap(quest, settings.base, lastView?.map?.basemaps);
     if (id !== baseId) {
       baseLayer?.remove();
       baseLayer = id === NO_BASEMAP ? null : makeBasemap(L, id).addTo(map);
@@ -117,8 +120,11 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     map.attributionControl.removeAttribution(credit);
     if (settings.objects && !picture) map.attributionControl.addAttribution(credit);
     const ctl = (c, on) => { if (on && !c._map) c.addTo(map); if (!on && c._map) c.remove(); };
-    ctl(zoomCtl, settings.buttons.zoom);
-    ctl(scaleCtl, settings.buttons.scale);
+    ctl(zoomCtl, buttonOn('zoom'));
+    ctl(scaleCtl, buttonOn('scale'));
+    const off = lastView?.map?.off;
+    offBox.hidden = !off;
+    if (off) offBox.lastChild.textContent = off.trim() || t('pmap.off');
     trailSig = '';
     drawTrail();
     drawEdge();
@@ -144,8 +150,8 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
       h('div', {class: 'pmap-choices'}, items.map(([v, text]) => h('button', {type: 'button', class: current === v ? 'is-on' : '', 'aria-pressed': String(current === v),
         onclick: () => onpick(v)}, text))));
     const head = text => h('h4', {class: 'pmap-head'}, text);
-    const {allowed} = allowedBasemaps(quest);
-    const base = pickBasemap(quest, settings.base);
+    const {allowed} = allowedBasemaps(quest, lastView?.map?.basemaps);
+    const base = pickBasemap(quest, settings.base, lastView?.map?.basemaps);
     const tr = settings.trail;
     const setTrail = patch => change({trail: {...tr, ...patch}});
     panel.append(
@@ -164,7 +170,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
       choice(t('pmap.size'), Object.keys(SIZES).map(k => [k, t(`pmap.size.${k}`)]), settings.size, k => change({size: k})),
       ...(trailAllowed() ? [
         head(t('pmap.h.trail')),
-        check(tr.on, t('pmap.trail'), v => setTrail({on: v}), t('pmap.trail-hint')),
+        check(tr.on, t('pmap.trail'), v => setTrail({on: v}), trailShown() ? t('pmap.trail-hint') : t('pmap.trail-hidden')),
         ...(tr.on ? [
           choice(t('pmap.trail.tail'), TRAIL_TAILS.map(v => [v, v ? t('pmap.min', v) : t('pmap.trail.all')]), tr.tail, v => setTrail({tail: v})),
           check(tr.fade, t('pmap.trail.fade'), v => setTrail({fade: v})),
@@ -180,7 +186,11 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   }
 
   // D-063: the trail — kept on this phone only; the scenarist may forbid it (quest.settings.trail === false)
+  // the quest's word (settings) and the scenario's word now (trailOff): only the drawing — the trail keeps recording
   const trailAllowed = () => quest?.settings?.trail !== false;
+  const trailShown = () => trailAllowed() && lastView?.map?.trail !== false;
+  // D-065: a button the player chose and the scenario does not hide now
+  const buttonOn = k => settings.buttons[k] && lastView?.map?.buttons?.[k] !== false && !(lastView?.map?.off && ['me', 'fit'].includes(k));
   function saveTrail(now = false) {
     if (!now && trail.length - trailSaved < 10) return;
     trailSaved = trail.length;
@@ -188,7 +198,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   }
   function drawTrail() {
     const tr = settings.trail;
-    const on = tr.on && trailAllowed();
+    const on = tr.on && trailShown();
     const sig = on ? `${trail.length}|${Math.floor(lastAt / 10000)}|${JSON.stringify(tr)}` : 'off';
     if (sig === trailSig) return;
     trailSig = sig;
@@ -211,7 +221,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     return Number.isFinite(p?.place?.lat) ? p : null;
   }
   function drawEdge() {
-    const goal = settings.buttons.edge ? focusPlace() : null;
+    const goal = buttonOn('edge') && !lastView?.map?.off ? focusPlace() : null;
     if (!goal || !map._loaded) { edge.hidden = true; return; }
     const ll = L.latLng(goal.place.lat, goal.place.lon);
     if (map.getBounds().pad(-0.05).contains(ll)) { edge.hidden = true; return; }
@@ -343,12 +353,14 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
       return true;
     },
     /** The buttons the player chose to see (D-063). */
-    buttons: () => settings.buttons,
+    buttons: () => Object.fromEntries(MAP_BUTTONS.map(k => [k, buttonOn(k)])),
     following: () => follow,
     layersOpen: () => !panel.hidden,
     /** view — engine viewOf; state — the player's state; gps — {lat, lon, accuracy} or null; dir — heading in degrees. */
     update({view, state, gps, dir = 0, team = null, now = Date.now()}) {
+      const restrict = JSON.stringify(view?.map ?? null);
       lastView = view; lastAt = now;
+      if (restrict !== mapSig) { mapSig = restrict; apply(); renderPanel(); onSettings(settings); } // D-065: the scenario changed the map
       fog.set(state?.fog);
       drawTeam(team);
       drawPlaces(view, state);

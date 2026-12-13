@@ -5,6 +5,7 @@
 import {MINIGAMES, presetOf} from '../engine/minigames.js';
 import '../vendor/js-interpreter.js'; // puts the acorn parser on globalThis
 import {SOUNDS} from '../engine/sounds.js';
+import {BASEMAPS, allowedBasemaps} from '../map/basemaps.js';
 import {inspectScript, scriptFunctions, SCRIPT_EVENTS} from '../engine/script.js';
 import {validateQuest, upgraded} from '../quest/format.js';
 import {explore} from '../engine/robot.js';
@@ -244,6 +245,14 @@ export function logicFindings(quest, code) {
     if (['show', 'hide', 'moveTo', 'talk'].includes(name) && typeof a0 === 'string' && !chars.has(a0)) add('error', 'an.no-character', {char: a0});
     // D-055: the invitation of a zone or a character
     if (['enableInvite', 'disableInvite'].includes(name) && typeof a0 === 'string' && !zones.has(a0) && !chars.has(a0)) add('error', 'an.no-invite', {id: a0});
+    // D-065: the base maps a scenario allows must meet the quest's own list; the map buttons are known
+    if (name === 'mapBasemaps' && n.arguments[0]?.type === 'ArrayExpression') {
+      const ids = n.arguments[0].elements.map(e => (e?.type === 'Literal' ? String(e.value) : null)).filter(x => x !== null);
+      const bad = ids.filter(id => !BASEMAPS.includes(id));
+      if (bad.length) add('error', 'an.basemap-unknown', {ids: bad.join(', '), all: BASEMAPS.join(', ')});
+      else if (ids.length === n.arguments[0].elements.length && !ids.some(id => allowedBasemaps(quest).allowed.includes(id))) add('error', 'an.basemap-none', {ids: ids.join(', '), allowed: allowedBasemaps(quest).allowed.join(', ')});
+    }
+    if (['mapButtonOff', 'mapButtonOn'].includes(name) && typeof a0 === 'string' && !['me', 'fit', 'zoom', 'scale', 'edge'].includes(a0)) add('error', 'an.map-button', {id: a0});
     if (name === 'talk' && typeof a0 === 'string' && chars.has(a0) && !(quest.characters || []).find(c => c.id === a0)?.dialog?.trim()) add('error', 'an.no-dialog', {char: a0});
     if (name === 'moveTo' && typeof lit(n.arguments[1]) === 'string' && !nodes.has(lit(n.arguments[1])) && !zones.has(lit(n.arguments[1]))) add('error', 'an.open-no-step', {step: lit(n.arguments[1])});
     if (name === 'isNear' && typeof a0 === 'string' && !objects.has(a0)) add('error', 'an.no-object', {obj: a0});

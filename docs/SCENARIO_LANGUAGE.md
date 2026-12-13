@@ -296,6 +296,10 @@ Scratch, расширения MakeCode. Слой «рецепты» из при�
 - Зоны: `enableZone(z)`, `disableZone(z)` (выключенная не срабатывает и «игрок в зоне» = нет), `showZone(z)`,
   `hideZone(z)` (видимость на карте игрока; начальная — флажок зоны «видна игроку»). Состояние `st.zones[z] = {inside,
   goodSince, off?, shown?}`.
+- Карта игрока (D-065): `mapOff(text, key?)` / `mapOn(key?)` — источник по умолчанию: зона обработчика `onEnter`/`onExit`,
+  иначе `script`; закрыто, пока есть хоть один источник. `mapBasemaps(list|null)` (пересечение с `settings.basemaps`, пустое —
+  ошибка), `trailOff()` / `trailOn()` (только показ), `mapButtonOff(k)` / `mapButtonOn(k)` (me, fit, zoom, scale, edge).
+  Состояние `st.map {off: {источник: текст}, basemaps, trail, buttons}`; вид `view.map`.
 - Приглашение (D-055): `enableInvite(id)`, `disableInvite(id)` — зона или персонаж зовёт / не зовёт игрока (счётчик на
   «Сейчас», значок «нажми» на карте); начальное — флажок «Звать игрока» (`invite: false` — тихое место). Состояние `st.invites[id]`.
 

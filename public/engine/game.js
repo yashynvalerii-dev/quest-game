@@ -11,6 +11,7 @@ import {MATES_MODES, PING_KINDS} from '../party/team.js';
 import {NAV_MODES, NAV_MARKERS, TREND_M, navLevel, goalDistance, bearingDeg, centreOf, areaMarker} from './nav.js';
 import {TALK, openDialog, DIALOG_API} from './dialog.js';
 import {MINIGAMES, MINIGAME_LIMITS, cleanParams, presetOf, leaveRule} from './minigames.js';
+import {BASEMAPS, allowedBasemaps} from '../map/basemaps.js';
 import {SOUNDS} from './sounds.js';
 import {evaluate} from './conditions.js';
 import {calc} from './logic.js';
@@ -94,6 +95,7 @@ export function apply(quest, prev, event) {
   const notes = [];
   const talksLater = []; // talk() from the script starts after the handlers (their memory is saved first)
   let speaker = null; // D-056: the character whose button the running handler answers (ask() names it)
+  let source = 'script'; // D-065: whose map restriction a command sets — a zone's entry/exit handler, else the script
   const at = Number.isFinite(event?.at) ? event.at : st.lastAt ?? 0;
   st.lastAt = at;
   const settings = settingsOf(quest);
@@ -1033,6 +1035,28 @@ export function apply(quest, prev, event) {
       showZone: zone => { zoneOf(zone).shown = true; },
       hideZone: zone => { zoneOf(zone).shown = false; },
       // Туман войны (stage 3): on / off, open it around a place, how well a place is known
+      // D-065: the scenario restricts the player's map for a while; lifted → the player's own choice comes back
+      mapOff: (text, key) => {
+        const k = key == null ? source : String(key).slice(0, 60);
+        ((st.map ??= {}).off ??= {})[k] = String(text ?? '').trim().slice(0, MAP_LIMITS.text);
+      },
+      mapOn: key => {
+        const k = key == null ? source : String(key).slice(0, 60);
+        if (st.map?.off) { delete st.map.off[k]; if (!Object.keys(st.map.off).length) delete st.map.off; }
+      },
+      mapBasemaps: list => {
+        if (list == null) { if (st.map) delete st.map.basemaps; return; }
+        const ids = (Array.isArray(list) ? list : [list]).map(String);
+        for (const id of ids) if (!BASEMAPS.includes(id)) throw new Error(`mapBasemaps: no base map ${id} (${BASEMAPS.join(', ')})`);
+        const allowed = allowedBasemaps(quest).allowed;
+        const both = ids.filter(id => allowed.includes(id));
+        if (!both.length) throw new Error(`mapBasemaps: none of ${ids.join(', ')} is allowed by the quest settings (${allowed.join(', ')})`);
+        (st.map ??= {}).basemaps = both;
+      },
+      trailOff: () => { (st.map ??= {}).trail = false; },
+      trailOn: () => { if (st.map) delete st.map.trail; },
+      mapButtonOff: k => { mapButton(k); ((st.map ??= {}).buttons ??= {})[String(k)] = false; },
+      mapButtonOn: k => { mapButton(k); if (st.map?.buttons) { delete st.map.buttons[String(k)]; if (!Object.keys(st.map.buttons).length) delete st.map.buttons; } },
       fogOn: () => { st.fog ??= newFog(); st.fog.on = true; if (st.pos) fogVisit(st.fog, st.pos); },
       fogOff: () => { if (st.fog) st.fog.on = false; },
       fogReveal: where => { st.fog ??= newFog(); fogReveal(st.fog, placeOf(where)); },
@@ -1091,9 +1115,14 @@ export function apply(quest, prev, event) {
     const react = list => {
       const tx = begin();
       // D-056: a handler of a character's button speaks for that character (ask() without «from» names it)
-      const onRun = t => { const o = t.type === 'command' ? String(t.step ?? '').split('>')[0] : ''; speaker = o && characterOf(quest, o) ? o : null; };
+      const onRun = t => {
+        const o = t.type === 'command' ? String(t.step ?? '').split('>')[0] : '';
+        speaker = o && characterOf(quest, o) ? o : null;
+        // D-065: a handler of a zone's entry / exit restricts the map in that zone's name (overlapping zones stack)
+        source = (t.type === 'zone-in' || t.type === 'zone-out') && t.step ? `zone:${t.step}` : 'script';
+      };
       const r = runScript(quest.script.code, api, list, {more: fresh, memory, onRun});
-      speaker = null;
+      speaker = null; source = 'script';
       if (r.error) {
         rollback(tx);
         seen = Math.min(seen, notes.length);
@@ -1258,6 +1287,10 @@ function inviteOn(quest, st, id) {
   return st.invites?.[id] ?? (def?.invite !== false);
 }
 
+const MAP_LIMITS = Object.freeze({text: 200});
+const MAP_BUTTON_IDS = ['me', 'fit', 'zoom', 'scale', 'edge'];
+function mapButton(k) { if (!MAP_BUTTON_IDS.includes(String(k))) throw new Error(`mapButton: ${k} is not one of ${MAP_BUTTON_IDS.join(', ')}`); }
+
 export function viewOf(quest, st) {
   quest = upgraded(quest);
   const settings = settingsOf(quest);
@@ -1305,6 +1338,9 @@ export function viewOf(quest, st) {
             progress: progressView(st, n.id), ready: progressReady(st, n.id)})),
         kp: s.kp || [], log: s.log || [], history: s.history || []};
     }),
+    // D-065: the scenario's restrictions of the player's map (null — none)
+    map: st.map ? {off: st.map.off ? Object.values(st.map.off)[0] || ' ' : null, basemaps: st.map.basemaps ?? null,
+      trail: st.map.trail !== false, buttons: st.map.buttons ?? {}} : null,
     focusPref: st.focus ?? null, // D-057: the goal the player pinned (if still open — player/goals.js decides)
     items, points: (settings.scoring || 'none') === 'none' && !(quest.activities || []).some(a => a.scoring && a.scoring !== 'none') ? null : st.points, startedAt: st.startedAt,
     waiting: Object.keys(st.waiting).length > 0 && !items.length && !Object.keys(st.asks || {}).length,

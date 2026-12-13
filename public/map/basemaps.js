@@ -27,17 +27,19 @@ export function makeBasemap(L, id) {
   return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 20, maxNativeZoom: 19, attribution: OSM_ATTR});
 }
 
-/** The base maps this quest allows (the scenarist's list, else all) and its default. */
-export function allowedBasemaps(quest) {
+/** The base maps this quest allows (the scenarist's list, else all; narrowed by the scenario now) and its default. */
+export function allowedBasemaps(quest, scenario = null) {
   const list = Array.isArray(quest?.settings?.basemaps) ? quest.settings.basemaps.filter(id => BASEMAPS.includes(id)) : [];
-  const allowed = list.length ? list : [...BASEMAPS];
+  let allowed = list.length ? list : [...BASEMAPS];
+  // D-065: the scenario narrows it for a while (mapBasemaps) — never wider than the quest allows
+  if (Array.isArray(scenario) && scenario.some(id => allowed.includes(id))) allowed = allowed.filter(id => scenario.includes(id));
   const def = allowed.includes(quest?.settings?.basemap) ? quest.settings.basemap : allowed[0];
   return {allowed, def};
 }
 
-/** The picture to show: the player's choice when the quest allows it, else the quest's default; «none» stays. */
-export function pickBasemap(quest, chosen) {
+/** The picture to show: the player's choice when allowed (quest and scenario), else the default; «none» stays. */
+export function pickBasemap(quest, chosen, scenario = null) {
   if (chosen === NO_BASEMAP) return NO_BASEMAP;
-  const {allowed, def} = allowedBasemaps(quest);
+  const {allowed, def} = allowedBasemaps(quest, scenario);
   return allowed.includes(chosen) ? chosen : def;
 }
