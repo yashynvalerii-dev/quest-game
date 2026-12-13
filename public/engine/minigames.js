@@ -18,7 +18,23 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 export const isHexColour = v => typeof v === 'string' && HEX.test(v);
 /** A mini-game of the quest's list (D-050, a data asset): its kind, difficulty, title, rules and colours by id. */
 export const presetOf = (quest, id) => (Array.isArray(quest?.minigames) ? quest.minigames : []).find(m => m.id === String(id)) || null;
-export const MINIGAME_RESULTS = Object.freeze(['solved', 'gaveup', 'stopped']);
+export const MINIGAME_RESULTS = Object.freeze(['solved', 'gaveup', 'stopped', 'left']);
+// D-062: leaving the zone during a mini-game — allowed (as before), closed at once, or a warning with a countdown
+// («return to the combat area» of Battlefield / Call of Duty); the text and the seconds are the scenarist's
+export const LEAVE_MODES = Object.freeze(['allow', 'close', 'warn']);
+export const LEAVE_LIMITS = Object.freeze({text: 300, seconds: [3, 600], defaultSeconds: 20});
+
+/** The leave rule of one run: the call's options win over the mini-game's list entry; null when leaving is allowed. */
+export function leaveRule(preset, opts) {
+  const o = opts && typeof opts === 'object' ? opts : {};
+  const mode = String(o.leave ?? preset?.leave ?? 'allow');
+  if (!LEAVE_MODES.includes(mode)) throw new Error(`minigame: leave must be ${LEAVE_MODES.join(' / ')}`);
+  if (mode === 'allow') return null;
+  const sec = Number(o.seconds ?? preset?.leaveSeconds ?? LEAVE_LIMITS.defaultSeconds);
+  if (!Number.isFinite(sec) || sec < LEAVE_LIMITS.seconds[0] || sec > LEAVE_LIMITS.seconds[1]) throw new Error(`minigame: seconds ${LEAVE_LIMITS.seconds.join('…')}`);
+  const text = String(o.text ?? preset?.leaveText ?? '').trim().slice(0, LEAVE_LIMITS.text);
+  return {mode, seconds: Math.round(sec), ...(text ? {text} : {})};
+}
 export const MINIGAME_LIMITS = Object.freeze({name: 40, params: 60, save: 20000});
 
 /** Parameters of the collection: letters, digits, «.» (e.g. «7x7w», «5x5b0.3») — never a game ID with a solution. */

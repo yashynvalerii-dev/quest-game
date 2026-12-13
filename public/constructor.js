@@ -32,7 +32,7 @@ import {HUD_SOURCES, HUD_SHOWS, HUD_LIMITS} from './engine/hud.js';
 import {newGame, viewOf} from './engine/game.js';
 import {hudBar} from './player/screen.js';
 import {syncMinigame} from './player/minigame.js';
-import {MINIGAMES, MINIGAME_COLOURS} from './engine/minigames.js';
+import {MINIGAMES, MINIGAME_COLOURS, LEAVE_MODES, LEAVE_LIMITS} from './engine/minigames.js';
 import {sizeText} from './map/osm.js';
 import {verdictOf, bboxOf, freezeOk, sizeText as bytesText, withOrder, ORDER_DONE, ORDER_LIMITS} from './map/order.js';
 import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
@@ -991,6 +991,13 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
             ...kind.presets.map(p => h('option', {value: p, selected: m.params === p}, t(`mini.${m.kind}.preset.${p}`)))]), t('ed.mini.params-hint')),
         field(t('ed.mini.rules'), h('textarea', {rows: 3, maxlength: String(LIMITS.text), value: m.rules || '', placeholder: t(`mini.${m.kind}.help`),
           onchange: e => up(i, {rules: e.target.value.trim() || undefined}, false)}), t('ed.mini.rules-hint')),
+        // D-062: leaving the zone during the puzzle — allowed / closed at once / a warning with a countdown
+        field(t('ed.mini.leave'), h('select', {onchange: e => up(i, {leave: e.target.value === 'allow' ? undefined : e.target.value})},
+          LEAVE_MODES.map(k => h('option', {value: k, selected: (m.leave || 'allow') === k}, t(`ed.mini.leave.${k}`)))), t('ed.mini.leave-hint')),
+        m.leave === 'warn' ? field(t('ed.mini.leave-text'), h('textarea', {rows: 2, maxlength: String(LEAVE_LIMITS.text), value: m.leaveText || '', placeholder: t('play.mini.away'),
+          onchange: e => up(i, {leaveText: e.target.value.trim() || undefined}, false)})) : null,
+        m.leave === 'warn' ? field(t('ed.mini.leave-seconds'), h('input', {type: 'number', min: String(LEAVE_LIMITS.seconds[0]), max: String(LEAVE_LIMITS.seconds[1]), value: String(m.leaveSeconds ?? LEAVE_LIMITS.defaultSeconds),
+          onchange: e => { const v = Math.round(Number(e.target.value)); up(i, {leaveSeconds: Number.isFinite(v) && v >= LEAVE_LIMITS.seconds[0] && v <= LEAVE_LIMITS.seconds[1] ? v : undefined}, false); }})) : null,
         h('div', {class: 'ed-field ed-mini-colours'}, h('span', {}, t('ed.mini.colours')),
           ...MINIGAME_COLOURS.map(role => h('label', {class: 'ed-mini-colour'},
             h('input', {type: 'color', value: colours[role] || MINI_DEFAULT_COLOURS[role], onchange: e => setColour(role, e.target.value)}), ' ', t(`ed.mini.colour.${role}`),

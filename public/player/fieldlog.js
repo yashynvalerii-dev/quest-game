@@ -6,6 +6,7 @@
 // Pure functions over a plain object (saved in localStorage by play.js); tests/fieldlog.test.mjs.
 import {distanceM} from '../engine/v2.js';
 import {zoneDistance, zoneRadius, byContour} from '../engine/arrival.js';
+import {zoneOutline} from '../engine/shape.js';
 import {buildLabReport, playerMarkdown} from '../lab/report.js';
 import {noteWords} from '../lab/notes.js';
 
@@ -122,7 +123,7 @@ export function fieldMarkdown(log, {quest, st, name = '', version = '', now = Da
   if (errors.length) out.push('## Ошибки приложения (связь, вход, сохранение)', '', ...errors.map(e => `- ${hhmm(Date.parse(e.at))} ${e.kind}: ${e.code || ''} ${e.message || ''}`.trim()), '');
   if (st) {
     const lab = buildLabReport({quest, players: [{id: 'me', name: name || 'игрок', state: st, online: true}], log: [], gpsMode: 'real', speed: 1, now, version});
-    out.push('## Состояние игры сейчас', '', ...playerMarkdown(lab.players[0]).slice(2));
+    out.push('## Состояние игры сейчас', '', ...playerMarkdown(lab.players[0], {field: true}).slice(2));
   }
   out.push('## Код сценария', '', '```js', quest.script?.code || '', '```', '');
   return out.join('\n');
@@ -151,6 +152,8 @@ export function fieldKml(log, quest) {
     if (!p) continue;
     if (byContour(p) && p.shape.type === 'area') for (const ring of p.shape.rings) parts.push(line(z.title || z.id, ring.map(([lat, lon]) => ({lat, lon})), 'zone'));
     else if (byContour(p) && p.shape.type === 'line') parts.push(line(z.title || z.id, p.shape.path.map(([lat, lon]) => ({lat, lon})), 'zone'));
+    // the GPS margin of a contour zone too (field test 13.12): the same outline the engine and the maps use
+    if (byContour(p)) for (const ring of zoneOutline(p.shape, zoneRadius(p))) parts.push(line(`${z.title || z.id}: с запасом GPS`, ring.map(([lat, lon]) => ({lat, lon})), 'margin'));
     else if (Number.isFinite(p.lat)) {
       const ring = r => { const pts = Array.from({length: 48}, (_, i) => destination(p, r, i * 7.5)); pts.push(pts[0]); return pts; };
       parts.push(line(z.title || z.id, ring(p.radiusM), 'zone'), line(`${z.title || z.id}: с запасом GPS`, ring(zoneRadius(p)), 'margin'));

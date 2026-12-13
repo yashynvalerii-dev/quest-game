@@ -10,7 +10,7 @@ import {arrivalStep, zoneDistance, zoneRadius} from './arrival.js';
 import {MATES_MODES, PING_KINDS} from '../party/team.js';
 import {NAV_MODES, NAV_MARKERS, TREND_M, navLevel, goalDistance, bearingDeg, centreOf, areaMarker} from './nav.js';
 import {TALK, openDialog, DIALOG_API} from './dialog.js';
-import {MINIGAMES, MINIGAME_LIMITS, cleanParams, presetOf} from './minigames.js';
+import {MINIGAMES, MINIGAME_LIMITS, cleanParams, presetOf, leaveRule} from './minigames.js';
 import {SOUNDS} from './sounds.js';
 import {evaluate} from './conditions.js';
 import {calc} from './logic.js';
@@ -346,6 +346,7 @@ export function apply(quest, prev, event) {
         if (!r.inside && prevZ.inside) note({type: 'zone-out', node: z.id});
         st.zones[z.id] = {...prevZ, inside: r.inside, goodSince: r.goodSince};
       }
+      guardMinigame();
       // K4 characters: «рядом» by the same arrival rules (their commands show only then)
       st.chars ??= {};
       for (const c of quest.characters || []) {
@@ -519,6 +520,7 @@ export function apply(quest, prev, event) {
     case 'minigame-end': {
       const m = st.mini;
       if (!m || m.name !== String(event.name ?? '') || !['solved', 'gaveup'].includes(String(event.result))) { refuse('no-minigame'); break; }
+      if (m.away && event.result === 'solved') { refuse('minigame-away'); break; } // D-062: no solving outside the zone
       delete st.mini;
       note({type: 'minigame-ended', node: m.name, value: String(event.result)});
       break;
@@ -569,7 +571,7 @@ export function apply(quest, prev, event) {
       refuse('unknown-event');
   }
 
-  if (!st.ended) { retryWaiting(); fireTimers(); expirePopups(); expireActivities(); }
+  if (!st.ended) { retryWaiting(); fireTimers(); expireMinigameAway(); expirePopups(); expireActivities(); }
   if (quest.script?.code) scriptStep();
   st.seq += 1;
   return {state: st, notes};
@@ -706,6 +708,29 @@ export function apply(quest, prev, event) {
     if (st.popups?.length) st.popups = st.popups.filter(m => !(Number.isFinite(m.until) && m.until <= at));
   }
 
+  // D-062: the player left the mini-game's zone — closed at once, or a warning with a countdown; back in time → it goes on
+  function guardMinigame() {
+    const g = st.mini?.guard;
+    if (!g) return;
+    const inside = g.zones.some(id => st.zones?.[id]?.inside);
+    if (!inside && !st.mini.away) {
+      if (g.mode === 'close') { closeMinigame('left'); return; }
+      st.mini.away = {until: at + g.seconds * 1000};
+      note({type: 'minigame-away', node: st.mini.name, value: g.seconds});
+    } else if (inside && st.mini.away) {
+      delete st.mini.away;
+      note({type: 'minigame-back', node: st.mini.name});
+    }
+  }
+  function expireMinigameAway() {
+    if (st.mini?.away && st.mini.away.until <= at) closeMinigame('left');
+  }
+  function closeMinigame(result) {
+    const n = st.mini.name;
+    delete st.mini; // the progress (its save) goes with it
+    note({type: 'minigame-ended', node: n, value: result});
+  }
+
   // K3 timers of the script: due ones ring (in order), once
   function fireTimers() {
     const due = Object.entries(st.timers || {}).filter(([, t]) => t <= at).sort(([, a], [, b]) => a - b);
@@ -833,15 +858,24 @@ export function apply(quest, prev, event) {
       // mini-games (D-024): one at a time; the puzzle follows from the game's luck (the same in the lab and a replay)
       // the second argument: a kind of puzzle («net») or a mini-game of the quest's list by id (D-050) — its kind,
       // difficulty, title, rules and colours; a third argument overrides the difficulty for this call only
-      minigame: (name, kind, params = '') => {
+      minigame: (name, kind, params = '', opts = null) => {
         const n = String(name ?? '').trim().slice(0, MINIGAME_LIMITS.name);
         if (!n) throw new Error('minigame: no name');
         const preset = MINIGAMES[String(kind)] ? null : presetOf(quest, kind);
         const k = preset ? preset.kind : String(kind);
         if (!MINIGAMES[k]) throw new Error(`minigame: no such kind or mini-game ${kind}`);
         if (st.mini) throw new Error(`minigame: «${st.mini.name}» is still open`);
+        // D-062: the zone(s) the puzzle belongs to — named, or where the player stands now; none → nothing to leave
+        const rule = leaveRule(preset, opts);
+        let guard = null;
+        if (rule) {
+          const named = opts && typeof opts === 'object' && opts.zone != null ? [].concat(opts.zone).map(String) : null;
+          for (const z of named || []) if (!zoneDef(quest, z)) throw new Error(`minigame: no zone ${z}`);
+          const zones = named || Object.entries(st.zones || {}).filter(([, z]) => z.inside && !z.off).map(([id]) => id);
+          if (zones.length) guard = {...rule, zones};
+        }
         st.mini = {name: n, kind: k, params: cleanParams(k, params || preset?.params), seed: String(Math.floor(seededRandom(st) * 1e9)),
-          ...(preset ? {look: preset.id} : {})};
+          ...(preset ? {look: preset.id} : {}), ...(guard ? {guard} : {})};
         note({type: 'minigame-started', node: n});
       },
       stopMinigame: name => {
@@ -1303,6 +1337,7 @@ export function viewOf(quest, st) {
     // «сообщение на экране»: the queue, oldest first (the screen shows the first one)
     // a mini-game over the screen (D-024): the page of its library shows it, the screen reports the end
     mini: st.ended || !st.mini ? null : {name: st.mini.name, kind: st.mini.kind, params: st.mini.params, seed: st.mini.seed, save: st.mini.save ?? null,
+      away: st.mini.away ? {until: st.mini.away.until, text: st.mini.guard?.text || ''} : null, // D-062
       ...lookOf(quest, st.mini.look)},
     dismissed: st.dismissed || [],
     popups: st.ended ? [] : (st.popups || []).map(m => ({name: m.name, text: m.text, title: m.title || '', icon: m.icon || '', timed: Number.isFinite(m.until), until: m.until ?? null, ...(m.kind ? {kind: m.kind, customer: m.customer || ''} : {})})),

@@ -425,11 +425,11 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
         outline.setStyle({color, weight: active ? 3 : 1.5, interactive: false});
         outline.addTo(zoneLayer);
         L.polygon(zonePieces(sh, zoneRadius(n.place)), {stroke: false, fillColor: color, fillOpacity: 0.08, fillRule: 'nonzero', interactive: false}).addTo(zoneLayer);
-        L.polyline(zoneOutline(sh, zoneRadius(n.place)), {color, weight: 1, dashArray: '2 6', interactive: false}).addTo(zoneLayer);
+        L.polyline(zoneOutline(sh, zoneRadius(n.place)), {color, weight: 1.5, dashArray: '4 6', interactive: false}).addTo(zoneLayer);
       } else {
         L.circle([n.place.lat, n.place.lon], {radius: n.place.radiusM || 0, color, weight: active ? 3 : 1.5, fillOpacity: active ? 0.2 : 0.06,
           interactive: false}).addTo(zoneLayer);
-        L.circle([n.place.lat, n.place.lon], {radius: zoneRadius(n.place), color, weight: 1, fill: false, dashArray: '2 6', interactive: false}).addTo(zoneLayer);
+        L.circle([n.place.lat, n.place.lon], {radius: zoneRadius(n.place), color, weight: 1.5, fill: false, dashArray: '4 6', interactive: false}).addTo(zoneLayer);
       }
       if (map.getZoom() >= 15) {
         L.marker([n.place.lat, n.place.lon], {interactive: false, keyboard: false,
@@ -444,10 +444,10 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       // the zone itself + the GPS margin the engine adds (dotted) — the same geometry as the studio and the engine
       if (byContour(zp)) {
         (zp.shape.type === 'area' ? L.polygon(zp.shape.rings, style) : L.polyline(zp.shape.path, {...style, weight: style.weight + 3})).addTo(zoneLayer);
-        L.polyline(zoneOutline(zp.shape, zoneRadius(zp)), {color: '#2a6fb0', weight: 1, dashArray: '2 6', interactive: false}).addTo(zoneLayer);
+        L.polyline(zoneOutline(zp.shape, zoneRadius(zp)), {color: '#2a6fb0', weight: 1.5, dashArray: '4 6', interactive: false}).addTo(zoneLayer);
       } else {
         L.circle([zp.lat, zp.lon], {...style, radius: zp.radiusM}).addTo(zoneLayer);
-        L.circle([zp.lat, zp.lon], {radius: zoneRadius(zp), color: '#2a6fb0', weight: 1, fill: false, dashArray: '2 6', interactive: false}).addTo(zoneLayer);
+        L.circle([zp.lat, zp.lon], {radius: zoneRadius(zp), color: '#2a6fb0', weight: 1.5, fill: false, dashArray: '4 6', interactive: false}).addTo(zoneLayer);
       }
       if (map.getZoom() >= 15) {
         L.marker([zp.lat, zp.lon], {interactive: false, keyboard: false,
@@ -466,10 +466,10 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       // the place itself + the GPS margin (dotted), by a contour too — the same geometry as the studio and the engine
       if (byContour(cp)) {
         (cp.shape.type === 'area' ? L.polygon(cp.shape.rings, cstyle) : L.polyline(cp.shape.path, {...cstyle, weight: cstyle.weight + 2})).addTo(zoneLayer);
-        L.polyline(zoneOutline(cp.shape, zoneRadius(cp)), {color: '#a61e4d', weight: 1, dashArray: '2 6', interactive: false}).addTo(zoneLayer);
+        L.polyline(zoneOutline(cp.shape, zoneRadius(cp)), {color: '#a61e4d', weight: 1.5, dashArray: '4 6', interactive: false}).addTo(zoneLayer);
       } else {
         L.circle([cp.lat, cp.lon], {...cstyle, radius: cp.radiusM || 20}).addTo(zoneLayer);
-        L.circle([cp.lat, cp.lon], {radius: zoneRadius(cp), color: '#a61e4d', weight: 1, fill: false, dashArray: '2 6', interactive: false}).addTo(zoneLayer);
+        L.circle([cp.lat, cp.lon], {radius: zoneRadius(cp), color: '#a61e4d', weight: 1.5, fill: false, dashArray: '4 6', interactive: false}).addTo(zoneLayer);
       }
       // the figure itself, like the phone's map: an emoji badge on top of every zone, the name under it
       // (a label at the zone's anchor was hidden under the zone label when moveTo() put the character into a zone)

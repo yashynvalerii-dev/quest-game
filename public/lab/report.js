@@ -98,7 +98,7 @@ export function reportMarkdown(r) {
 }
 
 /** One player's state in lines — the lab report and the field report (D-051) show it the same way. */
-export function playerMarkdown(p) {
+export function playerMarkdown(p, {field = false} = {}) {
   const out = [];
   {
     out.push(`## Игрок «${p.name}»${p.online ? '' : ' (без связи)'}`, '',
@@ -118,7 +118,8 @@ export function playerMarkdown(p) {
       `- Свойства объектов: ${Object.keys(p.props || {}).length ? Object.entries(p.props).map(([k, v]) => `${k} ${JSON.stringify(v)}`).join('; ') : '—'}`,
       `- Персонажи: ${Object.keys(p.chars).length ? Object.entries(p.chars).map(([k, c]) => `${k}: ${c.shown ? 'виден' : 'скрыт'}${c.moved ? ', перемещён' : ''}`).join('; ') : '—'}${p.commandsOff.length ? `; выключены команды: ${p.commandsOff.join(', ')}` : ''}`,
       `- Выполнено: ${p.done.length ? p.done.map(d => `${d.title}${d.failed ? ' (не справился)' : ''} ${d.minutes} мин${d.points !== null ? `, ${d.points} б.` : ''}`).join('; ') : '—'}`,
-      `- Неверных ответов: ${p.wrong}; прошёл ${p.walkedM} м, переносов ${p.teleports}, очередь без связи ${p.queued}`, '',
+      // the field report has its own track distance: the lab's walked metres and teleports mean nothing there
+      field ? `- Неверных ответов: ${p.wrong}` : `- Неверных ответов: ${p.wrong}; прошёл ${p.walkedM} м, переносов ${p.teleports}, очередь без связи ${p.queued}`, '',
       'Дневник игрока (последние записи):', '', ...(p.diary.length ? p.diary.map(d => `- ${d.kind}: ${d.text}`) : ['- пусто']), '');
   }
   return out;
