@@ -502,10 +502,20 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
           h('button', {type: 'button', class: 'ed-add', onclick: addPlayer}, t('lab.add-player')),
           h('p', {class: 'ed-note'}, t('lab.how'))),
         h('section', {class: 'lab-center'}, ui.map, ui.controls),
-        h('aside', {class: 'lab-right'}, h('div', {class: 'phone-frame'}, ui.phone), soundToggle(), ui.side, testsPanel())));
+        h('aside', {class: 'lab-right'}, h('div', {class: 'phone-frame'}, ui.phone), soundToggle(), motionNote(), ui.side, testsPanel())));
     // interface sounds (owner 2026-12-06): a press on the phone clicks; the first touch allows sound at all
     unlockOnTouch(ui.phone);
     ui.phone.addEventListener('pointerdown', e => { if (e.target.closest?.('button, summary, .button')) playSound(UI_SOUNDS.press); }, {capture: true});
+  }
+  // D-067 (owner 2026-12-13): the system or the browser asks for less motion → the phone's marks stand still; say so
+  // here, so a still dot is not taken for a bug. Shown only in that mode, follows the setting live.
+  function motionNote() {
+    const mq = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const note = h('p', {class: 'lab-motion-note', role: 'status'}, t('lab.reduced-motion'));
+    const sync = () => { note.hidden = !mq?.matches; };
+    sync();
+    mq?.addEventListener?.('change', sync);
+    return note;
   }
   function soundToggle() {
     const b = h('button', {type: 'button', class: 'button lab-sound', onclick: () => { setSoundOn(!soundOn()); b.textContent = t(soundOn() ? 'lab.sound.on' : 'lab.sound.off'); }},
