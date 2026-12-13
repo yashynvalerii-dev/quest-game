@@ -18,7 +18,7 @@ const fmtTime = ms => {
 const roundDistance = d => (d < 100 ? Math.round(d / 5) * 5 : Math.round(d / 10) * 10);
 
 /**
- * opts: {view, diary, now, online, queued, onAction(event), tab, onTab(tab), badges?: {tab: count} (D-055), hints?: [tab], glow?: {tab: ms} (D-067), mapHost?, onMapShown?(), mapTools?, field?: {copy(), download(kind)}}
+ * opts: {view, diary, now, online, queued, onAction(event), tab, onTab(tab), badges?: {tab: count} (D-055), hints?: [tab], hintStyles?: {tab: style}, glow?: {tab: ms}, hintAge?: {tab: ms}, badgeAge?: {tab: ms} (D-067), mapHost?, onMapShown?(), mapTools?, field?: {copy(), download(kind)}}
  * mapHost — the player's map (public/player/map.js) lives in it; given → a «Карта» tab. The map is never rebuilt:
  * while the tab stays open only the status line and the tabs are redrawn (a drag on the map is not interrupted).
  * Re-rendering keeps what the player is typing (inputs carry data-key).
@@ -40,14 +40,18 @@ export function renderPlayerScreen(root, opts) {
     names.map(k => {
       // D-067: the scenario points at a tab — a dot until it is opened; one glow when it appears (continued, not
       // restarted, by the lab's frequent redraws: a negative delay puts the animation where it already is)
-      const glow = tab === k ? undefined : opts.glow?.[k];
+      const style = opts.hintStyles?.[k] || 'normal';
+      const glow = tab === k || style === 'quiet' ? undefined : opts.glow?.[k];
       const dot = tab !== k && (opts.hints || []).includes(k) && !opts.badges?.[k];
+      const age = style === 'quiet' ? undefined : opts.hintAge?.[k];
       return h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k),
         class: [tab === k ? 'is-on' : '', glow !== undefined ? 'is-hint-glow' : ''].filter(Boolean).join(' '),
         style: glow !== undefined ? {animationDelay: `${-Math.round(glow)}ms`} : undefined, onclick: () => opts.onTab?.(k)}, t(`play.tab.${k}`),
         // D-055: the invitations not seen yet — a blue counter as an unread chat
-        tabBadge(opts.badges?.[k]),
-        dot ? h('i', {class: 'ph-dot', 'aria-label': t('play.hint')}) : null);
+        tabBadge(opts.badges?.[k], opts.badgeAge?.[k]),
+        // the dot breathes a few seconds from where it is (a new element on every redraw), then stays still
+        dot ? h('i', {class: `ph-dot is-${style}${age !== undefined ? ' is-breathe' : ''}`, 'aria-label': t('play.hint'),
+          style: age !== undefined ? {animationDelay: `${-Math.round(age)}ms`} : undefined}) : null);
     }));
   const status = h('div', {class: 'ph-status'},
     h('span', {}, view.startedAt ? t('play.time', fmtTime(opts.now - view.startedAt)) : ''),
@@ -150,10 +154,12 @@ function gameText(text, tag = 'p', cls = '') {
   return h(tag, {class: cls ? `ph-text ${cls}` : 'ph-text'}, text);
 }
 
-/** A tab's counter (D-055): nothing at 0, a number, «9+»; it breathes slowly (no motion with «reduce motion»). */
-function tabBadge(n) {
+/** A tab's counter (D-055): nothing at 0, a number, «9+»; age — ms since it rose (breathes a few seconds; none with «reduce motion»). */
+function tabBadge(n, age) {
   const text = badgeText(Number(n) || 0);
-  return text ? h('i', {class: 'ph-badge', 'aria-label': t('play.badge', text)}, text) : null;
+  // it breathes a few seconds from its last rise, then stays (D-067 addendum: no endless motion)
+  return text ? h('i', {class: `ph-badge${Number.isFinite(age) ? ' is-breathe' : ''}`, 'aria-label': t('play.badge', text),
+    style: Number.isFinite(age) ? {animationDelay: `${-Math.round(age)}ms`} : undefined}, text) : null;
 }
 
 /** «Сообщение на экране»: the first message of the queue over any tab; OK (or × for a timed one) closes it. */

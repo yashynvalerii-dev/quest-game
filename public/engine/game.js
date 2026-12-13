@@ -12,7 +12,7 @@ import {NAV_MODES, NAV_MARKERS, TREND_M, navLevel, goalDistance, bearingDeg, cen
 import {TALK, openDialog, DIALOG_API} from './dialog.js';
 import {MINIGAMES, MINIGAME_LIMITS, cleanParams, presetOf, leaveRule} from './minigames.js';
 import {BASEMAPS, allowedBasemaps} from '../map/basemaps.js';
-import {HINT_TABS} from '../player/hints.js';
+import {HINT_TABS, HINT_STYLES, hintStyle} from '../player/hints.js';
 import {SOUNDS} from './sounds.js';
 import {evaluate} from './conditions.js';
 import {calc} from './logic.js';
@@ -1061,10 +1061,12 @@ export function apply(quest, prev, event) {
         (st.map ??= {}).basemaps = both;
       },
       // D-067: a dot on a player's tab until he opens it (and one glow) — «look here», the player switches himself
-      tabHint: tab => {
+      tabHint: (tab, style) => {
         const k = String(tab ?? '');
         if (!HINT_TABS.includes(k)) throw new Error(`tabHint: no tab ${k} (${HINT_TABS.join(', ')})`);
-        (st.tabHints ??= {})[k] = true;
+        const st2 = hintStyle(style);
+        if (!st2) throw new Error(`tabHint: no style ${style} (${HINT_STYLES.join(', ')} / обычно, срочно, тихо)`);
+        (st.tabHints ??= {})[k] = st2;
       },
       trailOff: () => { (st.map ??= {}).trail = false; },
       trailOn: () => { if (st.map) delete st.map.trail; },
@@ -1355,6 +1357,7 @@ export function viewOf(quest, st) {
     map: st.map ? {off: st.map.off ? Object.values(st.map.off)[0] || ' ' : null, basemaps: st.map.basemaps ?? null,
       trail: st.map.trail !== false, buttons: st.map.buttons ?? {}} : null,
     tabHints: Object.keys(st.tabHints || {}), // D-067: tabs the scenario points at (a dot until opened)
+    tabHintStyles: Object.fromEntries(Object.entries(st.tabHints || {}).map(([k, v]) => [k, hintStyle(v === true ? null : v) || 'normal'])),
     focusPref: st.focus ?? null, // D-057: the goal the player pinned (if still open — player/goals.js decides)
     items, points: (settings.scoring || 'none') === 'none' && !(quest.activities || []).some(a => a.scoring && a.scoring !== 'none') ? null : st.points, startedAt: st.startedAt,
     waiting: Object.keys(st.waiting).length > 0 && !items.length && !Object.keys(st.asks || {}).length,

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame, apply, viewOf} from '../public/engine/game.js';
-import {hintStep, GLOW_MS, HINT_TABS} from '../public/player/hints.js';
+import {hintStep, badgeBreath, GLOW_MS, BREATH_MS, HINT_TABS} from '../public/player/hints.js';
 
 const T = Date.UTC(2026, 0, 3, 10, 0);
 const quest = code => ({
@@ -59,4 +59,35 @@ test('hintStep: the save’s hints at the first paint do not glow; a new one glo
   s = hintStep(s.state, ['map'], 5000);
   s = hintStep(s.state, ['map', 'bag'], 6000);
   assert.deepEqual(s.glow, {bag: 0}, 'the scenario points again later → a new glow');
+});
+
+test('styles: normal by default, urgent / quiet, Russian names; an unknown style is an error', () => {
+  const q = quest('onStart(function () { tabHint("map"); tabHint("bag", "срочно"); tabHint("diary", "quiet"); });');
+  const r = run(q, [{type: 'start'}]);
+  assert.deepEqual(r.view.tabHintStyles, {map: 'normal', bag: 'urgent', diary: 'quiet'});
+  const bad = run(quest('onStart(function () { tabHint("map", "red"); });'), [{type: 'start'}]);
+  assert.deepEqual(bad.view.tabHints, []);
+  assert.ok(bad.notes.some(n => n.type === 'script-error'));
+});
+
+test('the dot breathes a few seconds from its appearance, then stays still; after a reload — still', () => {
+  let s = hintStep(null, ['map'], 0);
+  assert.deepEqual(s.age, {}, 'loaded from the save: still');
+  s = hintStep(s.state, ['map', 'bag'], 1000);
+  assert.deepEqual(s.age, {bag: 0});
+  s = hintStep(s.state, ['map', 'bag'], 1000 + BREATH_MS - 1);
+  assert.deepEqual(s.age, {bag: BREATH_MS - 1});
+  assert.deepEqual(s.glow, {});
+  s = hintStep(s.state, ['map', 'bag'], 1000 + BREATH_MS);
+  assert.deepEqual(s.age, {}, 'then still');
+});
+
+test('the counter breathes from its last rise only', () => {
+  let b = badgeBreath(null, 1, true, 100);
+  assert.equal(b.since, 100);
+  b = badgeBreath(b, 1, false, 5000);
+  assert.equal(b.since, 100, 'the same counter keeps its start');
+  b = badgeBreath(b, 2, true, 9000);
+  assert.equal(b.since, 9000, 'a new invitation — a new breath');
+  assert.equal(badgeBreath(b, 0, false, 9500).since, null);
 });
