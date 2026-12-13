@@ -258,7 +258,7 @@ export function playView(root, {leaflet}) {
     const view = viewOf(quest, st);
     // D-067: the tab the scenario points at is open now — its dot goes (the dispatch paints again)
     if (view.tabHints.includes(tab)) { dispatch({type: 'tab-seen', tab}); return; }
-    const hs = hintStep(hint, view.tabHints, Date.now());
+    const hs = hintStep(hint, view.tabHints, Date.now(), view.tabHintIds);
     hint = hs.state;
     const team = teamView();
     // D-055: the invitations — a counter on «Сейчас», one vibration of its own for each new one

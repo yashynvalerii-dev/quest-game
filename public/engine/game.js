@@ -1066,7 +1066,7 @@ export function apply(quest, prev, event) {
         if (!HINT_TABS.includes(k)) throw new Error(`tabHint: no tab ${k} (${HINT_TABS.join(', ')})`);
         const st2 = hintStyle(style);
         if (!st2) throw new Error(`tabHint: no style ${style} (${HINT_STYLES.join(', ')} / обычно, срочно, тихо)`);
-        (st.tabHints ??= {})[k] = st2;
+        (st.tabHints ??= {})[k] = {style: st2, at}; // at: a hint set again (a new run, a reset) is a new one for the screen
       },
       trailOff: () => { (st.map ??= {}).trail = false; },
       trailOn: () => { if (st.map) delete st.map.trail; },
@@ -1357,7 +1357,8 @@ export function viewOf(quest, st) {
     map: st.map ? {off: st.map.off ? Object.values(st.map.off)[0] || ' ' : null, basemaps: st.map.basemaps ?? null,
       trail: st.map.trail !== false, buttons: st.map.buttons ?? {}} : null,
     tabHints: Object.keys(st.tabHints || {}), // D-067: tabs the scenario points at (a dot until opened)
-    tabHintStyles: Object.fromEntries(Object.entries(st.tabHints || {}).map(([k, v]) => [k, hintStyle(v === true ? null : v) || 'normal'])),
+    tabHintStyles: Object.fromEntries(Object.entries(st.tabHints || {}).map(([k, v]) => [k, hintStyle(typeof v === 'object' ? v.style : v === true ? null : v) || 'normal'])),
+    tabHintIds: Object.entries(st.tabHints || {}).map(([k, v]) => `${k}@${v?.at ?? 0}`), // which hint it is (the screen's breath)
     focusPref: st.focus ?? null, // D-057: the goal the player pinned (if still open — player/goals.js decides)
     items, points: (settings.scoring || 'none') === 'none' && !(quest.activities || []).some(a => a.scoring && a.scoring !== 'none') ? null : st.points, startedAt: st.startedAt,
     waiting: Object.keys(st.waiting).length > 0 && !items.length && !Object.keys(st.asks || {}).length,

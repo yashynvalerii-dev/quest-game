@@ -91,3 +91,16 @@ test('the counter breathes from its last rise only', () => {
   assert.equal(b.since, 9000, 'a new invitation — a new breath');
   assert.equal(badgeBreath(b, 0, false, 9500).since, null);
 });
+
+test('a hint set anew (a reset, a new run) is new for the screen even if the old dot was never opened', () => {
+  const q = quest('onStart(function () { tabHint("map"); });');
+  const a = run(q, [{type: 'start'}]);
+  let s = hintStep(null, a.view.tabHints, 0, a.view.tabHintIds);
+  s = hintStep(s.state, a.view.tabHints, 1000, a.view.tabHintIds);
+  assert.deepEqual(s.age, {}, 'the old dot: known, still');
+  const b = run(q, [{type: 'pad'}, {type: 'start'}]); // the same quest started again a second later
+  assert.notDeepEqual(a.view.tabHintIds, b.view.tabHintIds);
+  s = hintStep(s.state, b.view.tabHints, 2000, b.view.tabHintIds);
+  assert.deepEqual(s.age, {map: 0}, 'the new game’s dot breathes');
+  assert.deepEqual(s.glow, {map: 0});
+});

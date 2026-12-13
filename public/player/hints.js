@@ -29,8 +29,9 @@ export const BREATH_MS = 13000;
  * now — ms. → {state, glow: {tab: ms since the hint appeared, < GLOW_MS}, age: {tab: ms since it appeared, < BREATH_MS}}
  * (both only for hints that appeared while the screen was open: the screen continues the animations from there).
  */
-export function hintStep(state, hints, now) {
-  const list = (hints || []).map(String);
+export function hintStep(state, hints, now, ids = null) {
+  // ids — «tab@time» of each hint (view.tabHintIds): the same tab hinted anew (a reset, a new run) is a new hint
+  const list = (ids || hints || []).map(String);
   if (!state) return {state: {known: list, since: {}}, glow: {}, age: {}};
   const since = {};
   for (const k of list) {
@@ -38,7 +39,9 @@ export function hintStep(state, hints, now) {
     if (t0 !== undefined && now - t0 < BREATH_MS) since[k] = t0;
   }
   const age = Object.fromEntries(Object.entries(since).map(([k, t0]) => [k, now - t0]));
-  return {state: {known: list, since}, glow: Object.fromEntries(Object.entries(age).filter(([, ms]) => ms < GLOW_MS)), age};
+  const tab = id => id.split('@')[0];
+  const byTab = o => Object.fromEntries(Object.entries(o).map(([id, v]) => [tab(id), v]));
+  return {state: {known: list, since}, glow: byTab(Object.fromEntries(Object.entries(age).filter(([, ms]) => ms < GLOW_MS))), age: byTab(age)};
 }
 
 /** The counter on «Сейчас» (D-055) breathes the same few seconds from its last rise: → {since}; age = now - since. */
