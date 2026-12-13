@@ -1,4 +1,6 @@
 import {TRAIL_DEFAULTS, cleanTrail} from './trail.js';
+import {byContour, zoneRadius} from '../engine/arrival.js';
+import {zoneOutline} from '../engine/shape.js';
 
 // What the player's map shows (owner 2026-11-28, Э2 step 3) — pure, tested in tests/playermap.test.mjs.
 // Current tasks by their «по пути видно» setting: only 'map-point' puts the place on the map ('text' and 'distance'
@@ -55,4 +57,24 @@ export function cleanMapSettings(saved) {
 
 export function saveMapSettings(settings, storage = globalThis.localStorage) {
   try { storage?.setItem(KEY, JSON.stringify(settings)); } catch {}
+}
+
+/**
+ * The figures of one place on the player's map — the same geometry as the studio, the lab and the engine (owner
+ * 2026-12-13: the GPS margin is shown everywhere a place is). → [{role: 'place'|'margin', kind: 'polygon'|'line'|'circle',
+ * rings? | path? | centre + radiusM?}]: the place itself (a contour or a circle) and the dashed line where «inside»
+ * starts (contour + playerRadiusM, or the circle's radiusM + playerRadiusM); no margin line when there is no margin.
+ */
+export function placeShapes(place) {
+  if (!place) return [];
+  const margin = zoneRadius(place);
+  if (byContour(place)) {
+    const sh = place.shape;
+    const own = sh.type === 'area' ? {role: 'place', kind: 'polygon', rings: sh.rings} : {role: 'place', kind: 'line', path: sh.path};
+    return margin > 0 ? [own, {role: 'margin', kind: 'line', path: zoneOutline(sh, margin)}] : [own];
+  }
+  if (!Number.isFinite(place.lat)) return [];
+  const centre = [place.lat, place.lon];
+  const own = {role: 'place', kind: 'circle', centre, radiusM: Number(place.radiusM) || 20};
+  return Number(place.playerRadiusM) > 0 ? [own, {role: 'margin', kind: 'circle', centre, radiusM: margin}] : [own];
 }
