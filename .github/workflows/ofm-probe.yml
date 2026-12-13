@@ -1,0 +1,29 @@
+# D-066 probe: Radar Fox placement on OpenFreeMap tiles judged by Radar Fox's hard filter on Broker's full data.
+# Not part of the site. Runs on probe/** branches (and by hand); the report (numbers) and the KML (public map
+# places, for the owner's eyes) are an artifact — nothing is written to the repository.
+name: OpenFreeMap probe
+on:
+  push:
+    branches: ['probe/**']
+    paths: ['tools/probe/**', 'public/map/ofm.js', 'public/map/areas.js', '.github/workflows/ofm-probe.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Compare
+        run: |
+          SEEDS=300 node tools/probe/ofm-vs-broker.mjs 2>&1 | tee probe.log
+          mkdir -p /tmp/probe-artifact && cp reports/probe/ofm-vs-broker.json probe.log /tmp/probe-artifact/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ofm-vs-broker
+          path: /tmp/probe-artifact/
+          retention-days: 14
