@@ -116,11 +116,14 @@ async function shots() {
   if (/объектов/.test(ofm)) {
     // a building of the OpenFreeMap layer in the left half of the view (the layer panel covers the right side)
     const at = await page.evaluate(() => {
-      const m = window.__map; const size = m.getSize(); let best = null;
+      // the smallest shape there (a building, not a big landuse whose middle may lie outside it)
+      const m = window.__map; const size = m.getSize(); let best = null, bestSize = Infinity;
       m.eachLayer(l => {
-        if (best || l.options?.pane !== 'qg-ofm' || !l.getBounds) return;
-        const p = m.latLngToContainerPoint(l.getBounds().getCenter());
-        if (p.x > 60 && p.x < size.x * 0.45 && p.y > 60 && p.y < size.y - 60) best = {x: p.x, y: p.y};
+        if (l.options?.pane !== 'qg-ofm' || !l.getBounds) return;
+        const b = l.getBounds(); const p = m.latLngToContainerPoint(b.getCenter());
+        const a = m.latLngToContainerPoint(b.getNorthWest()), c = m.latLngToContainerPoint(b.getSouthEast());
+        const area = Math.abs((c.x - a.x) * (c.y - a.y));
+        if (area > 150 && area < bestSize && p.x > 60 && p.x < size.x * 0.45 && p.y > 60 && p.y < size.y - 60) { best = {x: p.x, y: p.y}; bestSize = area; }
       });
       const r = m.getContainer().getBoundingClientRect(); // page coordinates of the map itself (not its frame with the hint)
       return best && {x: r.left + best.x, y: r.top + best.y};
