@@ -9,6 +9,7 @@ import {newGame, apply, viewOf} from './engine/game.js';
 import {renderPlayerScreen} from './player/screen.js';
 import {createPlayerMap} from './player/map.js';
 import {invitesOf, badgeStep, EMPTY_BADGE, INVITE_VIBRATION} from './player/invites.js';
+import {hintStep} from './player/hints.js';
 import {startCompass, compassHeading, onHeading} from './ui/compass.js';
 import {playSound, unlockOnTouch} from './ui/sounds.js';
 import {UI_SOUNDS, DETECTOR_SOUND} from './engine/sounds.js';
@@ -26,7 +27,7 @@ const NICK = 'qg.nick';
 const POS_EVERY_MS = 5000, POS_MOVE_M = 5, POS_BEAT_MS = 30000; // Trip Group: every 5 s while moving
 
 export function playView(root, {leaflet}) {
-  let code = null, cloud = null, meta = null, quest = null, me = null, st = null, fix = null, tab = 'now', badge = EMPTY_BADGE;
+  let code = null, cloud = null, meta = null, quest = null, me = null, st = null, fix = null, tab = 'now', badge = EMPTY_BADGE, hint = null; // hint: D-067 (null — a fresh screen: no glow for the save's dots)
   let live = {mem: {}, pos: {}, ping: {}, seen: {}}, stopWatch = null, watchId = null, timer = null, lastSent = null, lastPing = -Infinity, lastBeep = 0;
   let pmap = null;
   const handled = new Set();
@@ -255,13 +256,17 @@ export function playView(root, {leaflet}) {
   function paint() {
     if (!st) return;
     const view = viewOf(quest, st);
+    // D-067: the tab the scenario points at is open now — its dot goes (the dispatch paints again)
+    if (view.tabHints.includes(tab)) { dispatch({type: 'tab-seen', tab}); return; }
+    const hs = hintStep(hint, view.tabHints, Date.now());
+    hint = hs.state;
     const team = teamView();
     // D-055: the invitations — a counter on «Сейчас», one vibration of its own for each new one
     const inv = badgeStep(badge, invitesOf(view), tab === 'now');
     badge = inv.state;
     if (inv.added.length) try { navigator.vibrate?.(INVITE_VIBRATION); } catch { /* not every browser */ }
     renderPlayerScreen(phone, {view, diary: st.diary, now: Date.now(), online: navigator.onLine, queued: 0, tab, onTab: k => { tab = k; paint(); },
-      badges: {now: inv.count}, unseen: inv.state.unseen,
+      badges: {now: inv.count}, unseen: inv.state.unseen, hints: view.tabHints, glow: hs.glow,
       onAction: ev => dispatch(ev), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools, field: field ? fieldTools : null,
       onMapShown: async () => {
         if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest, onFollow: () => paint(), onSettings: () => { syncWake(); paint(); }, onOpenNow: () => { tab = 'now'; paint(); }}); }

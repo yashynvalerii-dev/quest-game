@@ -31,6 +31,7 @@ import {zonePieces, zoneOutline} from '../engine/shape.js';
 import {renderPlayerScreen} from '../player/screen.js';
 import {createPlayerMap} from '../player/map.js';
 import {invitesOf, badgeStep, EMPTY_BADGE} from '../player/invites.js';
+import {hintStep} from '../player/hints.js';
 import {buildLabReport, reportMarkdown, objectProps} from './report.js';
 import {displayVersion} from '../version.js';
 import {SHARE_RE, newShareToken, shareUrl} from './share.js';
@@ -591,7 +592,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       h('select', {class: 'lab-team-select', title: t('lab.team'), 'aria-label': t('lab.team'), onchange: e => { p.team = e.target.value; journal(p, t('lab.log.team', e.target.value)); dispatch(p, {type: 'profile', team: p.team}); paint(true); save(); }},
         TEAMS.map(k => h('option', {value: k, selected: (p.team || 'A') === k}, t('lab.team-n', k)))),
       h('button', {type: 'button', title: t('lab.reload-hint'), onclick: () => {
-        p.state = JSON.parse(JSON.stringify(p.state)); p.outbox = JSON.parse(JSON.stringify(p.outbox)); phoneTab = 'now';
+        p.state = JSON.parse(JSON.stringify(p.state)); p.outbox = JSON.parse(JSON.stringify(p.outbox)); phoneTab = 'now'; p.hint = null; // D-067: a restarted phone keeps the dots, the glow does not repeat
         journal(p, t('lab.log.reload')); paint(true);
       }}, t('lab.reload')),
       h('button', {type: 'button', class: 'danger', onclick: () => { if (confirm(t('lab.reset-confirm', p.name))) resetPlayer(p); }}, t('lab.reset')),
@@ -609,10 +610,14 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     if (!p) { ui.phone.textContent = ''; return; }
     // D-055: the invitations of this player — a counter on «Сейчас»; a new one buzzes (here: a line in the journal)
     const pv = viewOf(quest, p.state);
+    // D-067: the tab the scenario points at is open now — its dot goes (the dispatch paints again)
+    if (pv.tabHints.includes(phoneTab)) { dispatch(p, {type: 'tab-seen', tab: phoneTab}); return; }
+    const hs = hintStep(p.hint ?? null, pv.tabHints, Date.now()); // real time: the glow is a CSS animation
+    p.hint = hs.state;
     const inv = badgeStep(p.badge || EMPTY_BADGE, invitesOf(pv), phoneTab === 'now');
     p.badge = inv.state;
     if (inv.added.length) journal(p, t('lab.log.invite', inv.added.map(k => nameOfKey(pv, k)).join(', ')));
-    renderPlayerScreen(ui.phone, {view: pv, diary: p.state.diary, now: clock.now(), online: p.online, badges: {now: inv.count}, unseen: inv.state.unseen,
+    renderPlayerScreen(ui.phone, {view: pv, diary: p.state.diary, now: clock.now(), online: p.online, badges: {now: inv.count}, unseen: inv.state.unseen, hints: pv.tabHints, glow: hs.glow,
       queued: p.outbox.items?.length || 0, tab: phoneTab, onTab: tab => { phoneTab = tab; paint(true); },
       onAction: ev => dispatch(p, ev), mapHost: L ? ui.mapHost : null, heading: p.heading, // the virtual player's way = its compass
       team: teamView(p), mapTools,

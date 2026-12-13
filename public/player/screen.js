@@ -18,7 +18,7 @@ const fmtTime = ms => {
 const roundDistance = d => (d < 100 ? Math.round(d / 5) * 5 : Math.round(d / 10) * 10);
 
 /**
- * opts: {view, diary, now, online, queued, onAction(event), tab, onTab(tab), badges?: {tab: count} (D-055), mapHost?, onMapShown?(), mapTools?, field?: {copy(), download(kind)}}
+ * opts: {view, diary, now, online, queued, onAction(event), tab, onTab(tab), badges?: {tab: count} (D-055), hints?: [tab], glow?: {tab: ms} (D-067), mapHost?, onMapShown?(), mapTools?, field?: {copy(), download(kind)}}
  * mapHost — the player's map (public/player/map.js) lives in it; given → a «Карта» tab. The map is never rebuilt:
  * while the tab stays open only the status line and the tabs are redrawn (a drag on the map is not interrupted).
  * Re-rendering keeps what the player is typing (inputs carry data-key).
@@ -37,10 +37,18 @@ export function renderPlayerScreen(root, opts) {
   // «Поручения» (D-043): the quest log apart from the diary — «что сделать» / «что было» (Witcher 3, Skyrim, WoW)
   const names = [...(opts.mapHost ? ['now', 'map'] : ['now']), ...(view.bag ? ['bag'] : []), ...((view.activities || []).length ? ['quests'] : []), 'diary'];
   const tabs = h('nav', {class: 'ph-tabs', role: 'tablist', style: {gridTemplateColumns: `repeat(${names.length}, 1fr)`}},
-    names.map(k => h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k),
-      class: tab === k ? 'is-on' : '', onclick: () => opts.onTab?.(k)}, t(`play.tab.${k}`),
-      // D-055: the invitations not seen yet — a blue counter as an unread chat (a shared badge for any tab later)
-      tabBadge(opts.badges?.[k]))));
+    names.map(k => {
+      // D-067: the scenario points at a tab — a dot until it is opened; one glow when it appears (continued, not
+      // restarted, by the lab's frequent redraws: a negative delay puts the animation where it already is)
+      const glow = tab === k ? undefined : opts.glow?.[k];
+      const dot = tab !== k && (opts.hints || []).includes(k) && !opts.badges?.[k];
+      return h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k),
+        class: [tab === k ? 'is-on' : '', glow !== undefined ? 'is-hint-glow' : ''].filter(Boolean).join(' '),
+        style: glow !== undefined ? {animationDelay: `${-Math.round(glow)}ms`} : undefined, onclick: () => opts.onTab?.(k)}, t(`play.tab.${k}`),
+        // D-055: the invitations not seen yet — a blue counter as an unread chat
+        tabBadge(opts.badges?.[k]),
+        dot ? h('i', {class: 'ph-dot', 'aria-label': t('play.hint')}) : null);
+    }));
   const status = h('div', {class: 'ph-status'},
     h('span', {}, view.startedAt ? t('play.time', fmtTime(opts.now - view.startedAt)) : ''),
     view.points !== null ? h('b', {}, t('play.points', view.points)) : null,
