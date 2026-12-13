@@ -421,6 +421,9 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
   45% { background-color: rgba(28,126,214,.16); box-shadow: inset 0 0 0 2px rgba(28,126,214,.55); }
 }
 @media (prefers-reduced-motion: reduce) { .ph-badge, .pmap-spot.is-ready b, .ph-tabs button.is-hint-glow { animation: none; } }
+/* D-068 step 1: the one text of the game — the scenario's line breaks kept, long words wrap */
+.ph-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ph-recap-head { display: block; margin-bottom: 6px; }
 .ph-now { display: flex; flex-direction: column; gap: 10px; }
 .ph-card { background: #fff; border: 1px solid #e3e7e1; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .ph-card.is-here { border-color: #2f9e44; box-shadow: 0 0 0 2px #b9f0cd; }
@@ -744,7 +747,7 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ed-logic.is-full { position: fixed; inset: 0; z-index: 1500; height: 100vh; min-height: 0; background: #fff; }
 body.ed-logic-full { overflow: hidden; }
 
-.ph-bag-text { display: block; font-size: 13px; color: #36463c; white-space: pre-line; }
+.ph-bag-text { display: block; font-size: 13px; color: #36463c; }
 .ed-items .ed-inst { margin-left: 22px; }
 .ed-items .ed-inst .ed-task-main { padding-top: 4px; padding-bottom: 4px; }
 
