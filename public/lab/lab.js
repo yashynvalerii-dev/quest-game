@@ -612,7 +612,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     const inv = badgeStep(p.badge || EMPTY_BADGE, invitesOf(pv), phoneTab === 'now');
     p.badge = inv.state;
     if (inv.added.length) journal(p, t('lab.log.invite', inv.added.map(k => nameOfKey(pv, k)).join(', ')));
-    renderPlayerScreen(ui.phone, {view: pv, diary: p.state.diary, now: clock.now(), online: p.online, badges: {now: inv.count},
+    renderPlayerScreen(ui.phone, {view: pv, diary: p.state.diary, now: clock.now(), online: p.online, badges: {now: inv.count}, unseen: inv.state.unseen,
       queued: p.outbox.items?.length || 0, tab: phoneTab, onTab: tab => { phoneTab = tab; paint(true); },
       onAction: ev => dispatch(p, ev), mapHost: L ? ui.mapHost : null, heading: p.heading, // the virtual player's way = its compass
       team: teamView(p), mapTools,

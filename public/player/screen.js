@@ -3,7 +3,7 @@
 // The same module draws the phone in the lab and (Э3) the real player's screen; it only reads the engine's view
 // (public/engine/game.js viewOf) and reports actions — it never changes the game itself.
 import {h} from '../ui/h.js';
-import {badgeText} from './invites.js';
+import {badgeText, waitingQuestions} from './invites.js';
 import {goalsOf, stepsOf, knownDistance, recapOf} from './goals.js';
 import {pic, withPic} from '../ui/emoji.js';
 import {t} from '../i18n.js';
@@ -50,6 +50,8 @@ export function renderPlayerScreen(root, opts) {
   const team = teamBar(opts.team, tab, opts.mapTools);
   // a message first; otherwise an open talk with a character (Ink) — both over any tab
   const popup = popupView(view, ev => opts.onAction?.(ev), opts.now) || talkView(view, ev => opts.onAction?.(ev));
+  // a question waits while the player looks at the map: a strip with «Ответить» → «Сейчас» (never switched by itself)
+  const asking = tab === 'map' ? askStrip(view, opts) : null;
   if (tab === 'map' && opts.mapHost && prevBody?.dataset.tab === 'map' && prevBody.contains(opts.mapHost)) {
     root.querySelector('.ph-status')?.replaceWith(status);
     root.querySelector('.ph-hud')?.remove();
@@ -59,6 +61,8 @@ export function renderPlayerScreen(root, opts) {
     if (nav) root.querySelector('.ph-status')?.after(nav);
     if (hud) root.querySelector('.ph-status')?.after(hud);
     root.querySelector('.ph-tabs')?.replaceWith(tabs);
+    root.querySelector('.ph-askbar')?.remove();
+    if (asking) root.insertBefore(asking, tabs);
     root.querySelector('.ph-popup')?.remove();
     if (popup) root.insertBefore(popup, root.querySelector(':scope > .ph-mini'));
     syncMinigame(root, view.mini ?? null, ev => opts.onAction?.(ev), opts.now ?? Date.now());
@@ -82,7 +86,7 @@ export function renderPlayerScreen(root, opts) {
   if (!same) root.insertBefore(body, keep);
   for (const x of [status, hud, nav, team].filter(Boolean)) root.insertBefore(x, body);
   const after = body.nextSibling;
-  for (const x of [tabs, popup].filter(Boolean)) root.insertBefore(x, after);
+  for (const x of [asking, tabs, popup].filter(Boolean)) root.insertBefore(x, after);
   syncMinigame(root, view.mini ?? null, ev => opts.onAction?.(ev), opts.now ?? Date.now());
   if (tab === 'map') opts.onMapShown?.();
   if (scroll && !same) body.scrollTop = scroll;
@@ -115,6 +119,19 @@ export function hudBar(items, now) {
       h('b', {class: 'ph-ind-value'}, s.text),
       s.ratio !== undefined ? h('span', {class: 'ph-ind-bar'}, h('i', {style: {width: `${Math.round(s.ratio * 100)}%`}})) : null);
   }));
+}
+
+/** The strip over the map (D-064): the first question waiting (its speaker, its first words) or «N вопроса ждут». */
+function askStrip(view, opts) {
+  const list = waitingQuestions(view, opts.unseen || []);
+  if (!list.length) return null;
+  const q = list[0];
+  // Russian plural by the CLDR rule (2–4 «вопроса», 5+ «вопросов», but 11–14 «вопросов»)
+  const n = list.length, few = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
+  const words = n > 1 ? t(few ? 'play.askbar.few' : 'play.askbar.many', n) : (q.text.length > 90 ? `${q.text.slice(0, 88).trimEnd()}…` : q.text);
+  return h('div', {class: 'ph-askbar', role: 'status'},
+    h('span', {class: 'ph-askbar-text'}, list.length === 1 && q.from ? [withPic(q.from.icon, q.from.title), ': '] : '❓ ', words),
+    h('button', {type: 'button', class: 'button primary', onclick: () => opts.onTab?.('now')}, t('play.askbar.answer')));
 }
 
 /** A tab's counter (D-055): nothing at 0, a number, «9+»; it breathes slowly (no motion with «reduce motion»). */
