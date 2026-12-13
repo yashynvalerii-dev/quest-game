@@ -114,12 +114,24 @@ async function shots() {
   await shot('7b-ofm');
   const ofmCard = {};
   if (/объектов/.test(ofm)) {
-    const mb = await page.locator('.ed-map').boundingBox();
-    for (const [dx, dy] of [[0.5, 0.5], [0.4, 0.45], [0.6, 0.55], [0.45, 0.6]]) {
-      await page.mouse.click(mb.x + mb.width * dx, mb.y + mb.height * dy);
-      await page.waitForTimeout(150);
+    // a building of the OpenFreeMap layer in the left half of the view (the layer panel covers the right side)
+    const at = await page.evaluate(() => {
+      const m = window.__map; const size = m.getSize(); let best = null;
+      m.eachLayer(l => {
+        if (best || l.options?.pane !== 'qg-ofm' || !l.getBounds) return;
+        const p = m.latLngToContainerPoint(l.getBounds().getCenter());
+        if (p.x > 60 && p.x < size.x * 0.45 && p.y > 60 && p.y < size.y - 60) best = {x: p.x, y: p.y};
+      });
+      return best;
+    });
+    if (at) {
+      const mb = await page.locator('.ed-map').boundingBox();
+      await page.mouse.click(mb.x + at.x, mb.y + at.y);
+      await page.waitForTimeout(300);
       const note = await page.locator('.ed-props .ed-obj-id').first().innerText().catch(() => '');
-      if (/OpenFreeMap/.test(note)) { ofmCard.title = await page.locator('.ed-props h2').first().innerText(); ofmCard.contour = await page.locator('.ed-props button', {hasText: 'сюда по контуру'}).count(); break; }
+      ofmCard.ofm = /OpenFreeMap/.test(note);
+      ofmCard.title = await page.locator('.ed-props h2').first().innerText().catch(() => '');
+      ofmCard.contour = await page.locator('.ed-props button', {hasText: 'сюда по контуру'}).count();
     }
     await shot('7c-ofm-card');
   }
@@ -589,7 +601,9 @@ async function lineZoneCheck(browser, base, errors) {
   const margin = await page.locator('.ed-props input[type=number]').evaluateAll(els => els.map(e => e.value));
   const renderErrors = await page.locator('.ed-render-error').allInnerTexts();
   await page.screenshot({path: join(OUT, '32-line-zone.png')});
-  // scenarist's QA 2026-12-12: ten drags in a row — after each the pin, the zone's circle and the saved coordinates agree
+  // scenarist's QA 2026-12-12: ten drags in a row — after each the pin, the zone's circle and the saved coordinates agree.
+  // The layer panel (taller since D-066) must not lie over the pin's way: fold it first.
+  if (await page.locator('.ed-layers-head[aria-expanded="true"]').count()) await page.locator('.ed-layers-head').click();
   const drags = [];
   for (let k = 0; k < 10; k++) {
     const bb = await page.locator('.leaflet-marker-icon[title="Дверь"]').boundingBox();
