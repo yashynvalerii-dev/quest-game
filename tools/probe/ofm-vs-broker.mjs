@@ -150,5 +150,6 @@ async function main() {
   mkdirSync('/tmp/probe-artifact', {recursive: true}); // the workflow uploads this folder as an artifact
   writeFileSync('/tmp/probe-artifact/ofm-vs-broker.kml', kml.join('\n'));
   console.log(`TOTAL ${JSON.stringify(report.total)}`);
+  console.log('REPORT ' + JSON.stringify(report)); // numbers only (checked above) — readable from the run log
 }
 await main();
