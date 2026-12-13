@@ -23,7 +23,7 @@ test('every event block is a handler of the game API; every game block has its t
   for (const type of asks) assert.ok(hasKey(`blk.${type}`) && hasKey(`blk.${type}.tip`), type);
   const acts = toolbox().contents.find(c => c.name === 'Активности').contents.map(b => b.type);
   for (const type of acts) assert.ok(hasKey(`blk.${type}`) && hasKey(`blk.${type}.tip`), type);
-  const fogb = toolbox().contents.find(c => c.name === 'Туман войны').contents.map(b => b.type);
+  const fogb = toolbox().contents.find(c => c.name === 'Туман и карта').contents.map(b => b.type);
   for (const type of [...fogb, 'qg_zone_on', 'qg_zone_off', 'qg_zone_show', 'qg_zone_hide']) assert.ok(hasKey(`blk.${type}`) && hasKey(`blk.${type}.tip`), type);
   const hudb = toolbox().contents.find(c => c.name === 'Панель игрока').contents.map(b => b.type);
   for (const type of hudb) assert.ok(hasKey(`blk.${type}`) && hasKey(`blk.${type}.tip`), type);
