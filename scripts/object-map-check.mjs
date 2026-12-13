@@ -122,11 +122,12 @@ async function shots() {
         const p = m.latLngToContainerPoint(l.getBounds().getCenter());
         if (p.x > 60 && p.x < size.x * 0.45 && p.y > 60 && p.y < size.y - 60) best = {x: p.x, y: p.y};
       });
-      return best;
+      const r = m.getContainer().getBoundingClientRect(); // page coordinates of the map itself (not its frame with the hint)
+      return best && {x: r.left + best.x, y: r.top + best.y};
     });
+    ofmCard.at = Boolean(at);
     if (at) {
-      const mb = await page.locator('.ed-map').boundingBox();
-      await page.mouse.click(mb.x + at.x, mb.y + at.y);
+      await page.mouse.click(at.x, at.y);
       await page.waitForTimeout(300);
       const note = await page.locator('.ed-props .ed-obj-id').first().innerText().catch(() => '');
       ofmCard.ofm = /OpenFreeMap/.test(note);
