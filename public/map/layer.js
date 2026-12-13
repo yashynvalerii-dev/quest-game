@@ -36,6 +36,8 @@ export function createObjectLayer(L, map, {onHover = () => {}, onPick = () => {}
     const want = visible && map.getZoom() >= minZoom;
     if (want && !map.hasLayer(group)) group.addTo(map);
     if (!want && map.hasLayer(group)) group.remove();
+    // a hidden layer's canvas stays in its pane and would catch the clicks meant for the layers under it (D-066)
+    map.getPane(pane).style.display = want ? '' : 'none';
   }
   map.on('zoomend', sync);
 
