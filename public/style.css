@@ -881,3 +881,7 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 /* D-067: the lab says why the phone marks stand still (reduced motion) */
 .lab-motion-note { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: #2b2a16; color: #f1e3a0; font-size: 13px; line-height: 1.35; }
 .lab-motion-note[hidden] { display: none; }
+
+/* D-070: «Начать заново» under the field report */
+.ph-restart { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; padding-top: 10px; border-top: 1px solid #e3e7e1; }
+.ph-restart small { color: #5d6b62; }

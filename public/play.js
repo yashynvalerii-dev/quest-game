@@ -72,7 +72,19 @@ export function playView(root, {leaflet}) {
   const fieldText = () => fieldMarkdown(field, {quest, st, name: me?.name, version: `${APP.version} ${APP.build}`, now: Date.now(),
     errors: diagEntries().filter(e => Date.parse(e.at) >= field.startedAt)});
   const fileName = ext => `quest-game-${code}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.${ext}`;
+  // D-070: «Начать заново» — a new playthrough (new run, new places, empty backpack) for the same name and team; the
+  // field report goes on with a mark, so the past run is still in it. Only where the organizer allows it.
+  function restart() {
+    if (!st || quest.settings?.restart === false) return;
+    if (!confirm(t('play.restart.ask'))) return;
+    if (field) { addEvent(field, 'restart', {run: st.run || ''}); fieldSave(true); }
+    handled.clear();
+    st = newGame(quest, cloud.uid(), me, newRun());
+    tab = 'now'; badge = EMPTY_BADGE; hint = {known: [], since: {}}; breath = null;
+    dispatch({type: 'start'});
+  }
   const fieldTools = {
+    get restart() { return quest?.settings?.restart === false ? null : restart; },
     copy: async () => { try { await navigator.clipboard.writeText(fieldText()); return true; } catch { return false; } },
     download: kind => {
       const [body, type] = kind === 'kml' ? [fieldKml(field, quest), 'application/vnd.google-earth.kml+xml'] : [fieldText(), 'text/markdown'];

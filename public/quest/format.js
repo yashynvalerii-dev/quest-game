@@ -322,6 +322,8 @@ function checkSettings(quest, err, warn) {
   if (s.basemaps !== undefined && (!Array.isArray(s.basemaps) || !s.basemaps.length || s.basemaps.some(b => !BASEMAPS.includes(b)))) err('settings.mode');
   if (s.basemap !== undefined && !BASEMAPS.includes(s.basemap)) err('settings.mode');
   if (s.trail !== undefined && typeof s.trail !== 'boolean') err('settings.mode');
+  // D-070: may the player start the quest anew on his phone (on unless the organizer forbids it — competitions)
+  if (s.restart !== undefined && typeof s.restart !== 'boolean') err('settings.mode');
   if (s.contact !== undefined && (typeof s.contact !== 'string' || s.contact.length > LIMITS.contact)) err('settings.contact');
   // Owner 2026-11-19: a player in trouble must have a way to reach the organizer — no switching on without it.
   if (!isText(s.contact ?? '', LIMITS.contact)) (quest.status === 'active' ? err : warn)('settings.contact-missing');
