@@ -360,6 +360,7 @@ export default Object.freeze({
   'lab.note.sound': 'звук «{id}»',
   'lab.sound.on': '🔊 Звук телефона: вкл',
   'lab.sound.off': '🔇 Звук телефона: выкл',
+  'lab.reduced-motion': 'Система или браузер запрашивает меньше движения. Метки вкладок показываются без анимации.',
   'lab.note.popup': 'сообщение на экране «{id}»',
   'lab.note.popup-closed': 'закрыл сообщение «{id}»',
   'lab.note.zone-out': 'вышел из зоны «{title}»',

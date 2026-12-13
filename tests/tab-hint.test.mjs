@@ -104,3 +104,12 @@ test('a hint set anew (a reset, a new run) is new for the screen even if the old
   assert.deepEqual(s.age, {map: 0}, 'the new game’s dot breathes');
   assert.deepEqual(s.glow, {map: 0});
 });
+
+test('the lab says when the system asks for less motion (the marks stand still)', async () => {
+  const {readFileSync} = await import('node:fs');
+  const lab = readFileSync(new URL('../public/lab/lab.js', import.meta.url), 'utf8');
+  assert.match(lab, /prefers-reduced-motion: reduce/);
+  assert.match(lab, /soundToggle\(\), motionNote\(\)/, 'next to the phone’s sound');
+  const ru = readFileSync(new URL('../public/locales/ru.js', import.meta.url), 'utf8');
+  assert.match(ru, /'lab\.reduced-motion': 'Система или браузер запрашивает меньше движения\. Метки вкладок показываются без анимации\.'/);
+});
