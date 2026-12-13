@@ -6,6 +6,7 @@ import {SOUNDS} from '../engine/sounds.js';
 import {SCRIPT_ACTIONS, SCRIPT_EVENTS} from '../engine/script.js';
 import {MINIGAMES, MINIGAME_RESULTS} from '../engine/minigames.js';
 import {BASEMAPS} from '../map/basemaps.js';
+import {HINT_TABS} from '../player/hints.js';
 import {playSound} from '../ui/sounds.js';
 
 /** Event hats: block type → API handler; `step` — the handler takes a step. */
@@ -250,12 +251,15 @@ export function defineGameBlocks(Blockly, js, ctx) {
   action('qg_map_basemaps_all', b => b.appendDummyInput().appendField(t('blk.qg_map_basemaps_all')), () => 'mapBasemaps(null);\n');
   action('qg_trail_off', b => b.appendDummyInput().appendField(t('blk.qg_trail_off')), () => 'trailOff();\n');
   action('qg_trail_on', b => b.appendDummyInput().appendField(t('blk.qg_trail_on')), () => 'trailOn();\n');
+  // D-067: a dot on a player's tab until he opens it — «look here» (the player switches himself)
+  action('qg_tab_hint', b => b.appendDummyInput().appendField(t('blk.qg_tab_hint'))
+    .appendField(new Blockly.FieldDropdown(HINT_TABS.map(k => [t(`play.tab.${k}`), k])), 'TAB'), b => `tabHint(${quote(b.getFieldValue('TAB'))});\n`);
   for (const [type, api] of [['qg_map_button_off', 'mapButtonOff'], ['qg_map_button_on', 'mapButtonOn']]) {
     action(type, b => b.appendDummyInput().appendField(t(`blk.${type}`))
       .appendField(new Blockly.FieldDropdown(['me', 'fit', 'zoom', 'scale', 'edge'].map(k => [t(`pmap.btn.${k}`), k])), 'BTN'), b => `${api}(${quote(b.getFieldValue('BTN'))});\n`);
   }
   for (const type of ['qg_fog_on', 'qg_fog_off', 'qg_fog_reveal', 'qg_fog_known', 'qg_map_off', 'qg_map_on', 'qg_map_basemap', 'qg_map_basemaps_all',
-    'qg_trail_off', 'qg_trail_on', 'qg_map_button_off', 'qg_map_button_on']) {
+    'qg_trail_off', 'qg_trail_on', 'qg_tab_hint', 'qg_map_button_off', 'qg_map_button_on']) {
     const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.fog); };
   }
   for (const type of ['qg_timer', 'qg_stop_timer', 'qg_time_left', 'qg_in_zone', 'qg_now', 'qg_zone_on', 'qg_zone_off', 'qg_zone_show', 'qg_zone_hide',
@@ -536,7 +540,7 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.fog'), colour: String(COLOR.fog), contents: [
       block('qg_fog_on'), block('qg_fog_off'), block('qg_fog_reveal'), block('qg_fog_known'),
       {kind: 'block', type: 'qg_map_off', inputs: {TEXT: {shadow: {type: 'text', fields: {TEXT: t('pmap.off.default')}}}}}, block('qg_map_on'),
-      block('qg_map_basemap'), block('qg_map_basemaps_all'), block('qg_trail_off'), block('qg_trail_on'), block('qg_map_button_off'), block('qg_map_button_on'),
+      block('qg_map_basemap'), block('qg_map_basemaps_all'), block('qg_trail_off'), block('qg_trail_on'), block('qg_tab_hint'), block('qg_map_button_off'), block('qg_map_button_on'),
     ]},
     {kind: 'category', name: t('blk.cat.hud'), colour: String(COLOR.hud), contents: [
       block('qg_hud_show'), block('qg_hud_hide'), block('qg_hud_color'), {kind: 'block', type: 'qg_hud_max', inputs: {N: shadowNum(100)}},

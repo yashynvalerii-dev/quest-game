@@ -300,6 +300,8 @@ Scratch, расширения MakeCode. Слой «рецепты» из при�
   иначе `script`; закрыто, пока есть хоть один источник. `mapBasemaps(list|null)` (пересечение с `settings.basemaps`, пустое —
   ошибка), `trailOff()` / `trailOn()` (только показ), `mapButtonOff(k)` / `mapButtonOn(k)` (me, fit, zoom, scale, edge).
   Состояние `st.map {off: {источник: текст}, basemaps, trail, buttons}`; вид `view.map`.
+- Вкладка (D-067): `tabHint(tab)` — tab ∈ map, bag, quests, diary (иначе ошибка); точка до открытия вкладки (событие
+  `tab-seen`), подсветка — только на экране при появлении. Состояние `st.tabHints {tab: true}`; вид `view.tabHints`.
 - Приглашение (D-055): `enableInvite(id)`, `disableInvite(id)` — зона или персонаж зовёт / не зовёт игрока (счётчик на
   «Сейчас», значок «нажми» на карте); начальное — флажок «Звать игрока» (`invite: false` — тихое место). Состояние `st.invites[id]`.
 
