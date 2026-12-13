@@ -506,7 +506,10 @@ function fieldButtons(field) {
       h('button', {type: 'button', class: 'button', onclick: async () => say(await field.copy() ? t('play.field.copied') : t('play.field.copy-failed'))}, t('play.field.copy')),
       h('button', {type: 'button', class: 'button', onclick: () => { field.download('md'); say(t('play.field.saved')); }}, t('play.field.md')),
       h('button', {type: 'button', class: 'button', onclick: () => { field.download('kml'); say(t('play.field.saved')); }}, t('play.field.kml'))),
-    status);
+    status,
+    // D-070: a new game (as «New game» of any game: asked first; the report goes on, the past run marked in it)
+    field.restart ? h('div', {class: 'ph-restart'}, h('button', {type: 'button', class: 'button', onclick: () => field.restart()}, t('play.restart')),
+      h('small', {}, t('play.restart.hint'))) : null);
 }
 
 // The diary: newest first by default, «Старые сверху» on a switch (the player's choice, kept in this browser); only the
