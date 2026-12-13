@@ -23,7 +23,7 @@
 | Leaflet-MiniMap 3.6.1 | BSD-2 | обзорная карта в углу среды — там же |
 | Leaflet.PolylineDecorator 1.6.0 | MIT | стрелки порядка заданий на карте среды — там же |
 | Leaflet.TextPath 1.3.2 | MIT | название линейной зоны (улица, тропа, река) вдоль линии — там же (1.0.1 был для Leaflet 0.7 и ломал карту, 2026-12-11) |
-| vector-tile-js 3.0.0, pbf 5.2.1, point-geometry 1.1.0 (Mapbox) | BSD-3-Clause, ISC | `public/vendor/vector-tile/` | Чтение векторных плиток OpenFreeMap в редакторе (D-066) |
+| vector-tile-js 3.0.0, pbf 5.2.1, point-geometry 1.1.0 (Mapbox) | BSD-3-Clause, ISC | чтение векторных плиток OpenFreeMap в редакторе (D-066) — `public/vendor/vector-tile/` |
 | Node-RED + web-worldmap | Apache 2.0 | прежний редактор схем (заморожен) |
 | Понятия Wherigo, GDevelop, MakeCode, RPG Maker, Radar Fox | — | модель сущностей, события, «Играть», защита от дрожания GPS |
 
