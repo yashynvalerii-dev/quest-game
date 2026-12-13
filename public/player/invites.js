@@ -5,12 +5,16 @@
 // A hidden zone or character never invites; the scenarist switches a zone's or character's invitation off
 // (the editor's flag, enableInvite / disableInvite). Pure functions: the hosts (play.js, the lab) keep the state.
 
-/** Keys of the invitations now: what «Сейчас» shows because of where the player stands. */
+/** Keys of the invitations now: what «Сейчас» shows because of where the player stands, and the questions waiting. */
 export function invitesOf(view) {
   if (!view || view.ended) return [];
   const keys = [];
   for (const n of view.near || []) if (n.invite !== false) keys.push(`${n.kind}:${n.id}`);
   for (const i of view.items || []) if (i.kind === 'task' && i.inside && Number.isFinite(i.place?.lat)) keys.push(`task:${i.id}`);
+  // a question of the scenario (ask(), often from onEnter of a zone with no card) and a choice of the story wait for
+  // the player wherever he is — an unread message; the same id still open is the same invitation (no second buzz)
+  for (const q of view.asks || []) keys.push(`ask:${q.id}`);
+  for (const i of view.items || []) if (i.kind === 'choice') keys.push(`choice:${i.id}`);
   return keys;
 }
 
@@ -60,4 +64,16 @@ export function spotsOf(view, shownTasks = []) {
     if (i.kind === 'task' && shown.has(i.id) && ok(i.place)) spots.push({key: `task:${i.id}`, icon: '🎯', title: i.title || '', place: i.place, ready: ready.has(`task:${i.id}`)});
   }
   return spots;
+}
+
+/**
+ * The questions not seen yet, for the strip over the map (the heads-up notification with an action, Material
+ * snackbar): [{key, text, from}] — the question's own words only (a hidden zone is never named or marked).
+ */
+export function waitingQuestions(view, unseen = []) {
+  const left = new Set(unseen);
+  const out = [];
+  for (const q of view?.asks || []) if (left.has(`ask:${q.id}`)) out.push({key: `ask:${q.id}`, text: q.text || '', from: q.from || null});
+  for (const i of view?.items || []) if (i.kind === 'choice' && left.has(`choice:${i.id}`)) out.push({key: `choice:${i.id}`, text: i.title || i.text || '', from: null});
+  return out;
 }

@@ -3,7 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {newGame, apply, viewOf} from '../public/engine/game.js';
-import {invitesOf, badgeStep, badgeText, spotsOf, EMPTY_BADGE} from '../public/player/invites.js';
+import {invitesOf, badgeStep, badgeText, spotsOf, waitingQuestions, EMPTY_BADGE} from '../public/player/invites.js';
 import {logicFindings} from '../public/editor/analyze.js';
 import {validateQuest} from '../public/quest/format.js';
 
@@ -118,4 +118,25 @@ test('a task spot only where the map shows the task place; ready when inside', (
 
 test('no invitations after the game ended', () => {
   assert.deepEqual(invitesOf({ended: {}, near: [{kind: 'zone', id: 'x'}]}), []);
+});
+
+// D-064: a question of the scenario (ask() from onEnter of a zone with no card) invites too — once per open id
+test('an ask() from a zone with no card counts once; the same id again adds nothing; hidden zones get no spot', () => {
+  const q = quest(`onEnter("quiet", function () { ask("search", "Обыскать тайник?", ["Да", "Позже"]); });
+onEnter("door", function () { ask("search", "Обыскать тайник?", ["Да", "Позже"]); });`, {visible: false});
+  let r = play(q, [[0, {type: 'start'}], ...walk(1000, 50.0201)]);
+  assert.deepEqual(invitesOf(r.view), ['ask:search']);
+  let s = badgeStep(EMPTY_BADGE, invitesOf(r.view), false);
+  assert.equal(s.count, 1); assert.deepEqual(s.added, ['ask:search']);
+  assert.deepEqual(waitingQuestions(r.view, s.state.unseen).map(x => x.text), ['Обыскать тайник?']);
+  // walking to the hidden door asks the same id again: still one, no second buzz, no spot for the hidden zone
+  r = play(q, [[0, {type: 'start'}], ...walk(1000, 50.0201), ...walk(6000, 50.0001)]);
+  s = badgeStep(s.state, invitesOf(r.view), false);
+  assert.equal(s.count, 1); assert.deepEqual(s.added, []);
+  assert.equal(spotsOf(r.view).some(x => x.key === 'zone:door'), false);
+  // «Сейчас» opened: the counter is out, the question stays until answered
+  s = badgeStep(s.state, invitesOf(r.view), true);
+  assert.equal(s.count, 0);
+  assert.equal(r.view.asks.length, 1);
+  assert.deepEqual(waitingQuestions(r.view, s.state.unseen), []);
 });
