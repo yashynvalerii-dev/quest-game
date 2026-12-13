@@ -3,12 +3,13 @@
 //
 // A stack is an array, TOP FIRST (like a layers panel): [{id, visible, opacity}]. Fixed layers:
 //   'base'    — plain map picture (Leaflet + OSM tiles)
+//   'ofm'     — OpenFreeMap objects of the whole planet (D-066, experiment; hidden until switched on)
 //   'objects' — Broker full-map objects
 //   'route'   — line through the tasks in their order
 //   'zones'   — K3 zones of the quest (above the route)
 // and one layer per task: 'task:<nodeId>'. Default order bottom → top: base, objects, route, tasks №1, №2… (last on top).
 
-export const FIXED = Object.freeze(['base', 'objects', 'route', 'zones']);
+export const FIXED = Object.freeze(['base', 'ofm', 'objects', 'route', 'zones']);
 export const taskLayer = id => `task:${id}`;
 export const isTaskLayer = id => id.startsWith('task:');
 
@@ -32,9 +33,10 @@ export function normalizeStack(saved, taskIds) {
     if (seen.has(id)) continue;
     seen.add(id);
     // fixed layers keep their default place: base at the bottom, objects above it, route above objects
-    const below = {base: null, objects: 'base', route: 'objects', zones: 'route'}[id];
+    const below = {base: null, ofm: 'base', objects: 'ofm', route: 'objects', zones: 'route'}[id];
     const at = below ? stack.findIndex(e => e.id === below) : -1;
-    if (at === -1) stack.push(entry(id)); else stack.splice(at, 0, entry(id));
+    const add = id === 'ofm' ? {...entry(id), visible: false} : entry(id);
+    if (at === -1) stack.push(add); else stack.splice(at, 0, add);
   }
   // missing task layers go on top of the task layers, the later task higher (a new task = a new top layer)
   const missing = taskIds.map(taskLayer).filter(id => !seen.has(id)).reverse();

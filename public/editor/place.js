@@ -27,7 +27,8 @@ export function objectShape(o) {
 export function contourPlace(o, latlng) {
   const shape = objectShape(o);
   if (!shape) return null;
-  return {kind: 'object', lat: round(latlng.lat), lon: round(latlng.lng ?? latlng.lon), osm: o.key, shape};
+  // an OpenFreeMap object (D-066) has no OSM id: the zone keeps its shape only
+  return {kind: 'object', lat: round(latlng.lat), lon: round(latlng.lng ?? latlng.lon), osm: /^(node|way|relation)\/\d+$/.test(String(o.key)) ? o.key : undefined, shape};
 }
 
 /** Back to a circle at the same point (the object's form is dropped). */

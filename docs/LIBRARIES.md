@@ -44,3 +44,5 @@
 ## Не берём
 - **leaflet-rotate** — GPL-3 (поворот всей карты): искать замену с MIT, если понадобится.
 - **Массовое скачивание тайлов OSM** для офлайна — запрещено правилами серверов OSM; без связи — наша карта Broker.
+
+| vector-tile-js 3.0.0, pbf 5.2.1, point-geometry 1.1.0 (Mapbox) | BSD-3-Clause, BSD-3-Clause, ISC | `public/vendor/vector-tile/` | Чтение векторных плиток OpenFreeMap в редакторе (D-066) |

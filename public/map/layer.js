@@ -4,9 +4,9 @@ import {styleFor} from './style.js';
 
 export const OBJECTS_MIN_ZOOM = 14; // below this the area is a smear of thousands of shapes
 
-export function createObjectLayer(L, map, {onHover = () => {}, onPick = () => {}, interactive = true} = {}) {
-  if (!map.getPane('qg-objects')) map.createPane('qg-objects').style.zIndex = '350';
-  const renderer = L.canvas({pane: 'qg-objects', padding: 0.3, tolerance: 4});
+export function createObjectLayer(L, map, {onHover = () => {}, onPick = () => {}, interactive = true, pane = 'qg-objects', minZoom = OBJECTS_MIN_ZOOM} = {}) {
+  if (!map.getPane(pane)) map.createPane(pane).style.zIndex = '350';
+  const renderer = L.canvas({pane, padding: 0.3, tolerance: 4});
   const group = L.layerGroup();
   const layers = new Map(); // key → {o, layer}
   let overlay = false;
@@ -22,7 +22,7 @@ export function createObjectLayer(L, map, {onHover = () => {}, onPick = () => {}
 
   function make(o) {
     // bubblingMouseEvents: false — a click on an object never reaches the map (the map click adds a task).
-    const opts = {...styleFor(o, {overlay}), renderer, pane: 'qg-objects', interactive, bubblingMouseEvents: !interactive};
+    const opts = {...styleFor(o, {overlay}), renderer, pane, interactive, bubblingMouseEvents: !interactive};
     const layer = o.shape === 'point' ? L.circleMarker(o.latlngs, opts)
       : o.shape === 'line' ? L.polyline(o.latlngs, opts) : L.polygon(o.latlngs, opts);
     if (!interactive) return layer; // the lab: clicks go to the map (walk there), objects are only scenery
@@ -33,7 +33,7 @@ export function createObjectLayer(L, map, {onHover = () => {}, onPick = () => {}
   }
 
   function sync() {
-    const want = visible && map.getZoom() >= OBJECTS_MIN_ZOOM;
+    const want = visible && map.getZoom() >= minZoom;
     if (want && !map.hasLayer(group)) group.addTo(map);
     if (!want && map.hasLayer(group)) group.remove();
   }

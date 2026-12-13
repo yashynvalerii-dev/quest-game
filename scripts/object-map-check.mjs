@@ -105,6 +105,27 @@ async function shots() {
     await shot(`7-texts-z${z}`);
   }
   console.log(`texts: ${JSON.stringify(texts)}`);
+  // D-066 (experiment): the OpenFreeMap layer reads live vector tiles here (the runner has the internet). Reported,
+  // not blocking: a free outside service may be down; the unit tests cover the decoding.
+  await page.locator('.ed-layer', {hasText: 'Объекты участка'}).locator('input[type=checkbox]').uncheck(); // a click must reach OpenFreeMap
+  await page.locator('.ed-layer', {hasText: 'OpenFreeMap'}).locator('input[type=checkbox]').check();
+  const ofm = await page.waitForFunction(() => /OpenFreeMap: (объектов [\d\s ]+|не ответил)/.exec(document.querySelector('.ed-area-status')?.textContent || '')?.[0], null, {timeout: 30000})
+    .then(h => h.jsonValue()).catch(() => 'no answer in 30 s');
+  await shot('7b-ofm');
+  const ofmCard = {};
+  if (/объектов/.test(ofm)) {
+    const mb = await page.locator('.ed-map').boundingBox();
+    for (const [dx, dy] of [[0.5, 0.5], [0.4, 0.45], [0.6, 0.55], [0.45, 0.6]]) {
+      await page.mouse.click(mb.x + mb.width * dx, mb.y + mb.height * dy);
+      await page.waitForTimeout(150);
+      const note = await page.locator('.ed-props .ed-obj-id').first().innerText().catch(() => '');
+      if (/OpenFreeMap/.test(note)) { ofmCard.title = await page.locator('.ed-props h2').first().innerText(); ofmCard.contour = await page.locator('.ed-props button', {hasText: 'сюда по контуру'}).count(); break; }
+    }
+    await shot('7c-ofm-card');
+  }
+  console.log(`openfreemap: ${ofm} card ${JSON.stringify(ofmCard)}`);
+  await page.locator('.ed-layer', {hasText: 'OpenFreeMap'}).locator('input[type=checkbox]').uncheck();
+  await page.locator('.ed-layer', {hasText: 'Объекты участка'}).locator('input[type=checkbox]').check();
   if (!texts[17].street || !texts[18].house) throw new Error(`texts: streets or house numbers missing ${JSON.stringify(texts)}`);
   // The studio (owner «да» 2026-11-29): «Переменные» in the tree, tab «Логика» (Blockly), «Код JS», «▶ Играть» → report.
   const studio = {};
