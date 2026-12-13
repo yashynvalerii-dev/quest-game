@@ -602,7 +602,8 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   }
 
   // «Ко мне» / «Слои» in the phone's toolbar (owner 2026-12-11)
-  const mapTools = {me: () => pmap?.me(), layers: () => { pmap?.toggleLayers(); paintPhone(); }, following: () => pmap?.following() ?? true, layersOpen: () => pmap?.layersOpen() ?? false};
+  const mapTools = {me: () => pmap?.me(), layers: () => { pmap?.toggleLayers(); paintPhone(); }, following: () => pmap?.following() ?? true, layersOpen: () => pmap?.layersOpen() ?? false,
+    fit: () => pmap?.fit(), buttons: () => pmap?.settings.buttons ?? {}};
   function paintPhone() {
     const p = P();
     if (!p) { ui.phone.textContent = ''; return; }
@@ -615,12 +616,12 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       queued: p.outbox.items?.length || 0, tab: phoneTab, onTab: tab => { phoneTab = tab; paint(true); },
       onAction: ev => dispatch(p, ev), mapHost: L ? ui.mapHost : null, heading: p.heading, // the virtual player's way = its compass
       team: teamView(p), mapTools,
-      onMapShown: () => { if (!pmap) pmap = createPlayerMap(L, ui.mapHost, {objects: pack.state === 'ready' ? objects : null, quest, storage, onFollow: () => paintPhone(),
+      onMapShown: () => { if (!pmap) pmap = createPlayerMap(L, ui.mapHost, {objects: pack.state === 'ready' ? objects : null, quest, storage, onFollow: () => paintPhone(), onSettings: () => paintPhone(),
         onOpenNow: () => { phoneTab = 'now'; paint(true); }}); pmap.resize(); },
       pack, onPack: downloadPack});
     // The phone's GPS: what the engine gets (noise in «real GPS» mode), not the true position.
-    if (phoneTab === 'map' && pmap) pmap.update({view: viewOf(quest, p.state), state: p.state, dir: p.heading, team: teamView(p),
-      gps: p.fix || {lat: p.pos.lat, lon: p.pos.lon, accuracy: 3}});
+    if (phoneTab === 'map' && pmap) pmap.update({view: viewOf(quest, p.state), state: p.state, dir: p.heading, team: teamView(p), now: clock.now(),
+      gps: {...(p.fix || {lat: p.pos.lat, lon: p.pos.lon, accuracy: 3}), at: p.fix?.at ?? clock.now()}});
   }
 
   function paintSide() {

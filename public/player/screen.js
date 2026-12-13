@@ -140,8 +140,8 @@ function popupView(view, act, now) {
 
 /**
  * The team (stage 5a): the newest ping of a teammate not yet seen — «⚠️ Игрок 2: опасность · 👍 Вижу»; on the map
- * tab one toolbar (owner 2026-12-11): the four team signals (when the scenario allows pings) │ the map tools «Ко мне»
- * and «Слои» (tools: {me(), layers(), following(), layersOpen()}). Equal buttons; on a narrow screen icons only.
+ * tab one toolbar (owner 2026-12-11): the four team signals (when the scenario allows pings) │ the map tools «Моё место»,
+ * «Я и цель», ⚙️ (tools: {me(), fit(), layers(), following(), layersOpen(), buttons()}, D-063). On a narrow screen icons only.
  */
 export function teamBar(team, tab, tools = null) {
   if (!team && !(tools && tab === 'map')) return null;
@@ -153,8 +153,12 @@ export function teamBar(team, tab, tools = null) {
     const pings = team?.canPing ? Object.entries({here: '📍', danger: '⚠️', found: '💎', help: '🆘'})
       .map(([k, icon]) => btn(k, icon, t(`play.ping.${k}`), () => team.onPing(k))) : [];
     // «Ко мне» lights up when the map no longer follows the player (Google Maps, Pokémon GO: the re-centre button)
-    const mapBtns = tools ? [btn('me', '🎯', t('pmap.me'), () => tools.me(), {on: !tools.following()}),
-      btn('layers', '🗺️', t('pmap.layers'), () => tools.layers(), {pressed: tools.layersOpen()})] : [];
+    // D-063: «Моё место», «Я и цель» as the player chose in ⚙️; the gear itself is always there
+    const shown = tools?.buttons?.() || {};
+    const mapBtns = tools ? [
+      shown.me !== false ? btn('me', '🎯', t('pmap.me'), () => tools.me(), {on: !tools.following()}) : null,
+      shown.fit !== false && tools.fit ? btn('fit', '🧭', t('pmap.fit'), () => tools.fit()) : null,
+      btn('layers', '⚙️', t('pmap.settings'), () => tools.layers(), {pressed: tools.layersOpen()})].filter(Boolean) : [];
     if (pings.length || mapBtns.length) parts.push(h('div', {class: `ph-pingbar${pings.length && mapBtns.length ? ' is-full' : ''}`},
       ...pings, pings.length && mapBtns.length ? h('span', {class: 'ph-toolsep', 'aria-hidden': 'true'}) : null, ...mapBtns));
   }

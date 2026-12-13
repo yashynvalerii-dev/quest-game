@@ -20,6 +20,7 @@ import {record, errorData, entries as diagEntries} from './diagnostics.js';
 import {FIELD, newFieldLog, addEvent, gpsFix, engineNotes, fieldMarkdown, fieldKml, deviceFromUserAgent} from './player/fieldlog.js';
 import {APP} from './version.js';
 import {newRun} from './player/run.js';
+import {loadMapSettings} from './player/mapdata.js';
 
 const NICK = 'qg.nick';
 const POS_EVERY_MS = 5000, POS_MOVE_M = 5, POS_BEAT_MS = 30000; // Trip Group: every 5 s while moving
@@ -56,7 +57,16 @@ export function playView(root, {leaflet}) {
   }
   const onOnline = () => { addEvent(field, 'online'); fieldSave(); };
   const onOffline = () => { addEvent(field, 'offline'); fieldSave(); };
-  const onVisibility = () => { if (!field) return; addEvent(field, document.hidden ? 'hidden' : 'visible'); fieldSave(document.hidden); };
+  const onVisibility = () => { syncWake(); if (!field) return; addEvent(field, document.hidden ? 'hidden' : 'visible'); fieldSave(document.hidden); };
+  // D-063: keep the screen on during the game (the Screen Wake Lock standard of navigators; the gear switches it off).
+  // The browser drops the lock when the page is hidden: it is asked again when the game is on the screen.
+  let wake = null;
+  async function syncWake() {
+    const want = Boolean(st) && !document.hidden && (pmap?.settings ?? loadMapSettings()).wake;
+    if (!want) { const w = wake; wake = null; try { await w?.release(); } catch { /* already gone */ } return; }
+    if (wake && !wake.released) return;
+    try { wake = await navigator.wakeLock?.request('screen') ?? null; } catch { wake = null; /* no permission or not supported */ }
+  }
   const onPageError = e => { if (field) { addEvent(field, 'app-error', {message: String(e.message || e.reason || '').slice(0, 200)}); fieldSave(true); } };
   const fieldText = () => fieldMarkdown(field, {quest, st, name: me?.name, version: `${APP.version} ${APP.build}`, now: Date.now(),
     errors: diagEntries().filter(e => Date.parse(e.at) >= field.startedAt)});
@@ -149,7 +159,7 @@ export function playView(root, {leaflet}) {
     stopWatch = cloud.party.watch(code, now => { live = now; teamEvents(); paint(); });
     if ('geolocation' in navigator) {
       watchId = navigator.geolocation.watchPosition(p => {
-        fix = {lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy};
+        fix = {lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy, at: Date.now()};
         if (field) gpsFix(field, fix);
         dispatch({type: 'gps', ...fix});
         sendPosition();
@@ -157,12 +167,14 @@ export function playView(root, {leaflet}) {
     }
     timer = setInterval(() => { dispatch({type: 'tick'}, {quiet: true}); detector(); }, 1000);
     paint();
+    syncWake();
   }
   function stop() {
     stopWatch?.(); stopWatch = null;
     if (watchId !== null) navigator.geolocation?.clearWatch(watchId);
     watchId = null;
     clearInterval(timer); timer = null;
+    wake?.release?.().catch(() => {}); wake = null;
     clearInterval(batteryTimer); batteryTimer = null;
     window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline);
     document.removeEventListener('visibilitychange', onVisibility);
@@ -238,7 +250,8 @@ export function playView(root, {leaflet}) {
   }
 
   // «Ко мне» / «Слои» in the screen's toolbar (owner 2026-12-11); the map is made when its tab opens
-  const mapTools = {me: () => pmap?.me(), layers: () => { pmap?.toggleLayers(); paint(); }, following: () => pmap?.following() ?? true, layersOpen: () => pmap?.layersOpen() ?? false};
+  const mapTools = {me: () => pmap?.me(), layers: () => { pmap?.toggleLayers(); paint(); }, following: () => pmap?.following() ?? true, layersOpen: () => pmap?.layersOpen() ?? false,
+    fit: () => pmap?.fit(), buttons: () => pmap?.settings.buttons ?? {}};
   function paint() {
     if (!st) return;
     const view = viewOf(quest, st);
@@ -251,7 +264,7 @@ export function playView(root, {leaflet}) {
       badges: {now: inv.count},
       onAction: ev => dispatch(ev), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools, field: field ? fieldTools : null,
       onMapShown: async () => {
-        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest, onFollow: () => paint(), onOpenNow: () => { tab = 'now'; paint(); }}); }
+        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest, onFollow: () => paint(), onSettings: () => { syncWake(); paint(); }, onOpenNow: () => { tab = 'now'; paint(); }}); }
         pmap.resize();
         pmap.update({view, state: st, gps: fix, dir: compassHeading() ?? 0, team});
       }});

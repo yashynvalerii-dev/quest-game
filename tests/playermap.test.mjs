@@ -21,15 +21,24 @@ test('player map: current tasks by «по пути видно», done grey, secr
 
 const memory = () => { const m = new Map(); return {getItem: k => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v))}; };
 
-test('player map settings: defaults, kept on the phone, never both maps off, bad data ignored', () => {
+test('player map settings: defaults, kept on the phone, never both maps off, bad data ignored (D-063)', () => {
   const st = memory();
-  assert.deepEqual(loadMapSettings(st), {osm: true, objects: true, names: true, size: 'normal'});
-  saveMapSettings({osm: false, objects: true, names: false, size: 'large'}, st);
-  assert.deepEqual(loadMapSettings(st), {osm: false, objects: true, names: false, size: 'large'});
-  saveMapSettings({osm: false, objects: false, names: true, size: 'huge'}, st);
-  assert.deepEqual(loadMapSettings(st), {osm: false, objects: true, names: true, size: 'normal'});
+  const d = loadMapSettings(st);
+  assert.equal(d.base, 'osm'); assert.equal(d.objects, true); assert.equal(d.names, true); assert.equal(d.size, 'normal');
+  assert.equal(d.wake, true); assert.equal(d.refollow, 0); assert.equal(d.trail.on, false);
+  assert.deepEqual(Object.values(d.buttons), [true, true, true, true, true]);
+  saveMapSettings({...d, base: 'sat', names: false, size: 'large', refollow: 30, buttons: {...d.buttons, zoom: false}, trail: {...d.trail, on: true, tail: 60}}, st);
+  const s2 = loadMapSettings(st);
+  assert.equal(s2.base, 'sat'); assert.equal(s2.size, 'large'); assert.equal(s2.refollow, 30); assert.equal(s2.buttons.zoom, false);
+  assert.equal(s2.trail.on, true); assert.equal(s2.trail.tail, 60);
+  saveMapSettings({base: 'none', objects: false, size: 'huge', refollow: 7, trail: {tail: 999, colour: 'red'}}, st);
+  const s3 = loadMapSettings(st);
+  assert.equal(s3.objects, true, 'no picture and no objects → our map comes back');
+  assert.equal(s3.size, 'normal'); assert.equal(s3.refollow, 0); assert.equal(s3.trail.tail, 30); assert.equal(s3.trail.colour, '#7048e8');
+  saveMapSettings({osm: false, objects: true}, st);
+  assert.equal(loadMapSettings(st).base, 'none', 'the old «no OSM» setting is kept');
   st.setItem('qg.player.map', '{broken');
   assert.equal(loadMapSettings(st).size, 'normal');
-  assert.equal(loadMapSettings(null).osm, true);
+  assert.equal(loadMapSettings(null).base, 'osm');
   assert.ok(SIZES.small < SIZES.normal && SIZES.normal < SIZES.large);
 });

@@ -1,3 +1,5 @@
+import {TRAIL_DEFAULTS, cleanTrail} from './trail.js';
+
 // What the player's map shows (owner 2026-11-28, Э2 step 3) — pure, tested in tests/playermap.test.mjs.
 // Current tasks by their «по пути видно» setting: only 'map-point' puts the place on the map ('text' and 'distance'
 // keep it secret); done tasks with a place — grey. Settings: layers and size, kept on
@@ -23,19 +25,31 @@ export function playerPlaces(quest, view, state) {
 
 export const SIZES = Object.freeze({small: 0.85, normal: 1, large: 1.3});
 const KEY = 'qg.player.map';
-const DEFAULTS = Object.freeze({osm: true, objects: true, names: true, size: 'normal'});
+// D-063: the gear menu of the map (as «Map settings» of Organic Maps, «Configure screen» of OsmAnd)
+export const MAP_BUTTONS = Object.freeze(['me', 'fit', 'zoom', 'scale', 'edge']);
+export const REFOLLOW = Object.freeze([0, 10, 30, 60]); // seconds after a hand move; 0 — never by itself
+const BASES = ['osm', 'topo', 'sat', 'hybrid', 'none'];
+export const MAP_DEFAULTS = Object.freeze({base: 'osm', objects: true, names: true, size: 'normal', wake: true, refollow: 0,
+  buttons: Object.freeze(Object.fromEntries(MAP_BUTTONS.map(k => [k, true]))), trail: TRAIL_DEFAULTS});
 
-/** Settings of this phone: {osm, objects, names, size}. Game names and labels have no switch: always shown. */
+/** Settings of this phone. Game names and labels have no switch: always shown. */
 export function loadMapSettings(storage = globalThis.localStorage) {
   let saved = null;
   try { saved = JSON.parse(storage?.getItem(KEY) || 'null'); } catch {}
-  const s = {...DEFAULTS};
-  if (saved && typeof saved === 'object') {
-    for (const k of ['osm', 'objects', 'names']) if (typeof saved[k] === 'boolean') s[k] = saved[k];
-    if (Object.hasOwn(SIZES, saved.size)) s.size = saved.size;
-  }
-  // with both maps off nothing is left to walk by: our map comes back
-  if (!s.osm && !s.objects) s.objects = true;
+  return cleanMapSettings(saved);
+}
+
+/** Checked settings: unknown values fall back to the defaults; the old {osm: false} means «no picture». */
+export function cleanMapSettings(saved) {
+  const o = saved && typeof saved === 'object' ? saved : {};
+  const s = {...MAP_DEFAULTS, buttons: {...MAP_DEFAULTS.buttons}, trail: cleanTrail(o.trail)};
+  s.base = BASES.includes(o.base) ? o.base : o.osm === false ? 'none' : MAP_DEFAULTS.base;
+  for (const k of ['objects', 'names', 'wake']) if (typeof o[k] === 'boolean') s[k] = o[k];
+  if (Object.hasOwn(SIZES, o.size)) s.size = o.size;
+  if (REFOLLOW.includes(o.refollow)) s.refollow = o.refollow;
+  for (const k of MAP_BUTTONS) if (typeof o.buttons?.[k] === 'boolean') s.buttons[k] = o.buttons[k];
+  // with no picture and no objects nothing is left to walk by: our map comes back
+  if (s.base === 'none' && !s.objects) s.objects = true;
   return s;
 }
 

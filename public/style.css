@@ -595,7 +595,25 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
   background: #fff; color: #14231c; font: inherit; font-weight: 700; cursor: pointer; }
 .pmap-size button.is-on { background: #c98a12; border-color: #c98a12; color: #fff; }
 .pmap-me { position: relative; border-radius: 50%; background: #1c7ed6; border: 3px solid #fff; box-shadow: 0 0 0 1px #1c7ed6, 0 2px 6px rgba(0,0,0,.35); box-sizing: border-box; }
-.pmap-me > i { position: absolute; left: 50%; top: -9px; margin-left: -5px; border: 5px solid transparent; border-bottom: 8px solid #1c7ed6; border-top: 0; }
+/* D-063: the compass beam around the player's mark; grey when the GPS fix is old */
+.pmap-me-wrap { position: relative; display: grid; place-items: center; pointer-events: none; }
+.pmap-beam { position: absolute; inset: 0; width: 100%; height: 100%; }
+.pmap-me-wrap.is-stale .pmap-me { background: #868e96; box-shadow: 0 0 0 1px #868e96, 0 2px 6px rgba(0,0,0,.25); }
+/* D-063: the settings of the map — scrolls inside the map */
+.pmap-panel { max-height: calc(100% - 16px); overflow-y: auto; z-index: 1200; }
+.pmap-panel-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; position: sticky; top: -10px; margin: -10px -10px 0; padding: 10px; background: #fff; z-index: 1; border-radius: 12px 12px 0 0; }
+.pmap-head { margin: 6px 0 0; font-size: 1em; color: #4b5a51; border-top: 1px solid #e3e7e1; padding-top: 8px; }
+.pmap-choices { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.pmap-size { flex-wrap: wrap; }
+.pmap-swatch { width: calc(32px * var(--pm-scale, 1)); min-width: 0 !important; height: calc(32px * var(--pm-scale, 1)); border-radius: 50% !important;
+  background: var(--c) !important; border: 3px solid #fff !important; box-shadow: 0 0 0 1px #c9cfc8; }
+.pmap-swatch.is-on { box-shadow: 0 0 0 3px #14231c; }
+.pmap-reset { justify-self: start; }
+/* D-063: the arrow at the edge to the goal in focus */
+.pmap-edge { position: absolute; z-index: 700; transform: translate(-50%, -50%); display: grid; place-items: center; pointer-events: none;
+  width: 44px; height: 44px; border-radius: 50%; background: rgba(230, 119, 0, .92); color: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
+.pmap-edge b { display: grid; place-items: center; line-height: 0; }
+.pmap-edge span { position: absolute; top: 100%; margin-top: 2px; padding: 0 5px; border-radius: 6px; background: rgba(20,35,28,.85); font: 700 11px/1.5 system-ui, sans-serif; white-space: nowrap; }
 
 /* Game pack before the game (Э2 step 4) */
 .ph-progress { height: 10px; border-radius: 5px; background: #e3e7e1; overflow: hidden; margin: 6px 0; }
@@ -820,3 +838,5 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .ph-field-lead { margin: 0 0 6px; font-size: .85em; opacity: .8; }
 .ph-field-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
 .ph-field-status { display: block; min-height: 1.2em; margin-top: 4px; }
+/* D-063: the scenarist's list of base maps */
+.ed-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; }

@@ -495,7 +495,8 @@ async function labCheck(browser, base, shotOf, errors) {
   await shot('8-phone-map');
   await page.locator('.phone .ph-pingbar [data-tool="layers"]').click();
   await page.locator('.phone .pmap-size button', {hasText: 'А+'}).click();
-  await page.locator('.phone .pmap-row', {hasText: 'Подложка OSM'}).locator('input').uncheck();
+  // D-063: the picture is a choice in ⚙️ now — «no picture, our map only»
+  await page.locator('.phone .pmap-row', {hasText: 'Без подложки'}).locator('input').check();
   await page.waitForTimeout(1200);
   pmap.large = JSON.parse(await page.locator('.phone canvas.qg-texts').getAttribute('data-placed') || '{}');
   pmap.scale = await page.locator('.phone .pmap').evaluate(e => e.style.getPropertyValue('--pm-scale'));
