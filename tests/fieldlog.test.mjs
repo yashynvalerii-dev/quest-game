@@ -73,3 +73,13 @@ test('the journal keeps its start when full', () => {
   for (let i = 0; i < FIELD.maxEvents + 50; i++) addEvent(log, 'x', {}, T + i);
   assert.equal(log.events.length, FIELD.maxEvents); assert.equal(log.events[0].type, 'start');
 });
+
+test('KML: a contour zone has its GPS margin line too (field test 13.12)', () => {
+  const rings = [[[50.001, 10.001], [50.0012, 10.001], [50.0012, 10.0013], [50.001, 10.0013], [50.001, 10.001]]];
+  const q = {...quest, zones: [...quest.zones, {id: 'house', title: 'Дом', visible: true,
+    place: {kind: 'object', lat: 50.0011, lon: 10.00115, playerRadiusM: 10, exitBufferPct: 15, shape: {type: 'area', rings}}}]};
+  const log = newFieldLog({questId: q.id, title: q.title, code: 'ABC234', version: 'v', device: {}, at: T});
+  const kml = fieldKml(log, q);
+  assert.ok(kml.includes('<name>Дом: с запасом GPS</name>'));
+  assert.ok(kml.includes('<name>Дверь: с запасом GPS</name>'));
+});

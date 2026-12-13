@@ -16,7 +16,7 @@ import {compileDialog, DIALOG_LIMIT} from '../engine/dialog.js';
 import {scriptFunctions} from '../engine/script.js';
 import {isShape, pointCount} from '../engine/shape.js';
 import {checkHud} from '../engine/hud.js';
-import {MINIGAMES, MINIGAME_COLOURS, isHexColour, cleanParams} from '../engine/minigames.js';
+import {MINIGAMES, MINIGAME_COLOURS, isHexColour, cleanParams, leaveRule} from '../engine/minigames.js';
 
 export const SUPPORTED = Object.freeze({
   place: ['circle', 'object'], // object = an object of the Broker map, counted by its contour (Э2)
@@ -492,7 +492,9 @@ function checkMinigames(quest, err) {
       && (m.rules === undefined || (typeof m.rules === 'string' && m.rules.length <= LIMITS.text))
       && (m.colours === undefined || (isObj(m.colours) && Object.entries(m.colours).every(([k, v]) => MINIGAME_COLOURS.includes(k) && isHexColour(v))));
     if (ok && m.params !== undefined) { try { cleanParams(m.kind, m.params); } catch { ok = false; } }
-    if (ok && Object.keys(m).some(k => !['id', 'kind', 'title', 'params', 'rules', 'colours'].includes(k))) ok = false;
+    // D-062: the leave rule of the list entry (mode, warning text, seconds)
+    if (ok) { try { leaveRule(m, null); } catch { ok = false; } }
+    if (ok && Object.keys(m).some(k => !['id', 'kind', 'title', 'params', 'rules', 'colours', 'leave', 'leaveText', 'leaveSeconds'].includes(k))) ok = false;
     if (!ok) err('minigame.fields', undefined, {id});
   }
 }

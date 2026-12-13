@@ -473,6 +473,11 @@ Scratch, расширения MakeCode. Слой «рецепты» из при�
 - Договор индустрии «запуск с параметрами → итог» (Among Us, Fallout, Layton). Кубики: `minigame(name, kind, params)`,
   `onMinigameEnd(name, function (result) {…})` — `solved` / `gaveup` / `stopped`, `stopMinigame(name)`, `minigameOpen()`.
 - Одна за раз (`st.mini`). Головоломка = параметры сборника + зерно из удачи игры (`seededRandom`) → та же в лаборатории и при повторе.
+- Выход из зоны (D-062): `minigame(name, mini, params, {leave, text, seconds, zone})` или поля списка «Мини-игры»
+  `leave` / `leaveText` / `leaveSeconds`; JS сильнее. `allow` (по умолчанию), `close` — сразу закрыть, `warn` — сообщение
+  поверх головоломки (она недоступна) с отсчётом `seconds` (3…600, по умолчанию 20); вернулся — продолжает с прогрессом,
+  нет — закрыто. Итог `left`. Зона — `zone` (id или список), иначе зоны, где игрок стоял при открытии; нет зоны — правила нет.
+  Состояние `st.mini.guard`, `st.mini.away {until}`; события `minigame-away` / `minigame-back`; «решено» во время отсчёта отклоняется.
 - События экрана: `minigame-end` (solved / gaveup), `minigame-save` (сохранение сборника ≤ 20 000 знаков — при сворачивании приложения).
 - Библиотека: сборник Тэтхэма (MIT), закреплённый коммит, сборка WASM в CI (`tools/puzzles/build.sh`, workflow «Build puzzles»);
   к штатному веб-интерфейсу сборника — один вызов `midend_status` (документированный API «frontend») → `Module.qgStatus`.

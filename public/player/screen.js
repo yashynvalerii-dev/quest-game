@@ -61,7 +61,7 @@ export function renderPlayerScreen(root, opts) {
     root.querySelector('.ph-tabs')?.replaceWith(tabs);
     root.querySelector('.ph-popup')?.remove();
     if (popup) root.insertBefore(popup, root.querySelector(':scope > .ph-mini'));
-    syncMinigame(root, view.mini ?? null, ev => opts.onAction?.(ev));
+    syncMinigame(root, view.mini ?? null, ev => opts.onAction?.(ev), opts.now ?? Date.now());
     return;
   }
   holdPresses(root);
@@ -83,7 +83,7 @@ export function renderPlayerScreen(root, opts) {
   for (const x of [status, hud, nav, team].filter(Boolean)) root.insertBefore(x, body);
   const after = body.nextSibling;
   for (const x of [tabs, popup].filter(Boolean)) root.insertBefore(x, after);
-  syncMinigame(root, view.mini ?? null, ev => opts.onAction?.(ev));
+  syncMinigame(root, view.mini ?? null, ev => opts.onAction?.(ev), opts.now ?? Date.now());
   if (tab === 'map') opts.onMapShown?.();
   if (scroll && !same) body.scrollTop = scroll;
   if (focusKey) root.querySelector(`input[data-key="${CSS.escape(focusKey)}"]`)?.focus();

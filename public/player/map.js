@@ -177,7 +177,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
       const c = zoneColour(z);
       const opts = {pane: 'pmap-zones', color: c, weight: z.inside ? 3 : 1.5, fillColor: c, fillOpacity: z.inside || z.state === 'done' ? 0.22 : 0.1, dashArray: z.inside ? null : '6 4', interactive: false};
       const margin = zoneRadius(z.place); // the engine's own margin: the line where «inside» starts
-      const edge = {pane: 'pmap-zones', color: c, weight: 1, opacity: 0.7, fill: false, dashArray: '2 6', interactive: false};
+      const edge = {pane: 'pmap-zones', color: c, weight: 1.5, opacity: 0.9, fill: false, dashArray: '4 6', interactive: false};
       if (byContour(z.place)) {
         const sh = z.place.shape;
         (sh.type === 'area' ? L.polygon(sh.rings, opts) : L.polyline(sh.path, {...opts, weight: opts.weight + 3})).addTo(zones);
