@@ -36,6 +36,7 @@ import {MINIGAMES, MINIGAME_COLOURS, LEAVE_MODES, LEAVE_LIMITS} from './engine/m
 import {sizeText} from './map/osm.js';
 import {verdictOf, bboxOf, freezeOk, sizeText as bytesText, withOrder, ORDER_DONE, ORDER_LIMITS} from './map/order.js';
 import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
+import {BASEMAPS, allowedBasemaps} from './map/basemaps.js';
 
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/';
 // Pins share a pane with the shapes of their layer (one layer = one row of the layer panel). Leaflet gives a marker the
@@ -2165,6 +2166,21 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.random')),
         choice(t('ed.random'), ['run', 'player'].map(k => [k, t(`ed.random.${k}`)]), st.random || 'player', v => set({random: v})),
         h('small', {}, t('ed.random.hint'))),
+      // D-063: the player's map — which pictures the player may pick, the default, whether his trail is allowed
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.basemaps')),
+        h('div', {class: 'ed-checks'}, BASEMAPS.map(id => {
+          const allowed = st.basemaps || BASEMAPS;
+          return h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: allowed.includes(id), onchange: e => {
+            const next = BASEMAPS.filter(b => (b === id ? e.target.checked : allowed.includes(b)));
+            if (!next.length) { e.target.checked = true; return; }
+            set({basemaps: next.length === BASEMAPS.length ? undefined : next, basemap: next.includes(st.basemap) ? st.basemap : undefined});
+          }}), ' ', t(`pmap.base.${id}`));
+        })),
+        choice(t('ed.basemap'), (st.basemaps || BASEMAPS).map(id => [id, t(`pmap.base.${id}`)]), allowedBasemaps(quest).def, v => set({basemap: v})),
+        h('small', {}, t('ed.basemaps.hint'))),
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.trail')),
+        choice(t('ed.trail'), [['on', t('ed.trail.on')], ['off', t('ed.trail.off')]], st.trail === false ? 'off' : 'on', v => set({trail: v === 'off' ? false : undefined})),
+        h('small', {}, t('ed.trail.hint'))),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.fog')),
         choice(t('ed.fog'), ['off', 'on'].map(k => [k, t(`ed.fog.${k}`)]), st.fog || 'off', v => set({fog: v})),
         h('small', {}, t('ed.fog.hint'))),

@@ -17,6 +17,7 @@ import {scriptFunctions} from '../engine/script.js';
 import {isShape, pointCount} from '../engine/shape.js';
 import {checkHud} from '../engine/hud.js';
 import {MINIGAMES, MINIGAME_COLOURS, isHexColour, cleanParams, leaveRule} from '../engine/minigames.js';
+import {BASEMAPS} from '../map/basemaps.js';
 
 export const SUPPORTED = Object.freeze({
   place: ['circle', 'object'], // object = an object of the Broker map, counted by its contour (Э2)
@@ -317,6 +318,10 @@ function checkSettings(quest, err, warn) {
   if (s.check !== undefined && !SUPPORTED.check.includes(s.check)) err('settings.mode');
   if (s.fog !== undefined && !SUPPORTED.fog.includes(s.fog)) err('settings.mode');
   if (s.random !== undefined && !SUPPORTED.random.includes(s.random)) err('settings.mode');
+  // D-063: the scenarist's word on the player's map — the base maps allowed, the default one, the trail allowed
+  if (s.basemaps !== undefined && (!Array.isArray(s.basemaps) || !s.basemaps.length || s.basemaps.some(b => !BASEMAPS.includes(b)))) err('settings.mode');
+  if (s.basemap !== undefined && !BASEMAPS.includes(s.basemap)) err('settings.mode');
+  if (s.trail !== undefined && typeof s.trail !== 'boolean') err('settings.mode');
   if (s.contact !== undefined && (typeof s.contact !== 'string' || s.contact.length > LIMITS.contact)) err('settings.contact');
   // Owner 2026-11-19: a player in trouble must have a way to reach the organizer — no switching on without it.
   if (!isText(s.contact ?? '', LIMITS.contact)) (quest.status === 'active' ? err : warn)('settings.contact-missing');

@@ -10,7 +10,9 @@ import {createTextLayer} from '../map/textlayer.js';
 import {realTexts, gameTexts} from '../map/text.js';
 import {byContour, zoneRadius} from '../engine/arrival.js';
 import {zoneOutline} from '../engine/shape.js';
-import {playerPlaces, loadMapSettings, saveMapSettings, SIZES} from './mapdata.js';
+import {playerPlaces, loadMapSettings, saveMapSettings, cleanMapSettings, SIZES, MAP_BUTTONS, MAP_DEFAULTS, REFOLLOW} from './mapdata.js';
+import {makeBasemap, allowedBasemaps, pickBasemap, NO_BASEMAP} from '../map/basemaps.js';
+import {addPoint, trailSegments, TRAIL_TAILS, TRAIL_COLOURS, TRAIL_STYLES} from './trail.js';
 import {createFogLayer} from '../map/foglayer.js';
 import {spotsOf} from './invites.js';
 import {goalsOf} from './goals.js';
@@ -34,8 +36,22 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   host.append(box, panel, toast);
 
   const map = L.map(box, {zoomControl: false, attributionControl: true, maxZoom: 20});
-  const osm = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 20, maxNativeZoom: 19,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'});
+  // D-063: the picture (OSM / OpenTopoMap / Esri) as the quest allows, + / −, the scale bar (Leaflet's own controls)
+  let baseId = null, baseLayer = null;
+  const zoomCtl = L.control.zoom({position: 'bottomright', zoomInTitle: t('pmap.zoom-in'), zoomOutTitle: t('pmap.zoom-out')});
+  const scaleCtl = L.control.scale({position: 'bottomleft', imperial: false, maxWidth: 110});
+  // D-063: the arrow at the screen's edge to the goal in focus when it is off the screen (an off-screen indicator)
+  const edge = h('div', {class: 'pmap-edge', hidden: true}, h('b', {}), h('span', {}));
+  // an arrow drawn, not a glyph: emoji fonts draw «➤» in their own direction
+  edge.firstChild.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 12h12M11 6l6 6-6 6" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  host.append(edge);
+  // D-063: the player's trail (only on this phone; the scenarist may forbid it)
+  const trailLayer = L.layerGroup().addTo(map);
+  const trailKey = `qg.trail.${quest?.id || 'lab'}`;
+  let trail = [];
+  try { trail = JSON.parse(storage?.getItem(trailKey) || '[]'); if (!Array.isArray(trail)) trail = []; } catch { trail = []; }
+  let trailSaved = trail.length, trailSig = '';
+  let refollowTimer = null, lastView = null, lastAt = Date.now();
   const layer = createObjectLayer(L, map, {interactive: false});
   if (objects) layer.setObjects(objects);
   const byKey = new Map((objects || []).map(o => [o.key, o]));
@@ -69,8 +85,13 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   let me = null, acc = null, fix = null, heading = 0, follow = true, placesSig = '', gameBase = gameTexts(quest, byKey);
   const credit = t('ed.objects.credit');
 
-  // The player moves the map by hand → stop following until «Ко мне».
-  map.on('dragstart', () => { if (follow) { follow = false; onFollow(false); } });
+  // The player moves the map by hand → stop following until «Ко мне» (or by itself after N s — the gear's setting).
+  map.on('dragstart', () => {
+    if (follow) { follow = false; onFollow(false); }
+    clearTimeout(refollowTimer);
+    if (settings.refollow) refollowTimer = setTimeout(() => { if (!follow) { follow = true; centre(true); onFollow(true); } }, settings.refollow * 1000);
+  });
+  map.on('moveend zoomend', () => drawEdge());
 
   function meBox() {
     if (!fix) return [];
@@ -82,46 +103,145 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   function apply() {
     const scale = SIZES[settings.size];
     host.style.setProperty('--pm-scale', String(scale));
-    if (settings.osm && !map.hasLayer(osm)) osm.addTo(map);
-    if (!settings.osm && map.hasLayer(osm)) osm.remove();
+    const id = pickBasemap(quest, settings.base);
+    if (id !== baseId) {
+      baseLayer?.remove();
+      baseLayer = id === NO_BASEMAP ? null : makeBasemap(L, id).addTo(map);
+      baseLayer?.bringToBack?.();
+      baseId = id;
+    }
+    const picture = id !== NO_BASEMAP;
     layer.setVisible(settings.objects);
-    layer.setOverlay(settings.osm); // on the picture our objects are light, so the picture stays readable
-    box.classList.toggle('no-tiles', !settings.osm);
+    layer.setOverlay(picture); // on the picture our objects are light, so the picture stays readable
+    box.classList.toggle('no-tiles', !picture);
     map.attributionControl.removeAttribution(credit);
-    if (settings.objects && !settings.osm) map.attributionControl.addAttribution(credit);
+    if (settings.objects && !picture) map.attributionControl.addAttribution(credit);
+    const ctl = (c, on) => { if (on && !c._map) c.addTo(map); if (!on && c._map) c.remove(); };
+    ctl(zoomCtl, settings.buttons.zoom);
+    ctl(scaleCtl, settings.buttons.scale);
+    trailSig = '';
+    drawTrail();
+    drawEdge();
     texts.setShowReal(settings.names);
     texts.setScale(scale);
     if (me) me.setIcon(meIcon());
   }
 
   function change(patch) {
-    settings = {...settings, ...patch};
-    if (!settings.osm && !settings.objects) settings.objects = true;
+    settings = cleanMapSettings({...settings, ...patch});
     saveMapSettings(settings, storage);
     apply(); renderPanel(); onSettings(settings);
   }
 
+  // D-063: the gear menu — the picture, what the screen shows, the screen and the trail, sizes, reset
   function renderPanel() {
     if (panel.hidden) return;
     panel.textContent = '';
-    const row = (key, label, hint) => h('label', {class: 'pmap-row'},
-      h('input', {type: 'checkbox', checked: settings[key], onchange: e => change({[key]: e.target.checked})}),
+    const check = (on, label, onchange, hint) => h('label', {class: 'pmap-row'},
+      h('input', {type: 'checkbox', checked: on, onchange: e => onchange(e.target.checked)}),
       h('span', {}, label, hint ? h('small', {}, hint) : null));
+    const choice = (label, items, current, onpick) => h('div', {class: 'pmap-size'}, h('span', {}, label),
+      h('div', {class: 'pmap-choices'}, items.map(([v, text]) => h('button', {type: 'button', class: current === v ? 'is-on' : '', 'aria-pressed': String(current === v),
+        onclick: () => onpick(v)}, text))));
+    const head = text => h('h4', {class: 'pmap-head'}, text);
+    const {allowed} = allowedBasemaps(quest);
+    const base = pickBasemap(quest, settings.base);
+    const tr = settings.trail;
+    const setTrail = patch => change({trail: {...tr, ...patch}});
     panel.append(
-      row('osm', t('pmap.osm'), settings.osm ? t('pmap.osm-hint') : null),
-      row('objects', t('pmap.objects')),
-      row('names', t('pmap.names')),
+      h('div', {class: 'pmap-panel-top'}, h('b', {}, t('pmap.settings')), h('button', {type: 'button', class: 'button', onclick: () => { panel.hidden = true; onSettings(settings); }}, t('pmap.close'))),
+      head(t('pmap.h.base')),
+      h('div', {class: 'pmap-bases'}, [...allowed, NO_BASEMAP].map(id => h('label', {class: 'pmap-row'},
+        h('input', {type: 'radio', name: 'pmap-base', checked: base === id, onchange: () => change({base: id})}), h('span', {}, t(`pmap.base.${id}`))))),
+      check(settings.objects, t('pmap.objects'), v => change({objects: v})),
+      check(settings.names, t('pmap.names'), v => change({names: v})),
       h('label', {class: 'pmap-row is-fixed'}, h('input', {type: 'checkbox', checked: true, disabled: true}), h('span', {}, t('pmap.game'))),
-      h('div', {class: 'pmap-size'}, h('span', {}, t('pmap.size')),
-        Object.keys(SIZES).map(k => h('button', {type: 'button', class: settings.size === k ? 'is-on' : '', 'aria-pressed': String(settings.size === k),
-          onclick: () => change({size: k})}, t(`pmap.size.${k}`)))));
+      head(t('pmap.h.buttons')),
+      ...MAP_BUTTONS.map(k => check(settings.buttons[k], t(`pmap.btn.${k}`), v => change({buttons: {...settings.buttons, [k]: v}}))),
+      head(t('pmap.h.screen')),
+      check(settings.wake, t('pmap.wake'), v => change({wake: v}), t('pmap.wake-hint')),
+      choice(t('pmap.refollow'), REFOLLOW.map(v => [v, v ? t('pmap.sec', v) : t('pmap.never')]), settings.refollow, v => change({refollow: v})),
+      choice(t('pmap.size'), Object.keys(SIZES).map(k => [k, t(`pmap.size.${k}`)]), settings.size, k => change({size: k})),
+      ...(trailAllowed() ? [
+        head(t('pmap.h.trail')),
+        check(tr.on, t('pmap.trail'), v => setTrail({on: v}), t('pmap.trail-hint')),
+        ...(tr.on ? [
+          choice(t('pmap.trail.tail'), TRAIL_TAILS.map(v => [v, v ? t('pmap.min', v) : t('pmap.trail.all')]), tr.tail, v => setTrail({tail: v})),
+          check(tr.fade, t('pmap.trail.fade'), v => setTrail({fade: v})),
+          h('div', {class: 'pmap-size'}, h('span', {}, t('pmap.trail.colour')), h('div', {class: 'pmap-choices'},
+            TRAIL_COLOURS.map(c => h('button', {type: 'button', class: `pmap-swatch${tr.colour === c ? ' is-on' : ''}`, style: `--c:${c}`, 'aria-label': c, 'aria-pressed': String(tr.colour === c), onclick: () => setTrail({colour: c})})))),
+          choice(t('pmap.trail.width'), [2, 4, 6].map(v => [v, String(v)]), tr.width, v => setTrail({width: v})),
+          choice(t('pmap.trail.style'), TRAIL_STYLES.map(v => [v, t(`pmap.trail.style.${v}`)]), tr.style, v => setTrail({style: v})),
+          choice(t('pmap.trail.acc'), [15, 30, 50].map(v => [v, `±${v}`]), tr.maxAcc, v => setTrail({maxAcc: v})),
+          h('button', {type: 'button', class: 'button', onclick: () => { trail = []; saveTrail(true); trailSig = ''; drawTrail(); }}, t('pmap.trail.clear')),
+        ] : []),
+      ] : []),
+      h('button', {type: 'button', class: 'button pmap-reset', onclick: () => change({...MAP_DEFAULTS, buttons: {...MAP_DEFAULTS.buttons}, trail: {...MAP_DEFAULTS.trail}})}, t('pmap.reset')));
   }
 
+  // D-063: the trail — kept on this phone only; the scenarist may forbid it (quest.settings.trail === false)
+  const trailAllowed = () => quest?.settings?.trail !== false;
+  function saveTrail(now = false) {
+    if (!now && trail.length - trailSaved < 10) return;
+    trailSaved = trail.length;
+    try { storage?.setItem(trailKey, JSON.stringify(trail)); } catch {}
+  }
+  function drawTrail() {
+    const tr = settings.trail;
+    const on = tr.on && trailAllowed();
+    const sig = on ? `${trail.length}|${Math.floor(lastAt / 10000)}|${JSON.stringify(tr)}` : 'off';
+    if (sig === trailSig) return;
+    trailSig = sig;
+    trailLayer.clearLayers();
+    if (!on) return;
+    const w = tr.width;
+    const dash = {solid: null, dashed: `${w * 3} ${w * 2}`, dotted: `1 ${w * 2}`}[tr.style] ?? null;
+    const gapDash = tr.style === 'solid' ? `${w * 1.5} ${w * 2}` : `1 ${w * 4}`;
+    for (const sg of trailSegments(trail, lastAt, {tailMs: tr.tail * 60000, maxAcc: tr.maxAcc, fade: tr.fade})) {
+      L.polyline([[sg.a.lat, sg.a.lon], [sg.b.lat, sg.b.lon]], {pane: 'pmap-zones', color: tr.colour, weight: w, opacity: sg.opacity,
+        dashArray: sg.gap ? gapDash : dash, lineCap: tr.style === 'dotted' ? 'round' : 'butt', interactive: false}).addTo(trailLayer);
+    }
+  }
+
+  // D-063: the goal in focus (D-057) when its place is on the player's map — for «Я и цель» and the edge arrow
+  function focusPlace() {
+    const id = goalsOf(lastView).focus?.id;
+    if (!id) return null;
+    const p = playerPlaces(quest, lastView, null).find(x => x.id === id);
+    return Number.isFinite(p?.place?.lat) ? p : null;
+  }
+  function drawEdge() {
+    const goal = settings.buttons.edge ? focusPlace() : null;
+    if (!goal || !map._loaded) { edge.hidden = true; return; }
+    const ll = L.latLng(goal.place.lat, goal.place.lon);
+    if (map.getBounds().pad(-0.05).contains(ll)) { edge.hidden = true; return; }
+    const size = map.getSize();
+    const c = {x: size.x / 2, y: size.y / 2};
+    const pt = map.latLngToContainerPoint(ll);
+    const dx = pt.x - c.x, dy = pt.y - c.y;
+    const m = 26; // keep it inside the map, off the corners
+    const k = Math.min(Math.abs((size.x / 2 - m) / (dx || 1e-9)), Math.abs((size.y / 2 - m) / (dy || 1e-9)));
+    edge.style.left = `${c.x + dx * k}px`;
+    edge.style.top = `${c.y + dy * k}px`;
+    edge.firstChild.style.transform = `rotate(${Math.atan2(dy, dx) * 180 / Math.PI}deg)`;
+    const d = fix ? goalDistance(goal.place, fix) : null;
+    edge.lastChild.textContent = d === null ? (goal.title || '') : t('pmap.edge-m', Math.round(d));
+    edge.title = goal.title || '';
+    edge.hidden = false;
+  }
+
+  // D-063: the beam of the compass (Google / Apple Maps) instead of a small arrow; grey when the GPS fix is old
   function meIcon() {
     const s = Math.round(28 * SIZES[settings.size]);
-    return L.divIcon({className: '', iconSize: [s, s], iconAnchor: [s / 2, s / 2],
-      html: `<div class="pmap-me" style="width:${s}px;height:${s}px"><i style="transform-origin:5px ${9 + s / 2 - 3}px;transform:rotate(${Math.round(heading)}deg)"></i></div>`});
+    const beam = Math.round(s * 2.6);
+    const stale = isStale();
+    return L.divIcon({className: '', iconSize: [beam, beam], iconAnchor: [beam / 2, beam / 2],
+      html: `<div class="pmap-me-wrap${stale ? ' is-stale' : ''}" style="width:${beam}px;height:${beam}px">`
+        + (stale ? '' : `<svg class="pmap-beam" viewBox="-50 -50 100 100" style="transform:rotate(${Math.round(heading)}deg)"><defs><radialGradient id="pmb" cx="0" cy="0" r="50" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1c7ed6" stop-opacity=".55"/><stop offset="1" stop-color="#1c7ed6" stop-opacity="0"/></radialGradient></defs><path d="M0 0 L-22 -45 A50 50 0 0 1 22 -45 Z" fill="url(#pmb)"/></svg>`)
+        + `<div class="pmap-me" style="width:${s}px;height:${s}px"></div></div>`});
   }
+  const STALE_MS = 30000;
+  const isStale = () => Boolean(fix && Number.isFinite(fix.at) && lastAt - fix.at > STALE_MS);
 
   function centre(force = false) {
     if (!fix) return;
@@ -147,7 +267,10 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   }
   function closer(sp) {
     const d = fix ? goalDistance(sp.place, fix) : null;
-    toast.textContent = d === null ? t('pmap.spot.no-gps') : d >= 1 ? t('pmap.spot.closer', sp.title || sp.icon, Math.round(d)) : t('pmap.spot.almost', sp.title || sp.icon);
+    say(d === null ? t('pmap.spot.no-gps') : d >= 1 ? t('pmap.spot.closer', sp.title || sp.icon, Math.round(d)) : t('pmap.spot.almost', sp.title || sp.icon));
+  }
+  function say(text) {
+    toast.textContent = text;
     toast.hidden = false;
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => { toast.hidden = true; }, 2600);
@@ -208,16 +331,30 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   return {
     /** «Ко мне»: follow the player again. */
     me() { const was = follow; follow = true; centre(true); if (!was) onFollow(true); },
-    /** «Слои»: open / close the panel of layers over the map. */
+    /** ⚙️: open / close the settings of the map (D-063). */
     toggleLayers() { panel.hidden = !panel.hidden; renderPanel(); return !panel.hidden; },
+    /** «Я и цель» (D-063): the player and the goal in focus on one screen; false when there is no goal on the map. */
+    fit() {
+      const goal = focusPlace();
+      if (!goal) { say(t('pmap.fit-none')); return false; }
+      const pts = [[goal.place.lat, goal.place.lon], ...(fix ? [[fix.lat, fix.lon]] : [])];
+      if (follow) { follow = false; onFollow(false); }
+      map.fitBounds(L.latLngBounds(pts), {padding: [48, 48], maxZoom: 18, animate: false});
+      return true;
+    },
+    /** The buttons the player chose to see (D-063). */
+    buttons: () => settings.buttons,
     following: () => follow,
     layersOpen: () => !panel.hidden,
     /** view — engine viewOf; state — the player's state; gps — {lat, lon, accuracy} or null; dir — heading in degrees. */
-    update({view, state, gps, dir = 0, team = null}) {
+    update({view, state, gps, dir = 0, team = null, now = Date.now()}) {
+      lastView = view; lastAt = now;
       fog.set(state?.fog);
       drawTeam(team);
       drawPlaces(view, state);
       if (gps) {
+        if (settings.trail.on && trailAllowed() && Number.isFinite(gps.at)) { const before = trail.length; trail = addPoint(trail, gps); if (trail.length !== before) saveTrail(); }
+        const wasStale = isStale();
         fix = gps; heading = dir;
         if (!me) {
           acc = L.circle([gps.lat, gps.lon], {radius: gps.accuracy || 5, color: '#1c7ed6', weight: 1, fillColor: '#1c7ed6', fillOpacity: 0.12, interactive: false}).addTo(map);
@@ -226,10 +363,13 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
         } else {
           acc.setLatLng([gps.lat, gps.lon]).setRadius(gps.accuracy || 5);
           me.setLatLng([gps.lat, gps.lon]);
-          if (me._qgDir !== Math.round(heading)) { me._qgDir = Math.round(heading); me.setIcon(meIcon()); }
+          if (me._qgDir !== Math.round(heading) || wasStale !== isStale()) { me._qgDir = Math.round(heading); me.setIcon(meIcon()); }
           centre();
         }
-      }
+      } else if (me && fix && isStale() !== me._qgStale) me.setIcon(meIcon());
+      if (me) me._qgStale = isStale();
+      drawTrail();
+      drawEdge();
     },
     /** Our map arrived (the game pack is downloaded). */
     setObjects(list) {
@@ -243,7 +383,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     setQuest(q) { quest = q; gameBase = gameTexts(quest, byKey); placesSig = ''; },
     /** After the host was shown or resized. */
     resize() { map.invalidateSize(); texts.redraw(); },
-    destroy() { map.remove(); host.textContent = ''; },
+    destroy() { saveTrail(true); clearTimeout(refollowTimer); map.remove(); host.textContent = ''; },
     get settings() { return settings; },
     get map() { return map; },
   };
