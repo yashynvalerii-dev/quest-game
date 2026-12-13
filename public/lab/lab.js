@@ -112,7 +112,8 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   }
 
   function resetPlayer(p) {
-    Object.assign(p, {pos: startPoint(players.indexOf(p)), walking: false, target: null, state: newGame(quest, p.id, {name: p.name, team: p.team || 'A'}, newRun()), outbox: {}});
+    Object.assign(p, {pos: startPoint(players.indexOf(p)), walking: false, target: null, state: newGame(quest, p.id, {name: p.name, team: p.team || 'A'}, newRun()), outbox: {},
+      hint: {known: [], since: {}}, breath: null}); // D-067: a new game — its hints are new (they breathe)
     noises.delete(p.id);
     journal(p, t('lab.log.reset', p.state.run || '—'));
     dispatch(p, {type: 'start'});
@@ -612,7 +613,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     const pv = viewOf(quest, p.state);
     // D-067: the tab the scenario points at is open now — its dot goes (the dispatch paints again)
     if (pv.tabHints.includes(phoneTab)) { dispatch(p, {type: 'tab-seen', tab: phoneTab}); return; }
-    const hs = hintStep(p.hint ?? null, pv.tabHints, Date.now()); // real time: the glow is a CSS animation
+    const hs = hintStep(p.hint ?? null, pv.tabHints, Date.now(), pv.tabHintIds); // real time: the glow is a CSS animation
     p.hint = hs.state;
     const inv = badgeStep(p.badge || EMPTY_BADGE, invitesOf(pv), phoneTab === 'now');
     p.badge = inv.state;

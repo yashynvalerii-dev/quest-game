@@ -302,7 +302,7 @@ Scratch, расширения MakeCode. Слой «рецепты» из при�
   Состояние `st.map {off: {источник: текст}, basemaps, trail, buttons}`; вид `view.map`.
 - Вкладка (D-067): `tabHint(tab, style?)` — tab ∈ map, bag, quests, diary; style ∈ normal (по умолчанию), urgent, quiet
   (или обычно, срочно, тихо), иначе ошибка; точка до открытия вкладки (событие
-  `tab-seen`), подсветка — только на экране при появлении. Состояние `st.tabHints {tab: style}`; вид `view.tabHints`, `view.tabHintStyles`.
+  `tab-seen`), подсветка — только на экране при появлении. Состояние `st.tabHints {tab: {style, at}}`; вид `view.tabHints`, `view.tabHintStyles`, `view.tabHintIds` (вкладка@время: повторная подсказка — новая).
 - Приглашение (D-055): `enableInvite(id)`, `disableInvite(id)` — зона или персонаж зовёт / не зовёт игрока (счётчик на
   «Сейчас», значок «нажми» на карте); начальное — флажок «Звать игрока» (`invite: false` — тихое место). Состояние `st.invites[id]`.
 
