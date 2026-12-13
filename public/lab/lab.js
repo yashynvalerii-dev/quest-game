@@ -706,6 +706,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     const run = () => {
       out.textContent = '';
       let data;
+      if (!area.value.trim()) { out.append(h('p', {class: 'imp-bad'}, t('lab.run.empty'))); return; } // nothing to run: say what to do
       try { data = JSON.parse(area.value); } catch (error) { out.append(h('p', {class: 'imp-bad'}, t('imp.broken', error.message))); return; }
       const r = runLab(quest, data);
       const other = data.quest && data.quest !== quest.id;

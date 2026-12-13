@@ -233,6 +233,7 @@ export default Object.freeze({
   'imp.lead': 'Вставьте экспорт схемы из Node-RED (блоки Quest Game) или квест в JSON формата v2 — или выберите файл. Он будет проверен и сохранён в ваши квесты как черновик. Если квест с таким id уже есть, точки на карте сохранятся.',
   'imp.placeholder': '{"format": "quest-game/scenario", "formatVersion": 2, …}',
   'imp.broken': 'Это не JSON: {0}',
+  'lab.run.empty': 'Вставьте тест JSON или выберите файл.',
   'imp.unknown': 'Это не сценарий Quest Game.',
   'imp.palette': 'Скачать палитру Quest Game для Node-RED (v{0})',
   'imp.example': 'пример схемы «Каменный лес»',
