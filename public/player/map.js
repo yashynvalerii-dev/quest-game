@@ -8,9 +8,8 @@ import {t} from '../i18n.js';
 import {createObjectLayer} from '../map/layer.js';
 import {createTextLayer} from '../map/textlayer.js';
 import {realTexts, gameTexts} from '../map/text.js';
-import {byContour, zoneRadius} from '../engine/arrival.js';
-import {zoneOutline} from '../engine/shape.js';
-import {playerPlaces, loadMapSettings, saveMapSettings, cleanMapSettings, SIZES, MAP_BUTTONS, MAP_DEFAULTS, REFOLLOW} from './mapdata.js';
+import {byContour} from '../engine/arrival.js';
+import {playerPlaces, placeShapes, loadMapSettings, saveMapSettings, cleanMapSettings, SIZES, MAP_BUTTONS, MAP_DEFAULTS, REFOLLOW} from './mapdata.js';
 import {makeBasemap, allowedBasemaps, pickBasemap, NO_BASEMAP} from '../map/basemaps.js';
 import {addPoint, trailSegments, TRAIL_TAILS, TRAIL_COLOURS, TRAIL_STYLES} from './trail.js';
 import {createFogLayer} from '../map/foglayer.js';
@@ -19,6 +18,7 @@ import {goalsOf} from './goals.js';
 import {goalDistance} from '../engine/nav.js';
 
 const COLOR = {active: '#e67700', other: '#d9a066', done: '#868e96'};
+const CHAR_COLOUR = '#a61e4d'; // as the lab draws characters
 
 /**
  * host — a DOM element that lives as long as the map (the phone screen re-renders around it).
@@ -296,29 +296,30 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     placesSig = sig;
     zones.clearLayers();
     drawSpots(spotList);
+    // one way to draw a place and its GPS margin (dashed: where «inside» starts) — tasks, zones and characters alike
+    const drawPlace = (place, opts) => {
+      const edge = {pane: 'pmap-zones', color: opts.color, weight: 1.5, opacity: 0.9, fill: false, dashArray: '4 6', interactive: false};
+      for (const f of placeShapes(place)) {
+        const o = f.role === 'margin' ? edge : opts;
+        if (f.kind === 'polygon') L.polygon(f.rings, o).addTo(zones);
+        else if (f.kind === 'line') L.polyline(f.path, f.role === 'place' ? {...o, weight: o.weight + 3} : o).addTo(zones);
+        else L.circle(f.centre, {...o, radius: f.radiusM}).addTo(zones);
+      }
+    };
     for (const p of list) {
       const c = COLOR[p.status];
-      const opts = {pane: 'pmap-zones', color: c, weight: p.status === 'active' ? 3 : 1.5, fillColor: c, fillOpacity: p.status === 'active' ? 0.18 : 0.08, interactive: false};
-      if (byContour(p.place)) {
-        const sh = p.place.shape;
-        (sh.type === 'area' ? L.polygon(sh.rings, opts) : L.polyline(sh.path, {...opts, weight: opts.weight + 3})).addTo(zones);
-      } else L.circle([p.place.lat, p.place.lon], {...opts, radius: p.place.radiusM || 20}).addTo(zones);
+      drawPlace(p.place, {pane: 'pmap-zones', color: c, weight: p.status === 'active' ? 3 : 1.5, fillColor: c, fillOpacity: p.status === 'active' ? 0.18 : 0.08, interactive: false});
     }
     // K3: zones the organizer made visible. D-049: the colour tells the state — outside blue, inside green, being
     // explored yellow, explored green, locked red; a thin dashed line shows the margin the GPS gets (where «inside» starts)
     for (const z of view?.zones || []) {
       const c = zoneColour(z);
-      const opts = {pane: 'pmap-zones', color: c, weight: z.inside ? 3 : 1.5, fillColor: c, fillOpacity: z.inside || z.state === 'done' ? 0.22 : 0.1, dashArray: z.inside ? null : '6 4', interactive: false};
-      const margin = zoneRadius(z.place); // the engine's own margin: the line where «inside» starts
-      const edge = {pane: 'pmap-zones', color: c, weight: 1.5, opacity: 0.9, fill: false, dashArray: '4 6', interactive: false};
-      if (byContour(z.place)) {
-        const sh = z.place.shape;
-        (sh.type === 'area' ? L.polygon(sh.rings, opts) : L.polyline(sh.path, {...opts, weight: opts.weight + 3})).addTo(zones);
-        if (margin) L.polyline(zoneOutline(sh, margin), edge).addTo(zones);
-      } else {
-        L.circle([z.place.lat, z.place.lon], {...opts, radius: z.place.radiusM || 20}).addTo(zones);
-        if (Number(z.place.playerRadiusM) > 0) L.circle([z.place.lat, z.place.lon], {...edge, radius: margin}).addTo(zones);
-      }
+      drawPlace(z.place, {pane: 'pmap-zones', color: c, weight: z.inside ? 3 : 1.5, fillColor: c, fillOpacity: z.inside || z.state === 'done' ? 0.22 : 0.1, dashArray: z.inside ? null : '6 4', interactive: false});
+    }
+    // K4: the characters' places (owner 2026-12-13: as in the lab — crimson, the place and its GPS margin; thicker inside)
+    for (const ch of view?.chars || []) {
+      if (!Number.isFinite(ch.place?.lat) && !byContour(ch.place)) continue;
+      drawPlace(ch.place, {pane: 'pmap-zones', color: CHAR_COLOUR, weight: ch.near ? 3 : 1.5, fillColor: '#e64980', fillOpacity: ch.near ? 0.18 : 0.08, interactive: false});
     }
     // navigation (owner 2026-12-06): the goal's marker — a ring «примерно» (the goal is somewhere inside) or a 🎯 label
     const mk = view?.nav?.marker;
