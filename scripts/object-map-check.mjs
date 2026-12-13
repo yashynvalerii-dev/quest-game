@@ -105,6 +105,43 @@ async function shots() {
     await shot(`7-texts-z${z}`);
   }
   console.log(`texts: ${JSON.stringify(texts)}`);
+  // D-066 (experiment): the OpenFreeMap layer reads live vector tiles here (the runner has the internet). Reported,
+  // not blocking: a free outside service may be down; the unit tests cover the decoding.
+  await page.locator('.ed-layer', {hasText: 'Объекты участка'}).locator('input[type=checkbox]').uncheck(); // a click must reach OpenFreeMap
+  await page.locator('.ed-layer', {hasText: 'OpenFreeMap'}).locator('input[type=checkbox]').check();
+  const ofm = await page.waitForFunction(() => /OpenFreeMap: (объектов [\d\s ]+|не ответил)/.exec(document.querySelector('.ed-area-status')?.textContent || '')?.[0], null, {timeout: 30000})
+    .then(h => h.jsonValue()).catch(() => 'no answer in 30 s');
+  await shot('7b-ofm');
+  const ofmCard = {};
+  if (/объектов/.test(ofm)) {
+    // a building of the OpenFreeMap layer in the left half of the view (the layer panel covers the right side)
+    const at = await page.evaluate(() => {
+      // the smallest shape there (a building, not a big landuse whose middle may lie outside it)
+      const m = window.__map; const size = m.getSize(); let best = null, bestSize = Infinity;
+      m.eachLayer(l => {
+        if (l.options?.pane !== 'qg-ofm' || !l.getBounds) return;
+        const b = l.getBounds(); const p = m.latLngToContainerPoint(b.getCenter());
+        const a = m.latLngToContainerPoint(b.getNorthWest()), c = m.latLngToContainerPoint(b.getSouthEast());
+        const area = Math.abs((c.x - a.x) * (c.y - a.y));
+        if (area > 150 && area < bestSize && p.x > 60 && p.x < size.x * 0.45 && p.y > 60 && p.y < size.y - 60) { best = {x: p.x, y: p.y}; bestSize = area; }
+      });
+      const r = m.getContainer().getBoundingClientRect(); // page coordinates of the map itself (not its frame with the hint)
+      return best && {x: r.left + best.x, y: r.top + best.y};
+    });
+    ofmCard.at = Boolean(at);
+    if (at) {
+      await page.mouse.click(at.x, at.y);
+      await page.waitForTimeout(300);
+      const note = await page.locator('.ed-props .ed-obj-id').first().innerText().catch(() => '');
+      ofmCard.ofm = /OpenFreeMap/.test(note);
+      ofmCard.title = await page.locator('.ed-props h2').first().innerText().catch(() => '');
+      ofmCard.contour = await page.locator('.ed-props button', {hasText: 'сюда по контуру'}).count();
+    }
+    await shot('7c-ofm-card');
+  }
+  console.log(`openfreemap: ${ofm} card ${JSON.stringify(ofmCard)}`);
+  await page.locator('.ed-layer', {hasText: 'OpenFreeMap'}).locator('input[type=checkbox]').uncheck();
+  await page.locator('.ed-layer', {hasText: 'Объекты участка'}).locator('input[type=checkbox]').check();
   if (!texts[17].street || !texts[18].house) throw new Error(`texts: streets or house numbers missing ${JSON.stringify(texts)}`);
   // The studio (owner «да» 2026-11-29): «Переменные» in the tree, tab «Логика» (Blockly), «Код JS», «▶ Играть» → report.
   const studio = {};
@@ -568,7 +605,9 @@ async function lineZoneCheck(browser, base, errors) {
   const margin = await page.locator('.ed-props input[type=number]').evaluateAll(els => els.map(e => e.value));
   const renderErrors = await page.locator('.ed-render-error').allInnerTexts();
   await page.screenshot({path: join(OUT, '32-line-zone.png')});
-  // scenarist's QA 2026-12-12: ten drags in a row — after each the pin, the zone's circle and the saved coordinates agree
+  // scenarist's QA 2026-12-12: ten drags in a row — after each the pin, the zone's circle and the saved coordinates agree.
+  // The layer panel (taller since D-066) must not lie over the pin's way: fold it first.
+  if (await page.locator('.ed-layers-head[aria-expanded="true"]').count()) await page.locator('.ed-layers-head').click();
   const drags = [];
   for (let k = 0; k < 10; k++) {
     const bb = await page.locator('.leaflet-marker-icon[title="Дверь"]').boundingBox();

@@ -37,6 +37,7 @@ import {sizeText} from './map/osm.js';
 import {verdictOf, bboxOf, freezeOk, sizeText as bytesText, withOrder, ORDER_DONE, ORDER_LIMITS} from './map/order.js';
 import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
 import {BASEMAPS, allowedBasemaps} from './map/basemaps.js';
+import {createOfmLoader, OFM_MIN_VIEW_ZOOM, OFM_CREDIT} from './map/ofm.js';
 
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/';
 // Pins share a pane with the shapes of their layer (one layer = one row of the layer panel). Leaflet gives a marker the
@@ -137,6 +138,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   // Object map (owner decisions 2026-11-19): the organizer sees the truth; every object of the area is clickable.
   let osmTiles = null;
   let objects = null;       // object layer (public/map/layer.js)
+  let ofm = null, ofmLoader = null, ofmState = ''; // D-066: OpenFreeMap objects of the planet (experiment)
   let texts = null;         // names and labels on the map (public/map/textlayer.js)
   let world = null;         // {byKey, relations, count} of all loaded areas
   let areas = [];           // Broker full-map areas connected to the quest [{id, name, bbox}] (менеджер участков)
@@ -1290,7 +1292,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     if (!panes[id]) {
       const name = id === 'objects' ? 'qg-objects' : `qg-${id.replace(/[^\w-]/g, '-')}`;
       if (!map.getPane(name)) map.createPane(name);
-      panes[id] = {name, renderer: id === 'objects' || id === 'base' ? null : L.svg({pane: name, padding: 0.5})};
+      panes[id] = {name, renderer: ['objects', 'base', 'ofm'].includes(id) ? null : L.svg({pane: name, padding: 0.5})};
     }
     return panes[id];
   }
@@ -1435,6 +1437,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
     });
     objects = createObjectLayer(L, map, {onHover: showHover, onPick: pickObject});
+    // D-066: the same object layer for OpenFreeMap tiles — its own pane in the layer panel
+    ofm = createObjectLayer(L, map, {onHover: showHover, onPick: pickObject, pane: paneOf('ofm').name, minZoom: OFM_MIN_VIEW_ZOOM});
+    ofmLoader = createOfmLoader();
+    map.on('moveend', () => loadOfm());
     // Task pins (34×34, standing on their point): real names keep clear of them, game names where they can.
     texts = createTextLayer(L, map, {obstacles: () => E.tasksOf(quest).filter(hasPoint).map(tk => {
       const p = map.latLngToContainerPoint([tk.place.lat, tk.place.lon]);
@@ -1545,6 +1551,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         if (e.visible && !map.hasLayer(osmTiles)) osmTiles.addTo(map);
         if (!e.visible && map.hasLayer(osmTiles)) osmTiles.remove();
       } else if (e.id === 'objects') { objects.setVisible(e.visible); texts.setShowReal(e.visible); }
+      else if (e.id === 'ofm') { ofm.setVisible(e.visible); if (e.visible) loadOfm(); }
       else pane.style.display = e.visible ? '' : 'none';
     }
     const base = stack.find(e => e.id === 'base');
@@ -1557,6 +1564,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const credit = t('ed.objects.credit');
     map.attributionControl.removeAttribution(credit);
     if (obj?.visible && !baseShown) map.attributionControl.addAttribution(credit);
+    map.attributionControl.removeAttribution(OFM_CREDIT);
+    if (stack.find(e => e.id === 'ofm')?.visible) map.attributionControl.addAttribution(OFM_CREDIT);
     renderHint(); renderAreaStatus();
   }
 
@@ -1619,7 +1628,11 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         : map.getZoom() < OBJECTS_MIN_ZOOM ? t('ed.objects.zoom')
         : t('ed.objects.ready', world.count.toLocaleString('ru-RU'));
     }
-    ui.areaStatus.textContent = text;
+    // D-066: the OpenFreeMap layer's own state line
+    const ofmOn = stack.find(e => e.id === 'ofm')?.visible;
+    const ofmText = !ofmOn ? '' : ofmState === 'zoom' ? t('ed.ofm.zoom') : ofmState === 'loading' ? t('ed.ofm.loading')
+      : ofmState === 'error' ? t('ed.ofm.error') : ofmState.startsWith('ok:') ? t('ed.ofm.ready', Number(ofmState.slice(3)).toLocaleString('ru-RU')) : '';
+    ui.areaStatus.textContent = [text, ofmText].filter(Boolean).join(' · ');
     ui.areaList.textContent = '';
     const aliases = quest.settings?.areaAliases || {};
     ui.areaList.append(...(areas.length ? [h('span', {}, t('ed.objects.areas')), ...areas.map(a =>
@@ -1679,6 +1692,24 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     renderAreaStatus(); renderHint();
   }
 
+  // D-066: the OpenFreeMap tiles of the view (zoom ≥ 16), read on demand; a failure shows in the layer hint
+  let ofmBusy = false;
+  async function loadOfm() {
+    if (!map || !ofm || !stack.find(e => e.id === 'ofm')?.visible) return;
+    if (map.getZoom() < OFM_MIN_VIEW_ZOOM) { ofmState = 'zoom'; renderAreaStatus(); return; }
+    if (ofmBusy) return;
+    ofmBusy = true; ofmState = 'loading'; renderAreaStatus();
+    const b = map.getBounds();
+    try {
+      const list = await ofmLoader.load({south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast()});
+      ofm?.setObjects(list);
+      ofmState = `ok:${list.length}`;
+    } catch (error) {
+      ofmState = 'error';
+      record('map.ofm', errorData(error));
+    } finally { ofmBusy = false; renderAreaStatus(); }
+  }
+
   function showHover(o) {
     if (!ui.hover) return;
     ui.hover.hidden = !o;
@@ -1719,7 +1750,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('details', {class: 'ed-obj-tags', open: true},
         h('summary', {}, t('ed.obj.tags', tags.length)),
         tags.length ? h('dl', {}, tags.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])) : h('p', {}, t('ed.obj.no-tags'))),
-      h('p', {class: 'ed-obj-id'}, t('ed.obj.id'), ' ', h('code', {}, o.key), ' · ',
+      o.source === 'ofm' ? h('p', {class: 'ed-obj-id'}, t('ed.obj.ofm')) : h('p', {class: 'ed-obj-id'}, t('ed.obj.id'), ' ', h('code', {}, o.key), ' · ',
         h('a', {href: `https://www.openstreetmap.org/${o.type}/${o.id}`, target: '_blank', rel: 'noopener'}, t('ed.obj.open-osm'))),
       h('div', {class: 'actions'}, ...objectActions(o, latlng)),
     ].filter(Boolean);
