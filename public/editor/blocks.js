@@ -6,7 +6,7 @@ import {SOUNDS} from '../engine/sounds.js';
 import {SCRIPT_ACTIONS, SCRIPT_EVENTS} from '../engine/script.js';
 import {MINIGAMES, MINIGAME_RESULTS} from '../engine/minigames.js';
 import {BASEMAPS} from '../map/basemaps.js';
-import {HINT_TABS} from '../player/hints.js';
+import {HINT_TABS, HINT_STYLES} from '../player/hints.js';
 import {playSound} from '../ui/sounds.js';
 
 /** Event hats: block type → API handler; `step` — the handler takes a step. */
@@ -253,7 +253,9 @@ export function defineGameBlocks(Blockly, js, ctx) {
   action('qg_trail_on', b => b.appendDummyInput().appendField(t('blk.qg_trail_on')), () => 'trailOn();\n');
   // D-067: a dot on a player's tab until he opens it — «look here» (the player switches himself)
   action('qg_tab_hint', b => b.appendDummyInput().appendField(t('blk.qg_tab_hint'))
-    .appendField(new Blockly.FieldDropdown(HINT_TABS.map(k => [t(`play.tab.${k}`), k])), 'TAB'), b => `tabHint(${quote(b.getFieldValue('TAB'))});\n`);
+    .appendField(new Blockly.FieldDropdown(HINT_TABS.map(k => [t(`play.tab.${k}`), k])), 'TAB')
+    .appendField(new Blockly.FieldDropdown(HINT_STYLES.map(k => [t(`blk.hint.${k}`), k])), 'STYLE'),
+  b => b.getFieldValue('STYLE') === 'normal' ? `tabHint(${quote(b.getFieldValue('TAB'))});\n` : `tabHint(${quote(b.getFieldValue('TAB'))}, ${quote(b.getFieldValue('STYLE'))});\n`);
   for (const [type, api] of [['qg_map_button_off', 'mapButtonOff'], ['qg_map_button_on', 'mapButtonOn']]) {
     action(type, b => b.appendDummyInput().appendField(t(`blk.${type}`))
       .appendField(new Blockly.FieldDropdown(['me', 'fit', 'zoom', 'scale', 'edge'].map(k => [t(`pmap.btn.${k}`), k])), 'BTN'), b => `${api}(${quote(b.getFieldValue('BTN'))});\n`);
