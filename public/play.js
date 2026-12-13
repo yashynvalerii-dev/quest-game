@@ -251,7 +251,7 @@ export function playView(root, {leaflet}) {
 
   // «Ко мне» / «Слои» in the screen's toolbar (owner 2026-12-11); the map is made when its tab opens
   const mapTools = {me: () => pmap?.me(), layers: () => { pmap?.toggleLayers(); paint(); }, following: () => pmap?.following() ?? true, layersOpen: () => pmap?.layersOpen() ?? false,
-    fit: () => pmap?.fit(), buttons: () => pmap?.settings.buttons ?? {}};
+    fit: () => pmap?.fit(), buttons: () => pmap?.buttons() ?? {}};
   function paint() {
     if (!st) return;
     const view = viewOf(quest, st);

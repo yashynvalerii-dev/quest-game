@@ -603,7 +603,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
 
   // «Ко мне» / «Слои» in the phone's toolbar (owner 2026-12-11)
   const mapTools = {me: () => pmap?.me(), layers: () => { pmap?.toggleLayers(); paintPhone(); }, following: () => pmap?.following() ?? true, layersOpen: () => pmap?.layersOpen() ?? false,
-    fit: () => pmap?.fit(), buttons: () => pmap?.settings.buttons ?? {}};
+    fit: () => pmap?.fit(), buttons: () => pmap?.buttons() ?? {}};
   function paintPhone() {
     const p = P();
     if (!p) { ui.phone.textContent = ''; return; }
