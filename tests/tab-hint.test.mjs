@@ -113,3 +113,9 @@ test('the lab says when the system asks for less motion (the marks stand still)'
   const ru = readFileSync(new URL('../public/locales/ru.js', import.meta.url), 'utf8');
   assert.match(ru, /'lab\.reduced-motion': 'Система или браузер запрашивает меньше движения\. Метки вкладок показываются без анимации\.'/);
 });
+
+test('the lab test run: an empty field says what to do (not a JSON parse error)', async () => {
+  const {readFileSync} = await import('node:fs');
+  const lab = readFileSync(new URL('../public/lab/lab.js', import.meta.url), 'utf8');
+  assert.match(lab, /if \(!area\.value\.trim\(\)\) \{ out\.append\(h\('p', \{class: 'imp-bad'\}, t\('lab\.run\.empty'\)\)\); return; \}/);
+});
