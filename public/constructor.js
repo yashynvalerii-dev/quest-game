@@ -1750,8 +1750,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('details', {class: 'ed-obj-tags', open: true},
         h('summary', {}, t('ed.obj.tags', tags.length)),
         tags.length ? h('dl', {}, tags.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])) : h('p', {}, t('ed.obj.no-tags'))),
-      o.source === 'ofm' ? h('p', {class: 'ed-obj-id'}, t('ed.obj.ofm')) : h('p', {class: 'ed-obj-id'}, t('ed.obj.id'), ' ', h('code', {}, o.key), ' · ',
-        h('a', {href: `https://www.openstreetmap.org/${o.type}/${o.id}`, target: '_blank', rel: 'noopener'}, t('ed.obj.open-osm'))),
+      o.source === 'ofm' ? h('p', {class: 'ed-obj-id'}, t('ed.obj.ofm')) : null,
+      // the OSM number — of Broker's object, or of a tile object (D-071: the same key, so the two meet)
+      (o.source === 'ofm' ? o.osm : o.key) ? h('p', {class: 'ed-obj-id'}, t('ed.obj.id'), ' ', h('code', {}, o.source === 'ofm' ? o.osm : o.key), ' · ',
+        h('a', {href: `https://www.openstreetmap.org/${o.source === 'ofm' ? o.osm : `${o.type}/${o.id}`}`, target: '_blank', rel: 'noopener'}, t('ed.obj.open-osm'))) : null,
       h('div', {class: 'actions'}, ...objectActions(o, latlng)),
     ].filter(Boolean);
   }
