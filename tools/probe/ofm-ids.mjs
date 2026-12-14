@@ -74,6 +74,9 @@ async function main() {
     const byLayer = {};
     let idHit = {asIs: 0, div10: 0}, placeHit = 0, placeTried = 0, placeOffsets = [];
     const typeDigits = {};
+    // a z14 tile is ~1.5 km wide: only what lies inside Broker's area can be compared (a 20 m margin from its edge)
+    const inside = ([la, lo]) => la > b.south + 0.0002 && la < b.north - 0.0002 && lo > b.west + 0.0003 && lo < b.east - 0.0003;
+    for (const [k, v] of [...seen]) if (!inside(centre(v.pts))) seen.delete(k);
     for (const {o, pts} of seen.values()) {
       const L = (byLayer[o.layer] ??= {objects: 0, withId: 0, idAsIs: 0, idDiv10: 0, placeTried: 0, placeHit: 0});
       L.objects++;
