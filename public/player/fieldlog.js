@@ -72,6 +72,25 @@ export function engineNotes(log, quest, st, notes, fix, at = Date.now()) {
   return log;
 }
 
+/**
+ * D-079: the reading of the sensor in hand for the playtest — a sample when it changed, at most every 5 s (and the
+ * first one at once), with the distance to the nearest sensed zone and the fix: the report and the KML show the signal
+ * growing on the way. No fresh GPS is a sample too («нет GPS»).
+ */
+export const SENSOR_SAMPLE_MS = 5000;
+export function sensorSample(log, r, fix, at = Date.now()) {
+  const last = log.sensorLast;
+  if (last && (at - last.at < SENSOR_SAMPLE_MS || (last.value === r.value && last.item === r.item))) return false;
+  log.sensorLast = {at, value: r.value, item: r.item};
+  addEvent(log, 'sensor', {item: r.item, title: r.title, label: r.label || '', value: r.value, near: r.near ?? null, ...(Number.isFinite(r.distM) ? {distM: r.distM} : {}),
+    ...(fix ? {acc: Math.round(fix.accuracy), lat: round6(fix.lat), lon: round6(fix.lon)} : {})}, at);
+  return true;
+}
+const sensorText = (e, quest) => {
+  const z = e.near ? (quest?.zones || []).find(x => x.id === e.near) : null;
+  return `📟 «${e.title}» ${e.label ? `${e.label} ` : ''}${e.value === null ? 'нет GPS' : `${e.value} %`}${z ? ` · до «${z.title || z.id}» ${e.distM ?? '?'} м` : ''}`;
+};
+
 const hhmm = (at, tz = 'Europe/Berlin') => new Date(at).toLocaleTimeString('ru-RU', {timeZone: tz});
 const mins = ms => `${Math.floor(ms / 60000)} мин ${Math.floor(ms / 1000) % 60} с`;
 
@@ -118,8 +137,15 @@ export function fieldMarkdown(log, {quest, st, name = '', version = '', now = Da
     for (const e of v?.list || []) out.push(`  - ${hhmm(e.at)} ${e.note === 'zone-in' ? 'вошёл' : 'вышел'}: до ${byContour(z.place) ? 'контура' : 'центра'} ${e.distM} м (порог ${e.limitM} м), GPS ±${e.acc} м`);
   }
   out.push('', '## Журнал', '');
+  // D-079: the sensor in hand — a summary (what the playtest checks: it grew on the way, 100 % inside)
+  const sens = ev.filter(e => e.type === 'sensor');
+  if (sens.length) {
+    const vals = sens.map(e => e.value).filter(v => v !== null);
+    out.push('## Прибор в руке', '', `- Показаний: ${sens.length}; сигнал от ${vals.length ? Math.min(...vals) : '—'} до ${vals.length ? Math.max(...vals) : '—'} %; без GPS: ${sens.length - vals.length}`,
+      `- Взял в руку: ${ev.filter(e => e.note === 'hand' && /взял/.test(e.text || '')).length} раз; серых кнопок нажато: ${ev.filter(e => e.note === 'refused' && /серую/.test(e.text || '')).length}`, '');
+  }
   const lines = ev.filter(e => e.type !== 'battery');
-  out.push(...(lines.length ? lines.map(e => `- ${hhmm(e.at)} ${e.type === 'error' ? '❌ ' : ''}${e.text || ({start: 'старт отчёта', 'gps-gap': `нет GPS ${e.sec} с`, offline: 'нет интернета', online: 'снова в сети', hidden: 'экран погас / свёрнуто', visible: 'снова на экране', resume: 'игра продолжена после перезагрузки', restart: `🔄 игрок начал заново (дальше — новое прохождение${e.rev ? `, сценарий ${e.rev}` : ''})`, 'app-error': `ошибка страницы: ${e.message}`}[e.type] || e.type)}${e.acc !== undefined ? ` · ±${e.acc} м` : ''}`) : ['- пусто']), '');
+  out.push(...(lines.length ? lines.map(e => `- ${hhmm(e.at)} ${e.type === 'error' ? '❌ ' : ''}${e.type === 'sensor' ? sensorText(e, quest) : e.text || ({start: 'старт отчёта', 'gps-gap': `нет GPS ${e.sec} с`, offline: 'нет интернета', online: 'снова в сети', hidden: 'экран погас / свёрнуто', visible: 'снова на экране', resume: 'игра продолжена после перезагрузки', restart: `🔄 игрок начал заново (дальше — новое прохождение${e.rev ? `, сценарий ${e.rev}` : ''})`, 'app-error': `ошибка страницы: ${e.message}`}[e.type] || e.type)}${e.acc !== undefined ? ` · ±${e.acc} м` : ''}`) : ['- пусто']), '');
   if (errors.length) out.push('## Ошибки приложения (связь, вход, сохранение)', '', ...errors.map(e => `- ${hhmm(Date.parse(e.at))} ${e.kind}: ${e.code || ''} ${e.message || ''}`.trim()), '');
   if (st) {
     const lab = buildLabReport({quest, players: [{id: 'me', name: name || 'игрок', state: st, online: true}], log: [], gpsMode: 'real', speed: 1, now, version});
@@ -168,7 +194,7 @@ export function fieldKml(log, quest) {
   for (const e of log.events) {
     if (!Number.isFinite(e.lat)) continue;
     const style = e.type === 'error' ? 'error' : e.note === 'zone-in' ? 'in' : e.note === 'zone-out' ? 'out' : 'event';
-    parts.push(point(`${new Date(e.at).toLocaleTimeString('ru-RU', {timeZone: 'Europe/Berlin'})} ${e.text || e.type}`, e, style, `GPS ±${e.acc} м${e.distM !== undefined ? `; до зоны ${e.distM} м, порог ${e.limitM} м` : ''}`));
+    parts.push(point(`${new Date(e.at).toLocaleTimeString('ru-RU', {timeZone: 'Europe/Berlin'})} ${e.type === 'sensor' ? sensorText(e, quest) : e.text || e.type}`, e, style, `GPS ±${e.acc} м${e.distM !== undefined && e.type !== 'sensor' ? `; до зоны ${e.distM} м, порог ${e.limitM} м` : ''}`));
   }
   parts.push('</Folder></Document></kml>');
   return parts.join('\n');

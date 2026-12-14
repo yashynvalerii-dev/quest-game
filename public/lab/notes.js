@@ -33,6 +33,13 @@ export function noteWords(quest, st, n) {
   const value = n.value === undefined || n.value === null ? '' : typeof n.value === 'string' ? nameOf(quest, n.value) : String(n.value);
   const said = n.type === 'activity-ended' && hasKey(`play.act.state.${n.value}`) ? t(`play.act.state.${n.value}`) : value;
   if (n.type === 'answered' && n.value === 'left') return t('lab.note.ask-left', {id: n.node ?? ''}); // D-077
+  // D-079 / D-078: the hand, a grey button pressed, the look of a mini-game — what a playtest checks
+  if (n.type === 'hand') return t(n.value ? 'lab.note.hand-take' : 'lab.note.hand-put', {title: nameOf(quest, n.node)});
+  if (n.type === 'refused' && n.reason === 'command-off') return t('lab.note.command-off', {title: n.title ?? n.node, why: n.why || t('play.cmd.off')});
+  if (n.type === 'minigame-started' && n.look) {
+    const c = n.look.colours ? Object.entries(n.look.colours).map(([k, v]) => `${k} ${v}`).join(', ') : '';
+    return t('lab.note.minigame-look', {id: n.node ?? '', title: n.look.title || t(`mini.${n.look.kind}`), params: n.look.params || '', colours: c ? ` · ${c}` : ''});
+  }
   return t(`lab.note.${n.type}`, {title: nameOf(quest, n.node), id: n.node ?? '', value: n.type === 'command' && value ? ` → ${value}` : said, text: last,
     points: n.points ?? '', reason: n.reason ?? '', kind: n.kind ?? '', attempts: n.attempts ?? '', cost: n.cost ?? '',
     message: `${n.message ?? ''}${n.type === 'script-error' && hasKey(`lab.why.${n.reason}`) ? ` — ${t(`lab.why.${n.reason}`)}` : ''}`});

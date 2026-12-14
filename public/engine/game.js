@@ -379,7 +379,7 @@ export function apply(quest, prev, event) {
         // a zone's button (D-049): presence checked again at the press, with the same rules as the engine's «inside»
         const zs = st.zones?.[obj] || {};
         const cmd = zone.commands?.find(c => c.id === cmdId);
-        if (cmd && commandReason(quest, st, obj, cmdId) !== null) { refuse('command-off'); break; }
+        if (cmd && commandReason(quest, st, obj, cmdId) !== null) { note({type: 'refused', reason: 'command-off', node: `${obj}>${cmdId}`, why: commandReason(quest, st, obj, cmdId), title: cmd.title || cmdId}); break; }
         if (!cmd || !commandOn(quest, st, obj, cmdId)) { refuse('no-such-command'); break; }
         if (!zs.inside || zs.off || !zoneShown(quest, st, obj)) { refuse('not-inside'); break; }
         if (zs.locked) { refuse('locked'); break; }
@@ -401,7 +401,7 @@ export function apply(quest, prev, event) {
         break;
       }
       const cmd = (char || item).commands?.find(c => c.id === cmdId);
-      if (cmd && commandReason(quest, st, obj, cmdId) !== null) { refuse('command-off'); break; }
+      if (cmd && commandReason(quest, st, obj, cmdId) !== null) { note({type: 'refused', reason: 'command-off', node: `${obj}>${cmdId}`, why: commandReason(quest, st, obj, cmdId), title: cmd.title || cmdId}); break; }
       if (!cmd || !commandOn(quest, st, obj, cmdId)) { refuse('no-such-command'); break; }
       if (char && !(charShown(quest, st, obj) && st.chars?.[obj]?.inside)) { refuse('not-near'); break; }
       if (item && st.items?.[obj]?.at !== 'player') { refuse('not-carried'); break; }
@@ -913,7 +913,9 @@ export function apply(quest, prev, event) {
         }
         st.mini = {name: n, kind: k, params: cleanParams(k, params || preset?.params), seed: String(Math.floor(seededRandom(st) * 1e9)),
           ...(preset ? {look: preset.id} : {}), ...(over ? {over} : {}), ...(guard ? {guard} : {})};
-        note({type: 'minigame-started', node: n});
+        // the look it opened with (field report / lab journal: which card, size, colours — D-050)
+        const look = lookOf(quest, st.mini.look, st.mini.over);
+        note({type: 'minigame-started', node: n, look: {kind: k, params: st.mini.params, title: look.title || null, colours: look.colours || null}});
       },
       stopMinigame: name => {
         if (!st.mini || (name != null && String(name) !== st.mini.name)) return false;
@@ -1367,7 +1369,7 @@ export function sensorReading(quest, st, now) {
   }
   if (!best) return {...base, value: 0, near: null};
   const t = Math.max(0, Math.min(1, 1 - best.d / s.range));
-  return {...base, value: Math.round(100 * t * t * (3 - 2 * t)), near: best.id};
+  return {...base, value: Math.round(100 * t * t * (3 - 2 * t)), near: best.id, distM: Math.round(best.d)};
 }
 /** The longest reason of an unavailable button: one short line next to the button. */
 export const COMMAND_REASON_LIMIT = 60;
