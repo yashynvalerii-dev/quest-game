@@ -76,3 +76,10 @@ onStart(function () { ask("intro", "Готов?", ["Да"]); });`);
   assert.equal(r.view.asks.find(a => a.id === 'search').button, 'Обыскать');
   assert.equal(r.view.asks.find(a => a.id === 'intro').button, undefined);
 });
+
+test('the diary keeps a question once when it is asked again after walking away (field test 2)', () => {
+  const q = quest(CODE);
+  const r = run(q, [[0, {type: 'start'}], ...at(50.0, 1000), ...at(50.0015, 10000), ...at(50.0, 20000)]);
+  assert.ok(r.st.asks.search, 'asked again');
+  assert.equal(r.st.diary.filter(d => d.kind === 'ask' && d.ask === 'search').length, 1);
+});

@@ -84,7 +84,15 @@ export function playView(root, {leaflet}) {
     // a new playthrough takes the version the organizer sent last (not the copy loaded when the page opened)
     const p = await cloud.party.read(code).catch(() => null);
     if (p?.quest) { quest = upgraded(p.quest); publish = p.publish; }
-    if (field) { addEvent(field, 'restart', {run: st.run || '', rev: publish?.rev || ''}); fieldSave(true); }
+    // a report per playthrough (owner 2026-12-14: one report mixed several runs): the finished one is kept as «прошлое
+    // прохождение» (downloadable from the diary), a new one starts — one session, one telemetry file
+    if (field) {
+      addEvent(field, 'restart', {run: st.run || '', rev: publish?.rev || ''});
+      try { localStorage.setItem(`${fieldKey()}.prev`, JSON.stringify(field)); } catch { /* full: the past one is not kept */ }
+      field = newFieldLog({questId: quest.id, title: meta?.title || quest.title, code, version: verText(), device: field.device});
+      addEvent(field, 'start', {online: navigator.onLine, after: st.run || ''});
+      fieldSave(true);
+    }
     handled.clear();
     st = newGame(quest, cloud.uid(), me, newRun());
     tab = 'now'; badge = EMPTY_BADGE; hint = {known: [], since: {}}; breath = null;
@@ -94,10 +102,16 @@ export function playView(root, {leaflet}) {
   const fieldTools = {
     get restart() { return quest?.settings?.restart === false ? null : restart; },
     copy: async () => { try { await navigator.clipboard.writeText(fieldText()); return true; } catch { return false; } },
-    download: kind => {
-      const [body, type] = kind === 'kml' ? [fieldKml(field, quest), 'application/vnd.google-earth.kml+xml'] : [fieldText(), 'text/markdown'];
+    /** The report of the playthrough before «Начать заново» (one is kept), or null. */
+    get previous() { try { return JSON.parse(localStorage.getItem(`${fieldKey()}.prev`) || 'null'); } catch { return null; } },
+    download: (kind, which = 'now') => {
+      const prev = which === 'prev' ? fieldTools.previous : null;
+      if (which === 'prev' && !prev) return;
+      const log = prev || field;
+      const md = () => (prev ? fieldMarkdown(prev, {quest, st: null, name: me?.name, version: prev.version, now: prev.events.at(-1)?.at || Date.now()}) : fieldText());
+      const [body, type] = kind === 'kml' ? [fieldKml(log, quest), 'application/vnd.google-earth.kml+xml'] : [md(), 'text/markdown'];
       const url = URL.createObjectURL(new Blob([body], {type: `${type};charset=utf-8`}));
-      const a = h('a', {href: url, download: fileName(kind === 'kml' ? 'kml' : 'md')});
+      const a = h('a', {href: url, download: fileName(`${prev ? 'prev.' : ''}${kind === 'kml' ? 'kml' : 'md'}`)});
       document.body.append(a);
       try { a.click(); } finally { a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); }
     },

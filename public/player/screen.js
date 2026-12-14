@@ -190,17 +190,19 @@ export function teamBar(team, tab, tools = null) {
   const parts = [];
   if (team) teamBanner(team, parts);
   if (tab === 'map') {
+    // field test 2 (owner 2026-12-14): one short word under the icon, one line; the full name stays for the screen
+    // reader and the long press; a narrow phone shows icons only (CSS container query)
     const btn = (key, icon, label, onclick, extra = {}) => h('button', {type: 'button', class: `button${extra.on ? ' is-on' : ''}`, title: label, 'aria-label': label,
-      'data-tool': key, ...(extra.pressed !== undefined ? {'aria-pressed': String(extra.pressed)} : {}), onclick}, pic(icon), h('small', {}, label));
+      'data-tool': key, ...(extra.pressed !== undefined ? {'aria-pressed': String(extra.pressed)} : {}), onclick}, pic(icon), h('small', {}, extra.short || label));
     const pings = team?.canPing ? Object.entries({here: '📍', danger: '⚠️', found: '💎', help: '🆘'})
-      .map(([k, icon]) => btn(k, icon, t(`play.ping.${k}`), () => team.onPing(k))) : [];
+      .map(([k, icon]) => btn(k, icon, t(`play.ping.${k}`), () => team.onPing(k), {short: t(`play.ping.${k}.short`)})) : [];
     // «Ко мне» lights up when the map no longer follows the player (Google Maps, Pokémon GO: the re-centre button)
     // D-063: «Моё место», «Я и цель» as the player chose in ⚙️; the gear itself is always there
     const shown = tools?.buttons?.() || {};
     const mapBtns = tools ? [
-      shown.me !== false ? btn('me', '🎯', t('pmap.me'), () => tools.me(), {on: !tools.following()}) : null,
-      shown.fit !== false && tools.fit ? btn('fit', '🧭', t('pmap.fit'), () => tools.fit()) : null,
-      btn('layers', '⚙️', t('pmap.settings'), () => tools.layers(), {pressed: tools.layersOpen()})].filter(Boolean) : [];
+      shown.me !== false ? btn('me', '🎯', t('pmap.me'), () => tools.me(), {on: !tools.following(), short: t('pmap.me.short')}) : null,
+      shown.fit !== false && tools.fit ? btn('fit', '🧭', t('pmap.fit'), () => tools.fit(), {short: t('pmap.fit.short')}) : null,
+      btn('layers', '⚙️', t('pmap.settings'), () => tools.layers(), {pressed: tools.layersOpen(), short: t('pmap.settings.short')})].filter(Boolean) : [];
     if (pings.length || mapBtns.length) parts.push(h('div', {class: `ph-pingbar${pings.length && mapBtns.length ? ' is-full' : ''}`},
       ...pings, pings.length && mapBtns.length ? h('span', {class: 'ph-toolsep', 'aria-hidden': 'true'}) : null, ...mapBtns));
   }
@@ -510,6 +512,10 @@ function fieldButtons(field) {
       h('button', {type: 'button', class: 'button', onclick: () => { field.download('md'); say(t('play.field.saved')); }}, t('play.field.md')),
       h('button', {type: 'button', class: 'button', onclick: () => { field.download('kml'); say(t('play.field.saved')); }}, t('play.field.kml'))),
     status,
+    // the report of the playthrough before «Начать заново» (one report per playthrough, owner 2026-12-14)
+    field.previous ? h('div', {class: 'ph-field-prev'}, h('small', {}, t('play.field.prev')),
+      h('button', {type: 'button', class: 'button', onclick: () => { field.download('md', 'prev'); say(t('play.field.saved')); }}, t('play.field.md')),
+      h('button', {type: 'button', class: 'button', onclick: () => { field.download('kml', 'prev'); say(t('play.field.saved')); }}, t('play.field.kml'))) : null,
     // D-070: a new game (as «New game» of any game: asked first; the report goes on, the past run marked in it)
     field.restart ? h('div', {class: 'ph-restart'}, h('button', {type: 'button', class: 'button', onclick: () => field.restart()}, t('play.restart')),
       h('small', {}, t('play.restart.hint'))) : null);
