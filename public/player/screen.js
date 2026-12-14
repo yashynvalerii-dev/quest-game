@@ -60,7 +60,11 @@ export function renderPlayerScreen(root, opts) {
     h('span', {}, h('span', {class: opts.online ? 'ph-online' : 'ph-offline'}, opts.online ? t('play.online') : t('play.offline', opts.queued || 0)),
       // owner 2026-12-14: the build right after the connection — a playtest report names the version at a glance
       h('small', {class: 'ph-version'}, ` · ${displayVersion}${opts.scenarioRev ? ` · сц. ${opts.scenarioRev}` : ''}`)));
-  const hud = hudBar(view.hud || [], opts.now);
+  // D-079: the device in hand, unfolded over the screen (a view mode of this screen; the thing stays in hand)
+  if (!view.sensor) deviceOpen.delete(root);
+  const toggleDevice = () => { if (deviceOpen.has(root)) deviceOpen.delete(root); else deviceOpen.add(root); opts.onRedraw?.(); };
+  const hud = hudBar(view.hud || [], opts.now, view.sensor ? toggleDevice : null);
+  const device = deviceOpen.has(root) && view.sensor ? deviceView(view, ev => opts.onAction?.(ev), toggleDevice) : null;
   const nav = navBar(view.nav, opts.heading ?? null);
   const team = teamBar(opts.team, tab, opts.mapTools);
   // a message first; otherwise an open talk with a character (Ink) — both over any tab
@@ -79,6 +83,8 @@ export function renderPlayerScreen(root, opts) {
     root.querySelector('.ph-askbar')?.remove();
     if (asking) root.insertBefore(asking, tabs);
     root.querySelector('.ph-popup')?.remove();
+    root.querySelector(':scope > .ph-device')?.remove();
+    if (device) root.insertBefore(device, root.querySelector(':scope > .ph-mini'));
     if (popup) root.insertBefore(popup, root.querySelector(':scope > .ph-mini'));
     syncMinigame(root, view.mini ?? null, ev => opts.onAction?.(ev), opts.now ?? Date.now());
     return;
@@ -86,7 +92,7 @@ export function renderPlayerScreen(root, opts) {
   holdPresses(root);
   const fresh = h('div', {class: `ph-body${tab === 'map' ? ' is-map' : ''}`, 'data-tab': tab});
   if (tab === 'map' && opts.mapHost) fresh.append(opts.mapHost);
-  else if (tab === 'bag') fresh.append(bagView(view.bag || [], ev => opts.onAction?.(ev)));
+  else if (tab === 'bag') fresh.append(...handSlot(view, ev => opts.onAction?.(ev), toggleDevice), bagView(view.bag || [], ev => opts.onAction?.(ev)));
   else if (tab === 'quests') fresh.append(...questLog(view.activities || [], ev => opts.onAction?.(ev), opts));
   else if (tab === 'diary') fresh.append(diaryView(opts.diary || []), ...(opts.field ? [fieldButtons(opts.field)] : []));
   else fresh.append(nowView(opts, kept));
@@ -101,7 +107,7 @@ export function renderPlayerScreen(root, opts) {
   if (!same) root.insertBefore(body, keep);
   for (const x of [status, hud, nav, team].filter(Boolean)) root.insertBefore(x, body);
   const after = body.nextSibling;
-  for (const x of [asking, tabs, popup].filter(Boolean)) root.insertBefore(x, after);
+  for (const x of [asking, tabs, device, popup].filter(Boolean)) root.insertBefore(x, after);
   syncMinigame(root, view.mini ?? null, ev => opts.onAction?.(ev), opts.now ?? Date.now());
   if (tab === 'map') opts.onMapShown?.();
   if (scroll && !same) body.scrollTop = scroll;
@@ -125,11 +131,15 @@ function holdPresses(root) {
 }
 
 /** «Панель игрока» (Free Play stage 4): the scenarist's indicators — a number, a bar, text or yes/no — always in sight. */
-export function hudBar(items, now) {
+export function hudBar(items, now, onDevice = null) {
   if (!items.length) return null;
   return h('div', {class: 'ph-hud', role: 'status', 'aria-label': t('play.hud')}, items.map(it => {
     const s = hudShown(it, now);
-    return h('div', {class: `ph-ind${s.low ? ' is-low' : ''}`, 'data-id': it.id, style: it.color && /^#[0-9a-fA-F]{6}$/.test(it.color) ? `--ind: ${it.color}` : null},
+    // D-079: the plaque of the sensor in hand opens the device («развернуть»); no fresh GPS — say so, not «—»
+    const device = it.id === 'hand-sensor' && onDevice;
+    if (it.id === 'hand-sensor' && (it.value === null || it.value === undefined)) s.text = t('play.dev.nogps');
+    return h(device ? 'button' : 'div', {...(device ? {type: 'button', onclick: onDevice, title: t('play.dev.open')} : {}),
+      class: `ph-ind${s.low ? ' is-low' : ''}${it.id === 'hand-sensor' ? ' is-device' : ''}`, 'data-id': it.id, style: it.color && /^#[0-9a-fA-F]{6}$/.test(it.color) ? `--ind: ${it.color}` : null},
       h('span', {class: 'ph-ind-name'}, withPic(it.icon, it.title)),
       h('b', {class: 'ph-ind-value'}, s.text),
       s.ratio !== undefined ? h('span', {class: 'ph-ind-bar'}, h('i', {style: {width: `${Math.round(s.ratio * 100)}%`}})) : null);
@@ -414,6 +424,41 @@ function commandButtons(o, act) {
   }));
 }
 
+const deviceOpen = new WeakSet(); // screen roots with the device unfolded (D-079)
+
+/**
+ * D-079: the paper doll's one working slot — «В руке» (head, neck, body, the second hand come with their things). Only
+ * when the backpack holds something worn in hand: a universe without such things sees the backpack as before.
+ */
+function handSlot(view, act, toggleDevice) {
+  const can = (view.bag || []).some(it => it.wear === 'hand');
+  if (!can && !view.hand) return [];
+  const held = view.hand;
+  return [h('div', {class: `ph-hand${held ? ' is-held' : ''}`},
+    h('span', {class: 'ph-hand-slot', 'aria-hidden': 'true'}, held ? pic(held.icon, 'qg-emoji is-big') : '✋'),
+    h('span', {class: 'ph-hand-what'}, h('small', {}, t('play.hand.slot')), h('b', {}, held ? held.title : t('play.hand.empty'))),
+    held ? h('span', {class: 'ph-hand-acts'},
+      view.sensor ? h('button', {type: 'button', class: 'button', onclick: toggleDevice}, t('play.dev.open')) : null,
+      h('button', {type: 'button', class: 'button', onclick: () => act({type: 'hand', item: null})}, t('play.hand.put'))) : null)];
+}
+
+/** D-079: the device unfolded — the big reading, and the zone's own buttons when the player is inside what it senses. */
+function deviceView(view, act, close) {
+  const r = view.sensor;
+  const zone = r.near ? (view.near || []).find(o => o.kind === 'zone' && o.id === r.near) : null;
+  const shown = Number.isFinite(r.value) ? `${r.value}%` : t('play.dev.nogps');
+  return h('div', {class: 'ph-device', role: 'dialog', 'aria-label': r.title},
+    h('div', {class: 'ph-device-head'}, h('b', {}, withPic(r.icon, r.title)), h('button', {type: 'button', class: 'button', onclick: close}, t('play.dev.close'))),
+    h('div', {class: 'ph-device-read', role: 'status'},
+      r.label ? h('small', {}, r.label) : null,
+      h('strong', {}, shown),
+      h('span', {class: 'ph-device-bar'}, h('i', {style: {width: `${Number.isFinite(r.value) ? r.value : 0}%`}}))),
+    zone && zone.commands.length && !zone.locked
+      ? h('div', {class: 'ph-device-acts'}, h('small', {}, withPic(zone.icon, zone.title)), commandButtons(zone, act))
+      : h('p', {class: 'ph-device-hint'}, t(Number.isFinite(r.value) ? 'play.dev.far' : 'play.dev.wait')),
+    h('button', {type: 'button', class: 'button ph-device-put', onclick: () => { close(); act({type: 'hand', item: null}); }}, t('play.hand.put')));
+}
+
 /** K2: the backpack — the things the player carries, with their properties. */
 function bagView(bag, act) {
   if (!bag.length) return h('p', {class: 'ph-empty'}, t('play.bag.empty'));
@@ -422,7 +467,10 @@ function bagView(bag, act) {
     h('span', {}, h('b', {}, it.title),
       it.text ? gameText(it.text, 'span', 'ph-bag-text') : null,
       Object.keys(it.props || {}).length ? h('small', {}, Object.entries(it.props).map(([k, v]) => `${k}: ${v === true ? t('play.yes') : v === false ? t('play.no') : v}`).join(' · ')) : null,
-      it.commands?.length ? commandButtons(it, act) : null))));
+      it.commands?.length ? commandButtons(it, act) : null,
+      // D-079: a thing worn in hand — «✋ Взять в руку» (the one in hand is shown in the slot above)
+      it.wear === 'hand' && !it.inHand ? h('div', {class: 'ph-cmds'}, h('button', {type: 'button', class: 'button', onclick: () => act({type: 'hand', item: it.id})}, t('play.hand.take'))) : null,
+      it.inHand ? h('small', {class: 'ph-in-hand'}, t('play.hand.in')) : null))));
 }
 
 // «прогресс задания» (D-043): «Собрано металлолома 2/3» lines and the reversible «готово к сдаче»

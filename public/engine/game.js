@@ -296,7 +296,8 @@ export function apply(quest, prev, event) {
     // argument. The old place is left first, then the new one is entered (zone to zone: «left A», «came into B»);
     // the same place again — nothing (returned above)
     const zoneAt = a => (typeof a === 'string' && a.startsWith('step:') && (quest.zones || []).some(z => z.id === a.slice(5)) ? a.slice(5) : null);
-    if (was === 'player') { diary('item', null, title, {item: String(item), got: false}); note({type: 'item-lost', node: String(item)}); }
+    if (was === 'player') { diary('item', null, title, {item: String(item), got: false}); note({type: 'item-lost', node: String(item)});
+      if (st.hand === String(item)) { delete st.hand; note({type: 'hand', node: String(item), value: null}); } } // D-079: it left the hand too
     if (zoneAt(was)) note({type: 'item-zone-out', node: zoneAt(was), value: String(item)});
     if (zoneAt(to)) note({type: 'item-zone-in', node: zoneAt(to), value: String(item)});
     if (to === 'player') { diary('item', null, title, {item: String(item), got: true}); note({type: 'item-got', node: String(item)}); }
@@ -500,6 +501,18 @@ export function apply(quest, prev, event) {
       if (!act.abandon) { refuse('no-abandon'); break; }
       if (st.acts?.[act.id]?.state !== 'running') { refuse('not-running'); break; }
       endActivity(act.id, 'failed', 'abandon');
+      break;
+    }
+
+    case 'hand': {
+      // D-079: the player takes a thing in hand (it must be in the backpack and worn in hand) or puts it away (item null)
+      const id = event.item == null || event.item === '' ? null : String(event.item);
+      if (id && (st.items?.[id]?.at !== 'player' || wearOf(quest, st, id) !== 'hand')) { refuse('not-for-hand'); break; }
+      const was = handItem(st);
+      if (was === id) break;
+      if (id) st.hand = id; else delete st.hand;
+      if (was) note({type: 'hand', node: was, value: null});
+      if (id) note({type: 'hand', node: id, value: id});
       break;
     }
 
@@ -910,6 +923,8 @@ export function apply(quest, prev, event) {
         return true;
       },
       minigameOpen: () => st.mini?.name ?? null,
+      // D-079: inHand() — the thing in hand (or null); inHand(thing or class) — is it in hand
+      inHand: x => (x === undefined || x === null ? handItem(st) : handIs(quest, st, x)),
       signal: (name, data = null) => { const n = String(name ?? '').trim(); if (!n) throw new Error('signal: no name');
         note({type: 'signal', node: n.slice(0, 40), value: data === undefined ? null : data}); },
       // who plays: the name typed at the entrance (in the lab — the virtual player's name) and the team
@@ -1298,7 +1313,7 @@ export function commandOn(quest, st, obj, cmd) {
   const v = st.cmds?.[`${obj}>${cmd}`];
   if (v !== undefined) return v === true;
   const r = stateRule(quest, st, obj, cmd);
-  if (r !== undefined) return r === 'on';
+  if (r !== undefined) return r === 'on' || (typeof r === 'object' && r?.hand !== undefined && handIs(quest, st, r.hand));
   if (cmd === TAKE) return itemDef(quest, st, obj)?.take !== false;
   const o = characterOf(quest, obj) || itemDef(quest, st, obj) || zoneDef(quest, obj);
   return o?.commands?.find(c => c.id === cmd)?.on !== false;
@@ -1309,7 +1324,50 @@ export function commandReason(quest, st, obj, cmd) {
   const v = st.cmds?.[`${obj}>${cmd}`];
   if (v !== undefined) return v && typeof v === 'object' ? String(v.why ?? '') : null;
   const r = stateRule(quest, st, obj, cmd);
+  if (r && typeof r === 'object' && r.hand !== undefined && handIs(quest, st, r.hand)) return null; // D-079: «нужно в руке» — and it is
   return r && typeof r === 'object' ? String(r.off ?? '') : null;
+}
+
+// --- D-079: the hand (paper doll, one working slot) and a sensor in it — universal: the scenarist names what it senses ---
+/** The thing in the player's hand: its id while it is still in the backpack, else null. */
+export function handItem(st) {
+  const id = st?.hand;
+  return id && st.items?.[id]?.at === 'player' ? id : null;
+}
+/** Is this thing — or a thing of this class — in hand? */
+export function handIs(quest, st, x) {
+  const id = handItem(st);
+  if (!id || x == null) return false;
+  return id === String(x) || st.items[id]?.tpl === String(x) || (quest.items || []).find(i => i.id === id)?.of === String(x);
+}
+const classOfThing = (quest, st, id) => (quest.items || []).find(i => !i.of && i.id === (st.items?.[id]?.tpl ?? (quest.items || []).find(i => i.id === id)?.of ?? id)) || null;
+/** Where a thing is worn (class property «wear»), or null. */
+export function wearOf(quest, st, id) { return classOfThing(quest, st, id)?.wear ?? null; }
+/**
+ * The reading of the sensor in hand (D-079): {item, title, icon, label, sound, value 0…100 | null (no fresh GPS), near}.
+ * The strength by distance to the nearest enabled zone with the sensor's tag — 100 inside, a smooth fall to 0 at the
+ * range (smoothstep, as Radar Fox's signal); hidden zones are sensed too (that is the point), switched-off ones are not.
+ */
+export const SENSOR_FRESH_MS = 15000;
+export function sensorReading(quest, st, now) {
+  const id = handItem(st);
+  const cls = id ? classOfThing(quest, st, id) : null;
+  const s = cls?.sensor;
+  if (!s) return null;
+  const def = itemDef(quest, st, id) || {};
+  const base = {item: id, title: def.title || cls.title || id, icon: def.icon || cls.icon || '📟', label: s.label || '', sound: s.sound || 'click'};
+  const fix = st.pos;
+  const fresh = fix && Number.isFinite(fix.at) && Number.isFinite(now) && now - fix.at <= SENSOR_FRESH_MS;
+  if (!fresh) return {...base, value: null, near: null};
+  let best = null;
+  for (const z of quest.zones || []) {
+    if (z.sense !== s.tag || st.zones?.[z.id]?.off) continue;
+    const d = st.zones?.[z.id]?.inside ? 0 : Math.max(0, zoneDistance(z.place, fix) - zoneRadius(z.place));
+    if (best === null || d < best.d) best = {d, id: z.id};
+  }
+  if (!best) return {...base, value: 0, near: null};
+  const t = Math.max(0, Math.min(1, 1 - best.d / s.range));
+  return {...base, value: Math.round(100 * t * t * (3 - 2 * t)), near: best.id};
 }
 /** The longest reason of an unavailable button: one short line next to the button. */
 export const COMMAND_REASON_LIMIT = 60;
@@ -1420,7 +1478,12 @@ export function viewOf(quest, st) {
     started: Boolean(st.startedAt), finished: st.finished ? {...st.finished, text: nodeOf(quest, st.finished.node)?.text || ''} : null,
     ended: st.ended ? {...st.ended} : null,
     // Free Play stage 4: «Панель игрока» — indicators with their values now
-    hud: st.ended ? [] : hudView(quest, st, {distanceTo: id => { const d = goalDistance(goalPlace(quest, st, id), st.pos); return d === null ? null : Math.round(d); }}),
+    hud: st.ended ? [] : [...hudView(quest, st, {distanceTo: id => { const d = goalDistance(goalPlace(quest, st, id), st.pos); return d === null ? null : Math.round(d); }}),
+      // D-079: the plaque of the sensor in hand — on the same «Панель игрока» (one HUD mechanism)
+      ...(() => { const r = sensorReading(quest, st, st.lastAt); return r ? [{id: 'hand-sensor', title: r.label ? `${r.title} · ${r.label}` : r.title, icon: r.icon, show: 'percent', value: r.value}] : []; })()],
+    // D-079: the thing in hand and the sensor's reading (the screen clicks by it, the device view draws it)
+    hand: st.ended ? null : (() => { const id = handItem(st); if (!id) return null; const d = itemDef(quest, st, id) || {}; return {id, title: d.title || id, icon: d.icon || '📦'}; })(),
+    sensor: st.ended ? null : sensorReading(quest, st, st.lastAt),
     // Free Play stage 2: every activity and how it stands (idle = not started yet)
     activities: (quest.activities || []).map(a => {
       const s = st.acts?.[a.id] || {};
@@ -1489,7 +1552,8 @@ export function viewOf(quest, st) {
         return {id, text: q.text, options: q.options, from: c ? {id: c.id, title: c.title || c.id, icon: c.icon || '🧑'} : null, ...(q.button ? {button: q.button} : {}),
           ...(z ? {place: {id: z.id, title: st.zones?.[z.id]?.title ?? z.title ?? z.id}} : {})}; }),
     // K2: the backpack and the things lying at steps' places (for the phone's «Рюкзак» tab and map)
-    bag: itemsWhere(quest, st, at => at === 'player').map(i => ({...i, commands: st.ended ? [] : commandsView(quest, st, i.id, itemDef(quest, st, i.id)?.commands)})),
+    bag: itemsWhere(quest, st, at => at === 'player').map(i => ({...i, commands: st.ended ? [] : commandsView(quest, st, i.id, itemDef(quest, st, i.id)?.commands),
+      ...(wearOf(quest, st, i.id) ? {wear: wearOf(quest, st, i.id)} : {}), ...(handItem(st) === i.id ? {inHand: true} : {})})),
     onMap: itemsWhere(quest, st, at => at.startsWith('step:')).filter(i => !itemDef(quest, st, i.id)?.hidden)
       .map(i => ({...i, place: spotOf(quest, i.at.slice(5))})).filter(i => Number.isFinite(i.place?.lat)),
   };

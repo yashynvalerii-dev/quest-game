@@ -480,8 +480,22 @@ function checkItems(quest, err) {
     if (it.media !== undefined && !isObj(it.media)) err('item.props', undefined, {id}); // reserved for pictures (paid plan)
     if (it.take !== undefined && typeof it.take !== 'boolean') err('item.props', undefined, {id});
     checkCommands(it.commands, id, err);
+    // D-079: where a thing is worn («hand» for now) and a sensor it carries — for any universe: a detector of anomalies,
+    // a dowsing rod, a metal detector, a magic compass — the scenarist names the zones' tag, the range, the word shown
+    if (it.wear !== undefined && (instance || !WEAR_SLOTS.includes(it.wear))) err('item.wear', undefined, {id});
+    if (it.sensor !== undefined && (instance || !okSensor(it.sensor))) err('item.sensor', undefined, {id});
   }
 }
+
+/** D-079: slots of the paper doll that work; head, neck, body, the second hand come with their things and mechanics. */
+export const WEAR_SLOTS = Object.freeze(['hand']);
+export const SENSOR_SOUNDS = Object.freeze(['click', 'beep', 'none']);
+export const SENSOR_LIMITS = Object.freeze({tag: 30, label: 24, range: [5, 2000]});
+const okSensor = v => isObj(v) && typeof v.tag === 'string' && v.tag.trim() && v.tag.length <= SENSOR_LIMITS.tag
+  && Number.isFinite(v.range) && v.range >= SENSOR_LIMITS.range[0] && v.range <= SENSOR_LIMITS.range[1]
+  && (v.label === undefined || (typeof v.label === 'string' && v.label.length <= SENSOR_LIMITS.label))
+  && (v.sound === undefined || SENSOR_SOUNDS.includes(v.sound))
+  && Object.keys(v).every(k => ['tag', 'range', 'label', 'sound'].includes(k));
 
 // Zones (K3, docs/SCENARIO_LANGUAGE.md §13): a named place on the map with no task — a circle or an object's contour
 // (the same place record as a task's, so the same arrival rules and drawing), as Wherigo Zone / GDevelop regions.
@@ -530,21 +544,24 @@ function checkZones(quest, err) {
     if (z.text !== undefined && !(typeof z.text === 'string' && z.text.length <= LIMITS.text)) err('zone.card', undefined, {id});
     if (z.alert !== undefined && typeof z.alert !== 'boolean') err('zone.card', undefined, {id});
     checkCommands(z.commands, id, err);
-    checkZoneStates(z, id, err);
+    checkZoneStates(z, id, err, quest);
+    if (z.sense !== undefined && !(typeof z.sense === 'string' && z.sense.trim() && z.sense.length <= SENSOR_LIMITS.tag)) err('zone.sense', undefined, {id});
   }
 }
 
 // D-078 доп. (owner 14.12 13:33): a zone's state table — per story state (new / active / done) its label for the player,
 // its card text and its buttons: 'on' / 'hidden' / {off: reason}. A data-driven state machine of an interactable.
 export const ZONE_STATE_KEYS = ['new', 'active', 'done'];
-function checkZoneStates(z, id, err) {
+function checkZoneStates(z, id, err, quest) {
   if (z.states === undefined) return;
   const ids = new Set((z.commands || []).map(c => c?.id));
+  const items = new Set((quest?.items || []).map(i => i?.id)); // D-079: «нужно в руке» — a thing or a class
   const ok = isObj(z.states) && Object.entries(z.states).every(([k, v]) => ZONE_STATE_KEYS.includes(k) && isObj(v)
     && (v.label === undefined || isText(v.label, LIMITS.command))
     && (v.text === undefined || (typeof v.text === 'string' && v.text.length <= LIMITS.text))
     && (v.cmds === undefined || (isObj(v.cmds) && Object.entries(v.cmds).every(([c, r]) => ids.has(c)
-      && (r === 'on' || r === 'hidden' || (isObj(r) && typeof (r.off ?? '') === 'string' && String(r.off ?? '').length <= 60))))));
+      && (r === 'on' || r === 'hidden' || (isObj(r) && typeof (r.off ?? '') === 'string' && String(r.off ?? '').length <= 60
+        && (r.hand === undefined || (typeof r.hand === 'string' && items.has(r.hand)))))))));
   if (!ok) err('zone.states', undefined, {id});
 }
 

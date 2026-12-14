@@ -34,6 +34,7 @@ export const SCRIPT_EVENTS = Object.freeze({
   onPing: 'pinged',        // a team ping arrived (the «step» is its kind: here / danger / found / help; the handler gets who)
   onMinigameEnd: 'minigame-ended', // a mini-game ended (the «step» is its name; the handler gets solved / gaveup / stopped)
   onDialogEnd: 'dialog-ended', // a talk with a character ended (the «step» is the character)
+  onHand: 'hand',          // D-079: the player took a thing in hand or put it away (the «step» is the thing; the handler gets it, or null)
   onClose: 'popup-closed', // the player closed a message on the screen (the «step» is its name)    // K4: a button of a character / item — onCommand(obj, command, function (target) {…})    // the player answered ask(name, …): the «step» is the question's name, the handler gets the answer
 });
 
@@ -43,7 +44,7 @@ export const SCRIPT_EVENTS = Object.freeze({
  */
 export const READ_API = Object.freeze(['get', 'now', 'has', 'whereIs', 'backpack', 'prop', 'itemTitle', 'inZone', 'timeLeft', 'isNear',
   'templateOf', 'activityState', 'activityPoints', 'activityTime', 'itemIcon', 'itemText', 'countOf', 'distanceTo', 'itemsIn', 'itemsOf',
-  'propNames', 'zones', 'characters', 'playerName', 'playerTeam', 'minigameOpen', 'taskOpen', 'zoneState', 'zoneLocked', 'error']);
+  'propNames', 'zones', 'characters', 'playerName', 'playerTeam', 'minigameOpen', 'taskOpen', 'zoneState', 'zoneLocked', 'error', 'inHand']);
 
 /** Actions the API offers inside handlers (see makeApi in game.js). */
 export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points', 'open', 'random', 'now',
@@ -52,7 +53,7 @@ export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points
   'startActivity', 'finishActivity', 'failActivity', 'activityState', 'activityPoints', 'activityTime',
   'showIndicator', 'hideIndicator', 'indicatorColor', 'indicatorMax',
   'enableInvite', 'disableInvite', 'mapOff', 'mapOn', 'mapBasemaps', 'trailOff', 'trailOn', 'tabHint', 'zoneTitle', 'mapButtonOff', 'mapButtonOn', 'enableZone', 'disableZone', 'showZone', 'hideZone', 'fogOn', 'fogOff', 'fogReveal', 'fogKnown',
-  'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'countOf', 'takeOf', 'sound', 'talk', 'navigate', 'navOff', 'distanceTo', 'showMates', 'allowPings', 'itemsIn', 'itemsOf', 'propNames', 'zones', 'characters', 'log', 'signal', 'playerName', 'playerTeam', 'error', 'minigame', 'stopMinigame', 'minigameOpen', 'completeTask', 'taskOpen', 'setProgress', 'setZoneState', 'zoneState', 'lockZone', 'unlockZone', 'zoneLocked']);
+  'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'countOf', 'takeOf', 'sound', 'talk', 'navigate', 'navOff', 'distanceTo', 'showMates', 'allowPings', 'itemsIn', 'itemsOf', 'propNames', 'zones', 'characters', 'log', 'signal', 'playerName', 'playerTeam', 'error', 'minigame', 'stopMinigame', 'minigameOpen', 'completeTask', 'taskOpen', 'setProgress', 'setZoneState', 'zoneState', 'lockZone', 'unlockZone', 'zoneLocked', 'inHand']);
 
 const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'onStart' || name === 'onFinish'
   ? `function ${name}(f) { __qgOn('${type}', null, f); }`

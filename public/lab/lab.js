@@ -632,7 +632,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     renderPlayerScreen(ui.phone, {view: pv, diary: p.state.diary, now: clock.now(), online: p.online, badges: {now: inv.count}, unseen: inv.state.unseen, hints: pv.tabHints, hintStyles: pv.tabHintStyles, glow: hs.glow, hintAge: hs.age,
       badgeAge: p.breath.since != null ? {now: Date.now() - p.breath.since} : {},
       queued: p.outbox.items?.length || 0, tab: phoneTab, onTab: tab => { phoneTab = tab; paint(true); },
-      onAction: ev => dispatch(p, ev), mapHost: L ? ui.mapHost : null, heading: p.heading, // the virtual player's way = its compass
+      onAction: ev => dispatch(p, ev), onRedraw: () => paintPhone(), mapHost: L ? ui.mapHost : null, heading: p.heading, // the virtual player's way = its compass
       team: teamView(p), mapTools,
       onMapShown: () => { if (!pmap) pmap = createPlayerMap(L, ui.mapHost, {objects: pack.state === 'ready' ? objects : null, quest, storage, onFollow: () => paintPhone(), onSettings: () => paintPhone(),
         onOpenNow: () => { phoneTab = 'now'; paint(true); }}); pmap.resize(); },

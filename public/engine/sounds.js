@@ -5,3 +5,11 @@ export const SOUNDS = Object.freeze(['back_001', 'back_002', 'back_003', 'back_0
 /** The detector's beep (navigation «детектор»). */
 export const DETECTOR_SOUND = 'tick_002';
 export const UI_SOUNDS = Object.freeze({ping: 'glass_002', press: 'select_001', got: 'confirmation_001', lost: 'drop_002', popup: 'bong_001', ask: 'question_001', refused: 'error_004'});
+
+/** D-079: the sound of a sensor in hand (the scenarist picks it in the thing's card) — a click, a beep or silence. */
+export const SENSOR_SOUND_FILES = Object.freeze({click: 'tick_002', beep: 'glass_001'});
+/** How often it clicks at a reading 0…100: none at 0, every 2 s when barely felt, 6–7 a second at the source. */
+export function sensorClickMs(value) {
+  if (!Number.isFinite(value) || value <= 0) return null;
+  return Math.round(2000 - Math.min(100, value) / 100 * 1850);
+}
