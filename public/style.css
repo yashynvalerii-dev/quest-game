@@ -943,3 +943,21 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .ph-device-hint { text-align: center; color: #9fc9b0; }
 .ph-device-put { margin-top: auto; }
 .ph-bag .button, .ph-hand .button { min-height: 40px; color: #14231c; border-color: #cfd6cf; background: #fff; }
+
+/* D-073: the player's handbook over the screen; «?» buttons */
+.ph-help-q { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; margin-left: 4px; padding: 0; border-radius: 50%; border: 1px solid #9aa9a1; background: #fff; color: #1f6f43; font: 700 13px/1 system-ui, sans-serif; cursor: pointer; vertical-align: middle; }
+.ph-device .ph-help-q { background: transparent; color: #e8f3ec; border-color: #9fc9b0; }
+.ph-help { position: absolute; inset: 0; z-index: 60; display: flex; flex-direction: column; gap: 8px; padding: 10px; background: #fff; color: #14231c; }
+.ph-help-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ph-help-head .button, .ph-help .button { color: #14231c; border-color: #cfd6cf; background: #fff; min-height: 40px; }
+.ph-help-search { background: #fff; color: #14231c; width: 100%; box-sizing: border-box; min-height: 40px; padding: 6px 10px; border: 1px solid #cfd6cf; border-radius: 8px; font: inherit; }
+.ph-help-page { flex: 1; overflow: auto; }
+.ph-help-page h3 { margin: 4px 0 8px; }
+.ph-help-page p { line-height: 1.45; }
+.ph-help-sec { border-bottom: 1px solid #e3e7e1; padding: 6px 0; }
+.ph-help-sec summary { font-weight: 700; cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.ph-help-list { display: flex; flex-direction: column; gap: 2px; padding: 4px 0 4px 8px; }
+.ph-help-link { text-align: left; background: none; border: 0; padding: 8px 4px; color: #1c5fb0; font: inherit; cursor: pointer; border-radius: 6px; }
+.ph-help-link:hover { background: #f1f5f2; }
+.ph-help-more { margin-top: 14px; display: flex; flex-direction: column; }
+.pmap-help { width: 100%; margin: 6px 0; }

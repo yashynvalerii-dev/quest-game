@@ -158,6 +158,8 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     const setTrail = patch => change({trail: {...tr, ...patch}});
     panel.append(
       h('div', {class: 'pmap-panel-top'}, h('b', {}, t('pmap.settings')), h('button', {type: 'button', class: 'button', onclick: () => { panel.hidden = true; onSettings(settings); }}, t('pmap.close'))),
+      // D-073: the handbook — its section of the gear (the event bubbles up to the player's screen)
+      h('button', {type: 'button', class: 'button pmap-help', onclick: e => e.currentTarget.dispatchEvent(new CustomEvent('qg-help', {bubbles: true, detail: {topic: 'gear.base'}}))}, t('phelp.open')),
       head(t('pmap.h.base')),
       h('div', {class: 'pmap-bases'}, [...allowed, NO_BASEMAP].map(id => h('label', {class: 'pmap-row'},
         h('input', {type: 'radio', name: 'pmap-base', checked: base === id, onchange: () => change({base: id})}), h('span', {}, t(`pmap.base.${id}`))))),

@@ -9,6 +9,7 @@ import {pic, withPic} from '../ui/emoji.js';
 import {t} from '../i18n.js';
 import {hudShown} from '../engine/hud.js';
 import {syncMinigame} from './minigame.js';
+import {openHandbook, helpButton} from './handbook.js';
 import {displayVersion} from '../version.js';
 
 const fmtTime = ms => {
@@ -24,7 +25,10 @@ const roundDistance = d => (d < 100 ? Math.round(d / 5) * 5 : Math.round(d / 10)
  * while the tab stays open only the status line and the tabs are redrawn (a drag on the map is not interrupted).
  * Re-rendering keeps what the player is typing (inputs carry data-key).
  */
+const helpWired = new WeakSet();
 export function renderPlayerScreen(root, opts) {
+  // D-073: «?» anywhere in the screen (and the gear of the map) opens the handbook at its topic
+  if (!helpWired.has(root)) { helpWired.add(root); root.addEventListener('qg-help', e => openHandbook(root, e.detail?.topic || null)); }
   const kept = {};
   let focusKey = null;
   for (const input of root.querySelectorAll('input[data-key]')) {
@@ -59,7 +63,8 @@ export function renderPlayerScreen(root, opts) {
     view.points !== null ? h('b', {}, t('play.points', view.points)) : null,
     h('span', {}, h('span', {class: opts.online ? 'ph-online' : 'ph-offline'}, opts.online ? t('play.online') : t('play.offline', opts.queued || 0)),
       // owner 2026-12-14: the build right after the connection — a playtest report names the version at a glance
-      h('small', {class: 'ph-version'}, ` · ${displayVersion}${opts.scenarioRev ? ` · сц. ${opts.scenarioRev}` : ''}`)));
+      h('small', {class: 'ph-version'}, ` · ${displayVersion}${opts.scenarioRev ? ` · сц. ${opts.scenarioRev}` : ''}`),
+      h('button', {type: 'button', class: 'ph-help-q', 'aria-label': t('phelp.title'), onclick: () => openHandbook(root)}, '?')));
   // D-079: the device in hand, unfolded over the screen (a view mode of this screen; the thing stays in hand)
   if (!view.sensor) deviceOpen.delete(root);
   const toggleDevice = () => { if (deviceOpen.has(root)) deviceOpen.delete(root); else deviceOpen.add(root); opts.onRedraw?.(); };
@@ -102,7 +107,7 @@ export function renderPlayerScreen(root, opts) {
     && prevBody.innerHTML === fresh.innerHTML);
   const body = same ? prevBody : fresh;
   // everything else goes but an open mini-game: its frame must stay in the page (taken out, the puzzle would restart)
-  for (const c of [...root.childNodes]) if (c !== body && !c.classList?.contains('ph-mini')) c.remove();
+  for (const c of [...root.childNodes]) if (c !== body && !c.classList?.contains('ph-mini') && !c.classList?.contains('ph-help')) c.remove();
   const keep = root.querySelector(':scope > .ph-mini');
   if (!same) root.insertBefore(body, keep);
   for (const x of [status, hud, nav, team].filter(Boolean)) root.insertBefore(x, body);
@@ -436,7 +441,7 @@ function handSlot(view, act, toggleDevice) {
   const held = view.hand;
   return [h('div', {class: `ph-hand${held ? ' is-held' : ''}`},
     h('span', {class: 'ph-hand-slot', 'aria-hidden': 'true'}, held ? pic(held.icon, 'qg-emoji is-big') : '✋'),
-    h('span', {class: 'ph-hand-what'}, h('small', {}, t('play.hand.slot')), h('b', {}, held ? held.title : t('play.hand.empty'))),
+    h('span', {class: 'ph-hand-what'}, h('small', {}, t('play.hand.slot'), ' ', helpButton('bag.hand')), h('b', {}, held ? held.title : t('play.hand.empty'))),
     held ? h('span', {class: 'ph-hand-acts'},
       view.sensor ? h('button', {type: 'button', class: 'button', onclick: toggleDevice}, t('play.dev.open')) : null,
       h('button', {type: 'button', class: 'button', onclick: () => act({type: 'hand', item: null})}, t('play.hand.put'))) : null)];
@@ -448,7 +453,7 @@ function deviceView(view, act, close) {
   const zone = r.near ? (view.near || []).find(o => o.kind === 'zone' && o.id === r.near) : null;
   const shown = Number.isFinite(r.value) ? `${r.value}%` : t('play.dev.nogps');
   return h('div', {class: 'ph-device', role: 'dialog', 'aria-label': r.title},
-    h('div', {class: 'ph-device-head'}, h('b', {}, withPic(r.icon, r.title)), h('button', {type: 'button', class: 'button', onclick: close}, t('play.dev.close'))),
+    h('div', {class: 'ph-device-head'}, h('b', {}, withPic(r.icon, r.title)), helpButton('bag.device'), h('button', {type: 'button', class: 'button', onclick: close}, t('play.dev.close'))),
     h('div', {class: 'ph-device-read', role: 'status'},
       r.label ? h('small', {}, r.label) : null,
       h('strong', {}, shown),
