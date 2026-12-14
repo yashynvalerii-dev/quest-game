@@ -810,8 +810,13 @@ body.ed-logic-full { overflow: hidden; }
 .phone .ph-pingbar .button.is-on, .phone .ph-pingbar .button[aria-pressed=true], .ph-pingbar .button.is-on { background: #fff3bf; border-color: #e0a800; }
 .ph-toolsep { flex: none; width: 1px; margin: 4px 2px; background: rgba(255,255,255,.35); }
 /* a narrow phone: icons only (the name stays for the screen reader and the long press) */
-@container (max-width: 359px) { .ph-pingbar.is-full small { display: none; } .ph-pingbar.is-full .button { font-size: 20px; } }
-.ph-pingbar small { font-size: 11px; }
+@container (max-width: 419px) { .ph-pingbar.is-full small { display: none; } .ph-pingbar.is-full .button { font-size: 20px; } }
+.ph-pingbar small { font-size: 10.5px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.ph-pingbar .button { min-height: 52px; }
+/* the map's source line (field test 2): one short line at the right, the whole text on a tap; the scale bar stays free */
+.pmap-map .leaflet-control-attribution { max-width: 62%; font-size: 10px; line-height: 1.4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.pmap-map .leaflet-control-attribution.is-open { white-space: normal; max-width: calc(100% - 16px); }
+.pmap-toast { bottom: 30px; }
 .lab-team { opacity: .7; font-weight: 400; }
 .pmap-mate { width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.4); }
 .pmap-mate.is-stale { opacity: .45; filter: grayscale(1); }
@@ -896,3 +901,6 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 
 /* self-update bar (owner 2026-12-14): a new version is ready — applied by a tap or at a safe point */
 .qg-update-bar { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 3000; display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 12px; border-radius: 10px; background: #1f2a24; color: #f1f5f2; box-shadow: 0 4px 16px rgba(0,0,0,.35); font-size: 14px; }
+
+.ph-field-prev { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.ph-field-prev small { color: #5d6b62; }

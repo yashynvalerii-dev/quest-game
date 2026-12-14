@@ -972,7 +972,11 @@ export function apply(quest, prev, event) {
         const button = o && typeof o === 'object' && o.button != null ? String(o.button).trim().slice(0, 24) : '';
         st.asks ??= {};
         st.asks[key] = {text: String(text ?? '').slice(0, ASK_LIMITS.text), options: opts, ...(vals ? {values: vals} : {}), ...(from ? {from} : {}), ...(near ? {near} : {}), ...(button ? {button} : {}), at};
-        if (text) diary('ask', null, String(text).slice(0, ASK_LIMITS.text));
+        // the diary keeps a question once (field test 2): asked again after the player walked away and came back, the
+        // same unanswered question is not written a second time
+        const said = String(text ?? '').slice(0, ASK_LIMITS.text);
+        const lastOfIt = [...(st.diary || [])].reverse().find(d => d.ask === key);
+        if (said && !(lastOfIt?.kind === 'ask' && lastOfIt.text === said)) diary('ask', null, said, {ask: key});
         note({type: 'asked', node: key});
       },
       endGame: text => { endGame(text); },

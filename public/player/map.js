@@ -36,6 +36,8 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   host.append(box, panel, toast);
 
   const map = L.map(box, {zoomControl: false, attributionControl: true, maxZoom: 20});
+  // the source line: short, the whole text on a tap (a credit must stay reachable — OSM / Esri terms)
+  map.attributionControl.getContainer()?.addEventListener('click', e => { if (e.target.tagName !== 'A') e.currentTarget.classList.toggle('is-open'); });
   // D-063: the picture (OSM / OpenTopoMap / Esri) as the quest allows, + / −, the scale bar (Leaflet's own controls)
   let baseId = null, baseLayer = null;
   const zoomCtl = L.control.zoom({position: 'bottomright', zoomInTitle: t('pmap.zoom-in'), zoomOutTitle: t('pmap.zoom-out')});
