@@ -20,6 +20,7 @@ jobs:
           node-version: '24'
       - name: Compare
         run: |
+          node tools/probe/ofm-ids.mjs 2>&1 | tee ids.log
           SEEDS=300 node tools/probe/ofm-vs-broker.mjs 2>&1 | tee probe.log
           mkdir -p /tmp/probe-artifact && cp reports/probe/ofm-vs-broker.json probe.log /tmp/probe-artifact/
       - uses: actions/upload-artifact@v4
