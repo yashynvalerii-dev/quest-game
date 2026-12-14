@@ -639,6 +639,13 @@ async function lineZoneCheck(browser, base, errors) {
   // owner's video 2026-12-12: after the map was panned north the pin slipped under the zone's circle (negative z-index)
   await page.evaluate(() => window.__map.setView([50.9760, 11.0297], 18));
   for (let i = 0; i < 12; i++) await page.evaluate(() => window.__map.panBy([0, -100], {animate: false}));
+  // the pans may carry the pin out of the window (elementFromPoint → null: the flaky «undefined» of 13.12) — bring it
+  // back to the map's centre with one more pan, still a pan, before looking what is on top of it
+  await page.evaluate(() => {
+    const el = document.querySelector('.leaflet-marker-icon[title="Дверь"]'); if (!el) return;
+    const r = el.getBoundingClientRect(), m = window.__map.getContainer().getBoundingClientRect();
+    window.__map.panBy([r.x + r.width / 2 - (m.x + m.width / 2), r.y + r.height / 2 - (m.y + m.height / 2)], {animate: false});
+  });
   await page.waitForTimeout(300);
   const pinOnTop = await page.evaluate(() => {
     const el = document.querySelector('.leaflet-marker-icon[title="Дверь"]'); if (!el) return 'no pin';

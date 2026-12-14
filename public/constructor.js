@@ -2212,6 +2212,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.trail')),
         choice(t('ed.trail'), [['on', t('ed.trail.on')], ['off', t('ed.trail.off')]], st.trail === false ? 'off' : 'on', v => set({trail: v === 'off' ? false : undefined})),
         h('small', {}, t('ed.trail.hint'))),
+      // D-070: «Начать заново» on the player's phone — on for tests, off for competitions (no replaying for a better score)
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.restart')),
+        choice(t('ed.restart'), [['on', t('ed.restart.on')], ['off', t('ed.restart.off')]], st.restart === false ? 'off' : 'on', v => set({restart: v === 'off' ? false : undefined})),
+        h('small', {}, t('ed.restart.hint'))),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.fog')),
         choice(t('ed.fog'), ['off', 'on'].map(k => [k, t(`ed.fog.${k}`)]), st.fog || 'off', v => set({fog: v})),
         h('small', {}, t('ed.fog.hint'))),

@@ -12,6 +12,7 @@ import {NAV_MODES, NAV_MARKERS, TREND_M, navLevel, goalDistance, bearingDeg, cen
 import {TALK, openDialog, DIALOG_API} from './dialog.js';
 import {MINIGAMES, MINIGAME_LIMITS, cleanParams, presetOf, leaveRule} from './minigames.js';
 import {BASEMAPS, allowedBasemaps} from '../map/basemaps.js';
+import {HINT_TABS, HINT_STYLES, hintStyle} from '../player/hints.js';
 import {SOUNDS} from './sounds.js';
 import {evaluate} from './conditions.js';
 import {calc} from './logic.js';
@@ -470,6 +471,12 @@ export function apply(quest, prev, event) {
       const id = String(event.node ?? '');
       if (!st.active[id] || st.active[id].type !== 'task') { refuse('not-open'); break; }
       st.focus = id;
+      break;
+    }
+    case 'tab-seen': {
+      // D-067: the player opened a tab — its hint dot goes
+      const k = String(event.tab ?? '');
+      if (st.tabHints?.[k]) { delete st.tabHints[k]; if (!Object.keys(st.tabHints).length) delete st.tabHints; }
       break;
     }
     case 'dismiss': {
@@ -1053,6 +1060,14 @@ export function apply(quest, prev, event) {
         if (!both.length) throw new Error(`mapBasemaps: none of ${ids.join(', ')} is allowed by the quest settings (${allowed.join(', ')})`);
         (st.map ??= {}).basemaps = both;
       },
+      // D-067: a dot on a player's tab until he opens it (and one glow) — «look here», the player switches himself
+      tabHint: (tab, style) => {
+        const k = String(tab ?? '');
+        if (!HINT_TABS.includes(k)) throw new Error(`tabHint: no tab ${k} (${HINT_TABS.join(', ')})`);
+        const st2 = hintStyle(style);
+        if (!st2) throw new Error(`tabHint: no style ${style} (${HINT_STYLES.join(', ')} / обычно, срочно, тихо)`);
+        (st.tabHints ??= {})[k] = {style: st2, at}; // at: a hint set again (a new run, a reset) is a new one for the screen
+      },
       trailOff: () => { (st.map ??= {}).trail = false; },
       trailOn: () => { if (st.map) delete st.map.trail; },
       mapButtonOff: k => { mapButton(k); ((st.map ??= {}).buttons ??= {})[String(k)] = false; },
@@ -1341,6 +1356,9 @@ export function viewOf(quest, st) {
     // D-065: the scenario's restrictions of the player's map (null — none)
     map: st.map ? {off: st.map.off ? Object.values(st.map.off)[0] || ' ' : null, basemaps: st.map.basemaps ?? null,
       trail: st.map.trail !== false, buttons: st.map.buttons ?? {}} : null,
+    tabHints: Object.keys(st.tabHints || {}), // D-067: tabs the scenario points at (a dot until opened)
+    tabHintStyles: Object.fromEntries(Object.entries(st.tabHints || {}).map(([k, v]) => [k, hintStyle(typeof v === 'object' ? v.style : v === true ? null : v) || 'normal'])),
+    tabHintIds: Object.entries(st.tabHints || {}).map(([k, v]) => `${k}@${v?.at ?? 0}`), // which hint it is (the screen's breath)
     focusPref: st.focus ?? null, // D-057: the goal the player pinned (if still open — player/goals.js decides)
     items, points: (settings.scoring || 'none') === 'none' && !(quest.activities || []).some(a => a.scoring && a.scoring !== 'none') ? null : st.points, startedAt: st.startedAt,
     waiting: Object.keys(st.waiting).length > 0 && !items.length && !Object.keys(st.asks || {}).length,

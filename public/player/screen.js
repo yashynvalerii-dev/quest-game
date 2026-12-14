@@ -18,7 +18,7 @@ const fmtTime = ms => {
 const roundDistance = d => (d < 100 ? Math.round(d / 5) * 5 : Math.round(d / 10) * 10);
 
 /**
- * opts: {view, diary, now, online, queued, onAction(event), tab, onTab(tab), badges?: {tab: count} (D-055), mapHost?, onMapShown?(), mapTools?, field?: {copy(), download(kind)}}
+ * opts: {view, diary, now, online, queued, onAction(event), tab, onTab(tab), badges?: {tab: count} (D-055), hints?: [tab], hintStyles?: {tab: style}, glow?: {tab: ms}, hintAge?: {tab: ms}, badgeAge?: {tab: ms} (D-067), mapHost?, onMapShown?(), mapTools?, field?: {copy(), download(kind)}}
  * mapHost — the player's map (public/player/map.js) lives in it; given → a «Карта» tab. The map is never rebuilt:
  * while the tab stays open only the status line and the tabs are redrawn (a drag on the map is not interrupted).
  * Re-rendering keeps what the player is typing (inputs carry data-key).
@@ -37,10 +37,22 @@ export function renderPlayerScreen(root, opts) {
   // «Поручения» (D-043): the quest log apart from the diary — «что сделать» / «что было» (Witcher 3, Skyrim, WoW)
   const names = [...(opts.mapHost ? ['now', 'map'] : ['now']), ...(view.bag ? ['bag'] : []), ...((view.activities || []).length ? ['quests'] : []), 'diary'];
   const tabs = h('nav', {class: 'ph-tabs', role: 'tablist', style: {gridTemplateColumns: `repeat(${names.length}, 1fr)`}},
-    names.map(k => h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k),
-      class: tab === k ? 'is-on' : '', onclick: () => opts.onTab?.(k)}, t(`play.tab.${k}`),
-      // D-055: the invitations not seen yet — a blue counter as an unread chat (a shared badge for any tab later)
-      tabBadge(opts.badges?.[k]))));
+    names.map(k => {
+      // D-067: the scenario points at a tab — a dot until it is opened; one glow when it appears (continued, not
+      // restarted, by the lab's frequent redraws: a negative delay puts the animation where it already is)
+      const style = opts.hintStyles?.[k] || 'normal';
+      const glow = tab === k || style === 'quiet' ? undefined : opts.glow?.[k];
+      const dot = tab !== k && (opts.hints || []).includes(k) && !opts.badges?.[k];
+      const age = style === 'quiet' ? undefined : opts.hintAge?.[k];
+      return h('button', {type: 'button', role: 'tab', 'aria-selected': String(tab === k),
+        class: [tab === k ? 'is-on' : '', glow !== undefined ? 'is-hint-glow' : ''].filter(Boolean).join(' '),
+        style: glow !== undefined ? {animationDelay: `${-Math.round(glow)}ms`} : undefined, onclick: () => opts.onTab?.(k)}, t(`play.tab.${k}`),
+        // D-055: the invitations not seen yet — a blue counter as an unread chat
+        tabBadge(opts.badges?.[k], opts.badgeAge?.[k]),
+        // the dot breathes a few seconds from where it is (a new element on every redraw), then stays still
+        dot ? h('i', {class: `ph-dot is-${style}${age !== undefined ? ' is-breathe' : ''}`, 'aria-label': t('play.hint'),
+          style: age !== undefined ? {animationDelay: `${-Math.round(age)}ms`} : undefined}) : null);
+    }));
   const status = h('div', {class: 'ph-status'},
     h('span', {}, view.startedAt ? t('play.time', fmtTime(opts.now - view.startedAt)) : ''),
     view.points !== null ? h('b', {}, t('play.points', view.points)) : null,
@@ -134,10 +146,20 @@ function askStrip(view, opts) {
     h('button', {type: 'button', class: 'button primary', onclick: () => opts.onTab?.('now')}, t('play.askbar.answer')));
 }
 
-/** A tab's counter (D-055): nothing at 0, a number, «9+»; it breathes slowly (no motion with «reduce motion»). */
-function tabBadge(n) {
+/**
+ * The one text of the game (D-068 step 1): every scenario text the player reads goes through it — line breaks kept
+ * (an empty line = a new paragraph), long words and links wrap to the phone's width. Later: markup, named styles, CLS links.
+ */
+function gameText(text, tag = 'p', cls = '') {
+  return h(tag, {class: cls ? `ph-text ${cls}` : 'ph-text'}, text);
+}
+
+/** A tab's counter (D-055): nothing at 0, a number, «9+»; age — ms since it rose (breathes a few seconds; none with «reduce motion»). */
+function tabBadge(n, age) {
   const text = badgeText(Number(n) || 0);
-  return text ? h('i', {class: 'ph-badge', 'aria-label': t('play.badge', text)}, text) : null;
+  // it breathes a few seconds from its last rise, then stays (D-067 addendum: no endless motion)
+  return text ? h('i', {class: `ph-badge${Number.isFinite(age) ? ' is-breathe' : ''}`, 'aria-label': t('play.badge', text),
+    style: Number.isFinite(age) ? {animationDelay: `${-Math.round(age)}ms`} : undefined}, text) : null;
 }
 
 /** «Сообщение на экране»: the first message of the queue over any tab; OK (or × for a timed one) closes it. */
@@ -148,7 +170,7 @@ function popupView(view, act, now) {
   return h('div', {class: 'ph-popup', role: 'alertdialog', 'aria-label': m.title || t('play.popup')},
     h('div', {class: 'ph-popup-card'},
       m.kind === 'ready' ? h('h3', {}, t('play.ready.title')) : m.title || m.icon ? h('h3', {}, withPic(m.icon, m.title)) : null,
-      h('p', {}, m.kind === 'ready' ? (m.customer ? t('play.ready.back', m.text, m.customer) : t('play.ready.text', m.text)) : m.text),
+      gameText(m.kind === 'ready' ? (m.customer ? t('play.ready.back', m.text, m.customer) : t('play.ready.text', m.text)) : m.text),
       h('div', {class: 'ph-popup-foot'},
         view.popups.length > 1 ? h('small', {}, t('play.popup.more', view.popups.length - 1)) : h('span'),
         left !== null ? h('small', {}, t('play.popup.left', left)) : null,
@@ -218,7 +240,7 @@ function talkView(view, act) {
   return h('div', {class: 'ph-popup ph-talk', role: 'dialog', 'aria-label': d.title},
     h('div', {class: 'ph-popup-card'},
       h('h3', {}, pic(d.icon, 'qg-emoji is-big'), ' ', d.title),
-      ...d.lines.map(l => h('p', {}, l)),
+      ...d.lines.map(l => gameText(l)),
       d.choices.length
         ? h('div', {class: 'ph-options ph-talk-choices'}, d.choices.map((c, i) => h('button', {type: 'button', class: 'button', onclick: () => act({type: 'talk-choice', option: i})}, c)))
         : null,
@@ -234,7 +256,7 @@ function nowView(opts, kept) {
   if (!view.started) return h('div', {class: 'ph-now'}, packInfo, h('p', {class: 'ph-empty'}, t('play.entering')));
   // Free Play: the game is over only when it was ended (block, organizer, a finish marked «ends»)
   if (view.ended) {
-    return h('div', {class: 'ph-card ph-finish'}, h('h3', {}, t('play.ended')), h('p', {}, view.ended.text || view.finished?.text || ''),
+    return h('div', {class: 'ph-card ph-finish'}, h('h3', {}, t('play.ended')), gameText(view.ended.text || view.finished?.text || ''),
       view.points !== null ? h('p', {class: 'ph-big'}, t('play.points', view.points)) : null);
   }
   const out = packInfo ? [packInfo] : [];
@@ -248,7 +270,7 @@ function nowView(opts, kept) {
   for (const a of over) out.push(h('div', {class: `ph-card ph-finish ph-dismissable${a.state === 'failed' ? ' is-failed' : ''}`},
     h('button', {type: 'button', class: 'ph-dismiss', 'aria-label': t('play.dismiss'), title: t('play.dismiss'),
       onclick: () => act({type: 'dismiss', id: `act:${a.id}@${a.at}`})}, '×'),
-    h('h3', {}, `${a.state === 'done' ? '🏁' : '✖'} ${t(`play.act.${a.state}`, a.title)}`), a.text ? h('p', {}, a.text) : null));
+    h('h3', {}, `${a.state === 'done' ? '🏁' : '✖'} ${t(`play.act.${a.state}`, a.title)}`), a.text ? gameText(a.text) : null));
   if (over.length) out.push(h('div', {class: 'ph-card'}, view.points !== null ? h('p', {class: 'ph-big'}, t('play.points', view.points)) : null,
     h('small', {}, t('play.world-goes-on'))));
   // running activities with a time limit: the time left, always in sight
@@ -261,13 +283,13 @@ function nowView(opts, kept) {
   // answers — the dialogue box of RPGs); its separate card waits under the question until it is answered
   const asking = new Set((view.asks || []).map(q => q.from?.id).filter(Boolean));
   for (const q of view.asks || []) {
-    out.push(h('div', {class: `ph-card ph-ask${q.from ? ' is-from' : ''}`}, q.from ? h('h3', {class: 'ph-speaker'}, withPic(q.from.icon, q.from.title)) : h('h3', {}, t('play.ask')), q.text ? h('p', {}, q.text) : null,
+    out.push(h('div', {class: `ph-card ph-ask${q.from ? ' is-from' : ''}`}, q.from ? h('h3', {class: 'ph-speaker'}, withPic(q.from.icon, q.from.title)) : h('h3', {}, t('play.ask')), q.text ? gameText(q.text) : null,
       h('div', {class: 'ph-options'}, q.options.map((o, i) => h('button', {type: 'button', class: 'button',
         onclick: () => act({type: 'answer', ask: q.id, option: i})}, o)))));
   }
   // choices of the story («развилка»): a decision waits — as a question, before the goals
   for (const it of view.items.filter(x => x.kind === 'choice')) {
-    out.push(h('div', {class: 'ph-card'}, h('h3', {}, it.title || t('play.choice')), it.text ? h('p', {}, it.text) : null,
+    out.push(h('div', {class: 'ph-card'}, h('h3', {}, it.title || t('play.choice')), it.text ? gameText(it.text) : null,
       h('div', {class: 'ph-options'}, it.options.map(o => h('button', {type: 'button', class: 'button',
         onclick: () => act({type: 'choose', node: it.id, option: o.id})}, o.title)))));
   }
@@ -289,7 +311,7 @@ function nowView(opts, kept) {
       goals.more ? h('button', {type: 'button', class: 'linklike', onclick: () => opts.onTab?.('quests')}, t('play.goals.more', goals.more)) : null));
   }
   for (const it of view.items.filter(x => x.kind === 'parallel')) {
-    out.push(h('div', {class: 'ph-group'}, h('b', {}, it.title), it.text ? h('p', {}, it.text) : null,
+    out.push(h('div', {class: 'ph-group'}, h('b', {}, it.title), it.text ? gameText(it.text) : null,
       h('small', {}, t('play.parallel', it.count, it.target))));
   }
   // K4: who and what is near — with their buttons (a command «с чем» opens its list of targets). D-057: one with
@@ -301,13 +323,13 @@ function nowView(opts, kept) {
     const zone = o.kind === 'zone';
     out.push(h('div', {class: `ph-card ph-near${zone ? ` ph-zone is-${o.locked ? 'locked' : o.state}` : ''}`}, h('h3', {}, withPic(o.icon, o.title)),
       zone ? h('small', {class: 'ph-zone-state'}, [t('play.zone.inside'), o.state !== 'new' ? t(`blk.zstate.${o.state}`) : null, o.locked ? t('play.zone.locked') : null].filter(Boolean).join(' · ')) : null,
-      o.text ? h('p', {}, o.text) : null,
+      o.text ? gameText(o.text) : null,
       o.commands.length ? (zone && o.locked ? h('div', {class: 'ph-cmds is-locked'}, o.commands.map(c => h('button', {type: 'button', class: 'button', disabled: true}, c.title || c.id))) : commandButtons(o, act)) : null));
   }
   // nothing open: the last story line instead of «nothing to do» (a recap), so the player keeps the thread
   if (!view.items.length && !(view.asks || []).length && near.length === idle.length) {
     const recap = view.waiting ? '' : recapOf(opts.diary);
-    out.push(h('div', {class: 'ph-card'}, recap ? [h('small', {class: 'ph-recap-head'}, t('play.recap')), h('p', {}, recap)]
+    out.push(h('div', {class: 'ph-card'}, recap ? [h('small', {class: 'ph-recap-head'}, t('play.recap')), gameText(recap, 'p', 'ph-recap-text')]
       : h('p', {}, view.waiting ? t('play.waiting') : t('play.nothing'))));
   }
   if (idle.length) out.push(h('p', {class: 'ph-near-line'}, t('play.near-line'), ' ', idle.map((o, i) => [i ? ', ' : '', withPic(o.icon, o.title)])));
@@ -329,7 +351,7 @@ function packLine(pk, opts) {
 }
 
 function taskCard(it, act, kept, opts, {focus = false, steps = null} = {}) {
-  const parts = [h('h3', {}, focus ? `📌 ${it.title || t('play.task')}` : it.title || t('play.task')), h('p', {}, it.text), ...progressLines(it)];
+  const parts = [h('h3', {}, focus ? `📌 ${it.title || t('play.task')}` : it.title || t('play.task')), gameText(it.text), ...progressLines(it)];
   // D-057: the steps of its activity (only those the player knows) — the checklist of the tracked quest
   if (steps) parts.push(h('ul', {class: 'ph-steps', 'aria-label': steps.title}, steps.steps.map(x =>
     h('li', {class: x.done === 'ok' ? 'is-done' : x.done === 'failed' ? 'is-failed' : x.focus ? 'is-focus' : ''}, x.done === 'ok' ? '✓ ' : x.done === 'failed' ? '✖ ' : '○ ', x.title || t('play.task')))));
@@ -384,7 +406,7 @@ function bagView(bag, act) {
   return h('ul', {class: 'ph-bag'}, bag.map(it => h('li', {},
     h('span', {class: 'ph-bag-icon', 'aria-hidden': 'true'}, pic(it.icon, 'qg-emoji is-big')),
     h('span', {}, h('b', {}, it.title),
-      it.text ? h('span', {class: 'ph-bag-text'}, it.text) : null,
+      it.text ? gameText(it.text, 'span', 'ph-bag-text') : null,
       Object.keys(it.props || {}).length ? h('small', {}, Object.entries(it.props).map(([k, v]) => `${k}: ${v === true ? t('play.yes') : v === false ? t('play.no') : v}`).join(' · ')) : null,
       it.commands?.length ? commandButtons(it, act) : null))));
 }
@@ -438,8 +460,8 @@ function questCard(a, act, now) {
       sub ? h('small', {}, sub) : null,
       h('small', {}, [status, short || null, a.until && a.state === 'running' ? t('play.act.left', fmtTime(Math.max(0, a.until - now))) : null,
         a.points ? t('play.points', a.points) : null].filter(Boolean).join(' · '))),
-    a.state === 'running' ? open.map(x => h('div', {class: 'ph-quest-task'}, h('span', {}, x.title || x.text), x.text && x.title ? h('small', {}, x.text) : null, ...progressLines(x))) : null,
-    a.state !== 'running' && a.text ? h('p', {}, a.text) : null,
+    a.state === 'running' ? open.map(x => h('div', {class: 'ph-quest-task'}, h('span', {}, x.title || x.text), x.text && x.title ? gameText(x.text, 'small') : null, ...progressLines(x))) : null,
+    a.state !== 'running' && a.text ? gameText(a.text) : null,
     ready && a.customer ? h('p', {class: 'ph-ready'}, t('play.ready.back-short', a.customer)) : null,
     a.abandon && a.abandonText && a.state === 'running' ? h('small', {}, t('play.quests.abandon-cost', a.abandonText)) : null,
     a.state === 'running' && a.abandon ? abandonControl(a, act, confirming) : null,
@@ -454,7 +476,7 @@ function abandonControl(a, act, confirming) {
     const btn = h('button', {type: 'button', class: 'button ph-abandon-btn', onclick: () => { abandoning = a.id; btn.replaceWith(abandonControl(a, act, true)); }}, t('play.quests.abandon'));
     return btn;
   }
-  const box = h('div', {class: 'ph-abandon'}, h('p', {}, t('play.quests.abandon-ask', a.title)), a.abandonText ? h('p', {}, h('b', {}, a.abandonText)) : null,
+  const box = h('div', {class: 'ph-abandon'}, h('p', {}, t('play.quests.abandon-ask', a.title)), a.abandonText ? h('p', {}, h('b', {class: 'ph-text'}, a.abandonText)) : null,
     h('div', {class: 'ph-popup-foot'},
       h('button', {type: 'button', class: 'button', onclick: () => { abandoning = null; box.replaceWith(abandonControl(a, act, false)); }}, t('play.quests.abandon-no')),
       h('button', {type: 'button', class: 'button danger', onclick: () => { abandoning = null; act({type: 'abandon', activity: a.id}); }}, t('play.quests.abandon-yes'))));
@@ -484,7 +506,10 @@ function fieldButtons(field) {
       h('button', {type: 'button', class: 'button', onclick: async () => say(await field.copy() ? t('play.field.copied') : t('play.field.copy-failed'))}, t('play.field.copy')),
       h('button', {type: 'button', class: 'button', onclick: () => { field.download('md'); say(t('play.field.saved')); }}, t('play.field.md')),
       h('button', {type: 'button', class: 'button', onclick: () => { field.download('kml'); say(t('play.field.saved')); }}, t('play.field.kml'))),
-    status);
+    status,
+    // D-070: a new game (as «New game» of any game: asked first; the report goes on, the past run marked in it)
+    field.restart ? h('div', {class: 'ph-restart'}, h('button', {type: 'button', class: 'button', onclick: () => field.restart()}, t('play.restart')),
+      h('small', {}, t('play.restart.hint'))) : null);
 }
 
 // The diary: newest first by default, «Старые сверху» on a switch (the player's choice, kept in this browser); only the
@@ -509,6 +534,6 @@ function diaryList(diary) {
       d.title ? h('b', {}, d.title) : null,
       d.kind === 'points' ? h('span', {}, t('play.points-delta', d.points > 0 ? `+${d.points}` : d.points))
         : d.kind === 'item' ? h('span', {}, t(d.got ? 'play.item.got' : 'play.item.lost', d.text))
-        : d.kind === 'talk' && d.me ? h('span', {}, t('play.talk.me', d.text)) : h('span', {}, d.text))));
+        : d.kind === 'talk' && d.me ? gameText(t('play.talk.me', d.text), 'span') : gameText(d.text, 'span'))));
 }
 

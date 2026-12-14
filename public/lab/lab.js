@@ -31,6 +31,7 @@ import {zonePieces, zoneOutline} from '../engine/shape.js';
 import {renderPlayerScreen} from '../player/screen.js';
 import {createPlayerMap} from '../player/map.js';
 import {invitesOf, badgeStep, EMPTY_BADGE} from '../player/invites.js';
+import {hintStep, badgeBreath} from '../player/hints.js';
 import {buildLabReport, reportMarkdown, objectProps} from './report.js';
 import {displayVersion} from '../version.js';
 import {SHARE_RE, newShareToken, shareUrl} from './share.js';
@@ -111,7 +112,8 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   }
 
   function resetPlayer(p) {
-    Object.assign(p, {pos: startPoint(players.indexOf(p)), walking: false, target: null, state: newGame(quest, p.id, {name: p.name, team: p.team || 'A'}, newRun()), outbox: {}});
+    Object.assign(p, {pos: startPoint(players.indexOf(p)), walking: false, target: null, state: newGame(quest, p.id, {name: p.name, team: p.team || 'A'}, newRun()), outbox: {},
+      hint: {known: [], since: {}}, breath: null}); // D-067: a new game — its hints are new (they breathe)
     noises.delete(p.id);
     journal(p, t('lab.log.reset', p.state.run || '—'));
     dispatch(p, {type: 'start'});
@@ -500,10 +502,20 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
           h('button', {type: 'button', class: 'ed-add', onclick: addPlayer}, t('lab.add-player')),
           h('p', {class: 'ed-note'}, t('lab.how'))),
         h('section', {class: 'lab-center'}, ui.map, ui.controls),
-        h('aside', {class: 'lab-right'}, h('div', {class: 'phone-frame'}, ui.phone), soundToggle(), ui.side, testsPanel())));
+        h('aside', {class: 'lab-right'}, h('div', {class: 'phone-frame'}, ui.phone), soundToggle(), motionNote(), ui.side, testsPanel())));
     // interface sounds (owner 2026-12-06): a press on the phone clicks; the first touch allows sound at all
     unlockOnTouch(ui.phone);
     ui.phone.addEventListener('pointerdown', e => { if (e.target.closest?.('button, summary, .button')) playSound(UI_SOUNDS.press); }, {capture: true});
+  }
+  // D-067 (owner 2026-12-13): the system or the browser asks for less motion → the phone's marks stand still; say so
+  // here, so a still dot is not taken for a bug. Shown only in that mode, follows the setting live.
+  function motionNote() {
+    const mq = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const note = h('p', {class: 'lab-motion-note', role: 'status'}, t('lab.reduced-motion'));
+    const sync = () => { note.hidden = !mq?.matches; };
+    sync();
+    mq?.addEventListener?.('change', sync);
+    return note;
   }
   function soundToggle() {
     const b = h('button', {type: 'button', class: 'button lab-sound', onclick: () => { setSoundOn(!soundOn()); b.textContent = t(soundOn() ? 'lab.sound.on' : 'lab.sound.off'); }},
@@ -591,7 +603,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       h('select', {class: 'lab-team-select', title: t('lab.team'), 'aria-label': t('lab.team'), onchange: e => { p.team = e.target.value; journal(p, t('lab.log.team', e.target.value)); dispatch(p, {type: 'profile', team: p.team}); paint(true); save(); }},
         TEAMS.map(k => h('option', {value: k, selected: (p.team || 'A') === k}, t('lab.team-n', k)))),
       h('button', {type: 'button', title: t('lab.reload-hint'), onclick: () => {
-        p.state = JSON.parse(JSON.stringify(p.state)); p.outbox = JSON.parse(JSON.stringify(p.outbox)); phoneTab = 'now';
+        p.state = JSON.parse(JSON.stringify(p.state)); p.outbox = JSON.parse(JSON.stringify(p.outbox)); phoneTab = 'now'; p.hint = null; p.breath = null; // D-067: a restarted phone keeps the dots, the glow does not repeat
         journal(p, t('lab.log.reload')); paint(true);
       }}, t('lab.reload')),
       h('button', {type: 'button', class: 'danger', onclick: () => { if (confirm(t('lab.reset-confirm', p.name))) resetPlayer(p); }}, t('lab.reset')),
@@ -609,10 +621,16 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     if (!p) { ui.phone.textContent = ''; return; }
     // D-055: the invitations of this player — a counter on «Сейчас»; a new one buzzes (here: a line in the journal)
     const pv = viewOf(quest, p.state);
+    // D-067: the tab the scenario points at is open now — its dot goes (the dispatch paints again)
+    if (pv.tabHints.includes(phoneTab)) { dispatch(p, {type: 'tab-seen', tab: phoneTab}); return; }
+    const hs = hintStep(p.hint ?? null, pv.tabHints, Date.now(), pv.tabHintIds); // real time: the glow is a CSS animation
+    p.hint = hs.state;
     const inv = badgeStep(p.badge || EMPTY_BADGE, invitesOf(pv), phoneTab === 'now');
     p.badge = inv.state;
+    p.breath = badgeBreath(p.breath, inv.count, inv.added.length > 0, Date.now());
     if (inv.added.length) journal(p, t('lab.log.invite', inv.added.map(k => nameOfKey(pv, k)).join(', ')));
-    renderPlayerScreen(ui.phone, {view: pv, diary: p.state.diary, now: clock.now(), online: p.online, badges: {now: inv.count}, unseen: inv.state.unseen,
+    renderPlayerScreen(ui.phone, {view: pv, diary: p.state.diary, now: clock.now(), online: p.online, badges: {now: inv.count}, unseen: inv.state.unseen, hints: pv.tabHints, hintStyles: pv.tabHintStyles, glow: hs.glow, hintAge: hs.age,
+      badgeAge: p.breath.since != null ? {now: Date.now() - p.breath.since} : {},
       queued: p.outbox.items?.length || 0, tab: phoneTab, onTab: tab => { phoneTab = tab; paint(true); },
       onAction: ev => dispatch(p, ev), mapHost: L ? ui.mapHost : null, heading: p.heading, // the virtual player's way = its compass
       team: teamView(p), mapTools,
@@ -688,6 +706,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     const run = () => {
       out.textContent = '';
       let data;
+      if (!area.value.trim()) { out.append(h('p', {class: 'imp-bad'}, t('lab.run.empty'))); return; } // nothing to run: say what to do
       try { data = JSON.parse(area.value); } catch (error) { out.append(h('p', {class: 'imp-bad'}, t('imp.broken', error.message))); return; }
       const r = runLab(quest, data);
       const other = data.quest && data.quest !== quest.id;

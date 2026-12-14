@@ -388,8 +388,10 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-badge {
   position: absolute; top: 3px; right: 3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
   display: inline-grid; place-items: center; background: #1c7ed6; color: #fff; font: 700 11px/1 system-ui, sans-serif; font-style: normal;
-  box-shadow: 0 0 0 2px #fff; animation: qg-breathe 1.8s ease-in-out infinite;
+  box-shadow: 0 0 0 2px #fff;
 }
+/* breathes ~9 s from its rise (5 × 1.8 s), then still: WCAG 2.2.2 (D-067 addendum) */
+.ph-badge.is-breathe { animation: qg-breathe 1.8s ease-in-out 5; }
 @keyframes qg-breathe {
   0%, 100% { transform: scale(1); box-shadow: 0 0 0 2px #fff, 0 0 0 0 rgba(28,126,214,.55); }
   50% { transform: scale(1.12); box-shadow: 0 0 0 2px #fff, 0 0 0 6px rgba(28,126,214,0); }
@@ -413,7 +415,31 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
   position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 1000; max-width: calc(100% - 24px);
   padding: 8px 12px; border-radius: 10px; background: rgba(20,35,28,.92); color: #fff; font: 600 13px/1.35 system-ui, sans-serif; text-align: center;
 }
-@media (prefers-reduced-motion: reduce) { .ph-badge, .pmap-spot.is-ready b { animation: none; } }
+/* D-067: the scenario points at a tab — a still dot until it is opened (Material «dot badge») and one soft glow (no flash) */
+.ph-dot { position: absolute; top: 6px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: #1c7ed6; box-shadow: 0 0 0 2px #fff; }
+/* named styles (D-067 addendum): normal blue breathes ~9 s; urgent orange breathes faster ~13 s; quiet — still */
+.ph-dot.is-normal.is-breathe { animation: qg-dot-breathe 1.8s ease-in-out 5; }
+/* a 9 px dot needs a clear pulse to be seen (owner 2026-12-13: «не дышит» at the counter's 12 %) — grows by half, a ring spreads */
+@keyframes qg-dot-breathe {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 2px #fff, 0 0 0 0 rgba(28,126,214,.75); }
+  50% { transform: scale(1.55); box-shadow: 0 0 0 2px #fff, 0 0 0 8px rgba(28,126,214,0); }
+}
+.ph-dot.is-urgent { background: #e8590c; }
+.ph-dot.is-urgent.is-breathe { animation: qg-breathe-hot 1.1s ease-in-out 12; }
+.ph-dot.is-quiet { background: #74a9d8; }
+@keyframes qg-breathe-hot {
+  0%, 100% { transform: scale(1); box-shadow: 0 0 0 2px #fff, 0 0 0 0 rgba(232,89,12,.8); }
+  50% { transform: scale(1.6); box-shadow: 0 0 0 2px #fff, 0 0 0 9px rgba(232,89,12,0); }
+}
+.ph-tabs button.is-hint-glow { animation: qg-tab-glow 1.6s ease-in-out 1 both; }
+@keyframes qg-tab-glow {
+  0%, 100% { background-color: transparent; box-shadow: inset 0 0 0 0 rgba(28,126,214,0); }
+  45% { background-color: rgba(28,126,214,.16); box-shadow: inset 0 0 0 2px rgba(28,126,214,.55); }
+}
+@media (prefers-reduced-motion: reduce) { .ph-badge, .ph-dot, .pmap-spot.is-ready b, .ph-tabs button.is-hint-glow { animation: none !important; } }
+/* D-068 step 1: the one text of the game — the scenario's line breaks kept, long words wrap */
+.ph-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.ph-recap-head { display: block; margin-bottom: 6px; }
 .ph-now { display: flex; flex-direction: column; gap: 10px; }
 .ph-card { background: #fff; border: 1px solid #e3e7e1; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .ph-card.is-here { border-color: #2f9e44; box-shadow: 0 0 0 2px #b9f0cd; }
@@ -737,7 +763,7 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ed-logic.is-full { position: fixed; inset: 0; z-index: 1500; height: 100vh; min-height: 0; background: #fff; }
 body.ed-logic-full { overflow: hidden; }
 
-.ph-bag-text { display: block; font-size: 13px; color: #36463c; white-space: pre-line; }
+.ph-bag-text { display: block; font-size: 13px; color: #36463c; }
 .ed-items .ed-inst { margin-left: 22px; }
 .ed-items .ed-inst .ed-task-main { padding-top: 4px; padding-bottom: 4px; }
 
@@ -851,3 +877,11 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .pmap-off[hidden] { display: none; }
 .pmap-off b { font-size: 40px; }
 .pmap-off p { margin: 0; max-width: 30ch; }
+
+/* D-067: the lab says why the phone marks stand still (reduced motion) */
+.lab-motion-note { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: #2b2a16; color: #f1e3a0; font-size: 13px; line-height: 1.35; }
+.lab-motion-note[hidden] { display: none; }
+
+/* D-070: «Начать заново» under the field report */
+.ph-restart { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; padding-top: 10px; border-top: 1px solid #e3e7e1; }
+.ph-restart small { color: #5d6b62; }
