@@ -10,7 +10,7 @@ import {arrivalStep, zoneDistance, zoneRadius} from './arrival.js';
 import {MATES_MODES, PING_KINDS} from '../party/team.js';
 import {NAV_MODES, NAV_MARKERS, TREND_M, navLevel, goalDistance, bearingDeg, centreOf, areaMarker} from './nav.js';
 import {TALK, openDialog, DIALOG_API} from './dialog.js';
-import {MINIGAMES, MINIGAME_LIMITS, cleanParams, presetOf, leaveRule} from './minigames.js';
+import {MINIGAMES, MINIGAME_LIMITS, cleanParams, presetOf, leaveRule, lookOverride} from './minigames.js';
 import {BASEMAPS, allowedBasemaps} from '../map/basemaps.js';
 import {HINT_TABS, HINT_STYLES, hintStyle} from '../player/hints.js';
 import {SOUNDS} from './sounds.js';
@@ -890,6 +890,7 @@ export function apply(quest, prev, event) {
         if (st.mini) throw new Error(`minigame: «${st.mini.name}» is still open`);
         // D-062: the zone(s) the puzzle belongs to — named, or where the player stands now; none → nothing to leave
         const rule = leaveRule(preset, opts);
+        const over = lookOverride(opts); // D-050 доп.: this launch's colours / title / rules over the card
         let guard = null;
         if (rule) {
           const named = opts && typeof opts === 'object' && opts.zone != null ? [].concat(opts.zone).map(String) : null;
@@ -898,7 +899,7 @@ export function apply(quest, prev, event) {
           if (zones.length) guard = {...rule, zones};
         }
         st.mini = {name: n, kind: k, params: cleanParams(k, params || preset?.params), seed: String(Math.floor(seededRandom(st) * 1e9)),
-          ...(preset ? {look: preset.id} : {}), ...(guard ? {guard} : {})};
+          ...(preset ? {look: preset.id} : {}), ...(over ? {over} : {}), ...(guard ? {guard} : {})};
         note({type: 'minigame-started', node: n});
       },
       stopMinigame: name => {
@@ -1246,9 +1247,13 @@ export function itemIds(quest, st) {
 /** The built-in command of an item lying at a step's place: «Взять» (owner 2026-11-30); a scenario may switch it off. */
 export const TAKE = 'take';
 /** How a mini-game of the quest's list looks to the player (D-050): its title, rules and colours. */
-function lookOf(quest, id) {
+function lookOf(quest, id, over = null) {
   const m = id ? presetOf(quest, id) : null;
-  return m ? {title: m.title, rules: m.rules || '', colours: m.colours || null} : {title: null, rules: '', colours: null};
+  const base = m ? {title: m.title, rules: m.rules || '', colours: m.colours || null} : {title: null, rules: '', colours: null};
+  if (!over) return base;
+  // D-050 доп.: what the launch named wins, the rest stays as the card has it
+  const colours = over.colours ? {...(base.colours || {}), ...over.colours} : base.colours;
+  return {title: over.title ?? base.title, rules: over.rules ?? base.rules, colours};
 }
 export const ZONE_ALERT_SOUND = 'maximize_004';
 /** The story state of a zone (D-049): not explored / being explored / explored — independent of the player being inside. */
@@ -1473,7 +1478,7 @@ export function viewOf(quest, st) {
     // a mini-game over the screen (D-024): the page of its library shows it, the screen reports the end
     mini: st.ended || !st.mini ? null : {name: st.mini.name, kind: st.mini.kind, params: st.mini.params, seed: st.mini.seed, save: st.mini.save ?? null,
       away: st.mini.away ? {until: st.mini.away.until, text: st.mini.guard?.text || ''} : null, // D-062
-      ...lookOf(quest, st.mini.look)},
+      ...lookOf(quest, st.mini.look, st.mini.over)},
     dismissed: st.dismissed || [],
     popups: st.ended ? [] : (st.popups || []).map(m => ({name: m.name, text: m.text, title: m.title || '', icon: m.icon || '', timed: Number.isFinite(m.until), until: m.until ?? null, ...(m.kind ? {kind: m.kind, customer: m.customer || ''} : {})})),
     // «вопрос игроку с вариантами»: open questions, oldest first

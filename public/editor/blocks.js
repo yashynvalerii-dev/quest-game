@@ -437,8 +437,20 @@ export function defineGameBlocks(Blockly, js, ctx) {
   action('qg_minigame', b => { b.appendValueInput('NAME').appendField(t('blk.qg_minigame'));
     b.appendDummyInput().appendField(t('blk.qg_minigame.kind')).appendField(new Blockly.FieldDropdown(() => [...(ctx.minis?.() || []), ...Object.keys(MINIGAMES).map(k => [t(`mini.${k}`), k])]), 'KIND')
       .appendField(t('blk.qg_minigame.params')).appendField(new Blockly.FieldTextInput(''), 'PARAMS');
+    b.appendValueInput('LOOK').appendField(t('blk.qg_minigame.look'));
     b.setInputsInline(true); },
-  b => `minigame(${value(b, 'NAME', "''")}, ${quote(b.getFieldValue('KIND'))}, ${quote(b.getFieldValue('PARAMS'))});\n`);
+  b => { const look = js.valueToCode(b, 'LOOK', js.ORDER_NONE ?? 99);
+    return `minigame(${value(b, 'NAME', "''")}, ${quote(b.getFieldValue('KIND'))}, ${quote(b.getFieldValue('PARAMS'))}${look ? `, ${look}` : ''});\n`; });
+  // D-050 доп.: the look of one launch — any slot may hold a variable (a colour the player chose); empty slots stay as the card
+  reporter('qg_minigame_look', b => {
+    b.appendDummyInput().appendField(t('blk.qg_minigame_look'));
+    for (const k of ['bg', 'wire', 'lit', 'title', 'rules']) b.appendValueInput(k.toUpperCase()).appendField(t(`blk.qg_minigame_look.${k}`));
+    b.setInputsInline(false); }, 'Object', b => {
+    const c = ['bg', 'wire', 'lit'].map(k => [k, js.valueToCode(b, k.toUpperCase(), js.ORDER_NONE ?? 99)]).filter(([, v]) => v);
+    const parts = [...(c.length ? [`colours: {${c.map(([k, v]) => `${k}: ${v}`).join(', ')}}`] : []),
+      ...['title', 'rules'].map(k => [k, js.valueToCode(b, k.toUpperCase(), js.ORDER_NONE ?? 99)]).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`)];
+    return [`{${parts.join(', ')}}`, js.ORDER_ATOMIC ?? 0];
+  });
   action('qg_stop_minigame', b => b.appendValueInput('NAME').appendField(t('blk.qg_stop_minigame')), b => `stopMinigame(${value(b, 'NAME', "''")});\n`);
   // the thing of «когда предмет попал в зону / покинул зону» (D-041) — the handler's argument
   reporter('qg_event_item', b => b.appendDummyInput().appendField(t('blk.qg_event_item')), 'String', () => ['step', js.ORDER_ATOMIC ?? 0]);
@@ -565,6 +577,7 @@ export function toolbox() {
     ]},
     {kind: 'category', name: t('blk.cat.minigames'), colour: '20', contents: [
       {kind: 'block', type: 'qg_minigame', inputs: {NAME: {shadow: {type: 'text', fields: {TEXT: t('blk.mini-name')}}}}}, block('qg_on_minigame_end'),
+      {kind: 'block', type: 'qg_minigame_look', inputs: {WIRE: {shadow: {type: 'text', fields: {TEXT: '#8fd18f'}}}}},
       {kind: 'block', type: 'qg_stop_minigame', inputs: {NAME: {shadow: {type: 'text', fields: {TEXT: t('blk.mini-name')}}}}},
     ]},
     {kind: 'category', name: t('blk.cat.team'), colour: '120', contents: [block('qg_show_mates'), block('qg_allow_pings'), block('qg_on_ping')]},

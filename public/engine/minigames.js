@@ -37,6 +37,29 @@ export function leaveRule(preset, opts) {
 }
 export const MINIGAME_LIMITS = Object.freeze({name: 40, params: 60, save: 20000});
 
+/** D-050 доп. (owner 14.12): the look of one launch from the script — colours, title, rules over the quest's card (a
+ *  per-instance override over a data asset, as Unity's MaterialPropertyBlock / Unreal's Dynamic Material Instance).
+ *  Unnamed fields stay as the card has them. A bad colour is an error the lab shows. → {colours?, title?, rules?} or null. */
+export function lookOverride(opts) {
+  if (!opts || typeof opts !== 'object') return null;
+  const out = {};
+  if (opts.colours != null) {
+    if (typeof opts.colours !== 'object') throw new Error(`minigame: colours {${MINIGAME_COLOURS.join(', ')}}`);
+    const c = {};
+    for (const [k, v] of Object.entries(opts.colours)) {
+      if (!MINIGAME_COLOURS.includes(k)) throw new Error(`minigame: no colour «${k}» (${MINIGAME_COLOURS.join(' / ')})`);
+      if (v == null || v === '') continue;
+      if (!isHexColour(String(v))) throw new Error(`minigame: colour ${k} must be #rrggbb, not «${String(v).slice(0, 20)}»`);
+      c[k] = String(v).toLowerCase();
+    }
+    if (Object.keys(c).length) out.colours = c;
+  }
+  if (opts.title != null && String(opts.title).trim()) out.title = String(opts.title).trim().slice(0, LOOK_LIMITS.title);
+  if (opts.rules != null && String(opts.rules).trim()) out.rules = String(opts.rules).trim().slice(0, LOOK_LIMITS.rules);
+  return Object.keys(out).length ? out : null;
+}
+export const LOOK_LIMITS = Object.freeze({title: 120, rules: 2000});
+
 /** Parameters of the collection: letters, digits, «.» (e.g. «7x7w», «5x5b0.3») — never a game ID with a solution. */
 export function cleanParams(kind, params) {
   const p = String(params ?? '').trim() || MINIGAMES[kind]?.params || '';
