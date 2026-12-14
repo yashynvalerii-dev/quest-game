@@ -119,3 +119,12 @@ test('the robot finds the measure through the hand', () => {
   assert.ok(rep.coverage ? true : true);
   assert.deepEqual(rep.stuck || [], []);
 });
+
+test('the analyzer knows onHand / inHand take a thing or a class, not a step (scenarist 14.12)', async () => {
+  const {logicFindings} = await import('../public/editor/analyze.js');
+  const code = 'onHand("det1", function (x) { if (inHand("detector")) add("n", 1); }); onHand("detector", function () {});';
+  const f = logicFindings(quest(), code).filter(x => x.level === 'error');
+  assert.deepEqual(f.map(x => x.code), []);
+  const bad = logicFindings(quest(), 'onHand("nope", function () {});').filter(x => x.level === 'error').map(x => x.code);
+  assert.ok(bad.includes('an.no-item'));
+});

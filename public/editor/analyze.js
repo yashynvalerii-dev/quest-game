@@ -192,7 +192,7 @@ export function logicFindings(quest, code) {
     const a0 = lit(n.arguments[0]);
     if (name === 'sound' && typeof a0 === 'string' && !SOUNDS.includes(a0)) add('error', 'an.no-sound', {name: a0});
     if (['spawn', 'countOf', 'takeOf', 'itemsOf'].includes(name) && typeof a0 === 'string' && !(items.get(a0) && !items.get(a0).of)) add('error', 'an.no-class', {item: a0});
-    const ITEM_CALLS = ['give', 'take', 'place', 'has', 'whereIs', 'prop', 'setProp', 'itemTitle', 'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'onGet', 'onLose'];
+    const ITEM_CALLS = ['give', 'take', 'place', 'has', 'whereIs', 'prop', 'setProp', 'itemTitle', 'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'onGet', 'onLose', 'onHand', 'inHand'];
     // П2: properties belong to zones, characters and activities too
     const other = ['prop', 'setProp', 'propNames'].includes(name) && typeof a0 === 'string' && !items.has(a0)
       ? [...(quest.zones || []), ...(quest.characters || []), ...(quest.activities || [])].find(o => o.id === a0) : null;
@@ -204,13 +204,13 @@ export function logicFindings(quest, code) {
       const item = items.get(a0);
       if (!item) add('error', 'an.no-item', {item: a0});
       // a class is a kind of thing, not a thing: it lies nowhere; «когда получил / потерял» may still listen to a whole class
-      else if (!item.of && name !== 'onGet' && name !== 'onLose') add('error', 'an.class-as-thing', {item: a0});
+      else if (!item.of && !['onGet', 'onLose', 'onHand', 'inHand'].includes(name)) add('error', 'an.class-as-thing', {item: a0}); // D-079: in hand — a thing or its class
       const pn = lit(n.arguments[1]);
       const allProps = {...(items.get(item?.of)?.props || {}), ...(item?.props || {})};
       if (item && (name === 'prop') && typeof pn === 'string' && !(pn in allProps) && !propsSet.has(`${a0}.${pn}`)) add('warning', 'an.no-prop', {item: a0, prop: pn});
       if (name === 'setProp' && typeof pn === 'string') propsSet.add(`${a0}.${pn}`);
       if (name === 'place' && typeof pn === 'string' && !nodes.has(pn) && !zones.has(pn)) add('error', 'an.open-no-step', {step: pn});
-      if (name === 'onGet' || name === 'onLose') { handlers.push(`${name}|${a0}|${code.slice(n.arguments[1]?.start ?? 0, n.arguments[1]?.end ?? 0)}`); return; }
+      if (name === 'onGet' || name === 'onLose' || name === 'onHand') { handlers.push(`${name}|${a0}|${code.slice(n.arguments[1]?.start ?? 0, n.arguments[1]?.end ?? 0)}`); return; }
     }
     if (name === 'onAnswer') {
       if (typeof a0 === 'string') answered.add(a0); else answeredAny = true;
