@@ -1,6 +1,6 @@
-full-erfurt-johannesplatz: 4806 elements → drawn 4740, in cards 66, lost 0; named 1094; 134 ms
-full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 78 ms
-geraaue-0_55km2: 5819 elements → drawn 5762, in cards 57, lost 0; named 1724; 162 ms
+full-erfurt-johannesplatz: 4806 elements → drawn 4740, in cards 66, lost 0; named 1094; 206 ms
+full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 127 ms
+geraaue-0_55km2: 5819 elements → drawn 5762, in cards 57, lost 0; named 1724; 215 ms
 texts: {"15":{"game":1},"17":{"street":6,"place":16},"18":{"street":5,"place":5,"house":27}}
 openfreemap: OpenFreeMap: объектов 8 528 card {"at":true,"ofm":true,"title":"Жилой квартал","contour":1}
 code hints: api «giveдействие give(item) Положить предмет в рюкзак игрока (откуда бы он ни был). Можно вызывать из диалога Ink.» · ids «var1переменная · number»
