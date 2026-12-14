@@ -7,6 +7,7 @@ import {helpView} from './help.js';
 import {labView} from './lab/lab.js';
 import {scriptEditorView} from './editor/editor.js';
 import {playView} from './play.js';
+import {watchForUpdates, applyUpdate} from './offline/update.js';
 
 const screens = {
   home: document.getElementById('home'),
@@ -89,3 +90,25 @@ render();
 window.addEventListener('hashchange', route);
 route();
 registerServiceWorker();
+// Self-update (owner 2026-12-14; Radar Fox b0038 + «apply at a safe point»): outside a game — reload by itself (the
+// editor saves first); in a street game or the lab — a bar «Доступна новая версия», applied by the player's tap or at
+// «Начать заново» (the game is saved and continues after the reload).
+watchForUpdates({onReady: async () => {
+  const name = location.hash.startsWith('#play') ? 'play' : location.hash.startsWith('#lab') ? 'lab' : location.hash.startsWith('#edit') ? 'editor' : 'other';
+  if ((name === 'play' && play?.inGame) || name === 'lab') { showUpdateBar(); return; }
+  if (name === 'editor') await editor?.flush?.().catch?.(() => {});
+  applyUpdate();
+}});
+function showUpdateBar() {
+  if (document.querySelector('.qg-update-bar')) return;
+  const bar = document.createElement('div');
+  bar.className = 'qg-update-bar';
+  bar.setAttribute('role', 'status');
+  const text = document.createElement('span');
+  text.textContent = t('update.ready');
+  const go = document.createElement('button');
+  go.type = 'button'; go.className = 'button primary'; go.textContent = t('update.apply');
+  go.onclick = () => { go.disabled = true; applyUpdate(); };
+  bar.append(text, go);
+  document.body.append(bar);
+}

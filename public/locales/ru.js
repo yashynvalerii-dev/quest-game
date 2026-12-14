@@ -234,6 +234,8 @@ export default Object.freeze({
   'imp.placeholder': '{"format": "quest-game/scenario", "formatVersion": 2, …}',
   'imp.broken': 'Это не JSON: {0}',
   'lab.run.empty': 'Вставьте тест JSON или выберите файл.',
+  'update.ready': 'Доступна новая версия. Игра сохранится и продолжится.',
+  'update.apply': '🔄 Обновить',
   'play.restart': '🔄 Начать заново',
   'play.restart.hint': 'Новое прохождение с начала: сюжет, места и рюкзак — заново, имя и команда остаются. Отчёт выше продолжится.',
   'play.restart.ask': 'Прошлое прохождение будет закрыто. Начать заново?',
