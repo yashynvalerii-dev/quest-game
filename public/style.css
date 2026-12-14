@@ -886,3 +886,10 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 /* D-070: «Начать заново» under the field report */
 .ph-restart { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; padding-top: 10px; border-top: 1px solid #e3e7e1; }
 .ph-restart small { color: #5d6b62; }
+
+/* which scenario a running game plays (owner 2026-12-14) */
+.ed-party-btn.is-stale { border-color: #e8590c; color: #ffb37a; }
+.ed-party-version { margin: 10px 0; padding: 8px 10px; border-radius: 8px; border: 1px solid #3b4a40; }
+.ed-party-version.is-ok { border-color: #2f9e44; }
+.ed-party-version.is-stale { border-color: #e8590c; background: rgba(232,89,12,.08); }
+.ed-party-version p { margin: 4px 0; }

@@ -119,7 +119,7 @@ export function fieldMarkdown(log, {quest, st, name = '', version = '', now = Da
   }
   out.push('', '## Журнал', '');
   const lines = ev.filter(e => e.type !== 'battery');
-  out.push(...(lines.length ? lines.map(e => `- ${hhmm(e.at)} ${e.type === 'error' ? '❌ ' : ''}${e.text || ({start: 'старт отчёта', 'gps-gap': `нет GPS ${e.sec} с`, offline: 'нет интернета', online: 'снова в сети', hidden: 'экран погас / свёрнуто', visible: 'снова на экране', resume: 'игра продолжена после перезагрузки', restart: '🔄 игрок начал заново (дальше — новое прохождение)', 'app-error': `ошибка страницы: ${e.message}`}[e.type] || e.type)}${e.acc !== undefined ? ` · ±${e.acc} м` : ''}`) : ['- пусто']), '');
+  out.push(...(lines.length ? lines.map(e => `- ${hhmm(e.at)} ${e.type === 'error' ? '❌ ' : ''}${e.text || ({start: 'старт отчёта', 'gps-gap': `нет GPS ${e.sec} с`, offline: 'нет интернета', online: 'снова в сети', hidden: 'экран погас / свёрнуто', visible: 'снова на экране', resume: 'игра продолжена после перезагрузки', restart: `🔄 игрок начал заново (дальше — новое прохождение${e.rev ? `, сценарий ${e.rev}` : ''})`, 'app-error': `ошибка страницы: ${e.message}`}[e.type] || e.type)}${e.acc !== undefined ? ` · ±${e.acc} м` : ''}`) : ['- пусто']), '');
   if (errors.length) out.push('## Ошибки приложения (связь, вход, сохранение)', '', ...errors.map(e => `- ${hhmm(Date.parse(e.at))} ${e.kind}: ${e.code || ''} ${e.message || ''}`.trim()), '');
   if (st) {
     const lab = buildLabReport({quest, players: [{id: 'me', name: name || 'игрок', state: st, online: true}], log: [], gpsMode: 'real', speed: 1, now, version});
