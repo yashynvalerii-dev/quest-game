@@ -8,7 +8,7 @@ import {revisionOf} from './quest/revision.js';
 import * as E from './quest/edit.js';
 import {removeQuest, canDelete} from './quest/remove.js';
 import {byContour, zoneRadius} from './engine/arrival.js';
-import {contourPlace, circlePlace, drawnArea, drawnCircle} from './editor/place.js';
+import {contourPlace, circlePlace, drawnArea, drawnCircle, placeAtPoint} from './editor/place.js';
 import {zonePieces, zoneOutline} from './engine/shape.js';
 import {record, errorData} from './diagnostics.js';
 import {createObjectLayer, OBJECTS_MIN_ZOOM} from './map/layer.js';
@@ -348,10 +348,12 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const close = () => map.closePopup();
     const at = contour || {kind: 'circle', ...point};
     const acts = E.activitiesOf(quest);
-    const owner = contour ? formOwner() : null;
+    const owner = formOwner();
     const box = h('div', {class: 'ed-place-menu'},
       h('b', {}, drawn ? t('ed.menu.title-drawn') : contour ? t('ed.menu.title-contour') : t('ed.menu.title')),
-      owner ? h('button', {type: 'button', class: 'button primary', onclick: () => { close(); owner.set({...owner.place, ...contour}); }}, t('ed.menu.replace', owner.title)) : null,
+      owner && contour ? h('button', {type: 'button', class: 'button primary', onclick: () => { close(); owner.set({...owner.place, ...contour}); }}, t('ed.menu.replace', owner.title)) : null,
+      // the selected zone / character / task moves here as a circle (its radius kept) — the point twin of «по контуру»
+      owner && !contour ? h('button', {type: 'button', class: 'button primary', onclick: () => { close(); owner.set(placeAtPoint(owner.place, point)); }}, t('ed.menu.move-here', owner.title)) : null,
       h('button', {type: 'button', class: 'button', onclick: () => { close(); addZone({...at}); }}, t('ed.menu.zone')),
       h('button', {type: 'button', class: 'button', onclick: () => { close(); addChar(point, contour ? {...contour} : null); }}, t('ed.menu.char')),
       h('button', {type: 'button', class: 'button', onclick: e => { e.stopPropagation(); classMenu(latlng, at); }}, t('ed.menu.item')),
@@ -1929,6 +1931,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         const zid = selected.slice(5); done(); const z = (quest.zones || []).find(x => x.id === zid);
         if (z) updateZone(zid, {place: {...z.place, ...contour}});
       }}, t('ed.obj.zone-n-contour')) : null,
+      // a point object (a bench, a tree): the selected zone / character / task moves onto it as a circle
+      !contour && formOwner() ? h('button', {type: 'button', class: 'button', onclick: () => { const ow = formOwner(); done(); ow.set(placeAtPoint(ow.place, point)); }},
+        t('ed.obj.owner-point', formOwner().title)) : null,
       contour ? null : h('small', {}, t('ed.obj.no-contour')),
       h('button', {type: 'button', class: 'button', onclick: () => { done(); renderProps(); }}, t('ed.obj.close')),
     ].filter(Boolean);
