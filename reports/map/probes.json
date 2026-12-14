@@ -155,7 +155,7 @@
     "dialog": "Страж: Стой!\n\nЯ свой\nУйти",
     "toolbox": 20,
     "library": 1,
-    "itemFlyout": 54,
+    "itemFlyout": 57,
     "logicFull": 1,
     "logicFullAfterEsc": 0,
     "logicCopy": true,
@@ -195,7 +195,7 @@
   },
   "editor": {
     "codeChars": 267,
-    "blocks": 202,
+    "blocks": 205,
     "playing": "#lab",
     "findings": []
   },
@@ -206,7 +206,7 @@
     "pmap": {
       "normal": {
         "street": 3,
-        "place": 5
+        "place": 4
       },
       "me": 1,
       "tools": 2,
