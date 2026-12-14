@@ -146,7 +146,7 @@ function askStrip(view, opts) {
   const words = n > 1 ? t(few ? 'play.askbar.few' : 'play.askbar.many', n) : (q.text.length > 90 ? `${q.text.slice(0, 88).trimEnd()}…` : q.text);
   return h('div', {class: 'ph-askbar', role: 'status'},
     h('span', {class: 'ph-askbar-text'}, list.length === 1 && q.from ? [withPic(q.from.icon, q.from.title), ': '] : '❓ ', words),
-    h('button', {type: 'button', class: 'button primary', onclick: () => opts.onTab?.('now')}, t('play.askbar.answer')));
+    h('button', {type: 'button', class: 'button primary', onclick: () => opts.onTab?.('now')}, (list.length === 1 && q.button) || t('play.askbar.answer')));
 }
 
 /**
