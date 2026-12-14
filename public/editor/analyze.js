@@ -256,7 +256,7 @@ export function logicFindings(quest, code) {
     if (name === 'talk' && typeof a0 === 'string' && chars.has(a0) && !(quest.characters || []).find(c => c.id === a0)?.dialog?.trim()) add('error', 'an.no-dialog', {char: a0});
     if (name === 'moveTo' && typeof lit(n.arguments[1]) === 'string' && !nodes.has(lit(n.arguments[1])) && !zones.has(lit(n.arguments[1]))) add('error', 'an.open-no-step', {step: lit(n.arguments[1])});
     if (name === 'isNear' && typeof a0 === 'string' && !objects.has(a0)) add('error', 'an.no-object', {obj: a0});
-    if ((name === 'enableCommand' || name === 'disableCommand') && typeof a0 === 'string') {
+    if ((name === 'enableCommand' || name === 'disableCommand' || name === 'setCommand') && typeof a0 === 'string') {
       const o = objects.get(a0); const cmd = lit(n.arguments[1]);
       if (!o) add('error', 'an.no-object', {obj: a0});
       else if (typeof cmd === 'string' && cmd !== 'take' && !o.commands?.some(c => c.id === cmd)) add('error', 'an.no-command', {obj: a0, command: cmd});

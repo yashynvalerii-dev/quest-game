@@ -288,6 +288,15 @@ export function defineGameBlocks(Blockly, js, ctx) {
   b => `enableCommand(${slotCode(b, 'OBJ')}, ${slotCode(b, 'CMD')});\n`);
   charBlock('qg_disable_cmd', b => { b.appendValueInput('CMD').appendField(t('blk.qg_disable_cmd')); b.appendValueInput('OBJ').appendField(t('blk.at')); b.setInputsInline(true); },
   b => `disableCommand(${slotCode(b, 'OBJ')}, ${slotCode(b, 'CMD')});\n`);
+  // D-078: one block, three states — available / unavailable with a reason (grey, the reason next to it) / hidden
+  charBlock('qg_set_cmd', b => { b.appendValueInput('CMD').appendField(t('blk.qg_set_cmd')); b.appendValueInput('OBJ').appendField(t('blk.at'));
+    b.appendDummyInput().appendField(new Blockly.FieldDropdown(['on', 'off', 'hidden'].map(k => [t(`blk.qg_set_cmd.${k}`), k])), 'STATE');
+    b.appendValueInput('WHY').appendField(t('blk.qg_set_cmd.why')); b.setInputsInline(true); },
+  b => {
+    const s = b.getFieldValue('STATE'), why = js.valueToCode(b, 'WHY', js.ORDER_NONE ?? 99);
+    const opts = s === 'on' ? '{enabled: true}' : s === 'hidden' ? '{hidden: true}' : `{enabled: false${why ? `, reason: ${why}` : ''}}`;
+    return `setCommand(${slotCode(b, 'OBJ')}, ${slotCode(b, 'CMD')}, ${opts});\n`;
+  });
   charBlock('qg_is_near', b => b.appendValueInput('OBJ').appendField(t('blk.qg_is_near')),
     b => [`isNear(${slotCode(b, 'OBJ')})`, js.ORDER_FUNCTION_CALL ?? 2], true, 'Boolean');
   charBlock('qg_target', b => b.appendDummyInput().appendField(t('blk.qg_target')), () => ['step', js.ORDER_ATOMIC ?? 0], true, null);
@@ -551,7 +560,7 @@ export function toolbox() {
       block('qg_hud_show'), block('qg_hud_hide'), block('qg_hud_color'), {kind: 'block', type: 'qg_hud_max', inputs: {N: shadowNum(100)}},
     ]},
     {kind: 'category', name: t('blk.cat.chars'), colour: String(COLOR.char), contents: [block('qg_pick_char'), 
-      block('qg_on_command'), block('qg_target'), block('qg_command_obj'), block('qg_is_near'), block('qg_show'), block('qg_hide'), block('qg_move_to'), block('qg_talk'), block('qg_on_dialog_end'),
+      block('qg_on_command'), block('qg_set_cmd'), block('qg_target'), block('qg_command_obj'), block('qg_is_near'), block('qg_show'), block('qg_hide'), block('qg_move_to'), block('qg_talk'), block('qg_on_dialog_end'),
       block('qg_enable_cmd'), block('qg_disable_cmd'), block('qg_invite_on'), block('qg_invite_off'),
     ]},
     {kind: 'category', name: t('blk.cat.minigames'), colour: '20', contents: [

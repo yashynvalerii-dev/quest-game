@@ -904,3 +904,10 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 
 .ph-field-prev { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .ph-field-prev small { color: #5d6b62; }
+
+/* D-078: an unavailable button — grey, the reason next to it; a tap nudges it (no action) */
+.ph-commands .button.is-off { background: #eceeea; color: #7a837d; border-color: #d4d8d2; box-shadow: none; cursor: not-allowed; }
+.ph-commands .button.is-off .ph-cmd-why { color: #8a5a00; font-size: .85em; }
+.ph-commands .button.is-nudge { animation: ph-nudge .3s ease; }
+@keyframes ph-nudge { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@media (prefers-reduced-motion: reduce) { .ph-commands .button.is-nudge { animation: none; outline: 2px solid #c98a00; } }

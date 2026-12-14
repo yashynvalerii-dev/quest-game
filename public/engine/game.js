@@ -378,6 +378,7 @@ export function apply(quest, prev, event) {
         // a zone's button (D-049): presence checked again at the press, with the same rules as the engine's «inside»
         const zs = st.zones?.[obj] || {};
         const cmd = zone.commands?.find(c => c.id === cmdId);
+        if (cmd && commandReason(st, obj, cmdId) !== null) { refuse('command-off'); break; }
         if (!cmd || !commandOn(quest, st, obj, cmdId)) { refuse('no-such-command'); break; }
         if (!zs.inside || zs.off || !zoneShown(quest, st, obj)) { refuse('not-inside'); break; }
         if (zs.locked) { refuse('locked'); break; }
@@ -399,6 +400,7 @@ export function apply(quest, prev, event) {
         break;
       }
       const cmd = (char || item).commands?.find(c => c.id === cmdId);
+      if (cmd && commandReason(st, obj, cmdId) !== null) { refuse('command-off'); break; }
       if (!cmd || !commandOn(quest, st, obj, cmdId)) { refuse('no-such-command'); break; }
       if (char && !(charShown(quest, st, obj) && st.chars?.[obj]?.inside)) { refuse('not-near'); break; }
       if (item && st.items?.[obj]?.at !== 'player') { refuse('not-carried'); break; }
@@ -1062,6 +1064,18 @@ export function apply(quest, prev, event) {
       },
       enableCommand: (o, c) => { checkCommand(o, c); (st.cmds ??= {})[`${o}>${c}`] = true; },
       disableCommand: (o, c) => { checkCommand(o, c); (st.cmds ??= {})[`${o}>${c}`] = false; },
+      // D-078 (owner 14.12): three states of a button — hidden / shown unavailable with a reason / available. Unavailable,
+      // it stays grey with the reason next to it («Взломать · нужен декодер»): the player sees the action exists and what
+      // it lacks (disabled actions with a reason, as RPG menus do); {enabled: true} makes it available and drops the reason
+      setCommand: (o, c, opts) => {
+        checkCommand(o, c);
+        if (!opts || typeof opts !== 'object') throw new Error('setCommand: options {enabled, reason} or {hidden: true}');
+        const k = `${o}>${c}`;
+        if (opts.hidden === true) (st.cmds ??= {})[k] = false;
+        else if (opts.enabled === true) (st.cmds ??= {})[k] = true;
+        else if (opts.enabled === false) (st.cmds ??= {})[k] = {why: String(opts.reason ?? '').trim().slice(0, COMMAND_REASON_LIMIT)};
+        else throw new Error('setCommand: say enabled: true / false or hidden: true');
+      },
       // K3 zones and time
       // «уровни» on one ground (owner 2026-12-06): a zone switched off never fires; on again → the next fix decides
       // D-055: the invitation (badge on «Сейчас», tappable map spot) of a zone or a character, on / off by the scenario
@@ -1265,11 +1279,18 @@ export const charPlace = (quest, st, id) => st.chars?.[id]?.place || characterOf
 export const charShown = (quest, st, id) => st.chars?.[id]?.shown ?? (characterOf(quest, id)?.visible !== false);
 export function commandOn(quest, st, obj, cmd) {
   const v = st.cmds?.[`${obj}>${cmd}`];
-  if (v !== undefined) return v;
+  if (v !== undefined) return v === true;
   if (cmd === TAKE) return itemDef(quest, st, obj)?.take !== false;
   const o = characterOf(quest, obj) || itemDef(quest, st, obj) || zoneDef(quest, obj);
   return o?.commands?.find(c => c.id === cmd)?.on !== false;
 }
+/** A button shown unavailable (D-078): its reason ('' — none given), or null — hidden or available. */
+export function commandReason(st, obj, cmd) {
+  const v = st.cmds?.[`${obj}>${cmd}`];
+  return v && typeof v === 'object' ? String(v.why ?? '') : null;
+}
+/** The longest reason of an unavailable button: one short line next to the button. */
+export const COMMAND_REASON_LIMIT = 60;
 /** The place a thing can lie at: a step's place or a zone (Free Play). */
 export const spotOf = (quest, id) => { const n = nodeOf(quest, id); return n ? n.place || {} : (quest.zones || []).find(z => z.id === id)?.place || null; };
 /** An item lying at a step's place, with the player inside that place (by the last GPS fix). */
@@ -1293,8 +1314,10 @@ export function targetsOf(quest, st, obj, kind) {
   return [...new Set(ids)].filter(id => id !== obj).map(id => titled(quest, st, id));
 }
 function commandsView(quest, st, obj, list) {
-  return (list || []).filter(c => commandOn(quest, st, obj, c.id))
-    .map(c => ({id: c.id, title: c.title, with: c.with || null, targets: c.with ? targetsOf(quest, st, obj, c.with) : []}));
+  return (list || []).filter(c => commandOn(quest, st, obj, c.id) || commandReason(st, obj, c.id) !== null).map(c => {
+    const off = commandReason(st, obj, c.id);
+    return {id: c.id, title: c.title, with: c.with || null, targets: c.with && off === null ? targetsOf(quest, st, obj, c.with) : [], ...(off !== null ? {off} : {})};
+  });
 }
 
 /** Everything the player screen needs ("Что сейчас"), derived from the state — never stored. */
@@ -1409,7 +1432,8 @@ export function viewOf(quest, st) {
           locked: Boolean(st.zones[z.id].locked), commands: commandsView(quest, st, z.id, z.commands)})),
       ...itemIds(quest, st).filter(id => itemNear(quest, st, id)).map(id => ({id, def: itemDef(quest, st, id) || {}}))
         .map(({id, def: i}) => ({id, kind: 'item', title: i.title || id, icon: i.icon || '📦', text: '', invite: true,
-          commands: commandOn(quest, st, id, TAKE) ? [{id: TAKE, title: null, with: null, targets: []}] : []})),
+          commands: commandOn(quest, st, id, TAKE) ? [{id: TAKE, title: null, with: null, targets: []}]
+            : commandReason(st, id, TAKE) !== null ? [{id: TAKE, title: null, with: null, targets: [], off: commandReason(st, id, TAKE)}] : []})),
     ],
     // K3: zones the player sees on the map (the organizer chose «видна игроку»)
     zones: (quest.zones || []).filter(z => st.zones?.[z.id]?.shown ?? z.visible).map(z => ({id: z.id, title: st.zones?.[z.id]?.title ?? z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside),
