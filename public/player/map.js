@@ -9,7 +9,7 @@ import {createObjectLayer} from '../map/layer.js';
 import {createTextLayer} from '../map/textlayer.js';
 import {realTexts, gameTexts} from '../map/text.js';
 import {byContour} from '../engine/arrival.js';
-import {playerPlaces, placeShapes, loadMapSettings, saveMapSettings, cleanMapSettings, SIZES, MAP_BUTTONS, MAP_DEFAULTS, REFOLLOW} from './mapdata.js';
+import {playerPlaces, placeShapes, loadMapSettings, saveMapSettings, cleanMapSettings, SIZES, ME_DIRS, ME_COLOURS, MAP_BUTTONS, MAP_DEFAULTS, REFOLLOW} from './mapdata.js';
 import {makeBasemap, allowedBasemaps, pickBasemap, NO_BASEMAP} from '../map/basemaps.js';
 import {addPoint, trailSegments, TRAIL_TAILS, TRAIL_COLOURS, TRAIL_STYLES} from './trail.js';
 import {createFogLayer} from '../map/foglayer.js';
@@ -168,6 +168,8 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
       check(settings.wake, t('pmap.wake'), v => change({wake: v}), t('pmap.wake-hint')),
       choice(t('pmap.refollow'), REFOLLOW.map(v => [v, v ? t('pmap.sec', v) : t('pmap.never')]), settings.refollow, v => change({refollow: v})),
       choice(t('pmap.size'), Object.keys(SIZES).map(k => [k, t(`pmap.size.${k}`)]), settings.size, k => change({size: k})),
+      choice(t('pmap.dir'), ME_DIRS.map(k => [k, t(`pmap.dir.${k}`)]), settings.dir, k => change({dir: k})),
+      choice(t('pmap.colour'), Object.keys(ME_COLOURS).map(k => [k, t(`pmap.colour.${k}`)]), settings.colour, k => change({colour: k})),
       ...(trailAllowed() ? [
         head(t('pmap.h.trail')),
         check(tr.on, t('pmap.trail'), v => setTrail({on: v}), trailShown() ? t('pmap.trail-hint') : t('pmap.trail-hidden')),
@@ -240,15 +242,23 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     edge.hidden = false;
   }
 
-  // D-063: the beam of the compass (Google / Apple Maps) instead of a small arrow; grey when the GPS fix is old
+  // The player's marker (owner 2026-12-14): the facing as a nose (as before D-063), the beam of Google / Apple Maps or a
+  // thin line — his choice in ⚙️, with the colour; grey and without facing when the GPS fix is old.
   function meIcon() {
     const s = Math.round(28 * SIZES[settings.size]);
-    const beam = Math.round(s * 2.6);
+    const box = Math.round(s * 2.6);
     const stale = isStale();
-    return L.divIcon({className: '', iconSize: [beam, beam], iconAnchor: [beam / 2, beam / 2],
-      html: `<div class="pmap-me-wrap${stale ? ' is-stale' : ''}" style="width:${beam}px;height:${beam}px">`
-        + (stale ? '' : `<svg class="pmap-beam" viewBox="-50 -50 100 100" style="transform:rotate(${Math.round(heading)}deg)"><defs><radialGradient id="pmb" cx="0" cy="0" r="50" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1c7ed6" stop-opacity=".55"/><stop offset="1" stop-color="#1c7ed6" stop-opacity="0"/></radialGradient></defs><path d="M0 0 L-22 -45 A50 50 0 0 1 22 -45 Z" fill="url(#pmb)"/></svg>`)
-        + `<div class="pmap-me" style="width:${s}px;height:${s}px"></div></div>`});
+    const c = ME_COLOURS[settings.colour] || ME_COLOURS.blue;
+    const rot = `transform:rotate(${Math.round(heading)}deg)`;
+    const r = 50 * s / box; // the dot's radius in the 100-unit box
+    const facing = stale ? '' : settings.dir === 'beam'
+      ? `<svg class="pmap-beam" viewBox="-50 -50 100 100" style="${rot}"><defs><radialGradient id="pmb" cx="0" cy="0" r="50" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="${c}" stop-opacity=".55"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></radialGradient></defs><path d="M0 0 L-22 -45 A50 50 0 0 1 22 -45 Z" fill="url(#pmb)"/></svg>`
+      : settings.dir === 'line'
+        ? `<svg class="pmap-beam" viewBox="-50 -50 100 100" style="${rot}"><line x1="0" y1="${-r}" x2="0" y2="-48" stroke="${c}" stroke-width="2.4" stroke-linecap="round"/></svg>`
+        : `<svg class="pmap-beam" viewBox="-50 -50 100 100" style="${rot}"><path d="M0 ${-(r + 9).toFixed(1)} L${(r * 0.55).toFixed(1)} ${-(r * 0.75).toFixed(1)} L${-(r * 0.55).toFixed(1)} ${-(r * 0.75).toFixed(1)} Z" fill="${c}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+    return L.divIcon({className: '', iconSize: [box, box], iconAnchor: [box / 2, box / 2],
+      html: `<div class="pmap-me-wrap${stale ? ' is-stale' : ''}" style="width:${box}px;height:${box}px">${facing}`
+        + `<div class="pmap-me" style="width:${s}px;height:${s}px;background:${stale ? '' : c};box-shadow:0 0 0 1px ${c}, 0 2px 6px rgba(0,0,0,.35)"></div></div>`});
   }
   const STALE_MS = 30000;
   const isStale = () => Boolean(fix && Number.isFinite(fix.at) && lastAt - fix.at > STALE_MS);
