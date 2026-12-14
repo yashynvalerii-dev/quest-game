@@ -286,6 +286,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     }
   }
   function closer(sp) {
+    if (sp.here) { say(t('pmap.spot.here', sp.title || sp.icon)); return; }
     const d = fix ? goalDistance(sp.place, fix) : null;
     say(d === null ? t('pmap.spot.no-gps') : d >= 1 ? t('pmap.spot.closer', sp.title || sp.icon, Math.round(d)) : t('pmap.spot.almost', sp.title || sp.icon));
   }
@@ -305,7 +306,11 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     if (sig === placesSig) return;
     placesSig = sig;
     zones.clearLayers();
-    drawSpots(spotList);
+    // owner 2026-12-14 (field test 3): a tap on any visible zone says how far it is, as for characters — zones without
+    // an invitation get a quiet tap target too (not a badge: nothing to press there)
+    const tapOnly = (view?.zones || []).filter(z => !spotList.some(x => x.key === `zone:${z.id}`) && Number.isFinite(z.place?.lat))
+      .map(z => ({key: `zone:${z.id}`, icon: '📍', title: z.title || '', place: z.place, ready: false, here: z.inside}));
+    drawSpots([...spotList, ...tapOnly]);
     // one way to draw a place and its GPS margin (dashed: where «inside» starts) — tasks, zones and characters alike
     const drawPlace = (place, opts) => {
       const edge = {pane: 'pmap-zones', color: opts.color, weight: 1.5, opacity: 0.9, fill: false, dashArray: '4 6', interactive: false};

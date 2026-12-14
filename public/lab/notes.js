@@ -32,6 +32,7 @@ export function noteWords(quest, st, n) {
   const last = n.type === 'message' ? [...(st?.diary || [])].reverse().find(d => d.kind === 'message')?.text ?? '' : '';
   const value = n.value === undefined || n.value === null ? '' : typeof n.value === 'string' ? nameOf(quest, n.value) : String(n.value);
   const said = n.type === 'activity-ended' && hasKey(`play.act.state.${n.value}`) ? t(`play.act.state.${n.value}`) : value;
+  if (n.type === 'answered' && n.value === 'left') return t('lab.note.ask-left', {id: n.node ?? ''}); // D-077
   return t(`lab.note.${n.type}`, {title: nameOf(quest, n.node), id: n.node ?? '', value: n.type === 'command' && value ? ` → ${value}` : said, text: last,
     points: n.points ?? '', reason: n.reason ?? '', kind: n.kind ?? '', attempts: n.attempts ?? '', cost: n.cost ?? '',
     message: `${n.message ?? ''}${n.type === 'script-error' && hasKey(`lab.why.${n.reason}`) ? ` — ${t(`lab.why.${n.reason}`)}` : ''}`});

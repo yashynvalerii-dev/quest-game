@@ -219,6 +219,9 @@ export function defineGameBlocks(Blockly, js, ctx) {
     action(type, b => b.appendValueInput('ZONE').appendField(t(`blk.${type}`)),
       b => `${api}(${slotCode(b, 'ZONE')});\n`);
   }
+  // owner 2026-12-14: the zone's name for the player («Тайник «Кварц»» instead of «Зона 15»)
+  action('qg_zone_title', b => { b.appendValueInput('ZONE').appendField(t('blk.qg_zone_title')); b.appendValueInput('TEXT').appendField(t('blk.qg_zone_title.as')); b.setInputsInline(true); },
+    b => `zoneTitle(${slotCode(b, 'ZONE')}, ${value(b, 'TEXT', "''")});\n`);
   // D-055: «звать игрока» on / off — the badge on «Сейчас» and the tappable map spot of a zone or a character
   action('qg_invite_on', b => b.appendValueInput('OBJ').appendField(t('blk.qg_invite_on')), b => `enableInvite(${slotCode(b, 'OBJ')});\n`);
   action('qg_invite_off', b => b.appendValueInput('OBJ').appendField(t('blk.qg_invite_off')), b => `disableInvite(${slotCode(b, 'OBJ')});\n`);
@@ -265,7 +268,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
     const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.fog); };
   }
   for (const type of ['qg_timer', 'qg_stop_timer', 'qg_time_left', 'qg_in_zone', 'qg_now', 'qg_zone_on', 'qg_zone_off', 'qg_zone_show', 'qg_zone_hide',
-    'qg_zone_state_set', 'qg_zone_state_is', 'qg_zone_lock', 'qg_zone_unlock', 'qg_zone_locked']) {
+    'qg_zone_state_set', 'qg_zone_state_is', 'qg_zone_lock', 'qg_zone_unlock', 'qg_zone_locked', 'qg_zone_title']) {
     const init = Blockly.Blocks[type].init; Blockly.Blocks[type].init = function () { init.call(this); this.setColour(COLOR.zone); };
   }
   // K4 — characters and commands (Wherigo Character / Commands)
@@ -559,7 +562,7 @@ export function toolbox() {
     {kind: 'category', name: t('blk.cat.zones'), colour: String(COLOR.zone), contents: [block('qg_pick_zone'), block('qg_pick_step'), 
       block('qg_on_enter'), block('qg_on_exit'), block('qg_on_item_in'), block('qg_on_item_out'), block('qg_event_item'), block('qg_in_zone'),
       block('qg_zone_on'), block('qg_zone_off'), block('qg_zone_show'), block('qg_zone_hide'), block('qg_invite_on'), block('qg_invite_off'),
-      block('qg_zone_state_set'), block('qg_zone_state_is'), block('qg_zone_lock'), block('qg_zone_unlock'), block('qg_zone_locked'),
+      block('qg_zone_title'), block('qg_zone_state_set'), block('qg_zone_state_is'), block('qg_zone_lock'), block('qg_zone_unlock'), block('qg_zone_locked'),
       block('qg_navigate'), block('qg_nav_off'), block('qg_distance'),
       {kind: 'block', type: 'qg_timer', inputs: {SEC: shadowNum(60)}}, block('qg_on_timer'), block('qg_stop_timer'), block('qg_time_left'), block('qg_now'),
     ]},

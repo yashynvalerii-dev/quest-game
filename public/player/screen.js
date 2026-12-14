@@ -286,7 +286,7 @@ function nowView(opts, kept) {
   // answers — the dialogue box of RPGs); its separate card waits under the question until it is answered
   const asking = new Set((view.asks || []).map(q => q.from?.id).filter(Boolean));
   for (const q of view.asks || []) {
-    out.push(h('div', {class: `ph-card ph-ask${q.from ? ' is-from' : ''}`}, q.from ? h('h3', {class: 'ph-speaker'}, withPic(q.from.icon, q.from.title)) : h('h3', {}, t('play.ask')), q.text ? gameText(q.text) : null,
+    out.push(h('div', {class: `ph-card ph-ask${q.from ? ' is-from' : ''}`}, q.from ? h('h3', {class: 'ph-speaker'}, withPic(q.from.icon, q.from.title)) : q.place ? h('h3', {class: 'ph-speaker'}, withPic('📍', q.place.title)) : h('h3', {}, t('play.ask')), q.text ? gameText(q.text) : null,
       h('div', {class: 'ph-options'}, q.options.map((o, i) => h('button', {type: 'button', class: 'button',
         onclick: () => act({type: 'answer', ask: q.id, option: i})}, o)))));
   }
