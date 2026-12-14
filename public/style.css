@@ -602,6 +602,7 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .plan-step.is-now .plan-mark { background: var(--accent); border-color: var(--accent); color: #14231c; }
 .plan-step.is-now strong { color: var(--accent); }
 .plan-step.is-idea { opacity: .7; }
+.plan-step.is-later { opacity: .8; }
 
 /* The player's map in the phone (Э2 step 3); --pm-scale — the player's size setting */
 .ph-body.is-map { padding: 0; overflow: hidden; }

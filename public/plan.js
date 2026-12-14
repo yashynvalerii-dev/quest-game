@@ -3,7 +3,7 @@
 import {t} from './i18n.js';
 import plan from './locales/ru-plan.js';
 
-const MARK = {done: '✓', now: '▶', next: '○', idea: '·'};
+const MARK = {done: '✓', now: '▶', next: '○', later: '◌', idea: '·'};
 
 export function renderPlan(list, steps = plan) {
   list.textContent = '';
