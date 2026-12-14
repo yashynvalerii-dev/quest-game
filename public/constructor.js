@@ -823,6 +823,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         ' ', t('ed.item.take')),
       h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(it.hidden), onchange: e => up({hidden: e.target.checked || undefined}, true)}),
         ' ', t('ed.item.hidden')),
+      wearEditor(it, up),
       commandsEditor(it.commands, (next, re) => up({commands: next}, re)),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.class.instances', mine.length)),
         h('small', {}, mine.length ? mine.map(i => `${i.title || it.title} — ${itemWhereText(i)}`).join('; ') : t('ed.class.none')),
@@ -832,6 +833,27 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         selected = null; apply({...quest, items: list.filter(i => i.id !== id && i.of !== id)}, {props: true});
       }}, mine.length ? t('ed.class.delete-all', mine.length) : t('ed.class.delete'))),
     ];
+  }
+  // D-079: where the thing is worn (the paper doll — «в руку» for now) and the sensor it carries, for any universe:
+  // a detector of anomalies, a dowsing rod, a metal detector — the scenarist names the zones' tag, the range, the word
+  function sensorTags() { return [...new Set([...(quest.zones || []).map(z => z.sense), ...(quest.items || []).map(i => i.sensor?.tag)].filter(Boolean))]; }
+  function wearEditor(it, up) {
+    const s = it.sensor;
+    const setS = patch => { const next = {...(s || {tag: t('ed.sensor.tag-default'), range: 150}), ...patch};
+      for (const k of Object.keys(next)) if (next[k] === undefined || next[k] === '') delete next[k]; up({sensor: next}, true); };
+    const tags = `ed-sense-tags-${it.id}`;
+    return h('div', {class: 'ed-field'}, h('span', {}, t('ed.wear')), h('small', {}, t('ed.wear-hint')),
+      h('select', {onchange: e => up({wear: e.target.value || undefined, ...(e.target.value ? {} : {sensor: undefined})}, true)},
+        h('option', {value: '', selected: !it.wear}, t('ed.wear.none')), h('option', {value: 'hand', selected: it.wear === 'hand'}, t('ed.wear.hand'))),
+      it.wear === 'hand' ? h('label', {class: 'ed-check'}, h('input', {type: 'checkbox', checked: Boolean(s), onchange: e => (e.target.checked ? setS({}) : up({sensor: undefined}, true))}), ' ', t('ed.sensor.on')) : null,
+      it.wear === 'hand' && s ? h('div', {class: 'ed-sensor'},
+        h('small', {}, t('ed.sensor.hint')),
+        h('datalist', {id: tags}, sensorTags().map(x => h('option', {value: x}))),
+        h('label', {}, t('ed.sensor.tag'), ' ', h('input', {value: s.tag, list: tags, maxlength: '30', onchange: e => setS({tag: e.target.value.trim() || t('ed.sensor.tag-default')})})),
+        h('label', {}, t('ed.sensor.range'), ' ', h('input', {type: 'number', min: '5', max: '2000', step: '5', value: String(s.range), onchange: e => setS({range: Math.max(5, Math.min(2000, Number(e.target.value) || 150))})}), ' м'),
+        h('label', {}, t('ed.sensor.label'), ' ', h('input', {value: s.label || '', maxlength: '24', placeholder: t('ed.sensor.label-ph'), onchange: e => setS({label: e.target.value.trim() || undefined})})),
+        h('label', {}, t('ed.sensor.sound'), ' ', h('select', {onchange: e => setS({sound: e.target.value === 'click' ? undefined : e.target.value})},
+          ['click', 'beep', 'none'].map(v => h('option', {value: v, selected: (s.sound || 'click') === v}, t(`ed.sensor.sound.${v}`)))))) : null);
   }
   function instancePanel(it) {
     const list = quest.items || [];
@@ -911,6 +933,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       field(t('ed.zone.text'), h('textarea', {rows: 3, maxlength: String(LIMITS.text), value: z.text || '', oninput: e => updateZone(id, {text: e.target.value || undefined}, false)}), t('ed.zone.text-hint')),
       h('label', {class: 'ed-check', title: t('ed.zone.alert-hint')}, h('input', {type: 'checkbox', checked: Boolean(z.alert), onchange: e => updateZone(id, {alert: e.target.checked || undefined})}),
         ' ', t('ed.zone.alert')),
+      // D-079: what a sensor in hand feels here — the tag the scenarist names (аномалия, магия, клад…)
+      field(t('ed.zone.sense'), h('span', {}, h('datalist', {id: `ed-zone-sense-${id}`}, sensorTags().map(x => h('option', {value: x}))),
+        h('input', {value: z.sense || '', list: `ed-zone-sense-${id}`, maxlength: '30', placeholder: t('ed.zone.sense-ph'), onchange: e => updateZone(id, {sense: e.target.value.trim() || undefined})})), t('ed.zone.sense-hint')),
       commandsEditor(z.commands, (next, re) => updateZone(id, {commands: next}, re)),
       zoneStatesEditor(z),
       h('p', {class: 'ed-note'}, t('ed.zone.how')),
@@ -1095,14 +1120,18 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     };
     const ruleCell = (k, c) => {
       const r = ruleOf(k, c.id);
-      const kind = r === undefined ? '' : typeof r === 'object' ? 'off' : r;
+      const kind = r === undefined ? '' : typeof r === 'object' ? (r.hand !== undefined ? 'hand' : 'off') : r;
+      const handable = (quest.items || []).filter(i => !i.of && i.wear === 'hand');
       return h('td', {},
         h('select', {'aria-label': `${c.title} · ${t(`blk.zstate.${k}`)}`, onchange: e => {
           const v = e.target.value;
-          setRule(k, c.id, v === '' ? undefined : v === 'off' ? {off: ''} : v);
-        }}, ['', 'on', 'off', 'hidden'].map(v => h('option', {value: v, selected: kind === v}, t(`ed.zst.rule.${v || 'default'}`)))),
-        kind === 'off' ? h('input', {value: r.off || '', maxlength: String(COMMAND_REASON_LIMIT), placeholder: t('ed.zst.reason'), 'aria-label': t('ed.zst.reason'),
-          onchange: e => setRule(k, c.id, {off: e.target.value.trim()})}) : null);
+          setRule(k, c.id, v === '' ? undefined : v === 'off' ? {off: ''} : v === 'hand' ? {hand: handable[0]?.id || '', off: ''} : v);
+        }}, ['', 'on', 'off', 'hidden', ...(handable.length || kind === 'hand' ? ['hand'] : [])].map(v => h('option', {value: v, selected: kind === v}, t(`ed.zst.rule.${v || 'default'}`)))),
+        // D-079: available only with this thing (or class) in hand; else grey with the reason
+        kind === 'hand' ? h('select', {'aria-label': t('ed.zst.hand'), onchange: e => setRule(k, c.id, {...r, hand: e.target.value})},
+          handable.map(i => h('option', {value: i.id, selected: r.hand === i.id}, `${i.icon || '📦'} ${i.title || i.id}`))) : null,
+        kind === 'off' || kind === 'hand' ? h('input', {value: r.off || '', maxlength: String(COMMAND_REASON_LIMIT), placeholder: t('ed.zst.reason'), 'aria-label': t('ed.zst.reason'),
+          onchange: e => setRule(k, c.id, {...(r.hand !== undefined ? {hand: r.hand} : {}), off: e.target.value.trim()})}) : null);
     };
     return h('div', {class: 'ed-field'}, h('span', {}, t('ed.zst.title')), h('small', {}, t('ed.zst.hint')),
       h('table', {class: 'ed-zstates'},

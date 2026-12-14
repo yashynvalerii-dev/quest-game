@@ -20,6 +20,7 @@ export const EVENT_BLOCKS = Object.freeze({
   qg_on_finish: {api: 'onFinish', step: false},
   qg_on_get: {api: 'onGet', item: true},   // K2
   qg_on_lose: {api: 'onLose', item: true},
+  qg_on_hand: {api: 'onHand', item: true}, // D-079: took a thing in hand / put it away (the handler gets it, or null)
   qg_on_answer: {api: 'onAnswer', ask: true}, // «вопрос игроку с вариантами»: the handler gets the answer
   qg_on_enter: {api: 'onEnter', zone: true},  // K3
   qg_on_exit: {api: 'onExit', zone: true},
@@ -354,6 +355,8 @@ export function defineGameBlocks(Blockly, js, ctx) {
     b.appendValueInput('ITEM').appendField(t('blk.of-obj')); b.appendValueInput('VALUE').appendField('='); b.setInputsInline(true); },
   b => `setProp(${item(b)}, ${slotCode(b, 'PROP')}, ${value(b, 'VALUE', 'null')});\n`);
   reporter('qg_has', b => b.appendValueInput('ITEM').appendField(t('blk.qg_has')), 'Boolean', b => [`has(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
+  // D-079: «в руке» — this thing or a thing of this class is in the player's hand
+  reporter('qg_in_hand', b => b.appendValueInput('ITEM').appendField(t('blk.qg_in_hand')), 'Boolean', b => [`inHand(${item(b)})`, js.ORDER_FUNCTION_CALL ?? 2]);
   reporter('qg_prop', b => { b.appendValueInput('PROP').appendField(t('blk.qg_prop'));
     b.appendValueInput('ITEM').appendField(t('blk.of-obj')); b.setInputsInline(true); }, null,
   b => [`prop(${item(b)}, ${slotCode(b, 'PROP')})`, js.ORDER_FUNCTION_CALL ?? 2]);
@@ -478,7 +481,7 @@ export function defineGameBlocks(Blockly, js, ctx) {
     },
   };
   js.forBlock.qg_pure = b => { const n = b.getFieldValue('FN'); return n ? `pure(${quote(js.getProcedureName?.(n) ?? n)});\n` : ''; };
-  for (const type of ['qg_item', 'qg_give', 'qg_take', 'qg_place', 'qg_set_prop', 'qg_has', 'qg_prop', 'qg_title', 'qg_backpack', 'qg_on_get', 'qg_on_lose',
+  for (const type of ['qg_item', 'qg_give', 'qg_take', 'qg_place', 'qg_set_prop', 'qg_has', 'qg_in_hand', 'qg_on_hand', 'qg_prop', 'qg_title', 'qg_backpack', 'qg_on_get', 'qg_on_lose',
     'qg_spawn', 'qg_spawn_do', 'qg_destroy', 'qg_template_of', 'qg_set_look', 'qg_look', 'qg_item_hidden', 'qg_count_of', 'qg_take_of', 'qg_take_of_do', 'qg_items_in', 'qg_items_of', 'qg_prop_names']) paint(type);
 }
 
@@ -590,7 +593,7 @@ export function toolbox() {
     ]},
     {kind: 'category', name: t('blk.cat.items'), colour: String(COLOR.item), contents: [block('qg_pick_cls'), 
       withItem('qg_give'), withItem('qg_take'), withItem('qg_place'), {kind: 'block', type: 'qg_set_prop', inputs: {VALUE: shadowNum(0)}},
-      withItem('qg_has'), block('qg_prop'), withItem('qg_title'), withItem('qg_set_look', {VALUE: shadowText('Шестерёнка')}), withItem('qg_look'), withItem('qg_item_hidden'), block('qg_count_of'), {kind: 'block', type: 'qg_take_of', inputs: {N: shadowNum(3)}}, {kind: 'block', type: 'qg_take_of_do', inputs: {N: shadowNum(3)}}, block('qg_item'), block('qg_backpack'), block('qg_items_in'), block('qg_items_of'), block('qg_prop_names'), block('qg_on_get'), block('qg_on_lose'),
+      withItem('qg_has'), withItem('qg_in_hand'), block('qg_prop'), withItem('qg_title'), withItem('qg_set_look', {VALUE: shadowText('Шестерёнка')}), withItem('qg_look'), withItem('qg_item_hidden'), block('qg_count_of'), {kind: 'block', type: 'qg_take_of', inputs: {N: shadowNum(3)}}, {kind: 'block', type: 'qg_take_of_do', inputs: {N: shadowNum(3)}}, block('qg_item'), block('qg_backpack'), block('qg_items_in'), block('qg_items_of'), block('qg_prop_names'), block('qg_on_get'), block('qg_on_lose'), block('qg_on_hand'),
       block('qg_spawn'), block('qg_spawn_do'), withItem('qg_destroy'), withItem('qg_template_of'),
     ]},
     {kind: 'sep'},

@@ -5,14 +5,14 @@
 import {h} from './ui/h.js';
 import {t} from './i18n.js';
 import {sharedCloud, PARTY_CODE_RE} from './cloud.js';
-import {newGame, apply, viewOf} from './engine/game.js';
+import {newGame, apply, viewOf, sensorReading} from './engine/game.js';
 import {renderPlayerScreen} from './player/screen.js';
 import {createPlayerMap} from './player/map.js';
 import {invitesOf, badgeStep, EMPTY_BADGE, INVITE_VIBRATION} from './player/invites.js';
 import {hintStep, badgeBreath} from './player/hints.js';
 import {startCompass, compassHeading, onHeading} from './ui/compass.js';
 import {playSound, unlockOnTouch} from './ui/sounds.js';
-import {UI_SOUNDS, DETECTOR_SOUND} from './engine/sounds.js';
+import {UI_SOUNDS, DETECTOR_SOUND, SENSOR_SOUND_FILES, sensorClickMs} from './engine/sounds.js';
 import {beepMs} from './engine/nav.js';
 import {PING_KINDS, PING_TTL_MS, PING_EVERY_MS, TEAMS, visibleMembers} from './party/team.js';
 import {distanceM} from './engine/v2.js';
@@ -201,6 +201,7 @@ export function playView(root, {leaflet}) {
       }, error => record('play.gps', {code: error.code}), {enableHighAccuracy: true, maximumAge: 1000, timeout: 15000});
     }
     timer = setInterval(() => { dispatch({type: 'tick'}, {quiet: true}); detector(); }, 1000);
+    sensorTimer = setInterval(sensorClicks, 100); // D-079: the sensor in hand clicks faster nearer
     paint();
     syncWake();
   }
@@ -209,6 +210,7 @@ export function playView(root, {leaflet}) {
     if (watchId !== null) navigator.geolocation?.clearWatch(watchId);
     watchId = null;
     clearInterval(timer); timer = null;
+    clearInterval(sensorTimer); sensorTimer = null;
     wake?.release?.().catch(() => {}); wake = null;
     clearInterval(batteryTimer); batteryTimer = null;
     window.removeEventListener('online', onOnline); window.removeEventListener('offline', onOffline);
@@ -232,6 +234,17 @@ export function playView(root, {leaflet}) {
       : n.type === 'refused' && !['not-inside', 'finished'].includes(n.reason) ? 'refused' : null).filter(Boolean);
     const pick = ['refused', 'got', 'popup', 'ask', 'lost'].find(k => kinds.includes(k));
     if (pick) playSound(UI_SOUNDS[pick]);
+  }
+  // D-079: clicks of the sensor in hand — only while the game is on screen (foreground-only, D-078); the rate follows the
+  // reading the engine gives (smoothstep of the distance), the same playSound as every interface sound
+  let sensorTimer = null, lastClick = 0;
+  function sensorClicks() {
+    if (!st || document.visibilityState !== 'visible') return;
+    const r = sensorReading(quest, st, Date.now()); // cheap: no whole view ten times a second
+    const ms = r ? sensorClickMs(r.value) : null;
+    const file = r ? SENSOR_SOUND_FILES[r.sound] : null;
+    if (!ms || !file) return;
+    if (performance.now() - lastClick >= ms) { lastClick = performance.now(); playSound(file); }
   }
   function detector() {
     const nav = st ? viewOf(quest, st).nav : null;
@@ -303,7 +316,7 @@ export function playView(root, {leaflet}) {
     renderPlayerScreen(phone, {view, diary: st.diary, scenarioRev: publish?.rev, now: Date.now(), online: navigator.onLine, queued: 0, tab, onTab: k => { tab = k; paint(); },
       badges: {now: inv.count}, unseen: inv.state.unseen, hints: view.tabHints, hintStyles: view.tabHintStyles, glow: hs.glow, hintAge: hs.age,
       badgeAge: breath.since != null ? {now: Date.now() - breath.since} : {},
-      onAction: ev => dispatch(ev), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools, field: field ? fieldTools : null,
+      onAction: ev => dispatch(ev), onRedraw: () => paint(), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools, field: field ? fieldTools : null,
       onMapShown: async () => {
         if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest, onFollow: () => paint(), onSettings: () => { syncWake(); paint(); }, onOpenNow: () => { tab = 'now'; paint(); }}); }
         pmap.resize();

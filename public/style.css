@@ -920,3 +920,26 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .ed-zprev-tabs .button.is-on { background: #1f6f43; color: #fff; }
 .ed-zprev-phone { color: #1d2a22; text-align: left; width: min(380px, 92vw); max-height: 60vh; background: #f4f6f3; border-radius: 16px; flex: none; }
 .ed-zprev-note { color: #fff; max-width: min(380px, 92vw); text-align: center; }
+
+/* D-079: the hand slot of the backpack, the device plaque, the device unfolded over the screen */
+.ph-hand { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 10px; margin: 0 0 10px; border: 2px dashed #c7cec5; border-radius: 12px; background: #f7f9f6; }
+.ph-hand.is-held { border-style: solid; border-color: #1f6f43; background: #eef6f0; }
+.ph-hand-slot { font-size: 28px; width: 44px; text-align: center; }
+.ph-hand-what { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.ph-hand-what small { color: #5d6b62; }
+.ph-hand-acts { display: flex; gap: 6px; flex-wrap: wrap; width: 100%; }
+.ph-hand-acts .button { flex: 1; }
+.ph-in-hand { color: #1f6f43; font-weight: 600; }
+.ph-ind.is-device { cursor: pointer; font: inherit; text-align: left; border: 1px solid #1f6f43; }
+.ph-device { position: absolute; inset: 0; z-index: 30; display: flex; flex-direction: column; gap: 14px; padding: 14px; background: #10201a; color: #e8f3ec; overflow: auto; }
+.ph-device-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ph-device-read { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 0; }
+.ph-device-read strong { font-size: 64px; line-height: 1; font-variant-numeric: tabular-nums; }
+.ph-device-read small { font-size: 16px; color: #9fc9b0; }
+.ph-device-bar { width: 100%; height: 18px; background: #23392f; border-radius: 9px; overflow: hidden; }
+.ph-device-bar i { display: block; height: 100%; background: #7fe0a0; transition: width .4s ease; }
+.ph-device-acts { display: flex; flex-direction: column; gap: 8px; }
+.ph-device-acts .button { min-height: 64px; font-size: 20px; width: 100%; }
+.ph-device-hint { text-align: center; color: #9fc9b0; }
+.ph-device-put { margin-top: auto; }
+.ph-bag .button, .ph-hand .button { min-height: 40px; color: #14231c; border-color: #cfd6cf; background: #fff; }

@@ -65,8 +65,11 @@ function movesOf(quest, st) {
   const go = (label, p) => moves.push({label, events: [1, 2, 3, 4].map(() => ({type: 'gps', lat: p.lat, lon: p.lon, accuracy: 3}))});
   for (const c of view.chars || []) if (!c.near && Number.isFinite(c.place?.lat)) go(`подойти к ${c.id}`, byContour(c.place) ? pointIn(c.place.shape, c.place) : c.place);
   for (const it of view.onMap || []) go(`подойти к предмету ${it.id}`, byContour(it.place) ? pointIn(it.place.shape, it.place) : it.place);
+  // D-079: take a thing in hand (a scenario may need it in hand), put it away
+  for (const it of view.bag || []) if (it.wear === 'hand' && !it.inHand) moves.push({label: `взять в руку ${it.id}`, events: [{type: 'hand', item: it.id}]});
+  if (view.hand) moves.push({label: `убрать из руки ${view.hand.id}`, events: [{type: 'hand', item: null}]});
   for (const o of [...(view.near || []), ...(view.bag || [])]) {
-    for (const c of o.commands || []) {
+    for (const c of (o.commands || []).filter(x => !('off' in x))) {
       if (!c.with) moves.push({label: `${o.id}: ${c.id}`, events: [{type: 'command', obj: o.id, command: c.id}]});
       else for (const x of c.targets) moves.push({label: `${o.id}: ${c.id} → ${x.id}`, events: [{type: 'command', obj: o.id, command: c.id, with: x.id}]});
     }

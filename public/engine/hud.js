@@ -54,6 +54,8 @@ export function hudShown(item, now) {
   const low = Number.isFinite(item.low) && Number.isFinite(n) && n < item.low;
   const clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
   if (item.show === 'bool') return {text: v ? '✓' : '✗', low};
+  // D-079: a sensor in hand — «72%» with a bar; no fresh GPS — «нет GPS» is the screen's word (value null → «—»)
+  if (item.show === 'percent') return Number.isFinite(n) && v !== null ? {text: `${Math.round(n)}%`, ratio: Math.max(0, Math.min(1, n / 100)), low} : {text: '—', low};
   if (item.show === 'text') return {text: v === null || v === undefined ? '—' : String(Array.isArray(v) ? v.join(', ') : v), low};
   const text = v === null || v === undefined || !Number.isFinite(n) ? '—' : item.clock ? clock(n) : String(Math.round(n * 100) / 100);
   if (item.show === 'bar' && Number.isFinite(item.max)) return {text: `${text} / ${item.clock ? clock(item.max) : item.max}`, ratio: Math.max(0, Math.min(1, (n || 0) / item.max)), low};
