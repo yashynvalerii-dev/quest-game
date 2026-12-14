@@ -117,6 +117,7 @@ export function fieldMarkdown(log, {quest, st, name = '', version = '', now = Da
   const out = [`# Полевой отчёт: ${log.title || log.questId} (${log.questId})`, '',
     `Сайт ${version || log.version} · игра ${log.code || '—'} · прохождение ${st?.run || 'на игрока'} · отчёт v${log.v} · время — Берлин`,
     `Телефон: ${[log.device?.model, log.device?.os, log.device?.browser].filter(Boolean).join(' · ') || 'неизвестно'}`,
+    `Соглашение игрока: ${log.agreement ? `${log.agreement.v}, принято ${new Date(log.agreement.at).toISOString()}` : '—'}`,
     `Начало ${new Date(log.startedAt).toISOString()} · снято ${new Date(now).toISOString()} · длится ${mins(now - log.startedAt)}`, '',
     '## GPS', '',
     `- Отметок: ${g.n}; средняя точность ±${g.n ? Math.round(g.sum / g.n) : '—'} м, худшая ±${g.max} м`,

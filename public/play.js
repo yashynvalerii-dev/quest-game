@@ -12,6 +12,7 @@ import {invitesOf, badgeStep, EMPTY_BADGE, INVITE_VIBRATION} from './player/invi
 import {hintStep, badgeBreath} from './player/hints.js';
 import {startCompass, compassHeading, onHeading} from './ui/compass.js';
 import {playSound, unlockOnTouch} from './ui/sounds.js';
+import {accepted, accept, AGREEMENT_BOXES} from './agreements.js';
 import {UI_SOUNDS, DETECTOR_SOUND, SENSOR_SOUND_FILES, sensorClickMs} from './engine/sounds.js';
 import {beepMs} from './engine/nav.js';
 import {PING_KINDS, PING_TTL_MS, PING_EVERY_MS, TEAMS, visibleMembers} from './party/team.js';
@@ -49,6 +50,7 @@ export function playView(root, {leaflet}) {
     if (field?.v === FIELD.v && field.questId === quest.id) addEvent(field, 'resume');
     else {
       field = newFieldLog({questId: quest.id, title: meta?.title || quest.title, code, version: verText(), device: deviceFromUserAgent(navigator.userAgent)});
+      field.agreement = accepted('player'); // D-083: named in the report
       addEvent(field, 'start', {online: navigator.onLine, vibrate: typeof navigator.vibrate === 'function'});
       navigator.userAgentData?.getHighEntropyValues?.(['model', 'platformVersion', 'fullVersionList'])
         .then(v => { field.device = deviceFromUserAgent(navigator.userAgent, v); }).catch(() => {});
@@ -90,6 +92,7 @@ export function playView(root, {leaflet}) {
       addEvent(field, 'restart', {run: st.run || '', rev: publish?.rev || ''});
       try { localStorage.setItem(`${fieldKey()}.prev`, JSON.stringify(field)); } catch { /* full: the past one is not kept */ }
       field = newFieldLog({questId: quest.id, title: meta?.title || quest.title, code, version: verText(), device: field.device});
+      field.agreement = accepted('player');
       addEvent(field, 'start', {online: navigator.onLine, after: st.run || ''});
       fieldSave(true);
     }
@@ -162,11 +165,15 @@ export function playView(root, {leaflet}) {
     const name = h('input', {value: nick, maxlength: '24', required: true, 'aria-label': t('play.party.nick')});
     const teams = TEAMS.slice(0, Math.max(1, Math.min(4, Number(meta.teams) || 2)));
     const team = h('select', {'aria-label': t('play.party.team')}, teams.map(k => h('option', {value: k}, t('lab.team-n', k))));
+    // D-083: the test stage's formal agreement — the boxes once per version on this phone
+    const agreed = accepted('player');
+    const boxes = agreed ? [] : AGREEMENT_BOXES.player.map(k => h('label', {class: 'play-agree'}, h('input', {type: 'checkbox', required: true}), ' ', t(`agree.player.${k}`)));
     root.append(h('form', {class: 'play-card', onsubmit: async e => {
       e.preventDefault();
       const n = name.value.trim();
       if (!n) return;
       try { localStorage.setItem(NICK, n); } catch { /* private */ }
+      if (!agreed) accept('player');
       try {
         await cloud.party.join(code, n, team.value);
         me = {name: n, team: team.value};
@@ -176,7 +183,7 @@ export function playView(root, {leaflet}) {
       } catch (error) { record('play.join', errorData(error)); message(t('play.party.error', error?.code || 'join')); }
     }}, h('h1', {}, meta.title || code), h('p', {}, t('play.party.hello')),
       h('label', {}, t('play.party.nick'), name), h('label', {}, t('play.party.team'), team),
-      h('button', {class: 'button primary', type: 'submit'}, t('play.party.join'))));
+      ...boxes, h('button', {class: 'button primary', type: 'submit'}, t('play.party.join'))));
   }
 
   // --- the game -------------------------------------------------------------------------------------------------

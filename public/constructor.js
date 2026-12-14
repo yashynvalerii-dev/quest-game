@@ -39,6 +39,7 @@ import {verdictOf, bboxOf, freezeOk, sizeText as bytesText, withOrder, ORDER_DON
 import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
 import {BASEMAPS, allowedBasemaps} from './map/basemaps.js';
 import {createOfmLoader, OFM_MIN_VIEW_ZOOM, OFM_CREDIT} from './map/ofm.js';
+import {accepted, accept, AGREEMENT_BOXES} from './agreements.js';
 
 const LEAFLET = 'https://unpkg.com/leaflet@1.9.4/dist/';
 // Pins share a pane with the shapes of their layer (one layer = one row of the layer panel). Leaflet gives a marker the
@@ -466,8 +467,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     };
     const choose = () => {
       const teams = h('select', {}, [1, 2, 3, 4].map(n => h('option', {value: String(n), selected: n === 2}, t('ed.party.teams', n))));
-      say(h('p', {}, t('ed.party.what')), h('label', {}, t('ed.party.teams-label'), ' ', teams),
-        h('button', {type: 'button', class: 'button primary', onclick: async () => {
+      // D-083: the organizer's formal agreement of the test stage — the button waits for the boxes
+      const boxes = accepted('organizer') ? [] : AGREEMENT_BOXES.organizer.map(k => h('input', {type: 'checkbox', onchange: () => { go.disabled = boxes.some(b => !b.checked); }}));
+      const go = h('button', {type: 'button', class: 'button primary', disabled: boxes.length > 0, onclick: async () => {
+          if (boxes.length) accept('organizer');
           say(h('p', {}, t('ed.party.wait')));
           try {
             code = await cloud.party.create(quest, Number(teams.value));
@@ -477,7 +480,9 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
             record('party.create', errorData(error));
             say(h('p', {}, t('ed.party.denied')), h('pre', {class: 'ed-party-uid'}, `access/organizers/${cloud.uid()} = true`), h('small', {}, t('ed.party.denied-how')));
           }
-        }}, t('ed.party.start')));
+        }}, t('ed.party.start'));
+      say(h('p', {}, t('ed.party.what')), h('label', {}, t('ed.party.teams-label'), ' ', teams),
+        ...boxes.map((b, i) => h('label', {class: 'ed-check'}, b, ' ', t(`agree.organizer.${AGREEMENT_BOXES.organizer[i]}`))), go);
     };
     show().catch(error => { record('party.read', errorData(error)); choose(); });
   }
