@@ -42,6 +42,7 @@ export default Object.freeze({
   'plan.done': 'готово',
   'plan.now': 'сейчас',
   'plan.next': 'впереди',
+  'plan.later': 'после первого квеста',
   'plan.idea': 'идея',
 
   'status.draft': 'Черновик',
