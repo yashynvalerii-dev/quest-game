@@ -219,7 +219,8 @@ export function logicFindings(quest, code) {
     }
     if (['onEnter', 'onExit', 'onItemEnter', 'onItemExit', 'inZone', 'enableZone', 'disableZone', 'showZone', 'hideZone'].includes(name)) {
       if (typeof a0 === 'string' && !zones.has(a0)) add('error', 'an.no-zone', {zone: a0});
-      if (name !== 'inZone') { handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`); return; }
+      // only the events are handlers; enableZone / hideZone… are actions — called twice is fine (QA 14.12: a false «duplicate»)
+      if (name.startsWith('on')) { handlers.push(`${name}|${typeof a0 === 'string' ? a0 : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`); return; }
     }
     // Free Play 2б: activities by id
     if (['startActivity', 'finishActivity', 'failActivity', 'activityState', 'activityPoints', 'activityTime', 'onActivityStart', 'onActivityEnd'].includes(name)) {

@@ -128,3 +128,11 @@ test('the analyzer knows onHand / inHand take a thing or a class, not a step (sc
   const bad = logicFindings(quest(), 'onHand("nope", function () {});').filter(x => x.level === 'error').map(x => x.code);
   assert.ok(bad.includes('an.no-item'));
 });
+
+test('zone actions called twice are not «duplicate handlers» (first mission draft 14.12)', async () => {
+  const {logicFindings} = await import('../public/editor/analyze.js');
+  const code = 'function shut(z) { hideZone(z); disableZone(z); } onStart(function () { ["anom"].forEach(function (zone) { disableZone(zone); }); shut("anom"); disableZone("anom"); });';
+  assert.deepEqual(logicFindings(quest(), code).filter(x => x.code === 'an.duplicate-handler'), []);
+  const twice = 'onEnter("anom", function () {}); onEnter("anom", function () {});';
+  assert.ok(logicFindings(quest(), twice).some(x => x.code === 'an.duplicate-handler'));
+});
