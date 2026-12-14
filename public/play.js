@@ -20,6 +20,7 @@ import {upgraded} from './quest/format.js';
 import {record, errorData, entries as diagEntries} from './diagnostics.js';
 import {FIELD, newFieldLog, addEvent, gpsFix, engineNotes, fieldMarkdown, fieldKml, deviceFromUserAgent} from './player/fieldlog.js';
 import {APP} from './version.js';
+import {updatePending, applyUpdate} from './offline/update.js';
 import {newRun} from './player/run.js';
 import {loadMapSettings} from './player/mapdata.js';
 
@@ -88,6 +89,7 @@ export function playView(root, {leaflet}) {
     st = newGame(quest, cloud.uid(), me, newRun());
     tab = 'now'; badge = EMPTY_BADGE; hint = {known: [], since: {}}; breath = null;
     dispatch({type: 'start'});
+    if (updatePending()) applyUpdate(); // a safe point: the new playthrough is saved, the new version takes it on
   }
   const fieldTools = {
     get restart() { return quest?.settings?.restart === false ? null : restart; },
@@ -296,5 +298,5 @@ export function playView(root, {leaflet}) {
     if (tab === 'map' && pmap) pmap.update({view, state: st, gps: fix, dir: compassHeading() ?? 0, team});
   }
 
-  return {open, close: stop};
+  return {open, close: stop, get inGame() { return Boolean(st); }};
 }

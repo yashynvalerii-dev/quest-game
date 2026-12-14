@@ -893,3 +893,6 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .ed-party-version.is-ok { border-color: #2f9e44; }
 .ed-party-version.is-stale { border-color: #e8590c; background: rgba(232,89,12,.08); }
 .ed-party-version p { margin: 4px 0; }
+
+/* self-update bar (owner 2026-12-14): a new version is ready — applied by a tap or at a safe point */
+.qg-update-bar { position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 3000; display: flex; align-items: center; gap: 10px; justify-content: space-between; padding: 10px 12px; border-radius: 10px; background: #1f2a24; color: #f1f5f2; box-shadow: 0 4px 16px rgba(0,0,0,.35); font-size: 14px; }
