@@ -33,3 +33,9 @@ test('the player map draws tasks, zones and characters through placeShapes (one 
   assert.equal((src.match(/drawPlace\(/g) || []).length, 3, 'tasks + zones + characters');
   assert.ok(!/zoneOutline\(/.test(src), 'no second way of drawing the margin');
 });
+
+test('the whole place answers a tap — an invisible hit area over its GPS margin (field test 4)', () => {
+  const src = readFileSync(new URL('../public/player/map.js', import.meta.url), 'utf8');
+  assert.match(src, /const f = shapes\.find\(x => x\.role === 'margin'\) \|\| shapes\[0\];/);
+  assert.equal((src.match(/tapOf\(`(task|zone|char):/g) || []).length, 3, 'tasks, zones and characters');
+});
