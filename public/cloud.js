@@ -7,6 +7,7 @@
 // No keys, tokens or e-mail addresses live in this file.
 import {SHARE_RE, shareDocId, shareUrl, withShared} from './lab/share.js';
 import {toStore, fromStore, questToStore, questFromStore, recipeToStore, recipeFromStore} from './quest/store.js';
+import {stamped, unstamp} from './quest/revision.js';
 
 export const PROJECT = 'quest-game-city';
 export const SDK_VERSION = '13.1.0'; // same pinned version as Radar Fox (works on Android Chrome since b0034)
@@ -187,18 +188,20 @@ function partyApi(db, rt, uid) {
         const taken = await rt.get(at(`parties/${code}/meta`)).then(s => s.exists()).catch(() => false);
         if (taken) continue;
         await rt.set(at(`parties/${code}/meta`), {owner: me, questId: quest.id, title: String(quest.title || '').slice(0, 120), created: Date.now(), open: true, teams});
-        await rt.set(at(`parties/${code}/quest`), JSON.stringify(quest));
+        await rt.set(at(`parties/${code}/quest`), JSON.stringify(stamped(quest))); // with its revision (owner 2026-12-14)
         return code;
       }
       throw cloudError('party/no-code', 'no free code');
     },
     async setOpen(code, open) { await rt.set(at(`parties/${code}/meta/open`), Boolean(open)); },
-    async republish(code, quest) { await rt.set(at(`parties/${code}/quest`), JSON.stringify(quest)); },
+    /** Sends the scenario into a running game (players take it at their next load or «Начать заново»); → its stamp. */
+    async republish(code, quest) { const q = stamped(quest); await rt.set(at(`parties/${code}/quest`), JSON.stringify(q)); return q.publish; },
     /** {meta, quest} or null. */
     async read(code) {
       const [m, q] = await Promise.all([rt.get(at(`parties/${code}/meta`)), rt.get(at(`parties/${code}/quest`))]);
       if (!m.exists()) return null;
-      return {meta: m.val(), quest: q.exists() ? JSON.parse(q.val()) : null};
+      const {quest, publish} = unstamp(q.exists() ? JSON.parse(q.val()) : null);
+      return {meta: m.val(), quest, publish}; // publish: {rev, at} — which version of the scenario this game plays
     },
     async join(code, name, team) {
       await rt.set(at(`parties/${code}/mem/${uid()}`), {name: String(name).trim().slice(0, 24), team, t: Date.now()});

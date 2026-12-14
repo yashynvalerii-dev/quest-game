@@ -47,7 +47,7 @@ export function playView(root, {leaflet}) {
     try { field = JSON.parse(localStorage.getItem(fieldKey()) || 'null'); } catch { field = null; }
     if (field?.v === FIELD.v && field.questId === quest.id) addEvent(field, 'resume');
     else {
-      field = newFieldLog({questId: quest.id, title: meta?.title || quest.title, code, version: `${APP.version} ${APP.build}`, device: deviceFromUserAgent(navigator.userAgent)});
+      field = newFieldLog({questId: quest.id, title: meta?.title || quest.title, code, version: verText(), device: deviceFromUserAgent(navigator.userAgent)});
       addEvent(field, 'start', {online: navigator.onLine, vibrate: typeof navigator.vibrate === 'function'});
       navigator.userAgentData?.getHighEntropyValues?.(['model', 'platformVersion', 'fullVersionList'])
         .then(v => { field.device = deviceFromUserAgent(navigator.userAgent, v); }).catch(() => {});
@@ -69,15 +69,21 @@ export function playView(root, {leaflet}) {
     try { wake = await navigator.wakeLock?.request('screen') ?? null; } catch { wake = null; /* no permission or not supported */ }
   }
   const onPageError = e => { if (field) { addEvent(field, 'app-error', {message: String(e.message || e.reason || '').slice(0, 200)}); fieldSave(true); } };
-  const fieldText = () => fieldMarkdown(field, {quest, st, name: me?.name, version: `${APP.version} ${APP.build}`, now: Date.now(),
+  const fieldText = () => fieldMarkdown(field, {quest, st, name: me?.name, version: verText(), now: Date.now(),
     errors: diagEntries().filter(e => Date.parse(e.at) >= field.startedAt)});
   const fileName = ext => `quest-game-${code}-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-')}.${ext}`;
   // D-070: «Начать заново» — a new playthrough (new run, new places, empty backpack) for the same name and team; the
   // field report goes on with a mark, so the past run is still in it. Only where the organizer allows it.
-  function restart() {
+  // the site's version and the scenario's (owner 2026-12-14: a report must say which scenario was played)
+  let publish = null;
+  const verText = () => `${APP.version} ${APP.build}${publish ? ` · сценарий ${publish.rev}` : ''}`;
+  async function restart() {
     if (!st || quest.settings?.restart === false) return;
     if (!confirm(t('play.restart.ask'))) return;
-    if (field) { addEvent(field, 'restart', {run: st.run || ''}); fieldSave(true); }
+    // a new playthrough takes the version the organizer sent last (not the copy loaded when the page opened)
+    const p = await cloud.party.read(code).catch(() => null);
+    if (p?.quest) { quest = upgraded(p.quest); publish = p.publish; }
+    if (field) { addEvent(field, 'restart', {run: st.run || '', rev: publish?.rev || ''}); fieldSave(true); }
     handled.clear();
     st = newGame(quest, cloud.uid(), me, newRun());
     tab = 'now'; badge = EMPTY_BADGE; hint = {known: [], since: {}}; breath = null;
@@ -109,7 +115,7 @@ export function playView(root, {leaflet}) {
       await cloud.ensureUser();
       const p = await cloud.party.read(code);
       if (!p?.quest) { message(t('play.party.none', code)); return; }
-      ({meta, quest} = p);
+      ({meta, quest, publish} = p);
       quest = upgraded(quest); // as it plays: zone references of task places resolved (D-042)
       const saved = load();
       if (saved?.me && saved.st) {
@@ -278,7 +284,7 @@ export function playView(root, {leaflet}) {
     badge = inv.state;
     breath = badgeBreath(breath, inv.count, inv.added.length > 0, Date.now());
     if (inv.added.length) try { navigator.vibrate?.(INVITE_VIBRATION); } catch { /* not every browser */ }
-    renderPlayerScreen(phone, {view, diary: st.diary, now: Date.now(), online: navigator.onLine, queued: 0, tab, onTab: k => { tab = k; paint(); },
+    renderPlayerScreen(phone, {view, diary: st.diary, scenarioRev: publish?.rev, now: Date.now(), online: navigator.onLine, queued: 0, tab, onTab: k => { tab = k; paint(); },
       badges: {now: inv.count}, unseen: inv.state.unseen, hints: view.tabHints, hintStyles: view.tabHintStyles, glow: hs.glow, hintAge: hs.age,
       badgeAge: breath.since != null ? {now: Date.now() - breath.since} : {},
       onAction: ev => dispatch(ev), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools, field: field ? fieldTools : null,

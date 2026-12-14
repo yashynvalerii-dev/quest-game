@@ -20,5 +20,5 @@ test('the phone offers «Начать заново» only where the quest allows
   assert.match(play, /addEvent\(field, 'restart'/);
   assert.match(play, /st = newGame\(quest, cloud\.uid\(\), me, newRun\(\)\)/, 'a new playthrough, the same name and team');
   const log = readFileSync(new URL('../public/player/fieldlog.js', import.meta.url), 'utf8');
-  assert.match(log, /restart: '🔄 игрок начал заново/);
+  assert.match(log, /restart: `🔄 игрок начал заново/);
 });

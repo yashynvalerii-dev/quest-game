@@ -59,7 +59,7 @@ export function renderPlayerScreen(root, opts) {
     view.points !== null ? h('b', {}, t('play.points', view.points)) : null,
     h('span', {}, h('span', {class: opts.online ? 'ph-online' : 'ph-offline'}, opts.online ? t('play.online') : t('play.offline', opts.queued || 0)),
       // owner 2026-12-14: the build right after the connection — a playtest report names the version at a glance
-      h('small', {class: 'ph-version'}, ` · ${displayVersion}`)));
+      h('small', {class: 'ph-version'}, ` · ${displayVersion}${opts.scenarioRev ? ` · сц. ${opts.scenarioRev}` : ''}`)));
   const hud = hudBar(view.hud || [], opts.now);
   const nav = navBar(view.nav, opts.heading ?? null);
   const team = teamBar(opts.team, tab, opts.mapTools);

@@ -4,6 +4,7 @@
 import {t, issueText} from './i18n.js';
 import {inspectScript, runScript, scriptFunctions, scriptSession, SCRIPT_EVENTS, SCRIPT_ACTIONS} from './engine/script.js';
 import {validateQuest, toV2, RADIUS_PRESETS, DEFAULTS, LIMITS, ZONE_DEFAULTS} from './quest/format.js';
+import {revisionOf} from './quest/revision.js';
 import * as E from './quest/edit.js';
 import {removeQuest, canDelete} from './quest/remove.js';
 import {byContour, zoneRadius} from './engine/arrival.js';
@@ -190,7 +191,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
           ['map', 'logic', 'code'].map(k => h('button', {type: 'button', role: 'tab', 'data-tab': k, onclick: () => setTab(k)}, t(`ed.tab.${k}`)))),
         h('button', {type: 'button', class: 'button primary', onclick: () => play()}, t('ed.play')),
         h('button', {type: 'button', class: 'button', title: t('ed.copy-all-hint'), 'aria-label': t('ed.copy-all-hint'), onclick: () => copyForScenarist()}, t('ed.copy-all')),
-        h('button', {type: 'button', class: 'button', title: t('ed.party.hint'), 'aria-label': t('ed.party.hint'), onclick: () => partyDialog()}, t('ed.party')),
+        ui.party = h('button', {type: 'button', class: 'button ed-party-btn', title: t('ed.party.hint'), 'aria-label': t('ed.party.hint'), onclick: () => partyDialog()}, t('ed.party')),
         h('a', {class: 'ed-help-link', href: '#help', target: '_blank', rel: 'noopener', title: t('help.title')}, t('help.short'))),
       h('div', {class: 'ed-narrow'}, t('ed.narrow')),
       h('div', {class: 'ed-body'},
@@ -387,6 +388,37 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     selected = `item:${r.id}`;
     apply({...r.quest, zones: [...zones, zone], items}, {props: true});
   }
+  // Which scenario a running game plays (owner 2026-12-14, field test 2: a phone played yesterday's copy, nobody saw it).
+  // As «Save» and «Publish» of Roblox Studio / content builds: the editor saves drafts; a game plays a published copy with
+  // a revision (a content hash). «Отправлять правки автоматически» (on by default) publishes after every save; off —
+  // the game keeps the version the scenarist chose until he sends another. The toolbar button says how things stand.
+  const partyKey = () => `qg.party.${quest.id}`;
+  const autoKey = () => `qg.party.auto.${quest.id}`;
+  const partyCode = () => { try { return localStorage.getItem(partyKey()); } catch { return null; } };
+  const partyAuto = () => { try { return localStorage.getItem(autoKey()) !== '0'; } catch { return true; } };
+  const setPartyAuto = on => { try { localStorage.setItem(autoKey(), on ? '1' : '0'); } catch { /* private */ } };
+  let partyState = null; // {code, publish: {rev, at} | null}
+  function renderPartyButton() {
+    if (!ui.party) return;
+    const st = partyState, mine = revisionOf(quest);
+    const fresh = st?.publish?.rev === mine;
+    ui.party.textContent = !st ? t('ed.party') : fresh ? t('ed.party.btn-ok', st.code) : t('ed.party.btn-old', st.code);
+    ui.party.classList.toggle('is-stale', Boolean(st) && !fresh);
+  }
+  async function syncParty({push = false} = {}) {
+    const code = partyCode();
+    if (!code) { partyState = null; renderPartyButton(); return; }
+    const cloud = await ensureCloud().catch(() => null);
+    if (!cloud) return;
+    const p = await cloud.party.read(code).catch(() => null);
+    if (!p) { partyState = null; renderPartyButton(); return; }
+    let publish = p.publish;
+    if (push && partyAuto() && publish?.rev !== revisionOf(quest) && p.meta.owner === cloud.uid()) publish = await cloud.party.republish(code, quest);
+    partyState = {code, publish};
+    renderPartyButton();
+  }
+  const fmtWhen = at => (at ? new Date(at).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'}) : '—');
+
   // Stage 5a-2: a live game on real phones — a party with a code, a link and a QR (Realtime Database)
   async function partyDialog() {
     const dlg = h('dialog', {class: 'ed-dialog-party'});
@@ -399,8 +431,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     say(h('p', {}, t('ed.party.wait')));
     const cloud = await ensureCloud().catch(() => null);
     if (!cloud) { say(h('p', {}, t('ed.party.sign-in'))); return; }
-    const keyOf = `qg.party.${quest.id}`;
-    let code = null; try { code = localStorage.getItem(keyOf); } catch { /* private */ }
+    const keyOf = partyKey();
+    let code = partyCode();
     const show = async () => {
       const p = code ? await cloud.party.read(code).catch(() => null) : null;
       if (!p) { code = null; return choose(); }
@@ -409,13 +441,28 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       say(h('p', {}, t('ed.party.code')), h('p', {class: 'ed-party-code'}, code),
         h('p', {}, h('a', {href: link, target: '_blank', rel: 'noopener'}, link)), qr,
         h('p', {}, t(p.meta.open ? 'ed.party.open' : 'ed.party.closed')),
+        versionBox(p),
         h('div', {class: 'ed-row'},
           h('button', {type: 'button', class: 'button', onclick: async () => { await navigator.clipboard?.writeText(link).catch(() => {}); }}, t('ed.party.copy')),
           h('button', {type: 'button', class: 'button', onclick: async () => { await cloud.party.setOpen(code, !p.meta.open); show(); }}, t(p.meta.open ? 'ed.party.lock' : 'ed.party.unlock')),
-          h('button', {type: 'button', class: 'button', onclick: async () => { await cloud.party.republish(code, quest); say(h('p', {}, t('ed.party.republished')), h('button', {type: 'button', class: 'button', onclick: show}, '←')); }}, t('ed.party.republish')),
           h('button', {type: 'button', class: 'button', onclick: () => { code = null; choose(); }}, t('ed.party.new'))),
         h('small', {}, t('ed.party.note')));
       qrInto(qr, link);
+    };
+    // the version in the game vs the one in the editor; one clear button; the automatic sending switch
+    const versionBox = p => {
+      const mine = revisionOf(quest), theirs = p.publish?.rev || null, fresh = theirs === mine;
+      partyState = {code, publish: p.publish}; renderPartyButton();
+      const auto = h('input', {type: 'checkbox', checked: partyAuto(), onchange: e => { setPartyAuto(e.target.checked); if (e.target.checked) syncParty({push: true}).then(show); }});
+      return h('div', {class: `ed-party-version${fresh ? ' is-ok' : ' is-stale'}`, role: 'status'},
+        h('p', {}, h('b', {}, fresh ? t('ed.party.ver-ok') : t('ed.party.ver-old'))),
+        h('p', {}, t('ed.party.ver-game', theirs || t('ed.party.ver-unknown'), fmtWhen(p.publish?.at))),
+        h('p', {}, t('ed.party.ver-editor', mine)),
+        fresh ? null : h('button', {type: 'button', class: 'button primary', onclick: async () => {
+          await cloud.party.republish(code, quest); await show();
+        }}, t('ed.party.push', mine)),
+        h('label', {class: 'ed-check'}, auto, ' ', t('ed.party.auto')),
+        h('small', {}, t('ed.party.ver-note')));
     };
     const choose = () => {
       const teams = h('select', {}, [1, 2, 3, 4].map(n => h('option', {value: String(n), selected: n === 2}, t('ed.party.teams', n))));
@@ -1142,7 +1189,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     dirty = false;
     showSave('saving');
     saving = saving.then(() => cloud.saveQuest(snapshot)).then(
-      () => { dropBackup(snapshot.id); if (!dirty) showSave('saved'); },
+      () => { dropBackup(snapshot.id); if (!dirty) showSave('saved'); syncParty({push: true}).catch(error => record('party.sync', errorData(error))); },
       error => {
         dirty = true; record('quest.save', errorData(error));
         keepBackup(snapshot); // the edits are not lost: they wait in this browser until a save succeeds
@@ -2291,6 +2338,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     renderList(); renderIssues(); renderHint(); renderProps();
     showSave('saved');
     offerBackup();
+    syncParty().catch(() => {}); // which version the game plays — on the toolbar button
     await startMap();
     setTab(startTab);
   }
