@@ -310,9 +310,24 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     // an invitation get a quiet tap target too (not a badge: nothing to press there)
     const tapOnly = (view?.zones || []).filter(z => !spotList.some(x => x.key === `zone:${z.id}`) && Number.isFinite(z.place?.lat))
       .map(z => ({key: `zone:${z.id}`, icon: '📍', title: z.title || '', place: z.place, ready: false, here: z.inside}));
-    drawSpots([...spotList, ...tapOnly]);
+    const allSpots = [...spotList, ...tapOnly];
+    drawSpots(allSpots);
+    // owner 2026-12-14 (field test 4): the whole place answers a tap — its shape and its GPS margin, not only the centre
+    // (the hit area is the object itself, as map apps do; an invisible filled copy over the dashed margin)
+    const tapOf = key => { const sp = allSpots.find(x => x.key === key); return sp ? () => (sp.ready ? onOpenNow(sp) : closer(sp)) : null; };
+    const hitArea = (place, tap) => {
+      if (!tap) return;
+      const hit = {pane: 'pmap-zones', stroke: false, fill: true, fillOpacity: 0, interactive: true, bubblingMouseEvents: false};
+      const shapes = placeShapes(place);
+      const f = shapes.find(x => x.role === 'margin') || shapes[0];
+      if (!f) return;
+      const layer = f.kind === 'circle' ? L.circle(f.centre, {...hit, radius: f.radiusM})
+        : f.kind === 'polygon' ? L.polygon(f.rings, hit) : f.role === 'margin' ? L.polygon(f.path, hit) : null;
+      layer?.on('click', tap).addTo(zones);
+    };
     // one way to draw a place and its GPS margin (dashed: where «inside» starts) — tasks, zones and characters alike
-    const drawPlace = (place, opts) => {
+    const drawPlace = (place, opts, tap = null) => {
+      hitArea(place, tap);
       const edge = {pane: 'pmap-zones', color: opts.color, weight: 1.5, opacity: 0.9, fill: false, dashArray: '4 6', interactive: false};
       for (const f of placeShapes(place)) {
         const o = f.role === 'margin' ? edge : opts;
@@ -323,18 +338,18 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     };
     for (const p of list) {
       const c = COLOR[p.status];
-      drawPlace(p.place, {pane: 'pmap-zones', color: c, weight: p.status === 'active' ? 3 : 1.5, fillColor: c, fillOpacity: p.status === 'active' ? 0.18 : 0.08, interactive: false});
+      drawPlace(p.place, {pane: 'pmap-zones', color: c, weight: p.status === 'active' ? 3 : 1.5, fillColor: c, fillOpacity: p.status === 'active' ? 0.18 : 0.08, interactive: false}, tapOf(`task:${p.id}`));
     }
     // K3: zones the organizer made visible. D-049: the colour tells the state — outside blue, inside green, being
     // explored yellow, explored green, locked red; a thin dashed line shows the margin the GPS gets (where «inside» starts)
     for (const z of view?.zones || []) {
       const c = zoneColour(z);
-      drawPlace(z.place, {pane: 'pmap-zones', color: c, weight: z.inside ? 3 : 1.5, fillColor: c, fillOpacity: z.inside || z.state === 'done' ? 0.22 : 0.1, dashArray: z.inside ? null : '6 4', interactive: false});
+      drawPlace(z.place, {pane: 'pmap-zones', color: c, weight: z.inside ? 3 : 1.5, fillColor: c, fillOpacity: z.inside || z.state === 'done' ? 0.22 : 0.1, dashArray: z.inside ? null : '6 4', interactive: false}, tapOf(`zone:${z.id}`));
     }
     // K4: the characters' places (owner 2026-12-13: as in the lab — crimson, the place and its GPS margin; thicker inside)
     for (const ch of view?.chars || []) {
       if (!Number.isFinite(ch.place?.lat) && !byContour(ch.place)) continue;
-      drawPlace(ch.place, {pane: 'pmap-zones', color: CHAR_COLOUR, weight: ch.near ? 3 : 1.5, fillColor: '#e64980', fillOpacity: ch.near ? 0.18 : 0.08, interactive: false});
+      drawPlace(ch.place, {pane: 'pmap-zones', color: CHAR_COLOUR, weight: ch.near ? 3 : 1.5, fillColor: '#e64980', fillOpacity: ch.near ? 0.18 : 0.08, interactive: false}, tapOf(`char:${ch.id}`));
     }
     // navigation (owner 2026-12-06): the goal's marker — a ring «примерно» (the goal is somewhere inside) or a 🎯 label
     const mk = view?.nav?.marker;
