@@ -300,6 +300,9 @@ Scratch, расширения MakeCode. Слой «рецепты» из при�
   иначе `script`; закрыто, пока есть хоть один источник. `mapBasemaps(list|null)` (пересечение с `settings.basemaps`, пустое —
   ошибка), `trailOff()` / `trailOn()` (только показ), `mapButtonOff(k)` / `mapButtonOn(k)` (me, fit, zoom, scale, edge).
   Состояние `st.map {off: {источник: текст}, basemaps, trail, buttons}`; вид `view.map`.
+- Вопрос у места (D-077): `ask(id, text, options, values?, {from?, near?})` — заданный в обработчике входа в зону или кнопки
+  персонажа (пока игрок там) снимается при выходе; `onAnswer` получает `"left"`. `near: null` — не привязывать; `near: "zone7"|"npc1"`.
+  `st.asks[id].near {zone|char}`. Имя зоны для игрока: `zoneTitle(zone, title)` → `st.zones[id].title`, вид `view.zones[].title`.
 - Вкладка (D-067): `tabHint(tab, style?)` — tab ∈ map, bag, quests, diary; style ∈ normal (по умолчанию), urgent, quiet
   (или обычно, срочно, тихо), иначе ошибка; точка до открытия вкладки (событие
   `tab-seen`), подсветка — только на экране при появлении. Состояние `st.tabHints {tab: {style, at}}`; вид `view.tabHints`, `view.tabHintStyles`, `view.tabHintIds` (вкладка@время: повторная подсказка — новая).

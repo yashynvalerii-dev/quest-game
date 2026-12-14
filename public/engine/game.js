@@ -22,6 +22,8 @@ import {LIMITS, upgraded} from '../quest/format.js';
 import {hudView} from './hud.js';
 import {newFog, fogVisit, fogReveal, fogRankAt} from './fog.js';
 
+/** D-077: the answer the scenario hears when the player walked away from the place of a question. */
+export const ASK_LEFT = 'left';
 export const STATE_VERSION = 1;
 
 // The random stream (D-053, as Unreal's RandomStream / Godot's RandomNumberGenerator): «player» — the seed comes from
@@ -346,7 +348,7 @@ export function apply(quest, prev, event) {
           // «звук при входе» (D-049): the player notices the object; once per entering, never for a hidden zone
           if (z.alert && (prevZ.shown ?? z.visible)) { note({type: 'sound', node: ZONE_ALERT_SOUND}); note({type: 'vibrate', node: z.id}); }
         }
-        if (!r.inside && prevZ.inside) note({type: 'zone-out', node: z.id});
+        if (!r.inside && prevZ.inside) { note({type: 'zone-out', node: z.id}); withdrawAsks('zone', z.id); }
         st.zones[z.id] = {...prevZ, inside: r.inside, goodSince: r.goodSince};
       }
       guardMinigame();
@@ -356,7 +358,7 @@ export function apply(quest, prev, event) {
         const prevC = st.chars[c.id] || {inside: false, goodSince: null};
         const r = arrivalStep(charPlace(quest, st, c.id), st.pos, at, prevC);
         if (r.inside && !prevC.inside) note({type: 'char-near', node: c.id});
-        if (!r.inside && prevC.inside) note({type: 'char-far', node: c.id});
+        if (!r.inside && prevC.inside) { note({type: 'char-far', node: c.id}); withdrawAsks('char', c.id); }
         st.chars[c.id] = {...prevC, inside: r.inside, goodSince: r.goodSince};
         // walked away from the one he talks to: the conversation ends, as in Skyrim / Fallout (QA 2026-12-09); the
         // exit buffer of the arrival rules keeps GPS jitter at the border from cutting it
@@ -717,6 +719,16 @@ export function apply(quest, prev, event) {
     if (st.popups?.length) st.popups = st.popups.filter(m => !(Number.isFinite(m.until) && m.until <= at));
   }
 
+  // D-077: the player walked away from the place a question belongs to — it is withdrawn; the scenario hears the answer
+  // ASK_LEFT («left») and may ask again on the way back (its zone entry / the character's button do that anyway)
+  function withdrawAsks(kind, id) {
+    for (const [key, q] of Object.entries(st.asks || {})) {
+      if (q.near?.[kind] !== id) continue;
+      delete st.asks[key];
+      note({type: 'answered', node: key, value: ASK_LEFT});
+    }
+  }
+
   // D-062: the player left the mini-game's zone — closed at once, or a warning with a countdown; back in time → it goes on
   function guardMinigame() {
     const g = st.mini?.guard;
@@ -944,8 +956,19 @@ export function apply(quest, prev, event) {
           from = o.from === null || o.from === undefined ? null : String(o.from);
           if (from !== null && !characterOf(quest, from)) throw new Error(`ask ${key}: no character ${from}`);
         }
+        // D-077 (field tests 1–2): a question asked at a place belongs to it — asked in a zone's entry handler or by a
+        // character's button, it is withdrawn when the player walks away (as an interaction prompt or a conversation in
+        // RPGs); {near: 'zone7' | 'npc1'} names the place, {near: null} keeps it open anywhere
+        let near = source.startsWith('zone:') ? {zone: source.slice(5)} : speaker ? {char: speaker} : null;
+        // only while he is there (a zone's exit handler asks a player already outside: nothing to walk away from)
+        if (near && !(near.zone ? st.zones?.[near.zone]?.inside : st.chars?.[near.char]?.inside)) near = null;
+        if (o && typeof o === 'object' && 'near' in o) {
+          const n = o.near === null || o.near === undefined ? null : String(o.near);
+          near = n === null ? null : zoneDef(quest, n) ? {zone: n} : characterOf(quest, n) ? {char: n} : null;
+          if (n !== null && !near) throw new Error(`ask ${key}: no zone or character ${n}`);
+        }
         st.asks ??= {};
-        st.asks[key] = {text: String(text ?? '').slice(0, ASK_LIMITS.text), options: opts, ...(vals ? {values: vals} : {}), ...(from ? {from} : {}), at};
+        st.asks[key] = {text: String(text ?? '').slice(0, ASK_LIMITS.text), options: opts, ...(vals ? {values: vals} : {}), ...(from ? {from} : {}), ...(near ? {near} : {}), at};
         if (text) diary('ask', null, String(text).slice(0, ASK_LIMITS.text));
         note({type: 'asked', node: key});
       },
@@ -1039,6 +1062,9 @@ export function apply(quest, prev, event) {
       disableInvite: o => { inviteTarget(quest, o); (st.invites ??= {})[String(o)] = false; },
       enableZone: zone => { zoneOf(zone).off = false; },
       disableZone: zone => { Object.assign(zoneOf(zone), {off: true, inside: false, goodSince: null}); },
+      // owner 2026-12-14 (field test 3): the zone's name for the player («Тайник «Кварц»» instead of «Зона 15»);
+      // zoneTitle(zone) with no text returns the editor's title
+      zoneTitle: (zone, title) => { const z = zoneOf(zone); const v = String(title ?? '').trim().slice(0, 80); if (v) z.title = v; else delete z.title; },
       showZone: zone => { zoneOf(zone).shown = true; },
       hideZone: zone => { zoneOf(zone).shown = false; },
       // Туман войны (stage 3): on / off, open it around a place, how well a place is known
@@ -1379,7 +1405,7 @@ export function viewOf(quest, st) {
           commands: commandOn(quest, st, id, TAKE) ? [{id: TAKE, title: null, with: null, targets: []}] : []})),
     ],
     // K3: zones the player sees on the map (the organizer chose «видна игроку»)
-    zones: (quest.zones || []).filter(z => st.zones?.[z.id]?.shown ?? z.visible).map(z => ({id: z.id, title: z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside),
+    zones: (quest.zones || []).filter(z => st.zones?.[z.id]?.shown ?? z.visible).map(z => ({id: z.id, title: st.zones?.[z.id]?.title ?? z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside),
       state: st.zones?.[z.id]?.story || 'new', locked: Boolean(st.zones?.[z.id]?.locked), icon: z.icon || '',
       card: Boolean(z.text || z.commands?.length), off: Boolean(st.zones?.[z.id]?.off), invite: inviteOn(quest, st, z.id)})),
     nav: navView(quest, st),
@@ -1398,7 +1424,10 @@ export function viewOf(quest, st) {
     // «вопрос игроку с вариантами»: open questions, oldest first
     asks: Object.entries(st.ended ? {} : st.asks || {}).sort(([, a], [, b]) => (a.at ?? 0) - (b.at ?? 0))
       .map(([id, q]) => { const c = q.from ? characterOf(quest, q.from) : null;
-        return {id, text: q.text, options: q.options, from: c ? {id: c.id, title: c.title || c.id, icon: c.icon || '🧑'} : null}; }),
+        // D-077: a question of a zone is headed by the place's name (as a character's by his name, D-056)
+        const z = !c && q.near?.zone ? zoneDef(quest, q.near.zone) : null;
+        return {id, text: q.text, options: q.options, from: c ? {id: c.id, title: c.title || c.id, icon: c.icon || '🧑'} : null,
+          ...(z ? {place: {id: z.id, title: st.zones?.[z.id]?.title ?? z.title ?? z.id}} : {})}; }),
     // K2: the backpack and the things lying at steps' places (for the phone's «Рюкзак» tab and map)
     bag: itemsWhere(quest, st, at => at === 'player').map(i => ({...i, commands: st.ended ? [] : commandsView(quest, st, i.id, itemDef(quest, st, i.id)?.commands)})),
     onMap: itemsWhere(quest, st, at => at.startsWith('step:')).filter(i => !itemDef(quest, st, i.id)?.hidden)
