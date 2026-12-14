@@ -64,3 +64,15 @@ test('the trail settings are checked', () => {
     {on: true, tail: 0, fade: false, colour: '#2f9e44', width: 6, style: 'dotted', maxAcc: 15});
   assert.equal(cleanTrail({tail: 5}).tail, 30);
 });
+
+test('the player marker: facing nose / beam / line and its colour (owner 2026-12-14), nose and blue by default', async () => {
+  const {cleanMapSettings, ME_DIRS, ME_COLOURS} = await import('../public/player/mapdata.js');
+  assert.deepEqual([...ME_DIRS], ['nose', 'beam', 'line']);
+  const d = cleanMapSettings(null);
+  assert.equal(d.dir, 'nose'); assert.equal(d.colour, 'blue');
+  const s = cleanMapSettings({dir: 'line', colour: 'green'});
+  assert.equal(s.dir, 'line'); assert.equal(s.colour, 'green');
+  const bad = cleanMapSettings({dir: 'arrow', colour: 'red'});
+  assert.equal(bad.dir, 'nose'); assert.equal(bad.colour, 'blue');
+  assert.ok(Object.values(ME_COLOURS).every(c => /^#[0-9a-f]{6}$/.test(c)));
+});
