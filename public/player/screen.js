@@ -9,6 +9,7 @@ import {pic, withPic} from '../ui/emoji.js';
 import {t} from '../i18n.js';
 import {hudShown} from '../engine/hud.js';
 import {syncMinigame} from './minigame.js';
+import {displayVersion} from '../version.js';
 
 const fmtTime = ms => {
   const s = Math.max(0, Math.floor(ms / 1000));
@@ -56,7 +57,9 @@ export function renderPlayerScreen(root, opts) {
   const status = h('div', {class: 'ph-status'},
     h('span', {}, view.startedAt ? t('play.time', fmtTime(opts.now - view.startedAt)) : ''),
     view.points !== null ? h('b', {}, t('play.points', view.points)) : null,
-    h('span', {class: opts.online ? 'ph-online' : 'ph-offline'}, opts.online ? t('play.online') : t('play.offline', opts.queued || 0)));
+    h('span', {}, h('span', {class: opts.online ? 'ph-online' : 'ph-offline'}, opts.online ? t('play.online') : t('play.offline', opts.queued || 0)),
+      // owner 2026-12-14: the build right after the connection — a playtest report names the version at a glance
+      h('small', {class: 'ph-version'}, ` · ${displayVersion}`)));
   const hud = hudBar(view.hud || [], opts.now);
   const nav = navBar(view.nav, opts.heading ?? null);
   const team = teamBar(opts.team, tab, opts.mapTools);
