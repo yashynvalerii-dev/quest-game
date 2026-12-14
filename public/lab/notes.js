@@ -34,7 +34,7 @@ export function noteWords(quest, st, n) {
   const said = n.type === 'activity-ended' && hasKey(`play.act.state.${n.value}`) ? t(`play.act.state.${n.value}`) : value;
   if (n.type === 'answered' && n.value === 'left') return t('lab.note.ask-left', {id: n.node ?? ''}); // D-077
   // D-079 / D-078: the hand, a grey button pressed, the look of a mini-game — what a playtest checks
-  if (n.type === 'hand') return t(n.value ? 'lab.note.hand-take' : 'lab.note.hand-put', {title: nameOf(quest, n.node)});
+  if (n.type === 'hand') return t(n.value ? 'lab.note.hand-take' : n.lost ? 'lab.note.hand-lost' : 'lab.note.hand-put', {title: nameOf(quest, n.node)});
   if (n.type === 'refused' && n.reason === 'command-off') return t('lab.note.command-off', {title: n.title ?? n.node, why: n.why || t('play.cmd.off')});
   if (n.type === 'minigame-started' && n.look) {
     const c = n.look.colours ? Object.entries(n.look.colours).map(([k, v]) => `${k} ${v}`).join(', ') : '';

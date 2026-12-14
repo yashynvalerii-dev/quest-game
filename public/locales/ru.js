@@ -380,6 +380,7 @@ export default Object.freeze({
   'lab.note.hand': 'в руке: «{id}»',
   'lab.note.hand-take': '✋ взял в руку «{title}»',
   'lab.note.hand-put': '✋ убрал «{title}» в рюкзак',
+  'lab.note.hand-lost': '✋ «{title}» больше не в руке — забран из рюкзака',
   'lab.note.command-off': 'нажал серую «{title}» — не сработала: {why}',
   'lab.note.minigame-look': 'мини-игра «{id}» открыта: «{title}», поле {params}{colours}',
   'phelp.title': "📖 Справочник",

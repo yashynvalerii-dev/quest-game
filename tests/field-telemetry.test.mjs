@@ -44,3 +44,19 @@ test('the field report shows the hand, the grey button, the signal on the way an
   assert.match(md, /мини-игра «m» открыта: «Контур», поле \S+ · bg #101010, wire #ff0000/);
   assert.match(fieldKml(log, quest), /📟 «Детектор» сигнал/);
 });
+
+test('taken away by the scenario is not «put away»; a sample is due only when changed and 5 s later', async () => {
+  const {noteWords} = await import('../public/lab/notes.js');
+  const {sensorDue} = await import('../public/player/fieldlog.js');
+  const q = {...quest, script: {code: 'onHand(function (x) { if (x) take("det1"); });'}};
+  let st = newGame(q, 'p');
+  st = apply(q, st, {type: 'start', at: T}).state;
+  const r = apply(q, st, {type: 'hand', item: 'det1', at: T + 1000});
+  const words = r.notes.map(n => noteWords(q, r.state, n)).filter(Boolean).join(' | ');
+  assert.match(words, /больше не в руке — забран из рюкзака/);
+  assert.doesNotMatch(words, /убрал «Детектор» в рюкзак/);
+  assert.equal(sensorDue(null, {value: 10, item: 'a'}, 0), true);
+  assert.equal(sensorDue({at: 0, value: 10, item: 'a'}, {value: 20, item: 'a'}, 4000), false);
+  assert.equal(sensorDue({at: 0, value: 10, item: 'a'}, {value: 10, item: 'a'}, 9000), false);
+  assert.equal(sensorDue({at: 0, value: 10, item: 'a'}, {value: 20, item: 'a'}, 5000), true);
+});

@@ -20,7 +20,8 @@ import {downloadArea, packRecord, packFits, sizeText, AREA_CACHE} from '../offli
 import {createUpdateGuard} from '../offline/update.js';
 import {APP} from '../version.js';
 import {createObjectLayer, OBJECTS_MIN_ZOOM} from '../map/layer.js';
-import {newGame, apply, viewOf, isPlaying} from '../engine/game.js';
+import {newGame, apply, viewOf, isPlaying, sensorReading} from '../engine/game.js';
+import {sensorDue, sensorText} from '../player/fieldlog.js';
 import {toV2, nodeOf} from '../engine/v2.js';
 import {upgraded} from '../quest/format.js';
 import {demoQuest} from '../engine/demo.js';
@@ -126,6 +127,9 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     const r = apply(quest, p.state, ev);
     p.state = r.state;
     for (const n of r.notes) noteToLog(p, n);
+    // D-079: the sensor in hand in the journal too — by the game clock, as in the field report (≤ every 5 s, changed)
+    const rd = sensorReading(quest, p.state, ev.at);
+    if (rd && sensorDue(p.sensorLast, rd, ev.at)) { p.sensorLast = {at: ev.at, value: rd.value, item: rd.item}; journal(p, sensorText(rd, quest), 'sensor'); }
     soundsOf(p, r.notes);
     if (sync && !(ev.type === 'tick')) {
       p.outbox = enqueue(p.outbox, p.id, ev);

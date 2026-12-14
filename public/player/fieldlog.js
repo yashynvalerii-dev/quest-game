@@ -78,15 +78,16 @@ export function engineNotes(log, quest, st, notes, fix, at = Date.now()) {
  * growing on the way. No fresh GPS is a sample too («нет GPS»).
  */
 export const SENSOR_SAMPLE_MS = 5000;
+/** Is a new sample due (changed, and 5 s since the last)? Shared with the lab journal. */
+export const sensorDue = (last, r, at) => !last || (at - last.at >= SENSOR_SAMPLE_MS && (last.value !== r.value || last.item !== r.item));
 export function sensorSample(log, r, fix, at = Date.now()) {
-  const last = log.sensorLast;
-  if (last && (at - last.at < SENSOR_SAMPLE_MS || (last.value === r.value && last.item === r.item))) return false;
+  if (!sensorDue(log.sensorLast, r, at)) return false;
   log.sensorLast = {at, value: r.value, item: r.item};
   addEvent(log, 'sensor', {item: r.item, title: r.title, label: r.label || '', value: r.value, near: r.near ?? null, ...(Number.isFinite(r.distM) ? {distM: r.distM} : {}),
     ...(fix ? {acc: Math.round(fix.accuracy), lat: round6(fix.lat), lon: round6(fix.lon)} : {})}, at);
   return true;
 }
-const sensorText = (e, quest) => {
+export const sensorText = (e, quest) => {
   const z = e.near ? (quest?.zones || []).find(x => x.id === e.near) : null;
   return `📟 «${e.title}» ${e.label ? `${e.label} ` : ''}${e.value === null ? 'нет GPS' : `${e.value} %`}${z ? ` · до «${z.title || z.id}» ${e.distM ?? '?'} м` : ''}`;
 };
