@@ -2,7 +2,7 @@
 // (Э2, engine/arrival.js) — building, park, square by their area; street, path, river by their line. Points (a bench,
 // a monument) have no form: they stay circles. Pure; tests: tests/place.test.mjs.
 import {isShape, simplify, pointCount} from '../engine/shape.js';
-import {LIMITS} from '../quest/format.js';
+import {LIMITS, ZONE_DEFAULTS} from '../quest/format.js';
 
 const round = v => Math.round(v * 1e6) / 1e6;
 const pt = p => [round(p[0]), round(p[1])];
@@ -52,4 +52,12 @@ export function drawnArea(points) {
 export function drawnCircle(lat, lon, radius) {
   return {kind: 'circle', lat: round(lat), lon: round(lon), radiusM: Math.min(LIMITS.radiusMax, Math.max(LIMITS.radiusMin, Math.round(radius))),
     osm: undefined, shape: undefined};
+}
+
+/** The selected zone / character / task moved to a point (owner 14.12): a circle there, keeping its radius and GPS
+ *  margin when it was a circle already; from a contour — the defaults. Shape, OSM key and the like are dropped. */
+export function placeAtPoint(place, point) {
+  const was = place && place.kind !== 'object' ? place : {};
+  const keep = Object.fromEntries(['radiusM', 'playerRadiusM', 'exitBufferPct'].filter(k => Number.isFinite(was[k])).map(k => [k, was[k]]));
+  return {...ZONE_DEFAULTS, ...keep, kind: 'circle', lat: point.lat, lon: point.lon};
 }

@@ -56,3 +56,14 @@ test('shapes drawn on the map (K3.2): a polygon closes itself and stands at its 
   assert.deepEqual(drawnCircle(50.1234567, 10, 2000.4), {kind: 'circle', lat: 50.123457, lon: 10, radiusM: 1000, osm: undefined, shape: undefined});
   assert.equal(drawnCircle(50, 10, 0.2).radiusM, 1);
 });
+
+test('a selected zone moved to a point keeps its radius; from a contour it becomes a default circle (owner 14.12)', async () => {
+  const {placeAtPoint} = await import('../public/editor/place.js');
+  const {ZONE_DEFAULTS} = await import('../public/quest/format.js');
+  const circle = {kind: 'circle', lat: 1, lon: 2, radiusM: 3, playerRadiusM: 10, exitBufferPct: 15};
+  assert.deepEqual(placeAtPoint(circle, {lat: 5, lon: 6}), {...ZONE_DEFAULTS, kind: 'circle', lat: 5, lon: 6, radiusM: 3, playerRadiusM: 10, exitBufferPct: 15});
+  const contour = {kind: 'object', shape: {type: 'area', rings: [[[0, 0], [0, 1], [1, 1], [0, 0]]]}, playerRadiusM: 15, osm: 'way/1'};
+  const p = placeAtPoint(contour, {lat: 5, lon: 6});
+  assert.equal(p.kind, 'circle'); assert.equal(p.radiusM, ZONE_DEFAULTS.radiusM);
+  assert.equal('shape' in p || 'osm' in p, false);
+});

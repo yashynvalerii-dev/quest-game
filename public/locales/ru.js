@@ -1083,6 +1083,8 @@ export default Object.freeze({
   'ed.zone.kind.area': 'по контуру',
   'ed.zone.kind.line': 'вдоль линии',
   'ed.obj.zone-n-contour': 'Выбранная зона — по контуру этого объекта',
+  'ed.obj.owner-point': '«{0}» — в эту точку',
+  'ed.menu.move-here': '«{0}» — сюда',
   'se.demo': 'Редактор блоков: демо',
   'se.title': 'Сценарий · {0}',
   'se.back': '← Конструктор',
