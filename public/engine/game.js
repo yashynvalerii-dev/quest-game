@@ -378,7 +378,7 @@ export function apply(quest, prev, event) {
         // a zone's button (D-049): presence checked again at the press, with the same rules as the engine's «inside»
         const zs = st.zones?.[obj] || {};
         const cmd = zone.commands?.find(c => c.id === cmdId);
-        if (cmd && commandReason(st, obj, cmdId) !== null) { refuse('command-off'); break; }
+        if (cmd && commandReason(quest, st, obj, cmdId) !== null) { refuse('command-off'); break; }
         if (!cmd || !commandOn(quest, st, obj, cmdId)) { refuse('no-such-command'); break; }
         if (!zs.inside || zs.off || !zoneShown(quest, st, obj)) { refuse('not-inside'); break; }
         if (zs.locked) { refuse('locked'); break; }
@@ -400,7 +400,7 @@ export function apply(quest, prev, event) {
         break;
       }
       const cmd = (char || item).commands?.find(c => c.id === cmdId);
-      if (cmd && commandReason(st, obj, cmdId) !== null) { refuse('command-off'); break; }
+      if (cmd && commandReason(quest, st, obj, cmdId) !== null) { refuse('command-off'); break; }
       if (!cmd || !commandOn(quest, st, obj, cmdId)) { refuse('no-such-command'); break; }
       if (char && !(charShown(quest, st, obj) && st.chars?.[obj]?.inside)) { refuse('not-near'); break; }
       if (item && st.items?.[obj]?.at !== 'player') { refuse('not-carried'); break; }
@@ -1024,7 +1024,14 @@ export function apply(quest, prev, event) {
         const id = String(zone ?? '');
         if (!zoneDef(quest, id)) throw new Error(`no zone ${zone}`);
         if (!ZONE_STATES.includes(String(state))) throw new Error(`setZoneState ${id}: ${ZONE_STATES.join(' / ')}`);
-        st.zones ??= {}; st.zones[id] = {...(st.zones[id] || {inside: false, goodSince: null}), story: String(state)};
+        st.zones ??= {};
+        const was = st.zones[id]?.story || 'new';
+        st.zones[id] = {...(st.zones[id] || {inside: false, goodSince: null}), story: String(state)};
+        // D-078 доп. (owner 13:33): a zone with a state table — the scenario's setCommand lasts until the zone changes
+        // state; the new state's table decides, a special case is set again after setZoneState
+        if (was !== String(state) && zoneDef(quest, id).states && st.cmds) {
+          for (const k of Object.keys(st.cmds)) if (k.startsWith(`${id}>`)) delete st.cmds[k];
+        }
       },
       zoneState: zone => { const id = String(zone ?? ''); if (!zoneDef(quest, id)) throw new Error(`no zone ${zone}`); return st.zones?.[id]?.story || 'new'; },
       lockZone: zone => { const id = String(zone ?? ''); if (!zoneDef(quest, id)) throw new Error(`no zone ${zone}`); st.zones ??= {}; st.zones[id] = {...(st.zones[id] || {inside: false, goodSince: null}), locked: true}; },
@@ -1277,17 +1284,27 @@ function navView(quest, st) {
 export const characterOf = (quest, id) => (quest.characters || []).find(c => c.id === String(id)) || null;
 export const charPlace = (quest, st, id) => st.chars?.[id]?.place || characterOf(quest, id)?.place;
 export const charShown = (quest, st, id) => st.chars?.[id]?.shown ?? (characterOf(quest, id)?.visible !== false);
+/** The rule of a zone's state table for a button (D-078 доп. 13:33): 'on' / 'hidden' / {off: reason}, or undefined. */
+function stateRule(quest, st, obj, cmd) {
+  const z = zoneDef(quest, obj);
+  return z?.states?.[st.zones?.[obj]?.story || 'new']?.cmds?.[cmd];
+}
 export function commandOn(quest, st, obj, cmd) {
   const v = st.cmds?.[`${obj}>${cmd}`];
   if (v !== undefined) return v === true;
+  const r = stateRule(quest, st, obj, cmd);
+  if (r !== undefined) return r === 'on';
   if (cmd === TAKE) return itemDef(quest, st, obj)?.take !== false;
   const o = characterOf(quest, obj) || itemDef(quest, st, obj) || zoneDef(quest, obj);
   return o?.commands?.find(c => c.id === cmd)?.on !== false;
 }
-/** A button shown unavailable (D-078): its reason ('' — none given), or null — hidden or available. */
-export function commandReason(st, obj, cmd) {
+/** A button shown unavailable (D-078): its reason ('' — none given), or null — hidden or available. The scenario's own
+ *  setCommand wins over the zone's state table (explicit over default); the table — over the button's default. */
+export function commandReason(quest, st, obj, cmd) {
   const v = st.cmds?.[`${obj}>${cmd}`];
-  return v && typeof v === 'object' ? String(v.why ?? '') : null;
+  if (v !== undefined) return v && typeof v === 'object' ? String(v.why ?? '') : null;
+  const r = stateRule(quest, st, obj, cmd);
+  return r && typeof r === 'object' ? String(r.off ?? '') : null;
 }
 /** The longest reason of an unavailable button: one short line next to the button. */
 export const COMMAND_REASON_LIMIT = 60;
@@ -1313,9 +1330,17 @@ export function targetsOf(quest, st, obj, kind) {
   const ids = kind === 'item' ? bag : kind === 'near' ? near : [...near, ...bag];
   return [...new Set(ids)].filter(id => id !== obj).map(id => titled(quest, st, id));
 }
+/** A zone's card in «Сейчас» (D-049), with its state table (D-078 доп.): the game and the editor's preview draw this one. */
+export function zoneCard(quest, st, z) {
+  const story = st.zones?.[z.id]?.story || 'new';
+  const own = z.states?.[story];
+  return {id: z.id, kind: 'zone', title: z.title || z.id, icon: z.icon || '📍', text: own?.text ?? z.text ?? '', state: story,
+    ...(own?.label ? {stateLabel: own.label} : {}), invite: inviteOn(quest, st, z.id),
+    locked: Boolean(st.zones?.[z.id]?.locked), commands: commandsView(quest, st, z.id, z.commands)};
+}
 function commandsView(quest, st, obj, list) {
-  return (list || []).filter(c => commandOn(quest, st, obj, c.id) || commandReason(st, obj, c.id) !== null).map(c => {
-    const off = commandReason(st, obj, c.id);
+  return (list || []).filter(c => commandOn(quest, st, obj, c.id) || commandReason(quest, st, obj, c.id) !== null).map(c => {
+    const off = commandReason(quest, st, obj, c.id);
     return {id: c.id, title: c.title, with: c.with || null, targets: c.with && off === null ? targetsOf(quest, st, obj, c.with) : [], ...(off !== null ? {off} : {})};
   });
 }
@@ -1427,13 +1452,12 @@ export function viewOf(quest, st) {
         .map(c => ({id: c.id, kind: 'char', title: c.title, icon: c.icon || '🧑', text: c.text || '', invite: inviteOn(quest, st, c.id),
           commands: [...(c.dialog ? [{id: TALK, title: null, with: null, targets: []}] : []), ...commandsView(quest, st, c.id, c.commands).filter(x => !(c.dialog && x.id === TALK))]})),
       // zones as objects (D-049): a card while the player is inside a shown, switched-on zone that has a card or buttons
-      ...(quest.zones || []).filter(z => (z.text || z.commands?.length) && st.zones?.[z.id]?.inside && !st.zones[z.id].off && zoneShown(quest, st, z.id))
-        .map(z => ({id: z.id, kind: 'zone', title: z.title || z.id, icon: z.icon || '📍', text: z.text || '', state: st.zones[z.id].story || 'new', invite: inviteOn(quest, st, z.id),
-          locked: Boolean(st.zones[z.id].locked), commands: commandsView(quest, st, z.id, z.commands)})),
+      ...(quest.zones || []).filter(z => (z.text || z.commands?.length || z.states) && st.zones?.[z.id]?.inside && !st.zones[z.id].off && zoneShown(quest, st, z.id))
+        .map(z => zoneCard(quest, st, z)),
       ...itemIds(quest, st).filter(id => itemNear(quest, st, id)).map(id => ({id, def: itemDef(quest, st, id) || {}}))
         .map(({id, def: i}) => ({id, kind: 'item', title: i.title || id, icon: i.icon || '📦', text: '', invite: true,
           commands: commandOn(quest, st, id, TAKE) ? [{id: TAKE, title: null, with: null, targets: []}]
-            : commandReason(st, id, TAKE) !== null ? [{id: TAKE, title: null, with: null, targets: [], off: commandReason(st, id, TAKE)}] : []})),
+            : commandReason(quest, st, id, TAKE) !== null ? [{id: TAKE, title: null, with: null, targets: [], off: commandReason(quest, st, id, TAKE)}] : []})),
     ],
     // K3: zones the player sees on the map (the organizer chose «видна игроку»)
     zones: (quest.zones || []).filter(z => st.zones?.[z.id]?.shown ?? z.visible).map(z => ({id: z.id, title: st.zones?.[z.id]?.title ?? z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside),

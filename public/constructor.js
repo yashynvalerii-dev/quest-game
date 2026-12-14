@@ -30,8 +30,8 @@ import {compileDialog, openDialog, dialogFunctions, DIALOG_API} from './engine/d
 import {decorateHelp} from './help.js';
 import {withBuild} from './lab/report.js';
 import {HUD_SOURCES, HUD_SHOWS, HUD_LIMITS} from './engine/hud.js';
-import {newGame, viewOf} from './engine/game.js';
-import {hudBar} from './player/screen.js';
+import {newGame, viewOf, zoneCard, COMMAND_REASON_LIMIT} from './engine/game.js';
+import {hudBar, nearCard} from './player/screen.js';
 import {syncMinigame} from './player/minigame.js';
 import {MINIGAMES, MINIGAME_COLOURS, LEAVE_MODES, LEAVE_LIMITS} from './engine/minigames.js';
 import {sizeText} from './map/osm.js';
@@ -912,6 +912,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
       h('label', {class: 'ed-check', title: t('ed.zone.alert-hint')}, h('input', {type: 'checkbox', checked: Boolean(z.alert), onchange: e => updateZone(id, {alert: e.target.checked || undefined})}),
         ' ', t('ed.zone.alert')),
       commandsEditor(z.commands, (next, re) => updateZone(id, {commands: next}, re)),
+      zoneStatesEditor(z),
       h('p', {class: 'ed-note'}, t('ed.zone.how')),
       field(t('ed.item.id'), h('input', {value: z.id, readonly: true}), t('ed.zone.id-hint')),
       h('div', {class: 'ed-field ed-danger'}, h('button', {type: 'button', class: 'button danger', onclick: () => {
@@ -1070,6 +1071,76 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         setList([...list, {id: `mini${n}`, kind: 'net', title: t('ed.mini.new', n)}]);
       }}, t('ed.mini.add')) : null,
     ];
+  }
+  // D-078 доп. (owner 14.12 13:33): a zone's state table — per story state its label, card text and buttons (a data-driven
+  // state machine of an interactable: a door, a terminal). setZoneState switches it; the game and the preview draw it alike.
+  const ZSTATES = ['new', 'active', 'done'];
+  function zoneStatesEditor(z) {
+    const id = z.id;
+    const preview = h('button', {type: 'button', class: 'button', onclick: () => previewZone(id)}, t('ed.mini.preview'));
+    if (!z.states) {
+      return h('div', {class: 'ed-field'}, h('span', {}, t('ed.zst.title')), h('small', {}, t('ed.zst.hint')),
+        h('div', {class: 'ed-row'}, h('button', {type: 'button', class: 'ed-add', onclick: () => updateZone(id, {states: {new: {}, active: {}, done: {}}})}, t('ed.zst.add')), preview));
+    }
+    const setState = (k, patch, re = false) => {
+      const cur = {...(z.states[k] || {}), ...patch};
+      for (const f of Object.keys(cur)) if (cur[f] === undefined) delete cur[f];
+      updateZone(id, {states: {...z.states, [k]: cur}}, re);
+    };
+    const ruleOf = (k, c) => z.states[k]?.cmds?.[c];
+    const setRule = (k, c, r) => {
+      const cmds = {...(z.states[k]?.cmds || {})};
+      if (r === undefined) delete cmds[c]; else cmds[c] = r;
+      setState(k, {cmds: Object.keys(cmds).length ? cmds : undefined}, true);
+    };
+    const ruleCell = (k, c) => {
+      const r = ruleOf(k, c.id);
+      const kind = r === undefined ? '' : typeof r === 'object' ? 'off' : r;
+      return h('td', {},
+        h('select', {'aria-label': `${c.title} · ${t(`blk.zstate.${k}`)}`, onchange: e => {
+          const v = e.target.value;
+          setRule(k, c.id, v === '' ? undefined : v === 'off' ? {off: ''} : v);
+        }}, ['', 'on', 'off', 'hidden'].map(v => h('option', {value: v, selected: kind === v}, t(`ed.zst.rule.${v || 'default'}`)))),
+        kind === 'off' ? h('input', {value: r.off || '', maxlength: String(COMMAND_REASON_LIMIT), placeholder: t('ed.zst.reason'), 'aria-label': t('ed.zst.reason'),
+          onchange: e => setRule(k, c.id, {off: e.target.value.trim()})}) : null);
+    };
+    return h('div', {class: 'ed-field'}, h('span', {}, t('ed.zst.title')), h('small', {}, t('ed.zst.hint')),
+      h('table', {class: 'ed-zstates'},
+        h('thead', {}, h('tr', {}, h('th', {}, ''), ZSTATES.map(k => h('th', {}, t(`blk.zstate.${k}`))))),
+        h('tbody', {},
+          h('tr', {}, h('th', {}, t('ed.zst.label')), ZSTATES.map(k => h('td', {}, h('input', {value: z.states[k]?.label || '', maxlength: String(LIMITS.command),
+            placeholder: t(`blk.zstate.${k}`), oninput: e => setState(k, {label: e.target.value.trim() || undefined})})))),
+          h('tr', {}, h('th', {}, t('ed.zst.text')), ZSTATES.map(k => h('td', {}, h('textarea', {rows: 3, maxlength: String(LIMITS.text), value: z.states[k]?.text ?? '',
+            placeholder: z.text || '', oninput: e => setState(k, {text: e.target.value || undefined})})))),
+          (z.commands || []).map(c => h('tr', {}, h('th', {}, c.title), ZSTATES.map(k => ruleCell(k, c)))))),
+      h('div', {class: 'ed-row'}, preview,
+        h('button', {type: 'button', class: 'button', onclick: () => { if (confirm(t('ed.zst.remove-ask'))) updateZone(id, {states: undefined}); }}, t('ed.zst.remove'))));
+  }
+  // «👁 Как увидит игрок» of a zone (D-078 доп.): the card the phone draws — the same engine function and the same
+  // renderer — for each state, switched here only: a throwaway game state, nothing written to the quest or a game
+  function previewZone(id) {
+    let story = 'new';
+    const z = () => (quest.zones || []).find(x => x.id === id);
+    const close = () => box.remove();
+    const note = h('small', {class: 'ed-zprev-note'}, t('ed.zprev.note'));
+    const phone = h('div', {class: 'ed-zprev-phone ph-body'});
+    const tabs = h('div', {class: 'ed-zprev-tabs', role: 'tablist'});
+    const draw = () => {
+      const zone = z();
+      if (!zone) { close(); return; }
+      tabs.replaceChildren(...ZSTATES.map(k => h('button', {type: 'button', role: 'tab', class: `button${k === story ? ' is-on' : ''}`, 'aria-selected': String(k === story),
+        onclick: () => { story = k; note.textContent = t('ed.zprev.note'); draw(); }}, zone.states?.[k]?.label || t(`blk.zstate.${k}`))));
+      const st = newGame(quest, 'preview');
+      st.zones = {...(st.zones || {}), [id]: {inside: true, goodSince: null, shown: true, story}};
+      st.cmds = {};
+      const card = zoneCard(quest, st, zone);
+      phone.replaceChildren(nearCard(card, ev => { note.textContent = t('ed.zprev.pressed', card.commands.find(c => c.id === ev.command)?.title || ev.command); }));
+    };
+    const box = h('div', {class: 'ed-mini-preview', role: 'dialog', 'aria-label': t('ed.mini.preview')},
+      h('div', {class: 'ed-mini-preview-bar'}, h('b', {}, `${t('ed.mini.preview')} · ${z()?.title || id}`), h('button', {type: 'button', class: 'button', onclick: close}, t('ed.mini.preview-close'))),
+      tabs, phone, note);
+    document.body.append(box);
+    draw();
   }
   // the player's own overlay (player/minigame.js) in a phone-sized frame over the editor; a new puzzle each time
   function previewMini(m) {
