@@ -206,13 +206,13 @@
     "pmap": {
       "normal": {
         "street": 3,
-        "place": 5
+        "place": 4
       },
       "me": 1,
       "tools": 2,
       "overMap": 0,
       "large": {
-        "street": 2,
+        "street": 3,
         "place": 1
       },
       "scale": "1.3"
