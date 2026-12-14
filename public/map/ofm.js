@@ -1,8 +1,9 @@
 // D-066 (owner 2026-12-13, experiment): objects of the whole planet from OpenFreeMap vector tiles (OpenMapTiles schema,
 // built from OpenStreetMap; free, no key, «as is»). Read with Mapbox's vector-tile + pbf (BSD) and turned into the same
 // map objects as Broker's (public/map/osm.js), so the studio's tools work on them: click, «+ по контуру», «+ в точку».
-// Coarser than Broker: classes and names, no fences / entrances / access; a feature id is not an OSM id — a zone made
-// from such an object keeps its shape only. Nothing is stored: the tiles are read on demand.
+// Coarser than Broker: classes and names, no fences / entrances / access. A feature id IS the OSM id as Planetiler /
+// OpenMapTiles encode it (osm id × 10 + 1 node / 2 way / 3 relation) — the probe of 14.12 matched 98–100 % with Broker
+// (D-071), so a zone made from a tile object keeps its OSM key, the same as Broker's. Nothing is stored: tiles on demand.
 import {VectorTile} from '../vendor/vector-tile/vector-tile.js';
 import {PbfReader} from '../vendor/vector-tile/pbf.js';
 import {kindOf, ringAreaM2} from './osm.js';
@@ -69,13 +70,22 @@ function poiKey(cls, sub) {
  * Features of one tile, decoded to GeoJSON ({layer, id, properties, geometry}), → our objects. Pure: tested without the
  * network. key — «ofm/<layer>/<id or a hash of the shape>»; type 'ofm' (not an OSM element: no link, no OSM id).
  */
+/** A tile feature id → its OSM key («way/123»), or null (no id, or the type digit 0: the type is not said). */
+export function osmKeyOf(id) {
+  const n = Number(id);
+  if (!Number.isSafeInteger(n) || n < 10) return null;
+  const type = {1: 'node', 2: 'way', 3: 'relation'}[n % 10];
+  return type ? `${type}/${Math.floor(n / 10)}` : null;
+}
+
 export function objectsFromFeatures(features) {
   const out = [];
   for (const f of features || []) {
     if (!LAYERS.includes(f.layer) || !f.geometry) continue;
     const tags = tagsOf(f.layer, f.properties);
     const g = f.geometry;
-    const base = {type: 'ofm', id: f.id ?? null, tags, memberOf: [], source: 'ofm', layer: f.layer};
+    const osm = osmKeyOf(f.id); // D-071: the same key as Broker's object
+    const base = {type: 'ofm', id: f.id ?? null, osm, tags, memberOf: [], source: 'ofm', layer: f.layer};
     const add = (shape, latlngs, extra = {}) => out.push({...base, key: `ofm/${f.layer}/${f.id ?? hashOf(latlngs)}${out.some(o => o.key === `ofm/${f.layer}/${f.id}`) ? `-${out.length}` : ''}`,
       shape, kind: kindOf(tags, shape), latlngs, ...extra});
     if (g.type === 'Point') add('point', [g.coordinates[1], g.coordinates[0]]);

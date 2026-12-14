@@ -88,7 +88,7 @@ export default Object.freeze({
   'ed.ofm.loading': 'OpenFreeMap: загружаю…',
   'ed.ofm.error': 'OpenFreeMap не ответил — повторю через минуту',
   'ed.ofm.ready': 'OpenFreeMap: объектов {0}',
-  'ed.obj.ofm': 'Объект OpenFreeMap (из OpenStreetMap, упрощённо): номера OSM нет — зона сохранит только форму.',
+  'ed.obj.ofm': 'Объект OpenFreeMap (из OpenStreetMap, упрощённо: класс и имя, без доступа и входов). Номер OSM тот же, что у брокера.',
   'ed.layer.objects': 'Объекты участка (Broker)',
   'ed.layer.route': 'Маршруты активностей',
   'ed.layer.zones': 'Зоны',
