@@ -8,6 +8,9 @@ import {validateQuest, FORMAT} from './quest/format.js';
 import {isNodeRedExport, nodeRedToQuest, keepPlaces, placeChanges, PALETTE_FILE, PALETTE_VERSION, EXAMPLE_FILE} from './quest/nodered.js';
 import {record, errorData} from './diagnostics.js';
 
+/** The recipe «Прибор» as a ready quest (STUDIO_GUIDE 3.9). */
+export const DEVICE_EXAMPLE = '/downloads/example-device.json';
+
 /** Text → {kind: 'quest' | 'node-red' | 'unknown' | 'broken', data, error}. */
 export function readScenario(text) {
   let data;
@@ -92,7 +95,11 @@ export function openImport({cloud, onSaved}) {
     h('p', {class: 'muted'}, t('imp.lead')),
     h('p', {class: 'imp-links'},
       h('a', {href: PALETTE_FILE, download: ''}, t('imp.palette', PALETTE_VERSION)), ' · ',
-      h('a', {href: EXAMPLE_FILE, download: ''}, t('imp.example'))),
+      h('a', {href: EXAMPLE_FILE, download: ''}, t('imp.example')), ' · ',
+      // the recipe «Прибор» (owner 14.12): a ready quest — terminal with a state table, Net, door — pasted in one tap
+      h('button', {type: 'button', class: 'linklike', onclick: async () => {
+        try { area.value = await (await fetch(DEVICE_EXAMPLE)).text(); check(); } catch { out.textContent = t('imp.example-failed'); }
+      }}, t('imp.example-device'))),
     file, area, out,
     h('div', {class: 'actions'}, save, h('button', {type: 'button', class: 'button', onclick: () => dialog.close()}, t('imp.close'))));
   dialog.addEventListener('close', () => dialog.remove());

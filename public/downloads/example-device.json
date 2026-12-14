@@ -1,0 +1,155 @@
+{
+ "format": "quest-game/scenario",
+ "formatVersion": 2,
+ "id": "example-device",
+ "title": "Пример: прибор — установка, взлом, дверь",
+ "status": "draft",
+ "settings": {
+  "scoring": "none",
+  "mode": "self",
+  "contact": "организатор"
+ },
+ "vars": [],
+ "participants": [],
+ "nodes": [],
+ "edges": [],
+ "items": [
+  {
+   "id": "decoder",
+   "title": "Декодер",
+   "icon": "📟",
+   "text": "Подключается к старым терминалам.",
+   "props": {}
+  },
+  {
+   "id": "decoder1",
+   "of": "decoder",
+   "start": {
+    "where": "step",
+    "step": "cache"
+   }
+  }
+ ],
+ "zones": [
+  {
+   "id": "cache",
+   "title": "Тайник",
+   "place": {
+    "kind": "circle",
+    "lat": 50.978,
+    "lon": 11.029,
+    "radiusM": 15,
+    "playerRadiusM": 10,
+    "exitBufferPct": 15
+   },
+   "visible": true,
+   "icon": "📦",
+   "text": "Ящик под лестницей. Внутри что-то лежит."
+  },
+  {
+   "id": "terminal",
+   "title": "Терминал",
+   "place": {
+    "kind": "circle",
+    "lat": 50.9786,
+    "lon": 11.03,
+    "radiusM": 15,
+    "playerRadiusM": 10,
+    "exitBufferPct": 15
+   },
+   "visible": true,
+   "icon": "💻",
+   "alert": true,
+   "commands": [
+    {
+     "id": "install",
+     "title": "Установить декодер"
+    },
+    {
+     "id": "hack",
+     "title": "Взломать"
+    }
+   ],
+   "states": {
+    "new": {
+     "label": "нужен декодер",
+     "text": "Старый терминал управляет дверью. Без декодера его не взломать.",
+     "cmds": {
+      "install": "on",
+      "hack": {
+       "off": "нужен декодер"
+      }
+     }
+    },
+    "active": {
+     "label": "готов к взлому",
+     "text": "Декодер подключён. Не вышло с первого раза — пробуйте ещё.",
+     "cmds": {
+      "install": "hidden",
+      "hack": "on"
+     }
+    },
+    "done": {
+     "label": "взломан",
+     "text": "Дверь открыта.",
+     "cmds": {
+      "install": "hidden",
+      "hack": {
+       "off": "уже взломан"
+      }
+     }
+    }
+   }
+  },
+  {
+   "id": "door",
+   "title": "Дверь",
+   "place": {
+    "kind": "circle",
+    "lat": 50.9792,
+    "lon": 11.0292,
+    "radiusM": 15,
+    "playerRadiusM": 10,
+    "exitBufferPct": 15
+   },
+   "visible": true,
+   "icon": "🚪",
+   "commands": [
+    {
+     "id": "enter",
+     "title": "Войти"
+    }
+   ],
+   "states": {
+    "new": {
+     "label": "заперта",
+     "text": "Тяжёлая дверь. Замок управляется с терминала.",
+     "cmds": {
+      "enter": {
+       "off": "заперто — взломайте терминал"
+      }
+     }
+    },
+    "done": {
+     "label": "открыта",
+     "text": "Дверь открыта — проход свободен.",
+     "cmds": {
+      "enter": "on"
+     }
+    }
+   }
+  }
+ ],
+ "minigames": [
+  {
+   "id": "hack-net",
+   "kind": "net",
+   "title": "Восстанови контур замка",
+   "rules": "Поворачивайте плитки, пока все провода не соединятся с центром и не загорятся."
+  }
+ ],
+ "script": {
+  "code": "// Рецепт «Прибор» (v0.94.0, D-078): тайник с декодером → терминал (установить → взломать Net) → дверь.\n// Тексты и кнопки трёх состояний терминала и двери — в таблицах зон («Состояния зоны»);\n// сценарий только проверяет декодер и переключает состояния.\n\n// «Установить декодер»: декодер должен быть в рюкзаке (его берут в тайнике)\nonCommand(\"terminal\", \"install\", function () {\n  if (takeOf(\"decoder\", 1)) {\n    setZoneState(\"terminal\", \"active\"); // таблица: «Установить» скрыта, «Взломать» доступна\n    popup(\"terminal-msg\", \"Декодер подключён. Можно взламывать.\", {title: \"Терминал\"});\n  } else {\n    popup(\"terminal-msg\", \"Декодера нет в рюкзаке — поищите в тайнике.\", {title: \"Терминал\"});\n  }\n});\n\n// «Взломать»: доступна только в состоянии «готов к взлому» (по таблице)\nonCommand(\"terminal\", \"hack\", function () {\n  minigame(\"взлом\", \"hack-net\");\n});\n\n// Путь 1 — победа: терминал «взломан» (повторный взлом не запускается), дверь «открыта».\n// Путь 2 — отказ: терминал остаётся «готов к взлому», декодер ставить заново не нужно.\nonMinigameEnd(\"взлом\", function (result) {\n  if (result === \"solved\") {\n    setZoneState(\"terminal\", \"done\");\n    setZoneState(\"door\", \"done\"); // таблица двери: «Войти» доступна\n    popup(\"terminal-msg\", \"Замок щёлкнул — дверь открыта.\", {title: \"Терминал\"});\n  } else {\n    say(\"Взлом не удался. Терминал ждёт новой попытки.\");\n  }\n});\n\n// Дверь: «Войти» доступна только после взлома (по таблице двери)\nonCommand(\"door\", \"enter\", function () {\n  endGame(\"Вы прошли через дверь. Прибор работает!\");\n});\n",
+  "mode": "code"
+ }
+}
