@@ -18,7 +18,7 @@ import {PING_KINDS, PING_TTL_MS, PING_EVERY_MS, TEAMS, visibleMembers} from './p
 import {distanceM} from './engine/v2.js';
 import {upgraded} from './quest/format.js';
 import {record, errorData, entries as diagEntries} from './diagnostics.js';
-import {FIELD, newFieldLog, addEvent, gpsFix, engineNotes, fieldMarkdown, fieldKml, deviceFromUserAgent} from './player/fieldlog.js';
+import {FIELD, newFieldLog, addEvent, gpsFix, engineNotes, fieldMarkdown, fieldKml, deviceFromUserAgent, sensorSample} from './player/fieldlog.js';
 import {APP} from './version.js';
 import {updatePending, applyUpdate} from './offline/update.js';
 import {newRun} from './player/run.js';
@@ -241,6 +241,7 @@ export function playView(root, {leaflet}) {
   function sensorClicks() {
     if (!st || document.visibilityState !== 'visible') return;
     const r = sensorReading(quest, st, Date.now()); // cheap: no whole view ten times a second
+    if (field && r) sensorSample(field, r, fix);
     const ms = r ? sensorClickMs(r.value) : null;
     const file = r ? SENSOR_SOUND_FILES[r.sound] : null;
     if (!ms || !file) return;
