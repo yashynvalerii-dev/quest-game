@@ -911,3 +911,12 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .ph-commands .button.is-nudge { animation: ph-nudge .3s ease; }
 @keyframes ph-nudge { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
 @media (prefers-reduced-motion: reduce) { .ph-commands .button.is-nudge { animation: none; outline: 2px solid #c98a00; } }
+
+/* D-078 доп.: a zone's state table and its preview — the phone's own card, the switcher above it */
+.ed-zstates { border-collapse: collapse; width: 100%; font-size: 13px; }
+.ed-zstates th, .ed-zstates td { border: 1px solid #e3e7e1; padding: 4px; vertical-align: top; text-align: left; }
+.ed-zstates input, .ed-zstates select, .ed-zstates textarea { width: 100%; box-sizing: border-box; }
+.ed-zprev-tabs { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+.ed-zprev-tabs .button.is-on { background: #1f6f43; color: #fff; }
+.ed-zprev-phone { color: #1d2a22; text-align: left; width: min(380px, 92vw); max-height: 60vh; background: #f4f6f3; border-radius: 16px; flex: none; }
+.ed-zprev-note { color: #fff; max-width: min(380px, 92vw); text-align: center; }

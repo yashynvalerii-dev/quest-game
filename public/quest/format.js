@@ -530,7 +530,22 @@ function checkZones(quest, err) {
     if (z.text !== undefined && !(typeof z.text === 'string' && z.text.length <= LIMITS.text)) err('zone.card', undefined, {id});
     if (z.alert !== undefined && typeof z.alert !== 'boolean') err('zone.card', undefined, {id});
     checkCommands(z.commands, id, err);
+    checkZoneStates(z, id, err);
   }
+}
+
+// D-078 доп. (owner 14.12 13:33): a zone's state table — per story state (new / active / done) its label for the player,
+// its card text and its buttons: 'on' / 'hidden' / {off: reason}. A data-driven state machine of an interactable.
+export const ZONE_STATE_KEYS = ['new', 'active', 'done'];
+function checkZoneStates(z, id, err) {
+  if (z.states === undefined) return;
+  const ids = new Set((z.commands || []).map(c => c?.id));
+  const ok = isObj(z.states) && Object.entries(z.states).every(([k, v]) => ZONE_STATE_KEYS.includes(k) && isObj(v)
+    && (v.label === undefined || isText(v.label, LIMITS.command))
+    && (v.text === undefined || (typeof v.text === 'string' && v.text.length <= LIMITS.text))
+    && (v.cmds === undefined || (isObj(v.cmds) && Object.entries(v.cmds).every(([c, r]) => ids.has(c)
+      && (r === 'on' || r === 'hidden' || (isObj(r) && typeof (r.off ?? '') === 'string' && String(r.off ?? '').length <= 60))))));
+  if (!ok) err('zone.states', undefined, {id});
 }
 
 // K4 commands (Wherigo Commands): buttons of a character or an item; `with` — a command «с чем»: 'item' (from the

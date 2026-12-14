@@ -323,14 +323,7 @@ function nowView(opts, kept) {
   // nothing to do (no buttons, no text) takes no card — a line «Рядом: …» (an NPC without «!» in MMOs)
   const near = (view.near || []).filter(x => !(x.kind === 'char' && asking.has(x.id)));
   const idle = near.filter(o => o.kind !== 'zone' && !o.commands.length && !o.text);
-  for (const o of near.filter(x => !idle.includes(x))) {
-    // a zone as an object (D-049): «в зоне», its story state, «заблокировано» — the buttons wait while locked
-    const zone = o.kind === 'zone';
-    out.push(h('div', {class: `ph-card ph-near${zone ? ` ph-zone is-${o.locked ? 'locked' : o.state}` : ''}`}, h('h3', {}, withPic(o.icon, o.title)),
-      zone ? h('small', {class: 'ph-zone-state'}, [t('play.zone.inside'), o.state !== 'new' ? t(`blk.zstate.${o.state}`) : null, o.locked ? t('play.zone.locked') : null].filter(Boolean).join(' · ')) : null,
-      o.text ? gameText(o.text) : null,
-      o.commands.length ? (zone && o.locked ? h('div', {class: 'ph-cmds is-locked'}, o.commands.map(c => h('button', {type: 'button', class: 'button', disabled: true}, c.title || c.id))) : commandButtons(o, act)) : null));
-  }
+  for (const o of near.filter(x => !idle.includes(x))) out.push(nearCard(o, act));
   // nothing open: the last story line instead of «nothing to do» (a recap), so the player keeps the thread
   if (!view.items.length && !(view.asks || []).length && near.length === idle.length) {
     const recap = view.waiting ? '' : recapOf(opts.diary);
@@ -392,6 +385,18 @@ function taskCard(it, act, kept, opts, {focus = false, steps = null} = {}) {
         c.state === 'wrong' ? h('small', {class: 'ph-wrong'}, t('play.wrong', it.attempts)) : null]));
   }
   return h('div', {class: `ph-card${it.inside ? ' is-here' : ''}${focus ? ' is-focus' : ''}`}, parts);
+}
+
+/** The card of what is near — a character or a zone (D-049) with its buttons. One renderer for the game and the editor's
+ *  «👁 Как увидит игрок» (D-078 доп.): what the scenarist previews is what the phone draws. */
+export function nearCard(o, act) {
+  // a zone as an object (D-049): «в зоне», its story state (or the state table's label), «заблокировано»
+  const zone = o.kind === 'zone';
+  const stateText = o.stateLabel || (o.state !== 'new' ? t(`blk.zstate.${o.state}`) : null);
+  return h('div', {class: `ph-card ph-near${zone ? ` ph-zone is-${o.locked ? 'locked' : o.state}` : ''}`}, h('h3', {}, withPic(o.icon, o.title)),
+    zone ? h('small', {class: 'ph-zone-state'}, [t('play.zone.inside'), stateText, o.locked ? t('play.zone.locked') : null].filter(Boolean).join(' · ')) : null,
+    o.text ? gameText(o.text) : null,
+    o.commands.length ? (zone && o.locked ? h('div', {class: 'ph-cmds is-locked'}, o.commands.map(c => h('button', {type: 'button', class: 'button', disabled: true}, c.title || c.id))) : commandButtons(o, act)) : null);
 }
 
 /** K4: the buttons of a character or an item; «с чем» → a list of targets to tap. */
