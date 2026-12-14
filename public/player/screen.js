@@ -420,7 +420,8 @@ function commandButtons(o, act) {
     const title = c.title || (c.id === 'talk' ? t('play.talk') : t('play.take'));
     // D-078: unavailable — grey, the reason next to the title; a tap only repeats the reason (no action)
     if (c.off != null) return h('button', {type: 'button', class: 'button is-off', 'aria-disabled': 'true', title: c.off,
-      onclick: e => { const b = e.currentTarget; b.classList.remove('is-nudge'); void b.offsetWidth; b.classList.add('is-nudge'); }},
+      // the tap still goes to the game: it refuses (nothing happens) and the report records the try and its reason
+      onclick: e => { const b = e.currentTarget; b.classList.remove('is-nudge'); void b.offsetWidth; b.classList.add('is-nudge'); act({type: 'command', obj: o.id, command: c.id}); }},
       title, h('small', {class: 'ph-cmd-why'}, ` · ${c.off || t('play.cmd.off')}`));
     if (!c.with) return h('button', {type: 'button', class: 'button', onclick: () => act({type: 'command', obj: o.id, command: c.id})}, title);
     return h('details', {class: 'ph-with'}, h('summary', {class: 'button'}, `${title} ▸`),

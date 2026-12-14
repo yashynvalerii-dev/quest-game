@@ -297,7 +297,7 @@ export function apply(quest, prev, event) {
     // the same place again — nothing (returned above)
     const zoneAt = a => (typeof a === 'string' && a.startsWith('step:') && (quest.zones || []).some(z => z.id === a.slice(5)) ? a.slice(5) : null);
     if (was === 'player') { diary('item', null, title, {item: String(item), got: false}); note({type: 'item-lost', node: String(item)});
-      if (st.hand === String(item)) { delete st.hand; note({type: 'hand', node: String(item), value: null}); } } // D-079: it left the hand too
+      if (st.hand === String(item)) { delete st.hand; note({type: 'hand', node: String(item), value: null, lost: true}); } } // D-079: it left the hand too (taken away, not put away)
     if (zoneAt(was)) note({type: 'item-zone-out', node: zoneAt(was), value: String(item)});
     if (zoneAt(to)) note({type: 'item-zone-in', node: zoneAt(to), value: String(item)});
     if (to === 'player') { diary('item', null, title, {item: String(item), got: true}); note({type: 'item-got', node: String(item)}); }
