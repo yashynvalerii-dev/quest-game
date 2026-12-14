@@ -68,3 +68,11 @@ onEnter("cache", function () { ask("search", "Обыскать?", ["Да"]); });
   const back = run(quest(`onStart(function () { zoneTitle("cache", "X"); zoneTitle("cache", ""); });`), [[0, {type: 'start'}]]);
   assert.equal(back.view.zones.find(z => z.id === 'cache').title, 'Тайник');
 });
+
+test('the map bar button says the action the scenario names ({button: "Обыскать"}); none → no field', () => {
+  const q = quest(`onEnter("cache", function () { ask("search", "Обыскать?", ["Да"], null, {button: "Обыскать"}); });
+onStart(function () { ask("intro", "Готов?", ["Да"]); });`);
+  const r = run(q, [[0, {type: 'start'}], ...at(50.0, 1000)]);
+  assert.equal(r.view.asks.find(a => a.id === 'search').button, 'Обыскать');
+  assert.equal(r.view.asks.find(a => a.id === 'intro').button, undefined);
+});

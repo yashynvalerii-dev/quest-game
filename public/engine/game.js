@@ -967,8 +967,11 @@ export function apply(quest, prev, event) {
           near = n === null ? null : zoneDef(quest, n) ? {zone: n} : characterOf(quest, n) ? {char: n} : null;
           if (n !== null && !near) throw new Error(`ask ${key}: no zone or character ${n}`);
         }
+        // owner 2026-12-14: the word on the map bar's button — the action at this place («Обыскать», «Осмотреть»;
+        // a context prompt as «Press E to Search»); none → «Ответить»
+        const button = o && typeof o === 'object' && o.button != null ? String(o.button).trim().slice(0, 24) : '';
         st.asks ??= {};
-        st.asks[key] = {text: String(text ?? '').slice(0, ASK_LIMITS.text), options: opts, ...(vals ? {values: vals} : {}), ...(from ? {from} : {}), ...(near ? {near} : {}), at};
+        st.asks[key] = {text: String(text ?? '').slice(0, ASK_LIMITS.text), options: opts, ...(vals ? {values: vals} : {}), ...(from ? {from} : {}), ...(near ? {near} : {}), ...(button ? {button} : {}), at};
         if (text) diary('ask', null, String(text).slice(0, ASK_LIMITS.text));
         note({type: 'asked', node: key});
       },
@@ -1426,7 +1429,7 @@ export function viewOf(quest, st) {
       .map(([id, q]) => { const c = q.from ? characterOf(quest, q.from) : null;
         // D-077: a question of a zone is headed by the place's name (as a character's by his name, D-056)
         const z = !c && q.near?.zone ? zoneDef(quest, q.near.zone) : null;
-        return {id, text: q.text, options: q.options, from: c ? {id: c.id, title: c.title || c.id, icon: c.icon || '🧑'} : null,
+        return {id, text: q.text, options: q.options, from: c ? {id: c.id, title: c.title || c.id, icon: c.icon || '🧑'} : null, ...(q.button ? {button: q.button} : {}),
           ...(z ? {place: {id: z.id, title: st.zones?.[z.id]?.title ?? z.title ?? z.id}} : {})}; }),
     // K2: the backpack and the things lying at steps' places (for the phone's «Рюкзак» tab and map)
     bag: itemsWhere(quest, st, at => at === 'player').map(i => ({...i, commands: st.ended ? [] : commandsView(quest, st, i.id, itemDef(quest, st, i.id)?.commands)})),
