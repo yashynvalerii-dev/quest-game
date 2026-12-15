@@ -20,5 +20,5 @@ test('accepted once per version; every box has its text', () => {
 test('the field report names the agreement', () => {
   const log = newFieldLog({questId: 'q', title: 'q', at: 0});
   log.agreement = {v: AGREEMENT_VERSION, at: 0};
-  assert.match(fieldMarkdown(log, {quest: {zones: [], script: {code: ''}}, st: null, now: 1000}), /Соглашение игрока: test-1, принято 1970/);
+  assert.match(fieldMarkdown(log, {quest: {zones: [], script: {code: ''}}, st: null, now: 1000}), /Соглашение игрока: test-2, принято 1970/);
 });

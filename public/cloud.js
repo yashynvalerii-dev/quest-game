@@ -148,6 +148,14 @@ export async function createCloud({sdk, config} = {}) {
         report: toStore(JSON.parse(JSON.stringify(report))), ownerUid: uid, updatedAt: sdk.serverTimestamp()});
     },
 
+    // Field report of a playthrough (D-089): one document per playthrough, overwritten with the whole report; any signed-in
+    // player writes only their own (firestore.rules), only the read-only reader reads (private repo quest-game-reports).
+    async saveTestReport(id, data) {
+      const uid = user()?.uid;
+      if (!uid) throw cloudError('auth/not-signed-in', 'not signed in');
+      await sdk.setDoc(sdk.doc(db, 'testReports', id), {...data, uid, updatedAt: sdk.serverTimestamp()});
+    },
+
     // --- Stage 5a: the live party in Realtime Database (database.rules.json; the owner pastes it in the console) -------
     // Players come in without Google: an anonymous account and a nickname (as in Trip Group).
     uid: () => user()?.uid ?? null,

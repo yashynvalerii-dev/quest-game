@@ -98,6 +98,29 @@ service cloud.firestore {
       allow delete: if organizer();
     }
 
+    // Field reports of playthroughs (owner 2026-12-15, D-089): every signed-in player (anonymous testers too) writes
+    // only their own report, one document per playthrough, overwritten with the whole report; nobody reads it from the
+    // site — only the read-only reader (service account, IAM) and the organizer. Size: under the 1 MiB document limit.
+    match /testReports/{reportId} {
+      allow get, list: if organizer();
+      allow create, update: if request.auth != null
+        && reportId.matches('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
+        && request.resource.data.keys().hasOnly(['uid', 'code', 'questId', 'title', 'name', 'version', 'startedAt', 'md', 'kml', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['uid', 'md', 'updatedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && (resource == null || resource.data.uid == request.auth.uid)
+        && request.resource.data.md is string && request.resource.data.md.size() <= 200000
+        && (!('kml' in request.resource.data) || (request.resource.data.kml is string && request.resource.data.kml.size() <= 300000))
+        && (!('code' in request.resource.data) || (request.resource.data.code is string && request.resource.data.code.size() <= 12))
+        && (!('questId' in request.resource.data) || (request.resource.data.questId is string && request.resource.data.questId.size() <= 40))
+        && (!('title' in request.resource.data) || (request.resource.data.title is string && request.resource.data.title.size() <= 120))
+        && (!('name' in request.resource.data) || (request.resource.data.name is string && request.resource.data.name.size() <= 60))
+        && (!('version' in request.resource.data) || (request.resource.data.version is string && request.resource.data.version.size() <= 80))
+        && (!('startedAt' in request.resource.data) || request.resource.data.startedAt is int)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if organizer();
+    }
+
     // access/owner and everything not listed above: console only.
     match /{document=**} {
       allow read, write: if false;
