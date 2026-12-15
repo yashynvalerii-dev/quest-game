@@ -40,7 +40,11 @@ export function addEvent(log, type, data = {}, at = Date.now()) {
 /** A GPS fix: accuracy statistics for all of them, the track sampled (every 10 s or 15 m), a gap noted (no fix 30 s). */
 export function gpsFix(log, fix, at = Date.now()) {
   const g = log.gps;
-  if (g.lastAt !== null && at - g.lastAt >= FIELD.gapMs) addEvent(log, 'gps-gap', {sec: Math.round((at - g.lastAt) / 1000)}, at);
+  if (g.lastAt !== null && at - g.lastAt >= FIELD.gapMs) {
+    // the browser stops GPS while the screen is off — such a pause is not a GPS failure (field 15.12)
+    const screenOff = log.events.some(e => e.type === 'hidden' && e.at >= g.lastAt && e.at <= at);
+    addEvent(log, 'gps-gap', {sec: Math.round((at - g.lastAt) / 1000), ...(screenOff ? {screen: true} : {})}, at);
+  }
   g.lastAt = at;
   const acc = Math.round(Number(fix.accuracy) || 0);
   g.n++; g.sum += acc; g.max = Math.max(g.max, acc);
@@ -112,6 +116,7 @@ export function zoneVisits(log) {
 export function fieldMarkdown(log, {quest, st, name = '', version = '', now = Date.now(), errors = []}) {
   const g = log.gps, ev = log.events;
   const count = type => ev.filter(e => e.type === type).length;
+  const gaps = screen => ev.filter(e => e.type === 'gps-gap' && Boolean(e.screen) === screen);
   const pct = n => (g.n ? `${Math.round((n / g.n) * 100)} %` : '—');
   const bat = ev.filter(e => e.type === 'battery');
   const out = [`# Полевой отчёт: ${log.title || log.questId} (${log.questId})`, '',
@@ -123,7 +128,8 @@ export function fieldMarkdown(log, {quest, st, name = '', version = '', now = Da
     `- Отметок: ${g.n}; средняя точность ±${g.n ? Math.round(g.sum / g.n) : '—'} м, худшая ±${g.max} м`,
     `- Точность: ≤5 м ${pct(g.buckets[0])}, ≤10 м ${pct(g.buckets[1])}, ≤20 м ${pct(g.buckets[2])}, ≤50 м ${pct(g.buckets[3])}, хуже ${pct(g.buckets[4])}`,
     `- Пройдено по треку: ${Math.round(g.walkedM)} м; точек трека: ${log.track.length}`,
-    `- Пропадания GPS (≥ 30 с): ${count('gps-gap') ? ev.filter(e => e.type === 'gps-gap').map(e => `${hhmm(e.at)} на ${e.sec} с`).join('; ') : 'нет'}`, '',
+    `- Пропадания GPS (≥ 30 с) при включённом экране: ${gaps(false).length ? gaps(false).map(e => `${hhmm(e.at)} на ${e.sec} с`).join('; ') : 'нет'}`,
+    `- Паузы GPS из-за выключенного экрана (браузер не ведёт GPS в фоне): ${gaps(true).length ? gaps(true).map(e => `${hhmm(e.at)} на ${e.sec} с`).join('; ') : 'нет'}`, '',
     '## Связь, экран, батарея', '',
     `- Без интернета: ${ev.filter(e => e.type === 'offline').map(e => hhmm(e.at)).join(', ') || 'не было'}; снова в сети: ${ev.filter(e => e.type === 'online').map(e => hhmm(e.at)).join(', ') || '—'}`,
     `- Экран гас / приложение свёрнуто: ${count('hidden')} раз`,
@@ -147,7 +153,7 @@ export function fieldMarkdown(log, {quest, st, name = '', version = '', now = Da
       `- Взял в руку: ${ev.filter(e => e.note === 'hand' && /взял/.test(e.text || '')).length} раз; серых кнопок нажато: ${ev.filter(e => e.note === 'refused' && /серую/.test(e.text || '')).length}`, '');
   }
   const lines = ev.filter(e => e.type !== 'battery');
-  out.push(...(lines.length ? lines.map(e => `- ${hhmm(e.at)} ${e.type === 'error' ? '❌ ' : ''}${e.type === 'sensor' ? sensorText(e, quest) : e.text || ({start: 'старт отчёта', 'gps-gap': `нет GPS ${e.sec} с`, offline: 'нет интернета', online: 'снова в сети', hidden: 'экран погас / свёрнуто', visible: 'снова на экране', resume: 'игра продолжена после перезагрузки', restart: `🔄 игрок начал заново (дальше — новое прохождение${e.rev ? `, сценарий ${e.rev}` : ''})`, 'app-error': `ошибка страницы: ${e.message}`}[e.type] || e.type)}${e.acc !== undefined ? ` · ±${e.acc} м` : ''}`) : ['- пусто']), '');
+  out.push(...(lines.length ? lines.map(e => `- ${hhmm(e.at)} ${e.type === 'error' ? '❌ ' : ''}${e.type === 'sensor' ? sensorText(e, quest) : e.text || ({start: 'старт отчёта', 'gps-gap': e.screen ? `GPS не вёлся ${e.sec} с (экран был выключен)` : `нет GPS ${e.sec} с`, offline: 'нет интернета', online: 'снова в сети', hidden: 'экран погас / свёрнуто', visible: 'снова на экране', resume: 'игра продолжена после перезагрузки', restart: `🔄 игрок начал заново (дальше — новое прохождение${e.rev ? `, сценарий ${e.rev}` : ''})`, 'app-error': `ошибка страницы: ${e.message}`}[e.type] || e.type)}${e.acc !== undefined ? ` · ±${e.acc} м` : ''}`) : ['- пусто']), '');
   if (errors.length) out.push('## Ошибки приложения (связь, вход, сохранение)', '', ...errors.map(e => `- ${hhmm(Date.parse(e.at))} ${e.kind}: ${e.code || ''} ${e.message || ''}`.trim()), '');
   if (st) {
     const lab = buildLabReport({quest, players: [{id: 'me', name: name || 'игрок', state: st, online: true}], log: [], gpsMode: 'real', speed: 1, now, version});
