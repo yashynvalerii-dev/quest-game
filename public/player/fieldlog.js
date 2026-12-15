@@ -83,13 +83,13 @@ export const sensorDue = (last, r, at) => !last || (at - last.at >= SENSOR_SAMPL
 export function sensorSample(log, r, fix, at = Date.now()) {
   if (!sensorDue(log.sensorLast, r, at)) return false;
   log.sensorLast = {at, value: r.value, item: r.item};
-  addEvent(log, 'sensor', {item: r.item, title: r.title, label: r.label || '', value: r.value, near: r.near ?? null, ...(Number.isFinite(r.distM) ? {distM: r.distM} : {}),
+  addEvent(log, 'sensor', {item: r.item, title: r.title, label: r.label || '', value: r.value, near: r.near ?? null, ...(r.nearTitle ? {nearTitle: r.nearTitle} : {}), ...(Number.isFinite(r.distM) ? {distM: r.distM} : {}),
     ...(fix ? {acc: Math.round(fix.accuracy), lat: round6(fix.lat), lon: round6(fix.lon)} : {})}, at);
   return true;
 }
 export const sensorText = (e, quest) => {
   const z = e.near ? (quest?.zones || []).find(x => x.id === e.near) : null;
-  return `📟 «${e.title}» ${e.label ? `${e.label} ` : ''}${e.value === null ? 'нет GPS' : `${e.value} %`}${z ? ` · до «${z.title || z.id}» ${e.distM ?? '?'} м` : ''}`;
+  return `📟 «${e.title}» ${e.label ? `${e.label} ` : ''}${e.value === null ? 'нет GPS' : `${e.value} %`}${e.near ? ` · до «${e.nearTitle ?? z?.title ?? e.near}» ${e.distM ?? '?'} м` : ''}`;
 };
 
 const hhmm = (at, tz = 'Europe/Berlin') => new Date(at).toLocaleTimeString('ru-RU', {timeZone: tz});

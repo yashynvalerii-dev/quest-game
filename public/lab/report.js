@@ -59,7 +59,7 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
         items: Object.fromEntries(Object.entries(st.items || {}).map(([id, it]) => [id, it.at])),
         now: v.items.map(i => i.title || i.id),
         at: [...Object.entries(st.active || {}).filter(([, a]) => a.inside).map(([id]) => `у задания «${title(id)}»`),
-          ...Object.entries(st.zones || {}).filter(([, z]) => z.inside).map(([id]) => `в зоне «${named('zones', id)}»`),
+          ...Object.entries(st.zones || {}).filter(([, z]) => z.inside).map(([id]) => `в зоне «${st.zones?.[id]?.title ?? named('zones', id)}»`),
           ...Object.entries(st.chars || {}).filter(([, c]) => c.inside).map(([id]) => `рядом с «${named('characters', id)}»`)],
         zones: Object.entries(st.zones || {}).filter(([, z]) => z.inside).map(([id]) => id),
         timers: Object.fromEntries(Object.entries(st.timers || {}).map(([k, due]) => [k, Math.max(0, Math.ceil((due - at) / 1000))])),
