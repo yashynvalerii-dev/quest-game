@@ -1347,10 +1347,17 @@ const classOfThing = (quest, st, id) => (quest.items || []).find(i => !i.of && i
 export function wearOf(quest, st, id) { return classOfThing(quest, st, id)?.wear ?? null; }
 /**
  * The reading of the sensor in hand (D-079): {item, title, icon, label, sound, value 0…100 | null (no fresh GPS), near}.
- * The strength by distance to the nearest enabled zone with the sensor's tag — 100 inside, a smooth fall to 0 at the
- * range (smoothstep, as Radar Fox's signal); hidden zones are sensed too (that is the point), switched-off ones are not.
+ * The strength by distance to the nearest enabled zone with the sensor's tag — 100 inside, 0 at the range, on a
+ * logarithmic scale like a receiver's S-meter in decibels (D-085): slow far away, fast near, so the last metres still
+ * move the needle (the former smoothstep was flat near the target). Hidden zones are sensed too (that is the point),
+ * switched-off ones are not.
  */
 export const SENSOR_FRESH_MS = 15000;
+/** The near-field metres of the scale: about GPS precision — finer steps would only show GPS noise. */
+export const SENSOR_NEAR_M = 10;
+/** Signal 0…100 at distance d (m) from the edge for a sensor of this range (m): log-distance, 100 at 0, 0 at range. */
+export const sensorStrength = (d, range) => d >= range ? 0
+  : Math.round(100 * (1 - Math.log1p(Math.max(0, d) / SENSOR_NEAR_M) / Math.log1p(range / SENSOR_NEAR_M)));
 export function sensorReading(quest, st, now) {
   const id = handItem(st);
   const cls = id ? classOfThing(quest, st, id) : null;
@@ -1368,8 +1375,7 @@ export function sensorReading(quest, st, now) {
     if (best === null || d < best.d) best = {d, id: z.id, title: z.title};
   }
   if (!best) return {...base, value: 0, near: null};
-  const t = Math.max(0, Math.min(1, 1 - best.d / s.range));
-  return {...base, value: Math.round(100 * t * t * (3 - 2 * t)), near: best.id, nearTitle: st.zones?.[best.id]?.title ?? best.title ?? best.id, distM: Math.round(best.d)};
+  return {...base, value: sensorStrength(best.d, s.range), near: best.id, nearTitle: st.zones?.[best.id]?.title ?? best.title ?? best.id, distM: Math.round(best.d)};
 }
 /** The longest reason of an unavailable button: one short line next to the button. */
 export const COMMAND_REASON_LIMIT = 60;
