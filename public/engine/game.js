@@ -1399,7 +1399,7 @@ export function targetsOf(quest, st, obj, kind) {
 export function zoneCard(quest, st, z) {
   const story = st.zones?.[z.id]?.story || 'new';
   const own = z.states?.[story];
-  return {id: z.id, kind: 'zone', title: z.title || z.id, icon: z.icon || '📍', text: own?.text ?? z.text ?? '', state: story,
+  return {id: z.id, kind: 'zone', title: st.zones?.[z.id]?.title ?? (z.title || z.id), icon: z.icon || '📍', text: own?.text ?? z.text ?? '', state: story,
     ...(own?.label ? {stateLabel: own.label} : {}), invite: inviteOn(quest, st, z.id),
     locked: Boolean(st.zones?.[z.id]?.locked), commands: commandsView(quest, st, z.id, z.commands)};
 }

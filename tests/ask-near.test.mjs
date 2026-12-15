@@ -59,10 +59,12 @@ onStart(function () { ask("intro", "Готов?", ["Да"]); });`);
   assert.equal(r.st.asks.intro.near, undefined);
 });
 
-test('zoneTitle: the player sees the game name of a zone — on the map and over the zone question', () => {
+test('zoneTitle: the player sees the game name of a zone on the map, card and question', () => {
   const q = quest(`onStart(function () { zoneTitle("cache", "Тайник «Кварц»"); });
 onEnter("cache", function () { ask("search", "Обыскать?", ["Да"]); });`);
+  q.zones[0].text = 'Здесь лежит припас.';
   const r = run(q, [[0, {type: 'start'}], ...at(50.0, 1000)]);
+  assert.equal(r.view.near.find(z => z.id === 'cache').title, 'Тайник «Кварц»');
   assert.equal(r.view.zones.find(z => z.id === 'cache').title, 'Тайник «Кварц»');
   assert.deepEqual(r.view.asks[0].place, {id: 'cache', title: 'Тайник «Кварц»'});
   const back = run(quest(`onStart(function () { zoneTitle("cache", "X"); zoneTitle("cache", ""); });`), [[0, {type: 'start'}]]);
