@@ -73,7 +73,8 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
         waiting: Object.keys(st.waiting).map(title),
         wrong: Object.values(st.active).reduce((s, a) => s + (a.attempts || 0), 0),
         diary: st.diary.slice(-DIARY_MAX).map(d => ({kind: d.kind, text: d.kind === 'points' ? `${d.points > 0 ? '+' : ''}${d.points}`
-          : d.kind === 'item' ? `${d.got === false ? 'больше нет' : 'получил'} «${d.text}»` : d.text || (d.node ? title(d.node) : '')})),
+          : d.kind === 'item' ? `${d.got === false ? 'больше нет' : 'получил'} «${d.text}»`
+          : `${d.text || (d.node ? title(d.node) : '')}${d.insight ? ` · ${d.insight.title || '💡'} ${d.insight.text}` : ''}`})),
       };
     }),
     // Times in the organizer's zone (Erfurt), as in the lab journal.

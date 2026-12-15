@@ -1066,8 +1066,12 @@ export function apply(quest, prev, event) {
         const m = {name: key, text: String(text ?? '').slice(0, POPUP_LIMITS.text), at,
           ...(o.title ? {title: String(o.title).slice(0, 80)} : {}), ...(o.icon ? {icon: String(o.icon).slice(0, 8)} : {}),
           ...(sec > 0 ? {until: at + Math.round(sec * 1000)} : {})};
+        // the insight (scenario rule 15.12): the next action apart from the story text — the window shows it after the
+        // text, the diary (newest first) before it, like the current objective above the entry in a quest journal
+        const ins = typeof o.insight === 'string' ? {text: o.insight} : o.insight && typeof o.insight === 'object' ? o.insight : null;
+        if (ins && String(ins.text ?? '').trim()) m.insight = {text: String(ins.text).slice(0, POPUP_LIMITS.text), ...(ins.title ? {title: String(ins.title).slice(0, 40)} : {})};
         st.popups = [...(st.popups || []).filter(x => x.name !== key), m].slice(-POPUP_LIMITS.queue);
-        if (o.diary !== false) diary('message', null, m.title ? `${m.title}: ${m.text}` : m.text);
+        if (o.diary !== false) diary('message', null, m.title ? `${m.title}: ${m.text}` : m.text, m.insight ? {insight: m.insight} : {});
         note({type: 'popup', node: key});
       },
       closePopup: name => { if (st.popups) st.popups = st.popups.filter(m => m.name !== String(name)); },
@@ -1551,7 +1555,7 @@ export function viewOf(quest, st) {
       away: st.mini.away ? {until: st.mini.away.until, text: st.mini.guard?.text || ''} : null, // D-062
       ...lookOf(quest, st.mini.look, st.mini.over)},
     dismissed: st.dismissed || [],
-    popups: st.ended ? [] : (st.popups || []).map(m => ({name: m.name, text: m.text, title: m.title || '', icon: m.icon || '', timed: Number.isFinite(m.until), until: m.until ?? null, ...(m.kind ? {kind: m.kind, customer: m.customer || ''} : {})})),
+    popups: st.ended ? [] : (st.popups || []).map(m => ({name: m.name, text: m.text, title: m.title || '', icon: m.icon || '', ...(m.insight ? {insight: m.insight} : {}), timed: Number.isFinite(m.until), until: m.until ?? null, ...(m.kind ? {kind: m.kind, customer: m.customer || ''} : {})})),
     // «вопрос игроку с вариантами»: open questions, oldest first
     asks: Object.entries(st.ended ? {} : st.asks || {}).sort(([, a], [, b]) => (a.at ?? 0) - (b.at ?? 0))
       .map(([id, q]) => { const c = q.from ? characterOf(quest, q.from) : null;

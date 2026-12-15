@@ -189,6 +189,7 @@ function popupView(view, act, now) {
     h('div', {class: 'ph-popup-card'},
       m.kind === 'ready' ? h('h3', {}, t('play.ready.title')) : m.title || m.icon ? h('h3', {}, withPic(m.icon, m.title)) : null,
       gameText(m.kind === 'ready' ? (m.customer ? t('play.ready.back', m.text, m.customer) : t('play.ready.text', m.text)) : m.text),
+      m.insight ? insightView(m.insight) : null,
       h('div', {class: 'ph-popup-foot'},
         view.popups.length > 1 ? h('small', {}, t('play.popup.more', view.popups.length - 1)) : h('span'),
         left !== null ? h('small', {}, t('play.popup.left', left)) : null,
@@ -596,16 +597,20 @@ function diaryView(diary) {
       try { localStorage.setItem(DIARY_ORDER_KEY, oldFirst ? 'new' : 'old'); } catch { /* private mode: this view only */ }
       wrap.replaceWith(diaryView(diary));
     }}, t(oldFirst ? 'play.diary.order-old' : 'play.diary.order-new')),
-    diaryList(oldFirst ? diary : [...diary].reverse()));
+    diaryList(oldFirst ? diary : [...diary].reverse(), !oldFirst));
   return wrap;
 }
-function diaryList(diary) {
+/** The insight of a message (scenario rule 15.12): its title (default «💡 Озарение») and the next action. */
+const insightView = ins => h('div', {class: 'ph-insight'}, h('b', {}, ins.title || t('play.insight')), gameText(ins.text, 'span'));
+function diaryList(diary, newestFirst = false) {
   return h('ol', {class: 'ph-diary'}, diary.filter(d => d.text || d.points).map(d =>
     h('li', {class: `d-${d.kind}`},
       h('small', {}, new Date(d.at).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'}), ' · ', t(`play.diary.${d.kind}`)),
       d.title ? h('b', {}, d.title) : null,
       d.kind === 'points' ? h('span', {}, t('play.points-delta', d.points > 0 ? `+${d.points}` : d.points))
         : d.kind === 'item' ? h('span', {}, t(d.got ? 'play.item.got' : 'play.item.lost', d.text))
-        : d.kind === 'talk' && d.me ? gameText(t('play.talk.me', d.text), 'span') : gameText(d.text, 'span'))));
+        : d.kind === 'talk' && d.me ? gameText(t('play.talk.me', d.text), 'span')
+        : d.insight ? (newestFirst ? [insightView(d.insight), gameText(d.text, 'span')] : [gameText(d.text, 'span'), insightView(d.insight)])
+        : gameText(d.text, 'span'))));
 }
 

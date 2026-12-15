@@ -964,3 +964,7 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .ph-help-link:hover { background: #f1f5f2; }
 .ph-help-more { margin-top: 14px; display: flex; flex-direction: column; }
 .pmap-help { width: 100%; margin: 6px 0; }
+/* the insight of a message (scenario rule 15.12): the next action, set apart from the story text */
+.ph-insight { display: block; margin: 6px 0 10px; padding: 6px 10px; border-left: 4px solid #f2b544; background: rgba(242,181,68,.14); border-radius: 6px; }
+.ph-insight b { display: block; margin-bottom: 2px; }
+.ph-diary .ph-insight { margin: 4px 0; }
