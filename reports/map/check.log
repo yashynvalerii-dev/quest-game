@@ -1,6 +1,6 @@
-full-erfurt-johannesplatz: 4806 elements → drawn 4740, in cards 66, lost 0; named 1094; 145 ms
-full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 66 ms
-geraaue-0_55km2: 5819 elements → drawn 5762, in cards 57, lost 0; named 1724; 119 ms
+full-erfurt-johannesplatz: 4806 elements → drawn 4740, in cards 66, lost 0; named 1094; 206 ms
+full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 90 ms
+geraaue-0_55km2: 5819 elements → drawn 5762, in cards 57, lost 0; named 1724; 153 ms
 texts: {"15":{"game":1},"17":{"street":6,"place":16},"18":{"street":5,"place":5,"house":27}}
 openfreemap: OpenFreeMap: объектов 8 528 card {"at":true,"ofm":true,"title":"Жилой квартал","contour":1}
 code hints: api «giveдействие give(item) Положить предмет в рюкзак игрока (откуда бы он ни был). Можно вызывать из диалога Ink.» · ids «var1переменная · number»
@@ -15,6 +15,14 @@ popup over the phone map: ok
 offline reload: {"sw":true,"players":"Игрок 1 · A Две тропы 10","objects":1,"packReady":0,"phone":"Две тропы Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков. Читающая Дева Хранилище Свитков"}
 lab: arrived true; phone: Две тропы Стражи предлагают выбор: к Читающей Деве или к Хранилищу Свитков. Читающая Дева Хранилище Свитков
 minigame: {"canvas":[374,374],"corner":[32,48,64],"acts":[{"type":"minigame-end","name":"взлом","result":"solved"}]}
-line zone: {"seen":["◎ Терминал","◎ Дверь","◎ Терминал","◎ Дверь"],"renderErrors":[],"text":1,"moved":true,"marginKept":true,"drags":["ok","ok","ok","ok","ok","ok","ok","ok","ok","ok"],"dragsOk":true,"pinOnTop":"pin"}
-status: Объектов: 10 032; probes with a card: 20/20; page errors: 0
-OK full-erfurt-johannesplatz, full-forst-zinna, geraaue-0_55km2
+line zone: {"seen":["◎ Терминал","◎ Дверь","◎ Терминал","◎ Дверь"],"renderErrors":[],"text":1,"moved":true,"marginKept":true,"drags":["ok","ok","ok","ok","ok","ok","ok","ok","ok","ok"],"dragsOk":true,"pinOnTop":"DIV (z 999340)"}
+file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:664
+  if (pinOnTop !== 'pin') throw new Error(`pin under the shapes after panning north: ${pinOnTop}`);
+                                ^
+
+Error: pin under the shapes after panning north: DIV (z 999340)
+    at lineZoneCheck (file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:664:33)
+    at async shots (file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:391:20)
+    at async file:///home/runner/work/quest-game/quest-game/scripts/object-map-check.mjs:701:39
+
+Node.js v24.22.3
