@@ -565,12 +565,19 @@ function journalView(acts, now) {
 }
 const JOURNAL_ICON = {idle: '○', running: '▶', done: '🏁', failed: '✖'};
 
+// D-089: whether the cloud copy of the report reached the developer (null — this player does not send one).
+function cloudLine(c) {
+  if (!c) return null;
+  const hhmm = ms => new Date(ms).toLocaleTimeString('ru-RU', {hour: '2-digit', minute: '2-digit'});
+  return h('p', {class: 'ph-field-cloud'}, c.error ? t('play.field.cloud-error') : c.sentAt ? t('play.field.cloud', hhmm(c.sentAt)) : t('play.field.cloud-wait'));
+}
 // The field report (D-051): the journal of this walk for the debrief — copy as text, or download the text / the KML.
 function fieldButtons(field) {
   const status = h('small', {class: 'ph-field-status', role: 'status'});
   const say = text => { status.textContent = text; };
   return h('div', {class: 'ph-field'},
     h('p', {class: 'ph-field-lead'}, t('play.field.lead')),
+    cloudLine(field.cloud),
     h('div', {class: 'ph-field-buttons'},
       h('button', {type: 'button', class: 'button', onclick: async () => say(await field.copy() ? t('play.field.copied') : t('play.field.copy-failed'))}, t('play.field.copy')),
       h('button', {type: 'button', class: 'button', onclick: () => { field.download('md'); say(t('play.field.saved')); }}, t('play.field.md')),

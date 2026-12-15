@@ -19,6 +19,7 @@ import {PING_KINDS, PING_TTL_MS, PING_EVERY_MS, TEAMS, visibleMembers} from './p
 import {distanceM} from './engine/v2.js';
 import {upgraded} from './quest/format.js';
 import {record, errorData, entries as diagEntries} from './diagnostics.js';
+import {createUploader, reportDoc, newReportId, REPORT_ID_RE} from './player/cloudreport.js';
 import {FIELD, newFieldLog, addEvent, gpsFix, engineNotes, fieldMarkdown, fieldKml, deviceFromUserAgent, sensorSample} from './player/fieldlog.js';
 import {APP} from './version.js';
 import {updatePending, applyUpdate} from './offline/update.js';
@@ -47,9 +48,12 @@ export function playView(root, {leaflet}) {
   }
   function fieldStart() {
     try { field = JSON.parse(localStorage.getItem(fieldKey()) || 'null'); } catch { field = null; }
-    if (field?.v === FIELD.v && field.questId === quest.id) addEvent(field, 'resume');
-    else {
+    if (field?.v === FIELD.v && field.questId === quest.id) {
+      addEvent(field, 'resume');
+      if (!REPORT_ID_RE.test(field.id || '')) field.id = newReportId(); // a journal from before v1.0.0
+    } else {
       field = newFieldLog({questId: quest.id, title: meta?.title || quest.title, code, version: verText(), device: deviceFromUserAgent(navigator.userAgent)});
+      field.id = newReportId(); // D-089: the cloud copy's id, one per playthrough
       field.agreement = accepted('player'); // D-083: named in the report
       addEvent(field, 'start', {online: navigator.onLine, vibrate: typeof navigator.vibrate === 'function'});
       navigator.userAgentData?.getHighEntropyValues?.(['model', 'platformVersion', 'fullVersionList'])
@@ -59,9 +63,21 @@ export function playView(root, {leaflet}) {
     battery(); batteryTimer = setInterval(battery, FIELD.batteryEveryMs);
     fieldSave(true);
   }
-  const onOnline = () => { addEvent(field, 'online'); fieldSave(); };
+  // D-089: the cloud copy of the report (public/player/cloudreport.js) — for players who ticked the test agreement
+  const cloudReport = createUploader({
+    put: (id, data) => cloud.saveTestReport(id, data),
+    build: () => (field?.id ? {id: field.id, data: reportDoc(field, {md: fieldText(), kml: fieldKml(field, quest), name: me?.name, version: verText()})} : null),
+    allowed: () => Boolean(accepted('player')) && Boolean(cloud?.uid?.()),
+    online: () => navigator.onLine,
+    onError: code => record('play.cloud-report', {code}),
+  });
+  const onOnline = () => { addEvent(field, 'online'); fieldSave(); cloudReport.flush(true); };
   const onOffline = () => { addEvent(field, 'offline'); fieldSave(); };
-  const onVisibility = () => { syncWake(); if (!field) return; addEvent(field, document.hidden ? 'hidden' : 'visible'); fieldSave(document.hidden); };
+  const onVisibility = () => {
+    syncWake(); if (!field) return;
+    addEvent(field, document.hidden ? 'hidden' : 'visible'); fieldSave(document.hidden);
+    if (document.hidden) cloudReport.flush(true); // the guide: flush when the game goes to the background
+  };
   // D-063: keep the screen on during the game (the Screen Wake Lock standard of navigators; the gear switches it off).
   // The browser drops the lock when the page is hidden: it is asked again when the game is on the screen.
   let wake = null;
@@ -90,8 +106,10 @@ export function playView(root, {leaflet}) {
     // прохождение» (downloadable from the diary), a new one starts — one session, one telemetry file
     if (field) {
       addEvent(field, 'restart', {run: st.run || '', rev: publish?.rev || ''});
+      cloudReport.flush(true); // the finished playthrough's last copy (the build runs now, with this journal)
       try { localStorage.setItem(`${fieldKey()}.prev`, JSON.stringify(field)); } catch { /* full: the past one is not kept */ }
       field = newFieldLog({questId: quest.id, title: meta?.title || quest.title, code, version: verText(), device: field.device});
+      field.id = newReportId();
       field.agreement = accepted('player');
       addEvent(field, 'start', {online: navigator.onLine, after: st.run || ''});
       fieldSave(true);
@@ -103,6 +121,8 @@ export function playView(root, {leaflet}) {
     if (updatePending()) applyUpdate(); // a safe point: the new playthrough is saved, the new version takes it on
   }
   const fieldTools = {
+    /** D-089: {sentAt, error} of the cloud copy, or null when this player does not send one. */
+    get cloud() { return accepted('player') ? cloudReport.status() : null; },
     get restart() { return quest?.settings?.restart === false ? null : restart; },
     copy: async () => { try { await navigator.clipboard.writeText(fieldText()); return true; } catch { return false; } },
     /** The report of the playthrough before «Начать заново» (one is kept), or null. */
@@ -207,7 +227,7 @@ export function playView(root, {leaflet}) {
         sendPosition();
       }, error => record('play.gps', {code: error.code}), {enableHighAccuracy: true, maximumAge: 1000, timeout: 15000});
     }
-    timer = setInterval(() => { dispatch({type: 'tick'}, {quiet: true}); detector(); }, 1000);
+    timer = setInterval(() => { dispatch({type: 'tick'}, {quiet: true}); detector(); cloudReport.flush(); }, 1000);
     sensorTimer = setInterval(sensorClicks, 100); // D-079: the sensor in hand clicks faster nearer
     paint();
     syncWake();

@@ -3,7 +3,7 @@
 // Fake addresses only.
 import {readFileSync} from 'node:fs';
 import {initializeTestEnvironment, assertSucceeds, assertFails} from '@firebase/rules-unit-testing';
-import {doc, getDoc, setDoc, deleteDoc, collection, getDocs, query, limit} from 'firebase/firestore';
+import {doc, getDoc, setDoc, deleteDoc, collection, getDocs, query, limit, serverTimestamp} from 'firebase/firestore';
 
 const OWNER = 'organizer@example.test';
 const env = await initializeTestEnvironment({
@@ -106,6 +106,26 @@ await assertFails(getDoc(doc(stranger, 'labRuns', 'q1')));
 await assertFails(setDoc(doc(organizer, 'labRuns', 'q2'), run('U1')));             // questId must match
 await assertFails(setDoc(doc(organizer, 'labRuns', 'q1'), run('U1', {extra: 1})));
 await assertFails(setDoc(doc(organizer, 'labRuns', 'q1'), run('U2')));
+
+// Field reports of playthroughs (D-089): any signed-in player writes their own, nobody but the organizer reads.
+const R = '0b6f7c1e-4a2d-4c3b-9e8f-1a2b3c4d5e6f';
+const rep = (uid, o = {}) => ({uid, code: 'VYW49A', questId: 'q1', title: 'Эхо', name: 'Игрок', version: 'v0.99.9', startedAt: 1,
+  md: '# отчёт', kml: '<kml/>', updatedAt: serverTimestamp(), ...o});
+await assertSucceeds(setDoc(doc(guest, 'testReports', R), rep('G1')));
+await assertSucceeds(setDoc(doc(guest, 'testReports', R), rep('G1', {md: '# отчёт, дальше'})));  // overwritten
+await assertFails(getDoc(doc(guest, 'testReports', R)));                                        // the player does not read
+await assertFails(getDocs(query(collection(guest, 'testReports'), limit(1))));
+const guest2 = env.authenticatedContext('G2', {firebase: {sign_in_provider: 'anonymous'}}).firestore();
+await assertFails(setDoc(doc(guest2, 'testReports', R), rep('G2')));                            // someone else's report
+await assertFails(setDoc(doc(guest2, 'testReports', R), rep('G1')));
+await assertFails(setDoc(doc(nobody, 'testReports', R), rep('G1')));
+await assertFails(setDoc(doc(guest, 'testReports', 'not-a-uuid'), rep('G1')));
+await assertFails(setDoc(doc(guest, 'testReports', R), rep('G1', {extra: 1})));
+await assertFails(setDoc(doc(guest, 'testReports', R), rep('G1', {md: 'x'.repeat(200001)})));
+await assertFails(setDoc(doc(guest, 'testReports', R), rep('G1', {updatedAt: 5})));
+await assertFails(deleteDoc(doc(guest, 'testReports', R)));
+await assertSucceeds(getDoc(doc(organizer, 'testReports', R)));
+await assertSucceeds(getDocs(query(collection(organizer, 'testReports'), limit(5))));
 
 // Anything else is closed.
 await assertFails(setDoc(doc(organizer, 'other', 'x'), {a: 1}));
