@@ -392,12 +392,16 @@ function taskCard(it, act, kept, opts, {focus = false, steps = null} = {}) {
       continue;
     }
     const key = `${it.id}:${c.kind}`;
-    const input = h('input', {type: 'text', 'data-key': key, value: kept[key] ?? '', autocomplete: 'off',
-      placeholder: t(`play.check.${c.kind}`), 'aria-label': t(`play.check.${c.kind}`)});
+    const labelled = c.kind === 'code' || c.kind === 'answer';
+    const inputId = `ph-entry-${it.id}-${c.kind}`;
+    const labelText = t(labelled ? `play.entry.label.${c.kind}` : `play.check.${c.kind}`);
+    const input = h('input', {type: 'text', id: inputId, class: labelled ? 'ph-check-entry' : '', 'data-key': key, value: kept[key] ?? '', autocomplete: 'off',
+      placeholder: t(labelled ? `play.entry.placeholder.${c.kind}` : `play.check.${c.kind}`), 'aria-label': labelText});
     const send = () => { if (input.value.trim()) act({type: 'submit', node: it.id, kind: c.kind, value: input.value}); input.value = ''; };
     input.addEventListener('keydown', e => { if (e.key === 'Enter') send(); });
     parts.push(h('div', {class: `ph-check${done ? ' is-done' : ''}`},
-      done ? t('play.check.done') : [h('div', {class: 'ph-row'}, input, h('button', {type: 'button', class: 'button', onclick: send}, t('play.send'))),
+      done ? t('play.check.done') : [labelled ? h('label', {class: 'ph-input-label', for: inputId}, labelText) : null,
+        h('div', {class: 'ph-row'}, input, h('button', {type: 'button', class: 'button', onclick: send}, t('play.send'))),
         c.state === 'wrong' ? h('small', {class: 'ph-wrong'}, t('play.wrong', it.attempts)) : null]));
   }
   return h('div', {class: `ph-card${it.inside ? ' is-here' : ''}${focus ? ' is-focus' : ''}`}, parts);
