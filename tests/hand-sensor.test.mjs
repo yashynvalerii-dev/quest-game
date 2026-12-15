@@ -136,3 +136,14 @@ test('zone actions called twice are not «duplicate handlers» (first mission dr
   const twice = 'onEnter("anom", function () {}); onEnter("anom", function () {});';
   assert.ok(logicFindings(quest(), twice).some(x => x.code === 'an.duplicate-handler'));
 });
+
+test('D-085: the scale is logarithmic — the last metres still move the reading', async () => {
+  const {sensorStrength} = await import('../public/engine/game.js');
+  assert.equal(sensorStrength(0, 2000), 100);
+  assert.equal(sensorStrength(2000, 2000), 0);
+  assert.equal(sensorStrength(5000, 2000), 0);
+  const near = [5, 20, 50, 82, 150].map(d => sensorStrength(d, 2000));
+  for (let i = 1; i < near.length; i++) assert.ok(near[i] < near[i - 1], `falls with distance: ${near}`);
+  assert.ok(sensorStrength(82, 2000) < 70, 'no plateau of 100 % at 82 m (the «Эхо периметра» run)');
+  assert.ok(sensorStrength(5, 2000) - sensorStrength(20, 2000) >= 10, 'fast change near the target');
+});
