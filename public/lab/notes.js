@@ -11,17 +11,19 @@ export function itemOf(quest, id) {
 }
 
 /** A note's subject in words: a step, an item, a zone, a character, a question, a timer, «object: command». */
-export function nameOf(quest, id) {
+export function nameOf(quest, id, st = null) {
+  const zoneName = z => (z ? st?.zones?.[z.id]?.title ?? z.title : null); // zoneTitle() — the name the player sees
   if (id == null) return '';
   const s = String(id);
   if (s.includes('>')) {
     const [o, c] = s.split('>');
-    const obj = (quest.characters || []).find(x => x.id === o) || itemOf(quest, o) || (quest.zones || []).find(x => x.id === o);
-    return `${obj?.title || o}: ${obj?.commands?.find(x => x.id === c)?.title || (c === 'take' ? t('play.take') : c)}`;
+    const zone = (quest.zones || []).find(x => x.id === o);
+    const obj = (quest.characters || []).find(x => x.id === o) || itemOf(quest, o) || zone;
+    return `${(obj === zone ? zoneName(zone) : obj?.title) || o}: ${obj?.commands?.find(x => x.id === c)?.title || (c === 'take' ? t('play.take') : c)}`;
   }
   const copy = s.match(/^(.+)#(\d+)$/); // a copy of an item: «Аптечка #3»
   if (copy) return `${itemOf(quest, copy[1])?.title || copy[1]} #${copy[2]}`;
-  return nodeOf(quest, s)?.title || itemOf(quest, s)?.title || (quest.zones || []).find(x => x.id === s)?.title
+  return nodeOf(quest, s)?.title || itemOf(quest, s)?.title || zoneName((quest.zones || []).find(x => x.id === s))
     || (quest.activities || []).find(x => x.id === s)?.title
     || (quest.characters || []).find(x => x.id === s)?.title || s;
 }
@@ -34,13 +36,13 @@ export function noteWords(quest, st, n) {
   const said = n.type === 'activity-ended' && hasKey(`play.act.state.${n.value}`) ? t(`play.act.state.${n.value}`) : value;
   if (n.type === 'answered' && n.value === 'left') return t('lab.note.ask-left', {id: n.node ?? ''}); // D-077
   // D-079 / D-078: the hand, a grey button pressed, the look of a mini-game — what a playtest checks
-  if (n.type === 'hand') return t(n.value ? 'lab.note.hand-take' : n.lost ? 'lab.note.hand-lost' : 'lab.note.hand-put', {title: nameOf(quest, n.node)});
+  if (n.type === 'hand') return t(n.value ? 'lab.note.hand-take' : n.lost ? 'lab.note.hand-lost' : 'lab.note.hand-put', {title: nameOf(quest, n.node, st)});
   if (n.type === 'refused' && n.reason === 'command-off') return t('lab.note.command-off', {title: n.title ?? n.node, why: n.why || t('play.cmd.off')});
   if (n.type === 'minigame-started' && n.look) {
     const c = n.look.colours ? Object.entries(n.look.colours).map(([k, v]) => `${k} ${v}`).join(', ') : '';
     return t('lab.note.minigame-look', {id: n.node ?? '', title: n.look.title || t(`mini.${n.look.kind}`), params: n.look.params || '', colours: c ? ` · ${c}` : ''});
   }
-  return t(`lab.note.${n.type}`, {title: nameOf(quest, n.node), id: n.node ?? '', value: n.type === 'command' && value ? ` → ${value}` : said, text: last,
+  return t(`lab.note.${n.type}`, {title: nameOf(quest, n.node, st), id: n.node ?? '', value: n.type === 'command' && value ? ` → ${value}` : said, text: last,
     points: n.points ?? '', reason: n.reason ?? '', kind: n.kind ?? '', attempts: n.attempts ?? '', cost: n.cost ?? '',
     message: `${n.message ?? ''}${n.type === 'script-error' && hasKey(`lab.why.${n.reason}`) ? ` — ${t(`lab.why.${n.reason}`)}` : ''}`});
 }

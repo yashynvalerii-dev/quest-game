@@ -60,3 +60,14 @@ test('taken away by the scenario is not «put away»; a sample is due only when 
   assert.equal(sensorDue({at: 0, value: 10, item: 'a'}, {value: 10, item: 'a'}, 9000), false);
   assert.equal(sensorDue({at: 0, value: 10, item: 'a'}, {value: 20, item: 'a'}, 5000), true);
 });
+
+test('the journal names a zone as the player sees it (zoneTitle)', async () => {
+  const {noteWords} = await import('../public/lab/notes.js');
+  const q = {...quest, script: {code: 'onStart(function () { zoneTitle("anom", "Контрольная метка «Волна»"); });'}};
+  let st = newGame(q, 'p');
+  st = apply(q, st, {type: 'start', at: T}).state;
+  const notes = [];
+  for (let i = 0; i < 4; i++) { const r = apply(q, st, {type: 'gps', ...A, accuracy: 3, at: T + 1000 * (i + 1)}); st = r.state; notes.push(...r.notes); }
+  const words = notes.map(n => noteWords(q, st, n)).filter(Boolean).join(' | ');
+  assert.match(words, /Контрольная метка «Волна»/);
+});
