@@ -141,7 +141,7 @@ export function fieldMarkdown(log, {quest, st, name = '', version = '', now = Da
   for (const z of zones) {
     const v = visits[z.id];
     const kind = byContour(z.place) ? `по контуру, запас ${z.place.playerRadiusM} м` : `круг ${z.place?.radiusM} м + запас ${z.place?.playerRadiusM} м`;
-    out.push(`- «${z.title || z.id}» (${z.id}, ${kind}): ${v ? `входов ${v.ins}, выходов ${v.outs}${v.flicker ? `, **мерцание ${v.flicker}** (вернулся быстрее 30 с)` : ''}` : 'не входил'}`);
+    out.push(`- «${st?.zones?.[z.id]?.title ?? (z.title || z.id)}» (${z.id}, ${kind}): ${v ? `входов ${v.ins}, выходов ${v.outs}${v.flicker ? `, **мерцание ${v.flicker}** (вернулся быстрее 30 с)` : ''}` : 'не входил'}`);
     for (const e of v?.list || []) out.push(`  - ${hhmm(e.at)} ${e.note === 'zone-in' ? 'вошёл' : 'вышел'}: до ${byContour(z.place) ? 'контура' : 'центра'} ${e.distM} м (порог ${e.limitM} м), GPS ±${e.acc} м`);
   }
   out.push('', '## Журнал', '');

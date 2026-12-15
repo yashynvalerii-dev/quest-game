@@ -95,3 +95,10 @@ test('a GPS pause while the screen was off is not counted as a GPS failure (fiel
   assert.equal(gaps[0].screen, true);
   assert.equal(gaps[1].screen, undefined);
 });
+
+test('the zones section of the field report names a zone as the player saw it (zoneTitle, field 15.12)', () => {
+  const q = {...quest, script: {code: 'onStart(function () { zoneTitle("anom", "Маяк «Сумрак»"); });'}};
+  const log = newFieldLog({questId: q.id, title: q.title, code: 'X', version: 'v', device: {}});
+  const st = apply(q, newGame(q, 'p'), {type: 'start', at: T}).state;
+  assert.match(fieldMarkdown(log, {quest: q, st, now: T + 1000}), /«Маяк «Сумрак»» \(anom/);
+});
