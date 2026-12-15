@@ -115,3 +115,9 @@ onExit("door", function () { enableCommand("door", "hack"); });`);
   assert.equal(play(quest(`onStart(function () { disableCommand("door", "take"); set("n", 5); });`), [[0, {type: 'start'}]]).st.vars.n, 0);
   assert.equal(play(quest(`onStart(function () { disableCommand("door", "nope"); set("n", 5); });`), [[0, {type: 'start'}]]).st.vars.n, 0);
 });
+
+test('the diary names the zone as the scenario named it (zoneTitle)', () => {
+  const q = quest(`onStart(function () { zoneTitle("door", "Замок «Просвет»"); });` + HACK);
+  const r = play(q, [[0, {type: 'start'}], ...walkIn(1000), press(6000)]);
+  assert.ok(r.st.diary.some(d => d.kind === 'command' && d.text === 'Взломать: Замок «Просвет»'));
+});

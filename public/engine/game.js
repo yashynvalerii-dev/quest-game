@@ -383,7 +383,7 @@ export function apply(quest, prev, event) {
         if (!cmd || !commandOn(quest, st, obj, cmdId)) { refuse('no-such-command'); break; }
         if (!zs.inside || zs.off || !zoneShown(quest, st, obj)) { refuse('not-inside'); break; }
         if (zs.locked) { refuse('locked'); break; }
-        diary('command', null, `${cmd.title}: ${zone.title || obj}`, {obj, command: cmdId});
+        diary('command', null, `${cmd.title}: ${zs.title ?? (zone.title || obj)}`, {obj, command: cmdId});
         note({type: 'command', node: `${obj}>${cmdId}`, value: null, subject: obj});
         break;
       }
@@ -1365,11 +1365,11 @@ export function sensorReading(quest, st, now) {
   for (const z of quest.zones || []) {
     if (z.sense !== s.tag || st.zones?.[z.id]?.off) continue;
     const d = st.zones?.[z.id]?.inside ? 0 : Math.max(0, zoneDistance(z.place, fix) - zoneRadius(z.place));
-    if (best === null || d < best.d) best = {d, id: z.id};
+    if (best === null || d < best.d) best = {d, id: z.id, title: z.title};
   }
   if (!best) return {...base, value: 0, near: null};
   const t = Math.max(0, Math.min(1, 1 - best.d / s.range));
-  return {...base, value: Math.round(100 * t * t * (3 - 2 * t)), near: best.id, distM: Math.round(best.d)};
+  return {...base, value: Math.round(100 * t * t * (3 - 2 * t)), near: best.id, nearTitle: st.zones?.[best.id]?.title ?? best.title ?? best.id, distM: Math.round(best.d)};
 }
 /** The longest reason of an unavailable button: one short line next to the button. */
 export const COMMAND_REASON_LIMIT = 60;

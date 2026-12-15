@@ -71,3 +71,11 @@ test('the journal names a zone as the player sees it (zoneTitle)', async () => {
   const words = notes.map(n => noteWords(q, st, n)).filter(Boolean).join(' | ');
   assert.match(words, /Контрольная метка «Волна»/);
 });
+
+test('the diary, the sensor and the report name a zone as the player sees it (zoneTitle)', async () => {
+  const {sensorText} = await import('../public/player/fieldlog.js');
+  assert.equal(sensorText({title: 'Приёмник', value: 50, near: 'z1', nearTitle: 'Маяк «Рубеж»', distM: 40}, {zones: [{id: 'z1', title: 'Зона 57'}]}),
+    '📟 «Приёмник» 50 % · до «Маяк «Рубеж»» 40 м');
+  assert.equal(sensorText({title: 'Приёмник', value: 50, near: 'z1', distM: 40}, {zones: [{id: 'z1', title: 'Зона 57'}]}),
+    '📟 «Приёмник» 50 % · до «Зона 57» 40 м');
+});
