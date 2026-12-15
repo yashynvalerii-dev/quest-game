@@ -147,3 +147,13 @@ test('D-085: the scale is logarithmic — the last metres still move the reading
   assert.ok(sensorStrength(82, 2000) < 70, 'no plateau of 100 % at 82 m (the «Эхо периметра» run)');
   assert.ok(sensorStrength(5, 2000) - sensorStrength(20, 2000) >= 10, 'fast change near the target');
 });
+
+test('field 15.12: a button that silently returns without the thing in hand is reported; the state table rule is not', async () => {
+  const {logicFindings} = await import('../public/editor/analyze.js');
+  const code = 'onCommand("anom", "measure", function () { if (get("p") !== 1 || !inHand("detector")) return; set("n", 1); });';
+  const q = quest({code}); delete q.zones[0].states;
+  assert.ok(logicFindings(q, code).some(f => f.code === 'an.silent-hand'));
+  assert.ok(!logicFindings(quest({code}), code).some(f => f.code === 'an.silent-hand'), 'the zone already has «нужно в руке»');
+  const ok = 'onCommand("anom", "measure", function () { set("n", 1); });';
+  assert.ok(!logicFindings(quest({code: ok}), ok).some(f => f.code === 'an.silent-hand'));
+});

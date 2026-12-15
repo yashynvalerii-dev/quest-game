@@ -241,6 +241,22 @@ export function logicFindings(quest, code) {
         if (typeof cmd === 'string') heard.add(`${a0}>${cmd}`); else heard.add(`${a0}>*`);
       } else heardAny = true;
       handlers.push(`${name}|${typeof a0 === 'string' ? `${a0}>${cmd ?? '*'}` : '*'}|${code.slice(n.arguments.at(-1)?.start ?? 0, n.arguments.at(-1)?.end ?? 0)}`);
+      // field 15.12: «if (… !inHand(x) …) return;» — the button stays bright and silently does nothing without the
+      // thing in hand; the zone's state table rule «нужно в руке» greys it with a reason instead (D-079)
+      const fn = n.arguments.at(-1);
+      const zoneRule = typeof a0 === 'string' && typeof cmd === 'string'
+        && Object.values((quest.zones || []).find(z => z.id === a0)?.states || {}).some(s => s?.cmds?.[cmd]?.hand);
+      if (!zoneRule && fn?.type === 'FunctionExpression' && typeof cmd === 'string') {
+        const silent = fn.body.body.some(s => {
+          if (s.type !== 'IfStatement') return false;
+          const then = s.consequent.type === 'BlockStatement' && s.consequent.body.length === 1 ? s.consequent.body[0] : s.consequent;
+          if (then.type !== 'ReturnStatement') return false;
+          let neg = false;
+          walk(s.test, x => { if (x.type === 'UnaryExpression' && x.operator === '!' && callName(x.argument) === 'inHand') neg = true; });
+          return neg;
+        });
+        if (silent) add('warning', 'an.silent-hand', {obj: typeof a0 === 'string' ? a0 : '…', command: cmd});
+      }
       return;
     }
     if (['show', 'hide', 'moveTo', 'talk'].includes(name) && typeof a0 === 'string' && !chars.has(a0)) add('error', 'an.no-character', {char: a0});
