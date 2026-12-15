@@ -48,6 +48,7 @@ export function stepsOf(view, task) {
 export function recapOf(diary) {
   for (let i = (diary || []).length - 1; i >= 0; i--) {
     const d = diary[i];
+    if (d.insight?.text) return String(d.insight.text); // the next action, when the scenario gave one
     if (['message', 'task', 'ask', 'talk'].includes(d.kind) && String(d.text || '').trim()) return String(d.text);
   }
   return '';

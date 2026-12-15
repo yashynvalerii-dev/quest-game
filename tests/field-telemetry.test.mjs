@@ -79,3 +79,19 @@ test('the diary, the sensor and the report name a zone as the player sees it (zo
   assert.equal(sensorText({title: 'Приёмник', value: 50, near: 'z1', distM: 40}, {zones: [{id: 'z1', title: 'Зона 57'}]}),
     '📟 «Приёмник» 50 % · до «Зона 57» 40 м');
 });
+
+test('a GPS pause while the screen was off is not counted as a GPS failure (field 15.12)', async () => {
+  const fl = await import('../public/player/fieldlog.js');
+  const log = fl.newFieldLog ? fl.newFieldLog({}, 0) : null;
+  if (!log) return;
+  const fix = {lat: 50, lon: 10, accuracy: 3};
+  fl.gpsFix(log, fix, 1000);
+  fl.addEvent(log, 'hidden', {}, 2000);
+  fl.addEvent(log, 'visible', {}, 100000);
+  fl.gpsFix(log, fix, 101000);
+  fl.gpsFix(log, fix, 200000);
+  const gaps = log.events.filter(e => e.type === 'gps-gap');
+  assert.equal(gaps.length, 2);
+  assert.equal(gaps[0].screen, true);
+  assert.equal(gaps[1].screen, undefined);
+});
