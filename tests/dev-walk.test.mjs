@@ -47,3 +47,14 @@ test('virtual fixes go to the track only; the report says the walk was virtual',
   assert.match(md, /Режим разработчика.*не полевой результат/);
   assert.match(md, /режим разработчика включён/);
 });
+
+test('the figure starts in the game area when the real position is far from it (16.12: 1593 km away)', async () => {
+  const {devStartAt, gameCentre} = await import('../public/player/devwalk.js');
+  const quest = {zones: [{place: {lat: 39.0, lon: -0.17}}, {place: {lat: 39.002, lon: -0.172}}], characters: [{place: {lat: 39.001, lon: -0.171}}]};
+  const c = gameCentre(quest);
+  assert.ok(Math.abs(c.lat - 39.001) < 1e-9 && Math.abs(c.lon + 0.171) < 1e-9);
+  assert.deepEqual(devStartAt(quest, {lat: 52, lon: 13}), c, 'far away — the middle of the game');
+  assert.deepEqual(devStartAt(quest, {lat: 39.0015, lon: -0.1712}), {lat: 39.0015, lon: -0.1712}, 'in the area — where the phone is');
+  assert.deepEqual(devStartAt(quest, null), c);
+  assert.equal(devStartAt({zones: []}, null), null);
+});

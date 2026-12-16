@@ -4,8 +4,24 @@
 // the map. The movement is the lab's walker (engine/walker.js), without obstacles here (no area pack in the game).
 // Pure logic (tests/dev-walk.test.mjs); play.js feeds its fixes to the engine instead of the GPS ones.
 import {WALK, toLocal, toLatLon, walk, bearing} from '../engine/walker.js';
+// Long press on the map = teleport there, as in the lab (owner 2026-12-16: the figure appeared at home, 1593 km away).
 
-export const DEV = Object.freeze({accuracyM: 4, arriveM: 2, key: code => `qg.dev.${code}`});
+export const DEV = Object.freeze({accuracyM: 4, arriveM: 2, farM: 1000, key: code => `qg.dev.${code}`});
+
+/** The middle of the game area: the mean of the zone and character centres (where the figure appears by default). */
+export function gameCentre(quest) {
+  const pts = [...(quest?.zones || []), ...(quest?.characters || [])].map(o => o.place).filter(p => Number.isFinite(p?.lat) && Number.isFinite(p?.lon));
+  if (!pts.length) return null;
+  return {lat: pts.reduce((s, p) => s + p.lat, 0) / pts.length, lon: pts.reduce((s, p) => s + p.lon, 0) / pts.length};
+}
+/** Where the figure starts: the real position when it is in the game area (≤ farM from its middle), else the middle. */
+export function devStartAt(quest, fix) {
+  const c = gameCentre(quest);
+  if (!c) return fix ? {lat: fix.lat, lon: fix.lon} : null;
+  if (!fix) return c;
+  const d = Math.hypot((fix.lat - c.lat) * 111195, (fix.lon - c.lon) * 111195 * Math.cos(c.lat * Math.PI / 180));
+  return d <= DEV.farM ? {lat: fix.lat, lon: fix.lon} : c;
+}
 
 /** A virtual figure at `start` ({lat, lon}); `saved` — {pos, heading, mult} from a previous session of this game. */
 export function createDevWalker(start, saved = null) {
