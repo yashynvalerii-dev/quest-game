@@ -20,7 +20,7 @@ import {distanceM} from './engine/v2.js';
 import {upgraded} from './quest/format.js';
 import {record, errorData, entries as diagEntries} from './diagnostics.js';
 import {createUploader, reportDoc, newReportId, REPORT_ID_RE} from './player/cloudreport.js';
-import {createDevWalker, DEV} from './player/devwalk.js';
+import {createDevWalker, DEV, devStartAt, gameCentre} from './player/devwalk.js';
 import {FIELD, newFieldLog, addEvent, gpsFix, devFix, engineNotes, fieldMarkdown, fieldKml, deviceFromUserAgent, sensorSample} from './player/fieldlog.js';
 import {APP} from './version.js';
 import {updatePending, applyUpdate} from './offline/update.js';
@@ -247,8 +247,7 @@ export function playView(root, {leaflet}) {
   const devSaveKey = () => DEV.key(code);
   function devSave() { try { localStorage.setItem(devSaveKey(), JSON.stringify({on: Boolean(dev), ...(dev ? dev.saved() : {})})); } catch { /* private mode */ } }
   function devStart(saved = null) {
-    const z = (quest.zones || []).find(x => Number.isFinite(x.place?.lat));
-    const startAt = fix ? {lat: fix.lat, lon: fix.lon} : saved?.pos || (z ? {lat: z.place.lat, lon: z.place.lon} : null);
+    const startAt = saved?.pos || devStartAt(quest, fix); // far from the game area — in its middle
     if (!startAt) return false;
     dev = createDevWalker(startAt, saved);
     if (field) { addEvent(field, 'dev-on'); fieldSave(); }
@@ -285,8 +284,9 @@ export function playView(root, {leaflet}) {
         btn(s.walking ? '■' : '▶', s.walking ? t('play.dev.stop') : t('play.dev.go'), () => dev.toggle(), 'primary'),
         btn('⟲', t('play.dev.ccw'), () => dev.turn(-WALK_STEP)),
         btn(`×${s.mult}`, t('play.dev.speed'), () => dev.cycleSpeed()),
+        btn('🎯', t('play.dev.centre'), () => { const c = gameCentre(quest); if (c) { dev.moveTo(c); devStep(); pmap?.me?.(); } }),
         btn('✕', t('play.dev.off'), () => devStop())),
-      h('small', {}, s.target ? t('play.dev.going') : t('play.dev.hint')));
+      h('small', {}, t('play.dev.hint')));
   }
   const WALK_STEP = 15;
 
@@ -405,7 +405,7 @@ export function playView(root, {leaflet}) {
       onAction: ev => dispatch(ev), onRedraw: () => paint(), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools, field: field ? fieldTools : null,
       onMapShown: async () => {
         if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest, onFollow: () => paint(), onSettings: () => { syncWake(); paint(); }, onOpenNow: () => { tab = 'now'; paint(); },
-          onLongPress: p => { if (dev) { dev.goTo(p); devSave(); devPaint(); } }}); }
+          onLongPress: p => { if (dev) { dev.moveTo(p); devSave(); devStep(); } }}); } // as in the lab: long press = teleport
         pmap.resize();
         pmap.update({view, state: st, gps: fix, dir: dev ? dev.state().heading : compassHeading() ?? 0, team});
       }});
