@@ -582,6 +582,10 @@ function fieldButtons(field) {
   return h('div', {class: 'ph-field'},
     h('p', {class: 'ph-field-lead'}, t('play.field.lead')),
     cloudLine(field.cloud),
+    // developer mode (owner 2026-12-16): only the organizer sees it, next to the report
+    field.dev ? h('div', {class: 'ph-dev-switch'},
+      h('button', {type: 'button', class: `button${field.dev.on ? ' primary' : ''}`, onclick: () => field.dev.toggle()}, field.dev.on ? t('play.dev.on') : t('play.dev.offline')),
+      h('small', {}, t('play.dev.note'))) : null,
     h('div', {class: 'ph-field-buttons'},
       h('button', {type: 'button', class: 'button', onclick: async () => say(await field.copy() ? t('play.field.copied') : t('play.field.copy-failed'))}, t('play.field.copy')),
       h('button', {type: 'button', class: 'button', onclick: () => { field.download('md'); say(t('play.field.saved')); }}, t('play.field.md')),

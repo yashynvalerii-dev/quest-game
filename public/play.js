@@ -20,7 +20,8 @@ import {distanceM} from './engine/v2.js';
 import {upgraded} from './quest/format.js';
 import {record, errorData, entries as diagEntries} from './diagnostics.js';
 import {createUploader, reportDoc, newReportId, REPORT_ID_RE} from './player/cloudreport.js';
-import {FIELD, newFieldLog, addEvent, gpsFix, engineNotes, fieldMarkdown, fieldKml, deviceFromUserAgent, sensorSample} from './player/fieldlog.js';
+import {createDevWalker, DEV} from './player/devwalk.js';
+import {FIELD, newFieldLog, addEvent, gpsFix, devFix, engineNotes, fieldMarkdown, fieldKml, deviceFromUserAgent, sensorSample} from './player/fieldlog.js';
 import {APP} from './version.js';
 import {updatePending, applyUpdate} from './offline/update.js';
 import {newRun} from './player/run.js';
@@ -33,9 +34,14 @@ export function playView(root, {leaflet}) {
   let code = null, cloud = null, meta = null, quest = null, me = null, st = null, fix = null, tab = 'now', badge = EMPTY_BADGE, hint = null, breath = null; // hint, breath: D-067 (null — a fresh screen: no glow for the save's dots)
   let live = {mem: {}, pos: {}, ping: {}, seen: {}}, stopWatch = null, watchId = null, timer = null, lastSent = null, lastPing = -Infinity, lastBeep = 0;
   let pmap = null;
+  // Developer mode (owner 2026-12-16, public/player/devwalk.js): the organizer walks a virtual figure at home in the
+  // real player screens. Only for the organizer account; off by default and after «Начать заново»; marked in the report.
+  let devAllowed = false, dev = null;
+  const devPanel = h('div', {class: 'ph-dev', hidden: true});
   const handled = new Set();
   const phone = h('div', {class: 'phone'});
   const mapHost = h('div', {class: 'ph-map'});
+  mapHost.append(devPanel);
   const key = () => `qg.play.${code}.${cloud?.uid?.() || ''}`;
 
   // --- the field report (D-051): the journal of this walk, on this phone only ----------------------------------------
@@ -105,6 +111,7 @@ export function playView(root, {leaflet}) {
     // a report per playthrough (owner 2026-12-14: one report mixed several runs): the finished one is kept as «прошлое
     // прохождение» (downloadable from the diary), a new one starts — one session, one telemetry file
     if (field) {
+      devStop(); // developer mode ends with the playthrough (owner 2026-12-16)
       addEvent(field, 'restart', {run: st.run || '', rev: publish?.rev || ''});
       cloudReport.flush(true); // the finished playthrough's last copy (the build runs now, with this journal)
       try { localStorage.setItem(`${fieldKey()}.prev`, JSON.stringify(field)); } catch { /* full: the past one is not kept */ }
@@ -121,6 +128,8 @@ export function playView(root, {leaflet}) {
     if (updatePending()) applyUpdate(); // a safe point: the new playthrough is saved, the new version takes it on
   }
   const fieldTools = {
+    /** Developer mode: null for players; for the organizer {on, toggle}. */
+    get dev() { return devAllowed ? {on: Boolean(dev), toggle: () => { if (dev) devStop(); else if (!devStart()) record('play.dev', {why: 'no-start'}); paint(); }} : null; },
     /** D-089: {sentAt, error} of the cloud copy, or null when this player does not send one. */
     get cloud() { return accepted('player') ? cloudReport.status() : null; },
     get restart() { return quest?.settings?.restart === false ? null : restart; },
@@ -221,17 +230,66 @@ export function playView(root, {leaflet}) {
     stopWatch = cloud.party.watch(code, now => { live = now; teamEvents(); paint(); });
     if ('geolocation' in navigator) {
       watchId = navigator.geolocation.watchPosition(p => {
+        if (dev) return; // developer mode: the virtual figure is the position
         fix = {lat: p.coords.latitude, lon: p.coords.longitude, accuracy: p.coords.accuracy, at: Date.now()};
         if (field) gpsFix(field, fix);
         dispatch({type: 'gps', ...fix});
         sendPosition();
       }, error => record('play.gps', {code: error.code}), {enableHighAccuracy: true, maximumAge: 1000, timeout: 15000});
     }
-    timer = setInterval(() => { dispatch({type: 'tick'}, {quiet: true}); detector(); cloudReport.flush(); }, 1000);
+    timer = setInterval(() => { if (dev) devStep(); else dispatch({type: 'tick'}, {quiet: true}); detector(); cloudReport.flush(); }, 1000);
+    cloud.isOrganizer?.().then(ok => { devAllowed = Boolean(ok); if (devAllowed) devResume(); paint(); }).catch(() => {});
     sensorTimer = setInterval(sensorClicks, 100); // D-079: the sensor in hand clicks faster nearer
     paint();
     syncWake();
   }
+  // --- developer mode -------------------------------------------------------------------------------------------
+  const devSaveKey = () => DEV.key(code);
+  function devSave() { try { localStorage.setItem(devSaveKey(), JSON.stringify({on: Boolean(dev), ...(dev ? dev.saved() : {})})); } catch { /* private mode */ } }
+  function devStart(saved = null) {
+    const z = (quest.zones || []).find(x => Number.isFinite(x.place?.lat));
+    const startAt = fix ? {lat: fix.lat, lon: fix.lon} : saved?.pos || (z ? {lat: z.place.lat, lon: z.place.lon} : null);
+    if (!startAt) return false;
+    dev = createDevWalker(startAt, saved);
+    if (field) { addEvent(field, 'dev-on'); fieldSave(); }
+    devSave(); devPaint(); devStep();
+    return true;
+  }
+  function devStop() {
+    if (!dev) return;
+    dev = null; fix = null;
+    if (field) { addEvent(field, 'dev-off'); fieldSave(); }
+    devSave(); devPaint(); paint();
+  }
+  function devResume() {
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(devSaveKey()) || 'null'); } catch { /* none */ }
+    if (saved?.on && !dev) devStart(saved);
+  }
+  function devStep() {
+    fix = dev.step(1);
+    if (field) devFix(field, fix);
+    dispatch({type: 'gps', lat: fix.lat, lon: fix.lon, accuracy: fix.accuracy, at: fix.at});
+    sendPosition();
+    devSave(); devPaint();
+  }
+  function devPaint() {
+    devPanel.hidden = !dev;
+    if (!dev) return;
+    const s = dev.state();
+    const btn = (label, title, fn, cls = '') => h('button', {type: 'button', class: `button ${cls}`, title, 'aria-label': title, onclick: () => { fn(); devSave(); devPaint(); }}, label);
+    devPanel.replaceChildren(
+      h('div', {class: 'ph-dev-title'}, t('play.dev.panel', Math.round(s.heading))),
+      h('div', {class: 'ph-dev-row'},
+        btn('⟳', t('play.dev.cw'), () => dev.turn(WALK_STEP)),
+        btn(s.walking ? '■' : '▶', s.walking ? t('play.dev.stop') : t('play.dev.go'), () => dev.toggle(), 'primary'),
+        btn('⟲', t('play.dev.ccw'), () => dev.turn(-WALK_STEP)),
+        btn(`×${s.mult}`, t('play.dev.speed'), () => dev.cycleSpeed()),
+        btn('✕', t('play.dev.off'), () => devStop())),
+      h('small', {}, s.target ? t('play.dev.going') : t('play.dev.hint')));
+  }
+  const WALK_STEP = 15;
+
   function stop() {
     stopWatch?.(); stopWatch = null;
     if (watchId !== null) navigator.geolocation?.clearWatch(watchId);
@@ -346,11 +404,12 @@ export function playView(root, {leaflet}) {
       badgeAge: breath.since != null ? {now: Date.now() - breath.since} : {},
       onAction: ev => dispatch(ev), onRedraw: () => paint(), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools, field: field ? fieldTools : null,
       onMapShown: async () => {
-        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest, onFollow: () => paint(), onSettings: () => { syncWake(); paint(); }, onOpenNow: () => { tab = 'now'; paint(); }}); }
+        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest, onFollow: () => paint(), onSettings: () => { syncWake(); paint(); }, onOpenNow: () => { tab = 'now'; paint(); },
+          onLongPress: p => { if (dev) { dev.goTo(p); devSave(); devPaint(); } }}); }
         pmap.resize();
-        pmap.update({view, state: st, gps: fix, dir: compassHeading() ?? 0, team});
+        pmap.update({view, state: st, gps: fix, dir: dev ? dev.state().heading : compassHeading() ?? 0, team});
       }});
-    if (tab === 'map' && pmap) pmap.update({view, state: st, gps: fix, dir: compassHeading() ?? 0, team});
+    if (tab === 'map' && pmap) pmap.update({view, state: st, gps: fix, dir: dev ? dev.state().heading : compassHeading() ?? 0, team});
   }
 
   return {open, close: stop, get inGame() { return Boolean(st); }};

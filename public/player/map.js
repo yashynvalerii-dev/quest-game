@@ -24,7 +24,7 @@ const CHAR_COLOUR = '#a61e4d'; // as the lab draws characters
  * host — a DOM element that lives as long as the map (the phone screen re-renders around it).
  * objects — Broker objects of the area (or null); quest — v2.
  */
-export function createPlayerMap(L, host, {objects = null, quest, storage = globalThis.localStorage, onSettings = () => {}, onFollow = () => {}, onOpenNow = () => {}} = {}) {
+export function createPlayerMap(L, host, {objects = null, quest, storage = globalThis.localStorage, onSettings = () => {}, onFollow = () => {}, onOpenNow = () => {}, onLongPress = null} = {}) {
   let settings = loadMapSettings(storage);
   host.classList.add('pmap');
   const box = h('div', {class: 'pmap-map'});
@@ -37,6 +37,8 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
 
   const map = L.map(box, {zoomControl: false, attributionControl: true, maxZoom: 20});
   // the source line: short, the whole text on a tap (a credit must stay reachable — OSM / Esri terms)
+  // developer mode (owner 2026-12-16): a long press / right click on the map sends the virtual figure there
+  if (onLongPress) map.on('contextmenu', e => { e.originalEvent?.preventDefault?.(); onLongPress({lat: e.latlng.lat, lon: e.latlng.lng}); });
   map.attributionControl.getContainer()?.addEventListener('click', e => { if (e.target.tagName !== 'A') e.currentTarget.classList.toggle('is-open'); });
   // D-063: the picture (OSM / OpenTopoMap / Esri) as the quest allows, + / −, the scale bar (Leaflet's own controls)
   let baseId = null, baseLayer = null;
