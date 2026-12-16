@@ -60,6 +60,29 @@ export function gpsFix(log, fix, at = Date.now()) {
 }
 const round6 = x => Math.round(x * 1e6) / 1e6;
 
+/**
+ * Developer mode (owner 2026-12-16): a virtual position goes to the track (marked dev) but not to the GPS statistics —
+ * a walk at home must not pass for a field test. It also moves lastAt, so leaving the mode is not a «GPS gap».
+ */
+export function devFix(log, fix, at = Date.now()) {
+  const g = log.gps;
+  g.devN = (g.devN || 0) + 1;
+  g.lastAt = at;
+  const last = log.track.at(-1);
+  if (!last || at - last.at >= FIELD.trackEveryMs || distanceM(last, fix) >= FIELD.trackMoveM) log.track.push({at, lat: round6(fix.lat), lon: round6(fix.lon), acc: 0, dev: true});
+  return log;
+}
+/** The developer-mode periods [{from, to}] from the dev-on / dev-off events (an open one ends now). */
+export function devPeriods(log, now = Date.now()) {
+  const out = [];
+  for (const e of log.events) {
+    if (e.type === 'dev-on' && !(out.at(-1) && out.at(-1).to === null)) out.push({from: e.at, to: null});
+    if (e.type === 'dev-off' && out.at(-1)?.to === null) out.at(-1).to = e.at;
+  }
+  if (out.at(-1)?.to === null) out.at(-1).to = now;
+  return out;
+}
+
 /** Engine notes of one step into events: the words of the lab journal; zones get the distance and the GPS accuracy. */
 export function engineNotes(log, quest, st, notes, fix, at = Date.now()) {
   for (const n of notes) {
@@ -123,7 +146,8 @@ export function fieldMarkdown(log, {quest, st, name = '', version = '', now = Da
     `Сайт ${version || log.version} · игра ${log.code || '—'} · прохождение ${st?.run || 'на игрока'} · отчёт v${log.v} · время — Берлин`,
     `Телефон: ${[log.device?.model, log.device?.os, log.device?.browser].filter(Boolean).join(' · ') || 'неизвестно'}`,
     `Соглашение игрока: ${log.agreement ? `${log.agreement.v}, принято ${new Date(log.agreement.at).toISOString()}` : '—'}`,
-    `Начало ${new Date(log.startedAt).toISOString()} · снято ${new Date(now).toISOString()} · длится ${mins(now - log.startedAt)}`, '',
+    `Начало ${new Date(log.startedAt).toISOString()} · снято ${new Date(now).toISOString()} · длится ${mins(now - log.startedAt)}`,
+    ...(devPeriods(log, now).length ? [`🛠 **Режим разработчика** (виртуальная позиция, не полевой результат): ${devPeriods(log, now).map(p => `${hhmm(p.from)}–${hhmm(p.to)}`).join('; ')}; виртуальных отметок ${g.devN || 0}. GPS-статистика ниже — только по настоящим отметкам.`] : []), '',
     '## GPS', '',
     `- Отметок: ${g.n}; средняя точность ±${g.n ? Math.round(g.sum / g.n) : '—'} м, худшая ±${g.max} м`,
     `- Точность: ≤5 м ${pct(g.buckets[0])}, ≤10 м ${pct(g.buckets[1])}, ≤20 м ${pct(g.buckets[2])}, ≤50 м ${pct(g.buckets[3])}, хуже ${pct(g.buckets[4])}`,
@@ -153,7 +177,7 @@ export function fieldMarkdown(log, {quest, st, name = '', version = '', now = Da
       `- Взял в руку: ${ev.filter(e => e.note === 'hand' && /взял/.test(e.text || '')).length} раз; серых кнопок нажато: ${ev.filter(e => e.note === 'refused' && /серую/.test(e.text || '')).length}`, '');
   }
   const lines = ev.filter(e => e.type !== 'battery');
-  out.push(...(lines.length ? lines.map(e => `- ${hhmm(e.at)} ${e.type === 'error' ? '❌ ' : ''}${e.type === 'sensor' ? sensorText(e, quest) : e.text || ({start: 'старт отчёта', 'gps-gap': e.screen ? `GPS не вёлся ${e.sec} с (экран был выключен)` : `нет GPS ${e.sec} с`, offline: 'нет интернета', online: 'снова в сети', hidden: 'экран погас / свёрнуто', visible: 'снова на экране', resume: 'игра продолжена после перезагрузки', restart: `🔄 игрок начал заново (дальше — новое прохождение${e.rev ? `, сценарий ${e.rev}` : ''})`, 'app-error': `ошибка страницы: ${e.message}`}[e.type] || e.type)}${e.acc !== undefined ? ` · ±${e.acc} м` : ''}`) : ['- пусто']), '');
+  out.push(...(lines.length ? lines.map(e => `- ${hhmm(e.at)} ${e.type === 'error' ? '❌ ' : ''}${e.type === 'sensor' ? sensorText(e, quest) : e.text || ({start: 'старт отчёта', 'gps-gap': e.screen ? `GPS не вёлся ${e.sec} с (экран был выключен)` : `нет GPS ${e.sec} с`, offline: 'нет интернета', online: 'снова в сети', hidden: 'экран погас / свёрнуто', visible: 'снова на экране', resume: 'игра продолжена после перезагрузки', 'dev-on': '🛠 режим разработчика включён (позиция виртуальная)', 'dev-off': '🛠 режим разработчика выключен (снова GPS)', restart: `🔄 игрок начал заново (дальше — новое прохождение${e.rev ? `, сценарий ${e.rev}` : ''})`, 'app-error': `ошибка страницы: ${e.message}`}[e.type] || e.type)}${e.acc !== undefined ? ` · ±${e.acc} м` : ''}`) : ['- пусто']), '');
   if (errors.length) out.push('## Ошибки приложения (связь, вход, сохранение)', '', ...errors.map(e => `- ${hhmm(Date.parse(e.at))} ${e.kind}: ${e.code || ''} ${e.message || ''}`.trim()), '');
   if (st) {
     const lab = buildLabReport({quest, players: [{id: 'me', name: name || 'игрок', state: st, online: true}], log: [], gpsMode: 'real', speed: 1, now, version});

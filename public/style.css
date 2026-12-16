@@ -973,3 +973,12 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .ph-insight { display: block; margin: 6px 0 10px; padding: 6px 10px; border-left: 4px solid #f2b544; background: rgba(242,181,68,.14); border-radius: 6px; }
 .ph-insight b { display: block; margin-bottom: 2px; }
 .ph-diary .ph-insight { margin: 4px 0; }
+/* developer mode (owner 2026-12-16): the virtual figure's controls over the map */
+.ph-dev { position: absolute; left: 8px; right: 8px; bottom: 28px; z-index: 900; background: rgba(255,255,255,.95); color: #14231c; border: 2px solid #b5651d; border-radius: 10px; padding: 6px 8px; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.ph-dev[hidden] { display: none; }
+.ph-dev-title { font-weight: 600; font-size: .85em; margin-bottom: 4px; }
+.ph-dev-row { display: flex; gap: 6px; }
+.ph-dev-row .button { flex: 1; min-height: 44px; font-size: 1.2em; padding: 0; }
+.ph-dev small { display: block; margin-top: 4px; color: #4a5a50; }
+.ph-dev-switch { margin: 4px 0 8px; }
+.ph-dev-switch small { display: block; color: #4a5a50; }
