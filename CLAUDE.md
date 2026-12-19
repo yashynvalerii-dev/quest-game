@@ -51,6 +51,8 @@ Game design and programming follow established game-industry and classic program
 home-made workarounds. When a task can only be done in a non-standard way (no proven pattern fits, the standard way
 is blocked by our stack, or a quick fix would bypass the standard) — **stop and tell the owner before building**:
 what the standard is, why it does not fit, the options. Name the industry source when proposing a solution.
+Scenarist requests (D-092): accept for review only what is a proven industry pattern that adds value; otherwise answer
+how the engine already allows it done the industry way (e.g. a hub NPC hands out tasks via Ink, activity steps and blocks run them).
 
 ## Strategic safety net (owner rule, 2026-12-07, D-026)
 The owner asked to be guarded against strategic mistakes made from lack of experience.
