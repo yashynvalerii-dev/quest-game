@@ -26,6 +26,7 @@ import {APP} from './version.js';
 import {updatePending, applyUpdate} from './offline/update.js';
 import {newRun} from './player/run.js';
 import {loadMapSettings} from './player/mapdata.js';
+import {themeNow} from './player/theme.js';
 
 const NICK = 'qg.nick';
 const POS_EVERY_MS = 5000, POS_MOVE_M = 5, POS_BEAT_MS = 30000; // Trip Group: every 5 s while moving
@@ -388,6 +389,12 @@ export function playView(root, {leaflet}) {
     fit: () => pmap?.fit(), buttons: () => pmap?.buttons() ?? {}};
   function paint() {
     if (!st) return;
+    // night mode (owner 2026-12-22): the gear's choice; «Авто» — by the sun where the player is, else the phone's dark mode
+    let prefersDark = false;
+    try { prefersDark = matchMedia('(prefers-color-scheme: dark)').matches; } catch { /* no matchMedia */ }
+    const theme = themeNow((pmap?.settings ?? loadMapSettings()).theme, {lat: fix?.lat, lon: fix?.lon, prefersDark});
+    const frame = phone.parentElement;
+    if (frame && frame.dataset.theme !== theme) frame.dataset.theme = theme;
     const view = viewOf(quest, st);
     // D-067: the tab the scenario points at is open now — its dot goes (the dispatch paints again)
     if (view.tabHints.includes(tab)) { dispatch({type: 'tab-seen', tab}); return; }

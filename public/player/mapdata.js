@@ -1,3 +1,4 @@
+import {THEMES} from './theme.js';
 import {TRAIL_DEFAULTS, cleanTrail} from './trail.js';
 import {byContour, zoneRadius} from '../engine/arrival.js';
 import {zoneOutline} from '../engine/shape.js';
@@ -35,7 +36,7 @@ const KEY = 'qg.player.map';
 export const MAP_BUTTONS = Object.freeze(['me', 'fit', 'zoom', 'scale', 'edge']);
 export const REFOLLOW = Object.freeze([0, 10, 30, 60]); // seconds after a hand move; 0 — never by itself
 const BASES = ['osm', 'topo', 'sat', 'hybrid', 'none'];
-export const MAP_DEFAULTS = Object.freeze({base: 'osm', objects: true, names: true, size: 'normal', wake: true, refollow: 0, dir: 'nose', colour: 'blue',
+export const MAP_DEFAULTS = Object.freeze({base: 'osm', objects: true, names: true, size: 'normal', wake: true, refollow: 0, dir: 'nose', colour: 'blue', theme: 'auto',
   buttons: Object.freeze(Object.fromEntries(MAP_BUTTONS.map(k => [k, true]))), trail: TRAIL_DEFAULTS});
 
 /** Settings of this phone. Game names and labels have no switch: always shown. */
@@ -54,6 +55,7 @@ export function cleanMapSettings(saved) {
   if (Object.hasOwn(SIZES, o.size)) s.size = o.size;
   if (ME_DIRS.includes(o.dir)) s.dir = o.dir;
   if (Object.hasOwn(ME_COLOURS, o.colour)) s.colour = o.colour;
+  if (THEMES.includes(o.theme)) s.theme = o.theme;
   if (REFOLLOW.includes(o.refollow)) s.refollow = o.refollow;
   for (const k of MAP_BUTTONS) if (typeof o.buttons?.[k] === 'boolean') s.buttons[k] = o.buttons[k];
   // with no picture and no objects nothing is left to walk by: our map comes back

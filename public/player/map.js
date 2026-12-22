@@ -9,6 +9,7 @@ import {createObjectLayer} from '../map/layer.js';
 import {createTextLayer} from '../map/textlayer.js';
 import {realTexts, gameTexts} from '../map/text.js';
 import {byContour} from '../engine/arrival.js';
+import {THEMES} from './theme.js';
 import {playerPlaces, placeShapes, loadMapSettings, saveMapSettings, cleanMapSettings, SIZES, ME_DIRS, ME_COLOURS, MAP_BUTTONS, MAP_DEFAULTS, REFOLLOW} from './mapdata.js';
 import {makeBasemap, allowedBasemaps, pickBasemap, NO_BASEMAP} from '../map/basemaps.js';
 import {addPoint, trailSegments, TRAIL_TAILS, TRAIL_COLOURS, TRAIL_STYLES} from './trail.js';
@@ -116,6 +117,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
       baseLayer = id === NO_BASEMAP ? null : makeBasemap(L, id).addTo(map);
       baseLayer?.bringToBack?.();
       baseId = id;
+      box.dataset.base = id; // the night mode dims a photo and turns a drawn map dark (style.css)
     }
     const picture = id !== NO_BASEMAP;
     layer.setVisible(settings.objects);
@@ -171,6 +173,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
       head(t('pmap.h.buttons')),
       ...MAP_BUTTONS.map(k => check(settings.buttons[k], t(`pmap.btn.${k}`), v => change({buttons: {...settings.buttons, [k]: v}}))),
       head(t('pmap.h.screen')),
+      choice(t('pmap.theme'), THEMES.map(k => [k, t(`pmap.theme.${k}`)]), settings.theme, k => change({theme: k})),
       check(settings.wake, t('pmap.wake'), v => change({wake: v}), t('pmap.wake-hint')),
       choice(t('pmap.refollow'), REFOLLOW.map(v => [v, v ? t('pmap.sec', v) : t('pmap.never')]), settings.refollow, v => change({refollow: v})),
       choice(t('pmap.size'), Object.keys(SIZES).map(k => [k, t(`pmap.size.${k}`)]), settings.size, k => change({size: k})),
