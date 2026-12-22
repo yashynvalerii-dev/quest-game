@@ -1,9 +1,9 @@
-full-erfurt-johannesplatz: 4806 elements → drawn 4740, in cards 66, lost 0; named 1094; 270 ms
-full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 165 ms
-geraaue-0_55km2: 5819 elements → drawn 5762, in cards 57, lost 0; named 1724; 134 ms
-ditacij-sadok-asla-224-2_55km2: 3415 elements → drawn 3266, in cards 149, lost 0; named 1273; 99 ms
-urbanitzacio-kentucky-1_42km2: 2613 elements → drawn 2587, in cards 26, lost 0; named 414; 255 ms
-skver-imeni-markova-0_5km2: 1400 elements → drawn 1307, in cards 93, lost 0; named 628; 61 ms
+full-erfurt-johannesplatz: 4806 elements → drawn 4740, in cards 66, lost 0; named 1094; 249 ms
+full-forst-zinna: 330 elements → drawn 300, in cards 30, lost 0; named 14; 155 ms
+geraaue-0_55km2: 5819 elements → drawn 5762, in cards 57, lost 0; named 1724; 241 ms
+ditacij-sadok-asla-224-2_55km2: 3415 elements → drawn 3266, in cards 149, lost 0; named 1273; 170 ms
+urbanitzacio-kentucky-1_42km2: 2613 elements → drawn 2587, in cards 26, lost 0; named 414; 493 ms
+skver-imeni-markova-0_5km2: 1400 elements → drawn 1307, in cards 93, lost 0; named 628; 128 ms
 texts: {"15":{"game":1},"17":{"street":6,"place":16},"18":{"street":5,"place":5,"house":27}}
 openfreemap: OpenFreeMap: объектов 8 530 card {"at":true,"ofm":true,"title":"Жилой квартал","contour":1}
 code hints: api «giveдействие give(item) Положить предмет в рюкзак игрока (откуда бы он ни был). Можно вызывать из диалога Ink.» · ids «var1переменная · number»
