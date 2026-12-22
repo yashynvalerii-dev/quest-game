@@ -26,7 +26,7 @@ import {APP} from './version.js';
 import {updatePending, applyUpdate} from './offline/update.js';
 import {newRun} from './player/run.js';
 import {loadMapSettings} from './player/mapdata.js';
-import {themeNow} from './player/theme.js';
+import {themeNow, frameTheme} from './player/theme.js';
 import {skinOf} from './player/skin.js';
 import {rememberGame} from './player/last-game.js';
 
@@ -398,7 +398,9 @@ export function playView(root, {leaflet, geoman = null}) {
     try { prefersDark = matchMedia('(prefers-color-scheme: dark)').matches; } catch { /* no matchMedia */ }
     const theme = themeNow((pmap?.settings ?? loadMapSettings()).theme, {lat: fix?.lat, lon: fix?.lon, prefersDark});
     const frame = phone.parentElement;
-    if (frame && frame.dataset.theme !== theme) frame.dataset.theme = theme;
+    const ft = frameTheme(theme); // «Красная»: the black theme seen through the red filter
+    if (frame && frame.dataset.theme !== ft.theme) frame.dataset.theme = ft.theme;
+    if (frame && (frame.dataset.tint || '') !== ft.tint) { if (ft.tint) frame.dataset.tint = ft.tint; else delete frame.dataset.tint; }
     // D-101: the quest's skin (the scenarist's choice)
     if (frame && frame.dataset.skin !== skinOf(quest)) frame.dataset.skin = skinOf(quest);
     const view = viewOf(quest, st);

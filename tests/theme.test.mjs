@@ -17,12 +17,19 @@ test('without a position «Авто» takes the phone\'s dark mode; a manual cho
   assert.equal(isNight(Date.now()), null);
   assert.equal(themeNow('auto', {prefersDark: true}), 'grey');
   assert.equal(themeNow('auto', {prefersDark: false}), 'day');
-  for (const k of ['day', 'grey', 'black']) assert.equal(themeNow(k, {at: Date.UTC(2026, 11, 22, 23), ...BERLIN, prefersDark: true}), k);
+  for (const k of ['day', 'grey', 'black', 'red']) assert.equal(themeNow(k, {at: Date.UTC(2026, 11, 22, 23), ...BERLIN, prefersDark: true}), k);
 });
 
 test('the setting is kept, a strange value falls back to «Авто»', () => {
-  assert.deepEqual(THEMES, ['auto', 'day', 'grey', 'black']);
+  assert.deepEqual(THEMES, ['auto', 'day', 'grey', 'black', 'red']);
   assert.equal(MAP_DEFAULTS.theme, 'auto');
   assert.equal(cleanMapSettings({theme: 'black'}).theme, 'black');
   assert.equal(cleanMapSettings({theme: 'neon'}).theme, 'auto');
+});
+
+test('the red night is the black screen under a red filter', async () => {
+  const {frameTheme} = await import('../public/player/theme.js');
+  assert.deepEqual(frameTheme('red'), {theme: 'black', tint: 'red'});
+  assert.deepEqual(frameTheme('grey'), {theme: 'grey', tint: ''});
+  assert.ok(THEMES.includes('red'));
 });
