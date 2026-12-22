@@ -1122,3 +1122,11 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .phone-frame[data-skin=wasteland] img.qg-emoji { filter: sepia(.65) saturate(.6) brightness(.92) contrast(1.05); }
 /* the map picture by day: faded, warm (at night the night filters above do the work) */
 .phone-frame[data-skin=wasteland][data-theme=day] .pmap-map .leaflet-tile-pane { filter: sepia(.45) saturate(.65) contrast(1.05) brightness(.92); }
+
+/* «Красная» ночь (owner 2026-12-23): night-vision red as in astronomy apps — the black theme turned grey, then multiplied
+   by pure red, so only dim red light leaves the screen (map, marks, emoji, dialogs alike). GPU filters, no own colours. */
+.phone-frame[data-tint=red] { position: relative; }
+.phone-frame[data-tint=red] > .phone { filter: grayscale(1) brightness(.85) contrast(1.1); }
+.phone-frame[data-tint=red]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 5000;
+  background: #ff1a00; mix-blend-mode: multiply; }
+.phone-frame[data-tint=red] { border-color: #000; }
