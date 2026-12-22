@@ -1,5 +1,5 @@
 {
-  "status": "Объектов: 10 032",
+  "status": "Объектов: 17 192",
   "credit": " Leaflet | © OpenStreetMap contributors (ODbL) · GameGIS Broker",
   "probes": [
     {
@@ -82,44 +82,44 @@
     },
     {
       "cell": "4,3",
-      "hover": "Административная граница",
-      "card": "Административная граница",
+      "hover": "",
+      "card": "Проезд",
       "menu": false
     },
     {
       "cell": "5,3",
-      "hover": "Dahlie — Садовые участки · Roßlauer Straße 1",
-      "card": "Dahlie",
+      "hover": "",
+      "card": "Проезд",
       "menu": false
     },
     {
       "cell": "1,4",
       "hover": "",
-      "card": "Dahlie",
+      "card": "Проезд",
       "menu": true
     },
     {
       "cell": "2,4",
-      "hover": "Проезд",
-      "card": "Проезд",
+      "hover": "Marjal de la Safor — Сад",
+      "card": "Marjal de la Safor",
       "menu": false
     },
     {
       "cell": "3,4",
-      "hover": "Скамейка",
-      "card": "Скамейка",
+      "hover": "Живая изгородь",
+      "card": "Живая изгородь",
       "menu": false
     },
     {
       "cell": "4,4",
-      "hover": "Проезд · покрытие: cobblestone",
-      "card": "Проезд",
+      "hover": "Carrer de la Rioja — Жилая улица",
+      "card": "Carrer de la Rioja",
       "menu": false
     },
     {
       "cell": "5,4",
-      "hover": "Dahlie — Садовые участки · Roßlauer Straße 1",
-      "card": "Dahlie",
+      "hover": "Бассейн",
+      "card": "Бассейн",
       "menu": false
     }
   ],
@@ -177,10 +177,10 @@
     "dialogMark": 1,
     "miniPreview": "Соедини руны",
     "miniLeft": 0,
-    "areaCards": 3,
-    "areaTotal": 3,
-    "areaNoMatch": 2,
-    "areaConnected": 3,
+    "areaCards": 6,
+    "areaTotal": 6,
+    "areaNoMatch": 5,
+    "areaConnected": 6,
     "fog": {
       "tiles": 6,
       "centre": 0,
