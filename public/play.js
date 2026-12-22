@@ -28,6 +28,7 @@ import {newRun} from './player/run.js';
 import {loadMapSettings} from './player/mapdata.js';
 import {themeNow} from './player/theme.js';
 import {skinOf} from './player/skin.js';
+import {rememberGame} from './player/last-game.js';
 
 const NICK = 'qg.nick';
 const POS_EVERY_MS = 5000, POS_MOVE_M = 5, POS_BEAT_MS = 30000; // Trip Group: every 5 s while moving
@@ -219,6 +220,7 @@ export function playView(root, {leaflet, geoman = null}) {
 
   // --- the game -------------------------------------------------------------------------------------------------
   function start() {
+    rememberGame(globalThis.localStorage, {code, title: meta?.title || quest?.title}); // «Продолжить игру» on the start page
     root.textContent = '';
     root.append(h('div', {class: 'play'}, h('div', {class: 'phone-frame play-frame'}, phone)));
     unlockOnTouch(phone);

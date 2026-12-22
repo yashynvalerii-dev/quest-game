@@ -19,16 +19,21 @@
   </header>
 
   <main id="home" class="choices">
+    <a class="card card-link home-continue" href="#play" data-home="continue" hidden>
+      <h2 data-home="continue-title"></h2>
+      <p data-home="continue-text"></p>
+      <span class="badge" data-i18n="home.continue.open"></span>
+    </a>
     <a class="card card-link" href="#organizer">
       <h2 data-i18n="home.organizer.title"></h2>
       <p data-i18n="home.organizer.text"></p>
       <span class="badge" data-i18n="home.organizer.open"></span>
     </a>
-    <section class="card" aria-disabled="true">
+    <a class="card card-link" href="#play" data-home="player">
       <h2 data-i18n="home.player.title"></h2>
       <p data-i18n="home.player.text"></p>
-      <span class="badge badge-muted" data-i18n="home.soon"></span>
-    </section>
+      <span class="badge" data-i18n="home.player.open"></span>
+    </a>
     <p class="stage" data-i18n="home.stage"></p>
   </main>
 
