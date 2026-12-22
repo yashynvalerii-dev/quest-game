@@ -297,7 +297,8 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 
 /* --- Organizer list: lab link --------------------------------------------------------------------------------- */
 .quest-line { display: flex; gap: 8px; align-items: stretch; }
-.quest-line .quest-row { flex: 1; }
+.quest-line .quest-row { flex: 1; min-width: 0; }
+.quest-row b { overflow-wrap: anywhere; }
 .quest-lab {
   display: flex; align-items: center; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line);
   color: var(--accent); text-decoration: none; font-weight: 600; white-space: nowrap;
@@ -573,7 +574,7 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ed-old { max-width: 640px; margin: 40px auto; padding: 0 16px; display: flex; flex-direction: column; gap: 12px; align-items: flex-start; }
 
 /* --- Import dialog and lab test files ------------------------------------------------------------------------ */
-.imp { width: min(760px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); padding: 18px; }
+.imp { box-sizing: border-box; width: min(760px, calc(100vw - 32px)); max-width: calc(100vw - 16px); border: 1px solid var(--line); border-radius: 14px; background: var(--panel); color: var(--text); padding: 18px; }
 .imp::backdrop { background: rgba(0,0,0,.6); }
 .imp h2 { margin: 0 0 6px; }
 .imp-text, .lab-tests textarea {
@@ -982,3 +983,17 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .ph-dev small { display: block; margin-top: 4px; color: #4a5a50; }
 .ph-dev-switch { margin: 4px 0 8px; }
 .ph-dev-switch small { display: block; color: #4a5a50; }
+
+/* Phone: the quest list never widens the page (a wider page shifted the import dialog off-screen, owner 2026-12-22),
+   the import dialog uses the whole width */
+@media (max-width: 600px) {
+  .quest-line { flex-wrap: wrap; }
+  .quest-line .quest-row { flex: 1 1 100%; }
+  .quest-line .quest-lab, .quest-line .quest-del { flex: 1 1 0; justify-content: center; min-height: 40px; }
+  .imp { width: calc(100vw - 16px); padding: 14px; }
+  .imp h2 { font-size: 22px; }
+  .imp-text { min-height: 160px; }
+  .imp input[type="file"] { max-width: 100%; }
+  .imp .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .imp .actions .button { flex: 1 1 100%; }
+}
