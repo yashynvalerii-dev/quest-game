@@ -378,18 +378,18 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .phone-frame { border: 10px solid #0b120e; border-radius: 26px; background: var(--ph-bg, #f7f5ef); color: var(--ph-text, #14231c); box-shadow: 0 6px 24px rgba(0,0,0,.4); }
 .phone { display: flex; flex-direction: column; height: 560px; max-height: 70vh; font: 15px/1.4 system-ui, sans-serif; }
 .ph-status { display: flex; justify-content: space-between; gap: 8px; padding: 8px 12px; font-size: 12px; color: var(--ph-muted, #4b5a51); border-bottom: 1px solid var(--ph-line, #e3e7e1); }
-.ph-online { color: #2f9e44; }
+.ph-online { color: var(--ph-ok, #2f9e44); }
 .ph-version { color: var(--ph-muted, #8a968e); font-size: 11px; white-space: nowrap; }
-.ph-offline { color: #c92a2a; font-weight: 700; }
+.ph-offline { color: var(--ph-bad, #c92a2a); font-weight: 700; }
 .ph-body { flex: 1; overflow: auto; padding: 10px; display: flex; flex-direction: column; gap: 10px; }
 .ph-tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--ph-line, #e3e7e1); }
 .ph-tabs button { min-height: 44px; border: 0; background: none; font: inherit; color: var(--ph-muted, #4b5a51); cursor: pointer; }
-.ph-tabs button.is-on { color: var(--ph-text, #14231c); font-weight: 700; box-shadow: inset 0 3px 0 #c98a12; }
+.ph-tabs button.is-on { color: var(--ph-text, #14231c); font-weight: 700; box-shadow: inset 0 3px 0 var(--ph-accent, #c98a12); }
 .ph-tabs button { position: relative; }
 /* D-055: unread invitations — a blue counter as a messenger's badge; it breathes slowly (not a flash: WCAG 2.3.1) */
 .ph-badge {
   position: absolute; top: 3px; right: 3px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px;
-  display: inline-grid; place-items: center; background: #1c7ed6; color: #fff; font: 700 11px/1 system-ui, sans-serif; font-style: normal;
+  display: inline-grid; place-items: center; background: var(--ph-info, #1c7ed6); color: #fff; font: 700 11px/1 system-ui, sans-serif; font-style: normal;
   box-shadow: 0 0 0 2px var(--ph-surface, #fff);
 }
 /* breathes ~9 s from its rise (5 × 1.8 s), then still: WCAG 2.2.2 (D-067 addendum) */
@@ -403,10 +403,10 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .pmap-spot.is-ready { position: relative; display: grid; place-items: center; }
 .pmap-spot.is-ready b {
   width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; font-size: calc(var(--s) * .5); line-height: 1;
-  background: var(--ph-surface, #fff); border: 3px solid #1c7ed6; animation: qg-ring 1.8s ease-out infinite;
+  background: var(--ph-surface, #fff); border: 3px solid var(--ph-info, #1c7ed6); animation: qg-ring 1.8s ease-out infinite;
 }
 .pmap-spot.is-ready span {
-  position: absolute; top: 100%; margin-top: 3px; padding: 1px 7px; border-radius: 8px; background: #1c7ed6; color: #fff;
+  position: absolute; top: 100%; margin-top: 3px; padding: 1px 7px; border-radius: 8px; background: var(--ph-info, #1c7ed6); color: #fff;
   font: 700 11px/1.5 system-ui, sans-serif; white-space: nowrap;
 }
 @keyframes qg-ring {
@@ -418,7 +418,7 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
   padding: 8px 12px; border-radius: 10px; background: rgba(20,35,28,.92); color: #fff; font: 600 13px/1.35 system-ui, sans-serif; text-align: center;
 }
 /* D-067: the scenario points at a tab — a still dot until it is opened (Material «dot badge») and one soft glow (no flash) */
-.ph-dot { position: absolute; top: 6px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: #1c7ed6; box-shadow: 0 0 0 2px var(--ph-surface, #fff); }
+.ph-dot { position: absolute; top: 6px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--ph-info, #1c7ed6); box-shadow: 0 0 0 2px var(--ph-surface, #fff); }
 /* named styles (D-067 addendum): normal blue breathes ~9 s; urgent orange breathes faster ~13 s; quiet — still */
 .ph-dot.is-normal.is-breathe { animation: qg-dot-breathe 1.8s ease-in-out 5; }
 /* a 9 px dot needs a clear pulse to be seen (owner 2026-12-13: «не дышит» at the counter's 12 %) — grows by half, a ring spreads */
@@ -444,7 +444,7 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-recap-head { display: block; margin-bottom: 6px; }
 .ph-now { display: flex; flex-direction: column; gap: 10px; }
 .ph-card { background: var(--ph-surface, #fff); border: 1px solid var(--ph-line, #e3e7e1); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-.ph-card.is-here { border-color: #2f9e44; box-shadow: 0 0 0 2px #b9f0cd; }
+.ph-card.is-here { border-color: var(--ph-ok, #2f9e44); box-shadow: 0 0 0 2px #b9f0cd; }
 .ph-card.is-egg { border-color: #9c4dcc; }
 .ph-card h3 { margin: 0; font-size: 17px; }
 .ph-card p { margin: 0; }
@@ -456,10 +456,10 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .phone button.is-pressed { box-shadow: inset 0 0 0 2px rgba(20, 35, 28, .35); }
 .phone button:disabled:not(.is-pressed) { opacity: .45; cursor: not-allowed; filter: grayscale(.6); }
 /* D-057: the goal tracker — the goal in focus, its steps, the other goals as rows, idle neighbours as a line */
-.ph-card.is-focus { border-left: 4px solid #c98a12; }
+.ph-card.is-focus { border-left: 4px solid var(--ph-accent, #c98a12); }
 .ph-steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--ph-muted, #4b5a51); }
-.ph-steps li.is-done { color: #2f9e44; }
-.ph-steps li.is-failed { color: #c92a2a; }
+.ph-steps li.is-done { color: var(--ph-ok, #2f9e44); }
+.ph-steps li.is-failed { color: var(--ph-bad, #c92a2a); }
 .ph-steps li.is-focus { color: var(--ph-text, #14231c); font-weight: 700; }
 .ph-goals { display: flex; flex-direction: column; gap: 6px; }
 .ph-goals-head { color: var(--ph-muted, #4b5a51); padding: 0 4px; }
@@ -467,7 +467,7 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
   display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 44px; padding: 8px 12px; text-align: left;
   border: 1px solid var(--ph-line, #e3e7e1); border-radius: 10px; background: var(--ph-surface, #fff); color: var(--ph-text, #14231c); font: inherit; cursor: pointer;
 }
-.ph-goal-row.is-main { border-left: 4px solid #c98a12; }
+.ph-goal-row.is-main { border-left: 4px solid var(--ph-accent, #c98a12); }
 .ph-goal-row small { color: var(--ph-muted, #4b5a51); white-space: nowrap; }
 .ph-goal-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ph-near-line { margin: 0; padding: 0 4px; color: var(--ph-muted, #4b5a51); font-size: 14px; }
@@ -476,15 +476,15 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-distance { font-weight: 700; color: var(--ph-ok-text, #1c6b46); }
 .ph-hint-line, .ph-need, .ph-eggs { color: var(--ph-muted, #6b776f); font-size: 13px; }
 .ph-check { padding: 8px; border-radius: 8px; background: var(--ph-surface-2, #f1f4ef); display: flex; flex-direction: column; gap: 6px; }
-.ph-check.is-done { color: #2f9e44; font-weight: 700; }
-.ph-here { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: #2f9e44; }
+.ph-check.is-done { color: var(--ph-ok, #2f9e44); font-weight: 700; }
+.ph-here { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ph-ok, #2f9e44); }
 .ph-row { display: flex; gap: 6px; }
 .ph-row input { flex: 1; min-width: 0; min-height: 40px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--ph-line, #cfd6cf); font: inherit; }
 .ph-check .ph-input-label { display: block; font-weight: 600; color: var(--ph-text, #14231c); }
 .ph-check .ph-row input.ph-check-entry { background: var(--ph-surface, #fff); color: var(--ph-text, #14231c); border: 1px solid var(--ph-line-strong, #74877a); caret-color: var(--ph-text, #14231c); font-size: 16px; }
 .ph-check .ph-row input.ph-check-entry::placeholder { color: var(--ph-muted, #536459); opacity: 1; }
 .ph-check .ph-row input.ph-check-entry:focus { border-color: var(--ph-ok-text, #256d43); outline: 2px solid var(--ph-ok-text, #256d43); outline-offset: 1px; }
-.ph-wrong { color: #c92a2a; }
+.ph-wrong { color: var(--ph-bad, #c92a2a); }
 .ph-hints { margin: 0; padding-left: 20px; color: var(--ph-warn-text, #6b4e00); }
 .ph-hint-btn { align-self: flex-start; }
 .ph-options { display: flex; flex-direction: column; gap: 6px; }
@@ -493,13 +493,13 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-with > summary::-webkit-details-marker { display: none; }
 .ph-with[open] > .ph-options { margin-top: 6px; }
 .ph-near { border-left: 4px solid #a61e4d; }
-.ph-finish { text-align: center; border-color: #2f9e44; }
-.ph-finish.is-failed { border-color: #c92a2a; }
-.ph-timer { flex-direction: row; flex-wrap: wrap; gap: 6px; align-items: baseline; border-color: #c98a12; }
-.ph-timer.is-low { border-color: #c92a2a; background: var(--ph-bad-bg, #fff4f4); }
+.ph-finish { text-align: center; border-color: var(--ph-ok, #2f9e44); }
+.ph-finish.is-failed { border-color: var(--ph-bad, #c92a2a); }
+.ph-timer { flex-direction: row; flex-wrap: wrap; gap: 6px; align-items: baseline; border-color: var(--ph-accent, #c98a12); }
+.ph-timer.is-low { border-color: var(--ph-bad, #c92a2a); background: var(--ph-bad-bg, #fff4f4); }
 .ph-packline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; border-radius: 10px; background: var(--ph-surface-2, #eef3ee); color: var(--ph-text, #14231c); font-size: 13px; }
 .ph-packline .ph-progress { flex: 1 1 120px; }
-.ph-packline.is-error { background: var(--ph-bad-bg, #fff4f4); color: #c92a2a; }
+.ph-packline.is-error { background: var(--ph-bad-bg, #fff4f4); color: var(--ph-bad, #c92a2a); }
 .ph-hud { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 10px; background: var(--ph-surface-2, #f4f7f2); border-bottom: 1px solid var(--ph-line, #e3e7e1); }
 .ph-ind { --ind: #f2b544; flex: 1 1 30%; min-width: 92px; display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 6px;
   padding: 4px 8px; border-radius: 8px; background: var(--ph-surface, #fff); color: var(--ph-text, #14231c); border: 1px solid var(--ph-line, #e3e7e1); border-left: 3px solid var(--ind); font-size: 13px; }
@@ -508,7 +508,7 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-ind-bar { grid-column: 1 / -1; height: 5px; margin-top: 3px; border-radius: 3px; background: var(--ph-line, #e3e7e1); overflow: hidden; }
 .ph-ind-bar i { display: block; height: 100%; background: var(--ind); }
 .ph-ind.is-low { border-left-color: #e03131; }
-.ph-ind.is-low .ph-ind-value { color: #c92a2a; }
+.ph-ind.is-low .ph-ind-value { color: var(--ph-bad, #c92a2a); }
 .ph-ind.is-low .ph-ind-bar i { background: #e03131; }
 .ph-journal-head { margin: 0 0 6px; font-size: 16px; }
 /* «Поручения» (D-043): counters, the reversible «готово к сдаче», abandon confirmed on the card */
@@ -526,10 +526,10 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-quest[open] summary b::after { content: ' ▴'; }
 .ph-quest-history ol { margin: 4px 0 0; padding-left: 18px; font-size: 13px; }
 .ed-code-cm { margin: 8px 0; }
-.ph-zone { border-left: 4px solid #2f9e44; }
+.ph-zone { border-left: 4px solid var(--ph-ok, #2f9e44); }
 .ph-zone.is-active { border-left-color: #f0b400; }
-.ph-zone.is-done { border-left-color: #2f9e44; background: var(--ph-ok-bg, #f1fbf3); }
-.ph-zone.is-locked { border-left-color: #c92a2a; }
+.ph-zone.is-done { border-left-color: var(--ph-ok, #2f9e44); background: var(--ph-ok-bg, #f1fbf3); }
+.ph-zone.is-locked { border-left-color: var(--ph-bad, #c92a2a); }
 .ph-zone-state { color: var(--ph-muted, #55635a); }
 .ph-cmds.is-locked { display: flex; flex-wrap: wrap; gap: 6px; opacity: .55; }
 .ed-code-theme { margin: 4px 0; font-size: 13px; }
@@ -539,8 +539,8 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-diary-wrap { display: flex; flex-direction: column; }
 .ph-journal { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .ph-journal li { background: var(--ph-surface, #fff); color: var(--ph-text, #14231c); display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--ph-line, #d6ddd5); }
-.ph-journal li.j-done { border-color: #2f9e44; }
-.ph-journal li.j-failed { border-color: #c92a2a; }
+.ph-journal li.j-done { border-color: var(--ph-ok, #2f9e44); }
+.ph-journal li.j-failed { border-color: var(--ph-bad, #c92a2a); }
 .ph-journal small { color: var(--ph-muted, #55635a); }
 .ph-big { font-size: 22px; font-weight: 800; }
 .ph-empty { color: var(--ph-muted, #6b776f); }
@@ -626,8 +626,8 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .pmap-size span { margin-right: auto; }
 .pmap-size button { min-width: calc(40px * var(--pm-scale, 1)); min-height: calc(36px * var(--pm-scale, 1)); border: 1px solid var(--ph-line, #c9cfc8); border-radius: 8px;
   background: var(--ph-surface, #fff); color: var(--ph-text, #14231c); font: inherit; font-weight: 700; cursor: pointer; }
-.pmap-size button.is-on { background: #c98a12; border-color: #c98a12; color: #fff; }
-.pmap-me { position: relative; border-radius: 50%; background: #1c7ed6; border: 3px solid #fff; box-shadow: 0 0 0 1px #1c7ed6, 0 2px 6px rgba(0,0,0,.35); box-sizing: border-box; }
+.pmap-size button.is-on { background: var(--ph-accent, #c98a12); border-color: var(--ph-accent, #c98a12); color: #fff; }
+.pmap-me { position: relative; border-radius: 50%; background: var(--ph-info, #1c7ed6); border: 3px solid #fff; box-shadow: 0 0 0 1px var(--ph-info, #1c7ed6), 0 2px 6px rgba(0,0,0,.35); box-sizing: border-box; }
 /* D-063: the compass beam around the player's mark; grey when the GPS fix is old */
 .pmap-me-wrap { position: relative; display: grid; place-items: center; pointer-events: none; }
 .pmap-beam { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -650,7 +650,7 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 
 /* Game pack before the game (Э2 step 4) */
 .ph-progress { height: 10px; border-radius: 5px; background: var(--ph-line, #e3e7e1); overflow: hidden; margin: 6px 0; }
-.ph-progress > i { display: block; height: 100%; background: #c98a12; border-radius: 5px; transition: width .2s; }
+.ph-progress > i { display: block; height: 100%; background: var(--ph-accent, #c98a12); border-radius: 5px; transition: width .2s; }
 .ph-progress.is-unknown > i { animation: ph-slide 1.2s ease-in-out infinite; }
 @keyframes ph-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
 .ph-pack-ok { color: var(--ph-ok-text, #2e7d4f); font-weight: 600; }
@@ -882,9 +882,9 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 /* D-063: the scenarist's list of base maps */
 .ed-checks { display: flex; flex-wrap: wrap; gap: 4px 14px; }
 /* D-064: a question waits while the player is on the map — a strip with «Ответить» above the tabs */
-.ph-askbar { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: #1c7ed6; color: #fff; font-size: 14px; line-height: 1.35; }
+.ph-askbar { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--ph-info, #1c7ed6); color: #fff; font-size: 14px; line-height: 1.35; }
 .ph-askbar-text { flex: 1; min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.ph-askbar .button { flex: none; background: #fff; color: #1c7ed6; border-color: #fff; }
+.ph-askbar .button { flex: none; background: #fff; color: var(--ph-info, #1c7ed6); border-color: #fff; }
 /* D-065: the scenario closed the map («помехи») — its reason over the map, the tab stays */
 .pmap-off { position: absolute; inset: 0; z-index: 1100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px;
   padding: 24px; text-align: center; color: #fff; font: 600 17px/1.4 system-ui, sans-serif;
@@ -1085,3 +1085,39 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .phone-frame[data-theme=black] .leaflet-popup-content-wrapper, .phone-frame[data-theme=black] .leaflet-popup-tip { background: var(--ph-surface); color: var(--ph-text); }
 .phone-frame[data-theme=grey] .pt-pop .pmk-muted, .phone-frame[data-theme=black] .pt-pop .pmk-muted { color: var(--ph-muted); }
 /* labels keep their white halo / plaque at night: the player picks their colour, dark text stays readable */
+
+/* Skins of the player's screen (owner 2026-12-22, D-101): the scenarist picks one in the quest settings. «Базовый» is
+   the look above; a skin only sets the --ph-* variables (as the night themes do), the corners, the type of the headings
+   and the tone of the emoji and of the map picture — no markup of its own. «Пустошь» (post-apocalypse): faded sand and
+   rust by day, a dim amber field-device screen at night (S.T.A.L.K.E.R. PDA, Fallout Pip-Boy, Metro). */
+.phone-frame[data-skin=wasteland] {
+  --ph-bg: #d6ccb2; --ph-surface: #e4dcc6; --ph-surface-2: #cdc1a2; --ph-text: #2a2317; --ph-muted: #685a42;
+  --ph-line: #b0a27f; --ph-line-strong: #857654; --ph-link: #8a3b12;
+  --ph-ok-bg: #c8cca0; --ph-ok-text: #3d561b; --ph-bad-bg: #dfb59f; --ph-warn-bg: #e4c98c; --ph-warn-text: #74450a;
+  --ph-ok: #5d6f22; --ph-bad: #a3341a; --ph-info: #8a5a1e; --ph-accent: #b5651d;
+  border-color: #1a170f;
+}
+.phone-frame[data-skin=wasteland][data-theme=grey] {
+  --ph-bg: #13120d; --ph-surface: #1c1b14; --ph-surface-2: #26241a; --ph-text: #d8c89c; --ph-muted: #8f8364;
+  --ph-line: #393525; --ph-line-strong: #595237; --ph-link: #d9a24a;
+  --ph-ok-bg: #1e2913; --ph-ok-text: #a3bf6c; --ph-bad-bg: #3a1a11; --ph-warn-bg: #33270d; --ph-warn-text: #e0a84a;
+  --ph-ok: #8fa84a; --ph-bad: #d0603e; --ph-info: #c98f4a; --ph-accent: #d98a2b;
+}
+.phone-frame[data-skin=wasteland][data-theme=black] {
+  --ph-bg: #000; --ph-surface: #0b0a06; --ph-surface-2: #15130c; --ph-text: #b8a67a; --ph-muted: #756a50;
+  --ph-line: #25221a; --ph-line-strong: #3d382a; --ph-link: #b88a3e;
+  --ph-ok-bg: #121a0b; --ph-ok-text: #86a05a; --ph-bad-bg: #24100a; --ph-warn-bg: #1f1808; --ph-warn-text: #b98a3c;
+  --ph-ok: #748a3c; --ph-bad: #b04e32; --ph-info: #a8783c; --ph-accent: #b8752a;
+}
+/* worn metal plates, not soft bubbles: small corners (round marks — the player, teammates, spots — stay round) */
+.phone-frame[data-skin=wasteland] :is(.ph-card, .ph-goal-row, .ph-check, .ph-row input, .ph-packline, .ph-ind, .ph-abandon, .ph-dismiss,
+  .ph-journal li, .ph-rating li, .pmap-panel, .pmap-size button, .ph-bag li, .ph-popup-card, .ph-nav-level, .ph-ping-banner, .ph-hand,
+  .ph-device-bar, .ph-help-search, .ph-help-link, .ph-insight, .ph-dev, .pmap-toast, .ph-badge, .button, .pmarks .shape-bar, .pmarks .shape-card) { border-radius: 2px; }
+/* stencil-like headings and labels: the phone's own monospace font (nothing to download, works offline) */
+.phone-frame[data-skin=wasteland] :is(.ph-tabs button, .ph-status, .ph-card h3, .ph-card h4, .ph-pingbar small, .button) {
+  font-family: ui-monospace, "Roboto Mono", "Droid Sans Mono", "Cutive Mono", monospace; letter-spacing: .02em; }
+.phone-frame[data-skin=wasteland] .ph-tabs button { text-transform: uppercase; font-size: 13px; }
+/* the bright emoji go dull, like old printed signs */
+.phone-frame[data-skin=wasteland] img.qg-emoji { filter: sepia(.65) saturate(.6) brightness(.92) contrast(1.05); }
+/* the map picture by day: faded, warm (at night the night filters above do the work) */
+.phone-frame[data-skin=wasteland][data-theme=day] .pmap-map .leaflet-tile-pane { filter: sepia(.45) saturate(.65) contrast(1.05) brightness(.92); }

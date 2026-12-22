@@ -3,6 +3,7 @@
 // journal and a simple organizer console. Works for the built-in demo (#lab) and organizer quests (#lab/<id>).
 // Nothing here touches real games: the lab keeps its own state in this browser (localStorage) and a local
 // "server" that stores synced events once.
+import {skinOf} from '../player/skin.js';
 import {h} from '../ui/h.js';
 import {cacheQuestEmoji, ASSET_CACHE} from '../ui/emoji.js';
 import {playSound, unlockOnTouch, soundOn, setSoundOn, cacheSounds} from '../ui/sounds.js';
@@ -506,7 +507,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
           h('button', {type: 'button', class: 'ed-add', onclick: addPlayer}, t('lab.add-player')),
           h('p', {class: 'ed-note'}, t('lab.how'))),
         h('section', {class: 'lab-center'}, ui.map, ui.controls),
-        h('aside', {class: 'lab-right'}, h('div', {class: 'phone-frame'}, ui.phone), soundToggle(), motionNote(), ui.side, testsPanel())));
+        h('aside', {class: 'lab-right'}, h('div', {class: 'phone-frame', 'data-skin': skinOf(quest)}, ui.phone), soundToggle(), motionNote(), ui.side, testsPanel())));
     // interface sounds (owner 2026-12-06): a press on the phone clicks; the first touch allows sound at all
     unlockOnTouch(ui.phone);
     ui.phone.addEventListener('pointerdown', e => { if (e.target.closest?.('button, summary, .button')) playSound(UI_SOUNDS.press); }, {capture: true});
