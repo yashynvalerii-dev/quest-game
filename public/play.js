@@ -27,6 +27,7 @@ import {updatePending, applyUpdate} from './offline/update.js';
 import {newRun} from './player/run.js';
 import {loadMapSettings} from './player/mapdata.js';
 import {themeNow} from './player/theme.js';
+import {skinOf} from './player/skin.js';
 
 const NICK = 'qg.nick';
 const POS_EVERY_MS = 5000, POS_MOVE_M = 5, POS_BEAT_MS = 30000; // Trip Group: every 5 s while moving
@@ -396,6 +397,8 @@ export function playView(root, {leaflet, geoman = null}) {
     const theme = themeNow((pmap?.settings ?? loadMapSettings()).theme, {lat: fix?.lat, lon: fix?.lon, prefersDark});
     const frame = phone.parentElement;
     if (frame && frame.dataset.theme !== theme) frame.dataset.theme = theme;
+    // D-101: the quest's skin (the scenarist's choice)
+    if (frame && frame.dataset.skin !== skinOf(quest)) frame.dataset.skin = skinOf(quest);
     const view = viewOf(quest, st);
     // D-067: the tab the scenario points at is open now — its dot goes (the dispatch paints again)
     if (view.tabHints.includes(tab)) { dispatch({type: 'tab-seen', tab}); return; }

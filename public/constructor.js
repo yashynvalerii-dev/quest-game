@@ -38,6 +38,7 @@ import {sizeText} from './map/osm.js';
 import {verdictOf, bboxOf, freezeOk, sizeText as bytesText, withOrder, ORDER_DONE, ORDER_LIMITS} from './map/order.js';
 import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
 import {BASEMAPS, allowedBasemaps} from './map/basemaps.js';
+import {SKINS} from './player/skin.js';
 import {createOfmLoader, OFM_MIN_VIEW_ZOOM, OFM_CREDIT} from './map/ofm.js';
 import {accepted, accept, AGREEMENT_BOXES} from './agreements.js';
 
@@ -2349,6 +2350,10 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const set = (patch, props = true) => apply(E.setSettings(quest, patch), {props});
     return [
       h('h2', {}, t('ed.settings')),
+      // D-101: the look of the player's screen
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.skin')),
+        choice(t('ed.skin'), SKINS.map(k => [k, t(`ed.skin.${k}`)]), SKINS.includes(st.skin) ? st.skin : 'base', v => set({skin: v === 'base' ? undefined : v})),
+        h('small', {}, t('ed.skin.hint'))),
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.check-mode')),
         choice(t('ed.check-mode'), ['off', 'button', 'auto'].map(k => [k, t(`ed.check-mode.${k}`)]), st.check || 'button', v => set({check: v})),
         h('small', {}, t('ed.check-mode.hint'))),
