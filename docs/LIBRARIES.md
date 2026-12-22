@@ -18,7 +18,7 @@
 | json-logic-js 2.0.5 | MIT | формулы К1 — `public/vendor/json-logic.js` |
 | JS-Interpreter (+ acorn) | Apache 2.0 | песочница сценария — `public/vendor/js-interpreter.js` |
 | Blockly 12.5.1 | Apache 2.0 | редактор блоков (CDN unpkg) |
-| Leaflet-Geoman free 2.17.0 | MIT | рисование и правка зон в среде (CDN unpkg, русский интерфейс) — К3.2 |
+| Leaflet-Geoman free 2.17.0 | MIT | рисование и правка зон в среде (CDN unpkg, русский интерфейс) — К3.2; «Мои пометки» игрока (D-100, инструмент Trip Group) |
 | leaflet.fullscreen 5.3.3 | MIT | карта среды на весь экран — `public/vendor/leaflet-plugins` |
 | Leaflet-MiniMap 3.6.1 | BSD-2 | обзорная карта в углу среды — там же |
 | Leaflet.PolylineDecorator 1.6.0 | MIT | стрелки порядка заданий на карте среды — там же |
