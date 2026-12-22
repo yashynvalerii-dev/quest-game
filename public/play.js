@@ -31,7 +31,7 @@ import {themeNow} from './player/theme.js';
 const NICK = 'qg.nick';
 const POS_EVERY_MS = 5000, POS_MOVE_M = 5, POS_BEAT_MS = 30000; // Trip Group: every 5 s while moving
 
-export function playView(root, {leaflet}) {
+export function playView(root, {leaflet, geoman = null}) {
   let code = null, cloud = null, meta = null, quest = null, me = null, st = null, fix = null, tab = 'now', badge = EMPTY_BADGE, hint = null, breath = null; // hint, breath: D-067 (null — a fresh screen: no glow for the save's dots)
   let live = {mem: {}, pos: {}, ping: {}, seen: {}}, stopWatch = null, watchId = null, timer = null, lastSent = null, lastPing = -Infinity, lastBeep = 0;
   let pmap = null;
@@ -386,7 +386,8 @@ export function playView(root, {leaflet}) {
 
   // «Ко мне» / «Слои» in the screen's toolbar (owner 2026-12-11); the map is made when its tab opens
   const mapTools = {me: () => pmap?.me(), layers: () => { pmap?.toggleLayers(); paint(); }, following: () => pmap?.following() ?? true, layersOpen: () => pmap?.layersOpen() ?? false,
-    fit: () => pmap?.fit(), buttons: () => pmap?.buttons() ?? {}};
+    fit: () => pmap?.fit(), buttons: () => pmap?.buttons() ?? {},
+    marks: async () => { await pmap?.marks(); paint(); }, marksOpen: () => pmap?.marksOpen() ?? false, hasMarks: () => Boolean(geoman)};
   function paint() {
     if (!st) return;
     // night mode (owner 2026-12-22): the gear's choice; «Авто» — by the sun where the player is, else the phone's dark mode
@@ -411,7 +412,7 @@ export function playView(root, {leaflet}) {
       badgeAge: breath.since != null ? {now: Date.now() - breath.since} : {},
       onAction: ev => dispatch(ev), onRedraw: () => paint(), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools, field: field ? fieldTools : null,
       onMapShown: async () => {
-        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest, onFollow: () => paint(), onSettings: () => { syncWake(); paint(); }, onOpenNow: () => { tab = 'now'; paint(); },
+        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest, onFollow: () => paint(), onSettings: () => { syncWake(); paint(); }, onOpenNow: () => { tab = 'now'; paint(); }, marksTool: geoman, onMarks: () => paint(),
           onLongPress: p => { if (dev) { dev.moveTo(p); devSave(); devStep(); } }}); } // as in the lab: long press = teleport
         pmap.resize();
         pmap.update({view, state: st, gps: fix, dir: dev ? dev.state().heading : compassHeading() ?? 0, team});

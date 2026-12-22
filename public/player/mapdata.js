@@ -33,7 +33,7 @@ export const ME_DIRS = Object.freeze(['nose', 'beam', 'line']);
 export const ME_COLOURS = Object.freeze({blue: '#1c7ed6', orange: '#e8590c', green: '#2f9e44', violet: '#7048e8'});
 const KEY = 'qg.player.map';
 // D-063: the gear menu of the map (as «Map settings» of Organic Maps, «Configure screen» of OsmAnd)
-export const MAP_BUTTONS = Object.freeze(['me', 'fit', 'zoom', 'scale', 'edge']);
+export const MAP_BUTTONS = Object.freeze(['me', 'fit', 'marks', 'zoom', 'scale', 'edge']);
 export const REFOLLOW = Object.freeze([0, 10, 30, 60]); // seconds after a hand move; 0 — never by itself
 const BASES = ['osm', 'topo', 'sat', 'hybrid', 'none'];
 export const MAP_DEFAULTS = Object.freeze({base: 'osm', objects: true, names: true, size: 'normal', wake: true, refollow: 0, dir: 'nose', colour: 'blue', theme: 'auto',

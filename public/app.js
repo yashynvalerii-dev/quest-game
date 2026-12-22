@@ -2,7 +2,7 @@
 import {displayVersion} from './version.js';
 import {t, translateDom} from './i18n.js';
 import {organizerView} from './organizer.js';
-import {constructorView, loadLeaflet} from './constructor.js';
+import {constructorView, loadLeaflet, loadGeoman} from './constructor.js';
 import {helpView} from './help.js';
 import {labView} from './lab/lab.js';
 import {scriptEditorView} from './editor/editor.js';
@@ -46,7 +46,7 @@ function route() {
   if (name !== 'lab') lab?.close();
   if (name !== 'script') scriptEditor?.close();
   if (name !== 'play') play?.close();
-  if (name === 'play') { play ??= playView(screens.play, {leaflet: loadLeaflet}); play.open(playMatch[1] || ''); }
+  if (name === 'play') { play ??= playView(screens.play, {leaflet: loadLeaflet, geoman: loadGeoman}); play.open(playMatch[1] || ''); }
   if (name === 'script') {
     scriptEditor ??= scriptEditorView(screens.script, {ensureCloud: () => organizer.ensure(), leaflet: loadLeaflet});
     scriptEditor.open(scriptMatch[1] || null);

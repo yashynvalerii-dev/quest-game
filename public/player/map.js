@@ -17,6 +17,7 @@ import {createFogLayer} from '../map/foglayer.js';
 import {spotsOf} from './invites.js';
 import {goalsOf} from './goals.js';
 import {goalDistance} from '../engine/nav.js';
+import {attachMarks} from './marks-host.js';
 
 const COLOR = {active: '#e67700', other: '#d9a066', done: '#868e96'};
 const CHAR_COLOUR = '#a61e4d'; // as the lab draws characters
@@ -25,7 +26,7 @@ const CHAR_COLOUR = '#a61e4d'; // as the lab draws characters
  * host — a DOM element that lives as long as the map (the phone screen re-renders around it).
  * objects — Broker objects of the area (or null); quest — v2.
  */
-export function createPlayerMap(L, host, {objects = null, quest, storage = globalThis.localStorage, onSettings = () => {}, onFollow = () => {}, onOpenNow = () => {}, onLongPress = null} = {}) {
+export function createPlayerMap(L, host, {objects = null, quest, storage = globalThis.localStorage, onSettings = () => {}, onFollow = () => {}, onOpenNow = () => {}, onLongPress = null, marksTool = null, onMarks = () => {}} = {}) {
   let settings = loadMapSettings(storage);
   host.classList.add('pmap');
   const box = h('div', {class: 'pmap-map'});
@@ -97,9 +98,16 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   map.on('dragstart', () => {
     if (follow) { follow = false; onFollow(false); }
     clearTimeout(refollowTimer);
-    if (settings.refollow) refollowTimer = setTimeout(() => { if (!follow) { follow = true; centre(true); onFollow(true); } }, settings.refollow * 1000);
+    armRefollow();
   });
+  // «Ко мне» by itself after N s — not while the player draws his marks (the map must stay under the finger)
+  function armRefollow() {
+    clearTimeout(refollowTimer);
+    if (settings.refollow) refollowTimer = setTimeout(() => { if (!follow && !myMarks?.isOpen()) { follow = true; centre(true); onFollow(true); } }, settings.refollow * 1000);
+  }
   map.on('moveend zoomend', () => drawEdge());
+  // D-100 step 1: «Мои пометки» — the player's own drawings on this phone (Trip Group's tool, Leaflet-Geoman)
+  const myMarks = marksTool ? attachMarks(L, map, host, {storage, say: text => say(text), loadTool: marksTool, onBusy: () => onMarks()}) : null;
 
   function meBox() {
     if (!fix) return [];
@@ -395,6 +403,16 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     /** The buttons the player chose to see (D-063). */
     buttons: () => Object.fromEntries(MAP_BUTTONS.map(k => [k, buttonOn(k)])),
     following: () => follow,
+    /** ✏️ «Пометки» (D-100): open / close the drawing bar; while it is open the map stays where the player put it. */
+    async marks() {
+      if (!myMarks) return false;
+      if (follow) { follow = false; clearTimeout(refollowTimer); onFollow(false); }
+      const on = await myMarks.toggle();
+      if (!on) armRefollow();
+      return on;
+    },
+    marksOpen: () => Boolean(myMarks?.isOpen()),
+    hasMarks: () => Boolean(myMarks),
     layersOpen: () => !panel.hidden,
     /** view — engine viewOf; state — the player's state; gps — {lat, lon, accuracy} or null; dir — heading in degrees. */
     update({view, state, gps, dir = 0, team = null, now = Date.now()}) {

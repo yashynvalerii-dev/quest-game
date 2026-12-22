@@ -199,7 +199,7 @@ function popupView(view, act, now) {
 /**
  * The team (stage 5a): the newest ping of a teammate not yet seen — «⚠️ Игрок 2: опасность · 👍 Вижу»; on the map
  * tab one toolbar (owner 2026-12-11): the four team signals (when the scenario allows pings) │ the map tools «Моё место»,
- * «Я и цель», ⚙️ (tools: {me(), fit(), layers(), following(), layersOpen(), buttons()}, D-063). On a narrow screen icons only.
+ * «Я и цель», ✏️ «Пометки» (D-100), ⚙️ (tools: {me(), fit(), marks(), marksOpen(), hasMarks(), layers(), following(), layersOpen(), buttons()}, D-063). On a narrow screen icons only.
  */
 export function teamBar(team, tab, tools = null) {
   if (!team && !(tools && tab === 'map')) return null;
@@ -218,6 +218,8 @@ export function teamBar(team, tab, tools = null) {
     const mapBtns = tools ? [
       shown.me !== false ? btn('me', '🎯', t('pmap.me'), () => tools.me(), {on: !tools.following(), short: t('pmap.me.short')}) : null,
       shown.fit !== false && tools.fit ? btn('fit', '🧭', t('pmap.fit'), () => tools.fit(), {short: t('pmap.fit.short')}) : null,
+      // D-100: «Мои пометки» — the player's own drawings (only where the map can draw them)
+      shown.marks !== false && tools.marks && tools.hasMarks?.() ? btn('marks', '✏️', t('pmap.marks'), () => tools.marks(), {pressed: tools.marksOpen(), on: tools.marksOpen(), short: t('pmap.marks.short')}) : null,
       btn('layers', '⚙️', t('pmap.settings'), () => tools.layers(), {pressed: tools.layersOpen(), short: t('pmap.settings.short')})].filter(Boolean) : [];
     if (pings.length || mapBtns.length) parts.push(h('div', {class: `ph-pingbar${pings.length && mapBtns.length ? ' is-full' : ''}`},
       ...pings, pings.length && mapBtns.length ? h('span', {class: 'ph-toolsep', 'aria-hidden': 'true'}) : null, ...mapBtns));

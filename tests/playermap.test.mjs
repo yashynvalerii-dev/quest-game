@@ -26,7 +26,7 @@ test('player map settings: defaults, kept on the phone, never both maps off, bad
   const d = loadMapSettings(st);
   assert.equal(d.base, 'osm'); assert.equal(d.objects, true); assert.equal(d.names, true); assert.equal(d.size, 'normal');
   assert.equal(d.wake, true); assert.equal(d.refollow, 0); assert.equal(d.trail.on, false);
-  assert.deepEqual(Object.values(d.buttons), [true, true, true, true, true]);
+  assert.deepEqual(Object.values(d.buttons), [true, true, true, true, true, true]);
   saveMapSettings({...d, base: 'sat', names: false, size: 'large', refollow: 30, buttons: {...d.buttons, zoom: false}, trail: {...d.trail, on: true, tail: 60}}, st);
   const s2 = loadMapSettings(st);
   assert.equal(s2.base, 'sat'); assert.equal(s2.size, 'large'); assert.equal(s2.refollow, 30); assert.equal(s2.buttons.zoom, false);
