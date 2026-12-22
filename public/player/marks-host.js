@@ -107,7 +107,10 @@ export function attachMarks(L, map, host, {key = 'qg.marks.mine', storage = glob
   let ready = false;
   const start = loadTool().catch(() => false).then(ok => {
     ready = true;
-    if (!ok && map.pm) ok = true;
+    // Geoman gives map.pm only to maps made after it loaded (its L.Map init hook); the player's map is made first so it
+    // shows at once, offline too — so the hook's own step is done here: new L.PM.Map(map).
+    if (ok && globalThis.L?.PM?.Map && !map.pm) map.pm = new L.PM.Map(map);
+    ok = Boolean(map.pm);
     marks.init(ctx);
     ui.querySelector('#sb-close')?.addEventListener('click', () => onBusy(false));
     marks.setShapes(store.list());
