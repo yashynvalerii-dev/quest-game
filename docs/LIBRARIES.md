@@ -43,6 +43,7 @@
 | Leaflet.Motion | MIT | повтор движения игроков | Э5 |
 | webaudio-controls (g200kg; запасной — precision-inputs, MIT) | Apache 2.0 | мини-игра «Настрой прибор» (D-095, черновик): ручки и переключатели советского осциллографа; звук — Web Audio + Kenney (CC0); экран — Canvas, приём послесвечения по образцу woscope (лицензию сверить). Черновик: `quest-game-scenarios-private/IDEAS/OSCILLOSCOPE_MINIGAME/` |
 | jsPlumb Community (берём MIT из двойной MIT/GPLv2) · OpenGost Type A / Draughtsman A (OFL) | MIT · OFL | головоломка «Монтажная схема» (D-096, черновик): провода между клеммами, чертёжный шрифт ГОСТ 2.304-81; механика NET — Tatham (уже в проекте) |
+| SunCalc 2.1.4 (Vladimir Agafonkin) | BSD-2-Clause | ночной режим «Авто»: высота солнца на месте игрока (`public/vendor/suncalc/`, `public/player/theme.js`) |
 
 ## Не берём
 - **leaflet-rotate** — GPL-3 (поворот всей карты): искать замену с MIT, если понадобится.
