@@ -8,6 +8,7 @@ import {labView} from './lab/lab.js';
 import {scriptEditorView} from './editor/editor.js';
 import {playView} from './play.js';
 import {watchForUpdates, applyUpdate} from './offline/update.js';
+import {lastGame} from './player/last-game.js';
 
 const screens = {
   home: document.getElementById('home'),
@@ -56,12 +57,25 @@ function route() {
     // the demo lab works without sign-in; the run report reaches the developer only for the signed-in organizer
     lab.open(labMatch[1] || null);
   }
+  if (name === 'home') paintHome();
   if (name === 'organizer') organizer.open();
   if (name === 'help') { help ??= helpView(screens.help); help.show(helpMatch[1] || null); }
   if (name === 'editor') {
     editor ??= constructorView(screens.editor, {ensureCloud: () => organizer.ensure()});
     editor.open(edit[1], {tab: edit[2] || 'map'});
   }
+}
+
+// The start page (owner 2026-12-22): the last game of this phone comes first — «Продолжить игру», like a game's main menu,
+// so the player who landed here (the installed app's start, «Назад» from a game) sees the way back.
+function paintHome() {
+  const last = lastGame(globalThis.localStorage);
+  const card = screens.home.querySelector('[data-home="continue"]');
+  card.hidden = !last;
+  if (!last) return;
+  card.href = `#play/${last.code}`;
+  card.querySelector('[data-home="continue-title"]').textContent = t('home.continue.title');
+  card.querySelector('[data-home="continue-text"]').textContent = t('home.continue.text', last.title || last.code, last.code);
 }
 
 // Unsaved constructor changes are written before the page goes away.
