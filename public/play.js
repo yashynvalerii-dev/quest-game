@@ -27,7 +27,8 @@ import {updatePending, applyUpdate} from './offline/update.js';
 import {newRun} from './player/run.js';
 import {loadMapSettings} from './player/mapdata.js';
 import {themeNow, frameTheme} from './player/theme.js';
-import {skinOf} from './player/skin.js';
+import {skinOf, deviceOf} from './player/skin.js';
+import {bootSplash} from './player/boot.js';
 import {rememberGame} from './player/last-game.js';
 
 const NICK = 'qg.nick';
@@ -37,6 +38,7 @@ export function playView(root, {leaflet, geoman = null}) {
   let code = null, cloud = null, meta = null, quest = null, me = null, st = null, fix = null, tab = 'now', badge = EMPTY_BADGE, hint = null, breath = null; // hint, breath: D-067 (null — a fresh screen: no glow for the save's dots)
   let live = {mem: {}, pos: {}, ping: {}, seen: {}}, stopWatch = null, watchId = null, timer = null, lastSent = null, lastPing = -Infinity, lastBeep = 0;
   let pmap = null;
+  let bootPending = false; // D-103: the device's start screen is owed on the first paint of a game
   // Developer mode (owner 2026-12-16, public/player/devwalk.js): the organizer walks a virtual figure at home in the
   // real player screens. Only for the organizer account; off by default and after «Начать заново»; marked in the report.
   let devAllowed = false, dev = null;
@@ -222,6 +224,7 @@ export function playView(root, {leaflet, geoman = null}) {
   function start() {
     rememberGame(globalThis.localStorage, {code, title: meta?.title || quest?.title}); // «Продолжить игру» on the start page
     root.textContent = '';
+    bootPending = Boolean(deviceOf(quest)); // D-103: the device switches on once per entry
     root.append(h('div', {class: 'play'}, h('div', {class: 'phone-frame play-frame'}, phone)));
     unlockOnTouch(phone);
     phone.addEventListener('pointerdown', e => { if (e.target.closest?.('button, summary, .button')) playSound(UI_SOUNDS.press); }, {capture: true});
@@ -403,6 +406,7 @@ export function playView(root, {leaflet, geoman = null}) {
     if (frame && (frame.dataset.tint || '') !== ft.tint) { if (ft.tint) frame.dataset.tint = ft.tint; else delete frame.dataset.tint; }
     // D-101: the quest's skin (the scenarist's choice)
     if (frame && frame.dataset.skin !== skinOf(quest)) frame.dataset.skin = skinOf(quest);
+    if (frame && bootPending) { bootPending = false; bootSplash(frame, deviceOf(quest), {online: navigator.onLine}); }
     const view = viewOf(quest, st);
     // D-067: the tab the scenario points at is open now — its dot goes (the dispatch paints again)
     if (view.tabHints.includes(tab)) { dispatch({type: 'tab-seen', tab}); return; }
@@ -414,7 +418,7 @@ export function playView(root, {leaflet, geoman = null}) {
     badge = inv.state;
     breath = badgeBreath(breath, inv.count, inv.added.length > 0, Date.now());
     if (inv.added.length) try { navigator.vibrate?.(INVITE_VIBRATION); } catch { /* not every browser */ }
-    renderPlayerScreen(phone, {view, diary: st.diary, scenarioRev: publish?.rev, now: Date.now(), online: navigator.onLine, queued: 0, tab, onTab: k => { tab = k; paint(); },
+    renderPlayerScreen(phone, {view, diary: st.diary, scenarioRev: publish?.rev, device: deviceOf(quest), now: Date.now(), online: navigator.onLine, queued: 0, tab, onTab: k => { tab = k; paint(); },
       badges: {now: inv.count}, unseen: inv.state.unseen, hints: view.tabHints, hintStyles: view.tabHintStyles, glow: hs.glow, hintAge: hs.age,
       badgeAge: breath.since != null ? {now: Date.now() - breath.since} : {},
       onAction: ev => dispatch(ev), onRedraw: () => paint(), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools, field: field ? fieldTools : null,

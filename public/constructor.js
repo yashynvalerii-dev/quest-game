@@ -38,7 +38,7 @@ import {sizeText} from './map/osm.js';
 import {verdictOf, bboxOf, freezeOk, sizeText as bytesText, withOrder, ORDER_DONE, ORDER_LIMITS} from './map/order.js';
 import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
 import {BASEMAPS, allowedBasemaps} from './map/basemaps.js';
-import {SKINS} from './player/skin.js';
+import {SKINS, deviceOf, DEVICE_MAX} from './player/skin.js';
 import {createOfmLoader, OFM_MIN_VIEW_ZOOM, OFM_CREDIT} from './map/ofm.js';
 import {accepted, accept, AGREEMENT_BOXES} from './agreements.js';
 
@@ -2350,6 +2350,11 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     const set = (patch, props = true) => apply(E.setSettings(quest, patch), {props});
     return [
       h('h2', {}, t('ed.settings')),
+      // D-103: what the player's phone is in the world of the quest («ПДА · Сеть Зоны»)
+      h('div', {class: 'ed-field'}, h('span', {}, t('ed.device')),
+        h('input', {value: deviceOf(quest), maxlength: String(DEVICE_MAX), placeholder: t('ed.device.placeholder'), 'aria-label': t('ed.device'),
+          onchange: e => { const v = e.target.value.replace(/\s+/g, ' ').trim().slice(0, DEVICE_MAX); set({device: v || undefined}); }}),
+        h('small', {}, t('ed.device.hint'))),
       // D-101: the look of the player's screen
       h('div', {class: 'ed-field'}, h('span', {}, t('ed.skin')),
         choice(t('ed.skin'), SKINS.map(k => [k, t(`ed.skin.${k}`)]), SKINS.includes(st.skin) ? st.skin : 'base', v => set({skin: v === 'base' ? undefined : v})),

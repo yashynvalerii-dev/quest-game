@@ -27,7 +27,9 @@ export function openHandbook(root, topic = null) {
       const found = searchHelp(cur.query, t);
       page.replaceChildren(found.length ? h('div', {class: 'ph-help-list'}, found.map(link)) : h('p', {class: 'ph-empty'}, t('phelp.nothing')));
     } else {
-      page.replaceChildren(...HELP_SECTIONS.map(s => h('details', {class: 'ph-help-sec'}, h('summary', {}, t(`phelp.sec.${s.id}`)), h('div', {class: 'ph-help-list'}, s.topics.map(link)))));
+      page.replaceChildren(...HELP_SECTIONS.map(s => h('details', {class: 'ph-help-sec'}, h('summary', {}, t(`phelp.sec.${s.id}`)), h('div', {class: 'ph-help-list'}, s.topics.map(link)))),
+        // the build for playtest reports (D-103: out of the status line when the quest names a device)
+        root.dataset.build ? h('p', {class: 'ph-help-build'}, h('small', {}, t('play.build', root.dataset.build))) : '');
     }
     back.hidden = !trail.length;
     page.scrollTop = 0;

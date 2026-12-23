@@ -1130,3 +1130,19 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .phone-frame[data-tint=red]::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: 5000;
   background: #ff1a00; mix-blend-mode: multiply; }
 .phone-frame[data-tint=red] { border-color: #000; }
+
+/* D-103: the player's device named by the quest — status line in the world's words, a short start screen */
+.ph-status.is-pda .ph-pda { display: grid; line-height: 1.2; }
+.ph-status.is-pda .ph-pda b { font-size: 14px; letter-spacing: .02em; }
+.ph-status.is-pda .ph-pda small { color: var(--ph-muted, #5b6b63); font-variant-numeric: tabular-nums; }
+.ph-help-build { margin: 14px 0 0; color: var(--ph-muted, #5b6b63); text-align: center; }
+.phone-frame { position: relative; }
+.ph-boot { position: absolute; inset: 0; z-index: 4000; display: flex; flex-direction: column; justify-content: center; gap: 10px; padding: 32px;
+  background: #050604; color: #9fd08a; font-family: ui-monospace, "Roboto Mono", "Droid Sans Mono", monospace; transition: opacity .3s; }
+.ph-boot b { font-size: 22px; letter-spacing: .04em; }
+.ph-boot p { margin: 0; font-size: 15px; }
+.ph-boot > * { opacity: 0; animation: ph-boot-line .25s ease-out forwards; }
+.ph-boot.is-gone { opacity: 0; }
+@keyframes ph-boot-line { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .ph-boot > * { animation: none; opacity: 1; } }
+.phone-frame[data-skin=wasteland] .ph-boot { color: #e0a84a; }
