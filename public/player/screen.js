@@ -58,12 +58,19 @@ export function renderPlayerScreen(root, opts) {
         dot ? h('i', {class: `ph-dot is-${style}${age !== undefined ? ' is-breathe' : ''}`, 'aria-label': t('play.hint'),
           style: age !== undefined ? {animationDelay: `${-Math.round(age)}ms`} : undefined}) : null);
     }));
-  const status = h('div', {class: 'ph-status'},
-    h('span', {}, view.startedAt ? t('play.time', fmtTime(opts.now - view.startedAt)) : ''),
+  // D-103: the quest may name the player's device («ПДА · Сеть Зоны») — then the status line speaks the world's words
+  // and the build goes into the handbook («?»); without a name the line stays neutral, the build in sight (owner 2026-12-14)
+  const gadget = opts.device || '';
+  const build = `${displayVersion}${opts.scenarioRev ? ` · сц. ${opts.scenarioRev}` : ''}`;
+  root.dataset.build = build;
+  const time = view.startedAt ? fmtTime(opts.now - view.startedAt) : '';
+  const status = h('div', {class: `ph-status${gadget ? ' is-pda' : ''}`},
+    gadget ? h('span', {class: 'ph-pda'}, h('b', {}, `📟 ${gadget}`), time ? h('small', {}, time) : null)
+      : h('span', {}, time ? t('play.time', time) : ''),
     view.points !== null ? h('b', {}, t('play.points', view.points)) : null,
-    h('span', {}, h('span', {class: opts.online ? 'ph-online' : 'ph-offline'}, opts.online ? t('play.online') : t('play.offline', opts.queued || 0)),
-      // owner 2026-12-14: the build right after the connection — a playtest report names the version at a glance
-      h('small', {class: 'ph-version'}, ` · ${displayVersion}${opts.scenarioRev ? ` · сц. ${opts.scenarioRev}` : ''}`),
+    h('span', {}, h('span', {class: opts.online ? 'ph-online' : 'ph-offline'},
+      gadget ? (opts.online ? t('play.signal') : t('play.nosignal', opts.queued || 0)) : (opts.online ? t('play.online') : t('play.offline', opts.queued || 0))),
+      gadget ? null : h('small', {class: 'ph-version'}, ` · ${build}`),
       h('button', {type: 'button', class: 'ph-help-q', 'aria-label': t('phelp.title'), onclick: () => openHandbook(root)}, '?')));
   // D-079: the device in hand, unfolded over the screen (a view mode of this screen; the thing stays in hand)
   if (!view.sensor) deviceOpen.delete(root);

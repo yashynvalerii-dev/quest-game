@@ -3,7 +3,7 @@
 // journal and a simple organizer console. Works for the built-in demo (#lab) and organizer quests (#lab/<id>).
 // Nothing here touches real games: the lab keeps its own state in this browser (localStorage) and a local
 // "server" that stores synced events once.
-import {skinOf} from '../player/skin.js';
+import {skinOf, deviceOf} from '../player/skin.js';
 import {h} from '../ui/h.js';
 import {cacheQuestEmoji, ASSET_CACHE} from '../ui/emoji.js';
 import {playSound, unlockOnTouch, soundOn, setSoundOn, cacheSounds} from '../ui/sounds.js';
@@ -634,7 +634,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     p.badge = inv.state;
     p.breath = badgeBreath(p.breath, inv.count, inv.added.length > 0, Date.now());
     if (inv.added.length) journal(p, t('lab.log.invite', inv.added.map(k => nameOfKey(pv, k)).join(', ')));
-    renderPlayerScreen(ui.phone, {view: pv, diary: p.state.diary, now: clock.now(), online: p.online, badges: {now: inv.count}, unseen: inv.state.unseen, hints: pv.tabHints, hintStyles: pv.tabHintStyles, glow: hs.glow, hintAge: hs.age,
+    renderPlayerScreen(ui.phone, {view: pv, device: deviceOf(quest), diary: p.state.diary, now: clock.now(), online: p.online, badges: {now: inv.count}, unseen: inv.state.unseen, hints: pv.tabHints, hintStyles: pv.tabHintStyles, glow: hs.glow, hintAge: hs.age,
       badgeAge: p.breath.since != null ? {now: Date.now() - p.breath.since} : {},
       queued: p.outbox.items?.length || 0, tab: phoneTab, onTab: tab => { phoneTab = tab; paint(true); },
       onAction: ev => dispatch(p, ev), onRedraw: () => paintPhone(), mapHost: L ? ui.mapHost : null, heading: p.heading, // the virtual player's way = its compass
