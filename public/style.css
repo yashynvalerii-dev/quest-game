@@ -1146,3 +1146,12 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 @keyframes ph-boot-line { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ph-boot > * { animation: none; opacity: 1; } }
 .phone-frame[data-skin=wasteland] .ph-boot { color: #e0a84a; }
+
+/* D-105: the Geohash grid labels — a sheet over a sector, on a soft plate so they read over any picture */
+.qg-gh-icon { background: none; border: none; }
+.qg-gh { display: inline-flex; flex-direction: column; align-items: center; transform: translate(-50%, -50%); line-height: 1.05;
+  font-family: ui-monospace, "Roboto Mono", "Droid Sans Mono", monospace; white-space: nowrap; pointer-events: none;
+  padding: 1px 4px; border-radius: 4px; background: rgba(255,255,255,.55); }
+.qg-gh small { font-size: .72em; opacity: .85; }
+.qg-gh b { font-weight: 700; }
+.phone-frame:is([data-theme=grey],[data-theme=black]) .qg-gh { background: rgba(0,0,0,.45); }
