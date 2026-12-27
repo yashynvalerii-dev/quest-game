@@ -1,5 +1,5 @@
 {
-  "status": "Объектов: 17 192",
+  "status": "Объектов: 17 414",
   "credit": " Leaflet | © OpenStreetMap contributors (ODbL) · GameGIS Broker",
   "probes": [
     {
@@ -100,26 +100,26 @@
     },
     {
       "cell": "2,4",
-      "hover": "Marjal de la Safor — Сад",
-      "card": "Marjal de la Safor",
+      "hover": "Проезд",
+      "card": "Проезд",
       "menu": false
     },
     {
       "cell": "3,4",
-      "hover": "Живая изгородь",
-      "card": "Живая изгородь",
+      "hover": "Скамейка",
+      "card": "Скамейка",
       "menu": false
     },
     {
       "cell": "4,4",
-      "hover": "Carrer de la Rioja — Жилая улица",
-      "card": "Carrer de la Rioja",
+      "hover": "",
+      "card": "Скамейка",
       "menu": false
     },
     {
       "cell": "5,4",
-      "hover": "Бассейн",
-      "card": "Бассейн",
+      "hover": "",
+      "card": "Скамейка",
       "menu": false
     }
   ],
@@ -177,10 +177,10 @@
     "dialogMark": 1,
     "miniPreview": "Соедини руны",
     "miniLeft": 0,
-    "areaCards": 6,
-    "areaTotal": 6,
-    "areaNoMatch": 5,
-    "areaConnected": 6,
+    "areaCards": 7,
+    "areaTotal": 7,
+    "areaNoMatch": 6,
+    "areaConnected": 7,
     "fog": {
       "tiles": 6,
       "centre": 0,

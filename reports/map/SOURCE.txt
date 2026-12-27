@@ -1,1 +1,1 @@
-feature/device-name f9ebfdc status=0
+feature/geohash-grid b7c1c7f status=0
