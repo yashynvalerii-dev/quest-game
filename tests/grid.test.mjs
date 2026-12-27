@@ -44,3 +44,23 @@ test('looks: auto follows the theme, a preset is fixed, any change makes it «cu
   assert.equal(MAP_DEFAULTS.grid.on, false);
   assert.equal(cleanMapSettings({grid: {on: true}}).grid.on, true);
 });
+
+// the owner's phone 2026-12-27: grid on in saved settings → the map built before its first view threw
+// «Set map center and zoom first» and the map tab broke (two half maps, no tiles)
+test('grid layer waits for the map view before drawing', async () => {
+  const {createGridLayer} = await import('../public/player/grid.js');
+  const handlers = {};
+  const added = [];
+  const map = {
+    _loaded: false, panes: {},
+    getPane(n) { return this.panes[n]; }, createPane(n) { this.panes[n] = {style: {}}; },
+    on(ev, fn) { for (const e of ev.split(' ')) handlers[e] = fn; },
+    getBounds() { throw new Error('Set map center and zoom first.'); },
+    getSize: () => ({x: 0, y: 0}),
+  };
+  const L = {layerGroup: () => ({clearLayers() {}, addTo(m) { added.push(m); return this; }, remove() {}})};
+  const grid = createGridLayer(L, map, {});
+  assert.doesNotThrow(() => grid.set(true));
+  assert.equal(grid.isOn(), true);
+  assert.equal(typeof handlers.load, 'function', 'draws once the map gets its view');
+});

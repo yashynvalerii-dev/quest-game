@@ -99,7 +99,10 @@ export function createGridLayer(L, map, {style = () => GRID_PRESETS.day, pane = 
   let on = false;
   function draw() {
     group.clearLayers();
-    if (!on) return;
+    // Leaflet has no bounds before the first setView («Set map center and zoom first»): wait for its 'load'
+    if (!on || !map._loaded) return;
+    const size0 = map.getSize();
+    if (!size0.x || !size0.y) return;
     const b = map.getBounds(), s = style();
     const box = {south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast()};
     const c = map.getCenter(), size = map.getSize();
@@ -118,7 +121,7 @@ export function createGridLayer(L, map, {style = () => GRID_PRESETS.day, pane = 
         icon: L.divIcon({className: 'qg-gh-icon', html, iconSize: null})}).addTo(group);
     }
   }
-  map.on('moveend zoomend resize', draw);
+  map.on('load moveend zoomend resize', draw);
   return {
     set(v) { on = Boolean(v); if (on) group.addTo(map); else group.remove(); draw(); },
     redraw: draw,
