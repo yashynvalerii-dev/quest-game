@@ -40,6 +40,10 @@ Node-RED prototype log: `docs/NODE_RED_EXPERIMENT.md`.
   Documents may go to `main` directly. Secret `FIREBASE_SERVICE_ACCOUNT_QUEST_GAME_CITY` is never read or copied.
 - `firestore.rules` is not auto-deployed: the owner pastes it in the console (Firestore → Rules) when it changes.
 
+## Demos of new features (owner rule, 2026-12-27, D-106)
+After every key update prepare clear demo examples of the new features, so the owner and the scenarist can learn them
+(industry: sample projects of Unity / Godot / GDevelop, «What's new» tours).
+
 ## Reuse before inventing (owner principle, 2026-11-30)
 Before building anything of our own, look for a ready, proven, **free** solution (library, plugin, standard, concept of
 mature tools — Wherigo, GDevelop, MakeCode, Blockly, Leaflet plugins…) and adapt it. Free licences only (MIT, BSD,
