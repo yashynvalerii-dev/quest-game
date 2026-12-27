@@ -39,6 +39,7 @@ import {verdictOf, bboxOf, freezeOk, sizeText as bytesText, withOrder, ORDER_DON
 import {normalizeStack, moveLayer, setLayer, zIndexes, taskLayer, isTaskLayer} from './map/stack.js';
 import {BASEMAPS, allowedBasemaps} from './map/basemaps.js';
 import {SKINS, deviceOf, DEVICE_MAX} from './player/skin.js';
+import {createGridLayer, GRID_PRESETS} from './player/grid.js';
 import {createOfmLoader, OFM_MIN_VIEW_ZOOM, OFM_CREDIT} from './map/ofm.js';
 import {accepted, accept, AGREEMENT_BOXES} from './agreements.js';
 
@@ -133,6 +134,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
   let map = null;
   let fitted = false;
   let stack = [];           // layer panel, top first (public/map/stack.js)
+  let gridLayer = null;     // D-105: the Geohash grid
   let drawn = [];           // task and route shapes currently on the map
   let geoman = false;       // K3.2 drawing tools loaded
   let plugins = false;      // K3.2 map helpers (arrows, text along lines) loaded
@@ -1595,6 +1597,8 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
     // D-066: the same object layer for OpenFreeMap tiles — its own pane in the layer panel
     ofm = createObjectLayer(L, map, {onHover: showHover, onPick: pickObject, pane: paneOf('ofm').name, minZoom: OFM_MIN_VIEW_ZOOM});
     ofmLoader = createOfmLoader();
+    // D-105: the Geohash grid — the studio's light look; its pane is a layer of the panel like any other
+    gridLayer = createGridLayer(L, map, {style: () => GRID_PRESETS.day, pane: paneOf('grid').name});
     map.on('moveend', () => loadOfm());
     // Task pins (34×34, standing on their point): real names keep clear of them, game names where they can.
     texts = createTextLayer(L, map, {obstacles: () => E.tasksOf(quest).filter(hasPoint).map(tk => {
@@ -1707,6 +1711,7 @@ export function constructorView(root, {ensureCloud, leaflet = loadLeaflet, areaS
         if (!e.visible && map.hasLayer(osmTiles)) osmTiles.remove();
       } else if (e.id === 'objects') { objects.setVisible(e.visible); texts.setShowReal(e.visible); }
       else if (e.id === 'ofm') { ofm.setVisible(e.visible); if (e.visible) loadOfm(); }
+      else if (e.id === 'grid') gridLayer.set(e.visible);
       else pane.style.display = e.visible ? '' : 'none';
     }
     const base = stack.find(e => e.id === 'base');

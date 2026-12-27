@@ -13,6 +13,7 @@ import {THEMES} from './theme.js';
 import {playerPlaces, placeShapes, loadMapSettings, saveMapSettings, cleanMapSettings, SIZES, ME_DIRS, ME_COLOURS, MAP_BUTTONS, MAP_DEFAULTS, REFOLLOW} from './mapdata.js';
 import {makeBasemap, allowedBasemaps, pickBasemap, NO_BASEMAP} from '../map/basemaps.js';
 import {addPoint, trailSegments, TRAIL_TAILS, TRAIL_COLOURS, TRAIL_STYLES} from './trail.js';
+import {createGridLayer, gridStyle, changeGrid, GRID_PRESET_IDS, GRID_COLOURS, GRID_WIDTHS, GRID_OPACITIES, GRID_FONTS} from './grid.js';
 import {createFogLayer} from '../map/foglayer.js';
 import {spotsOf} from './invites.js';
 import {goalsOf} from './goals.js';
@@ -56,6 +57,10 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   host.append(offBox);
   // D-063: the player's trail (only on this phone; the scenarist may forbid it)
   const trailLayer = L.layerGroup().addTo(map);
+  // D-105: the Geohash grid — the look follows the screen theme the phone frame shows (day / night / black / red)
+  const screenTheme = () => { const f = host.closest?.('.phone-frame'); return f?.dataset.tint === 'red' ? 'red' : (f?.dataset.theme || 'day'); };
+  let gridTheme = '';
+  const grid = createGridLayer(L, map, {style: () => gridStyle(settings.grid, screenTheme())});
   const trailKey = `qg.trail.${quest?.id || 'lab'}`;
   let trail = [];
   try { trail = JSON.parse(storage?.getItem(trailKey) || '[]'); if (!Array.isArray(trail)) trail = []; } catch { trail = []; }
@@ -142,6 +147,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     trailSig = '';
     drawTrail();
     drawEdge();
+    gridTheme = screenTheme(); grid.set(settings.grid.on);
     texts.setShowReal(settings.names);
     texts.setScale(scale);
     if (me) me.setIcon(meIcon());
@@ -168,6 +174,10 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     const base = pickBasemap(quest, settings.base, lastView?.map?.basemaps);
     const tr = settings.trail;
     const setTrail = patch => change({trail: {...tr, ...patch}});
+    const gr = settings.grid, look = gridStyle(gr, screenTheme());
+    const setGrid = patch => change({grid: changeGrid(gr, patch, screenTheme())});
+    const swatches = (label, cur, key) => h('div', {class: 'pmap-size'}, h('span', {}, label), h('div', {class: 'pmap-choices'},
+      GRID_COLOURS.map(c => h('button', {type: 'button', class: `pmap-swatch${cur === c ? ' is-on' : ''}`, style: `--c:${c}`, 'aria-label': c, 'aria-pressed': String(cur === c), onclick: () => setGrid({[key]: c})}))));
     panel.append(
       h('div', {class: 'pmap-panel-top'}, h('b', {}, t('pmap.settings')), h('button', {type: 'button', class: 'button', onclick: () => { panel.hidden = true; onSettings(settings); }}, t('pmap.close'))),
       // D-073: the handbook — its section of the gear (the event bubbles up to the player's screen)
@@ -178,6 +188,16 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
       check(settings.objects, t('pmap.objects'), v => change({objects: v})),
       check(settings.names, t('pmap.names'), v => change({names: v})),
       h('label', {class: 'pmap-row is-fixed'}, h('input', {type: 'checkbox', checked: true, disabled: true}), h('span', {}, t('pmap.game'))),
+      // D-105: the Geohash grid and its look (presets for the screen modes, or the player's own)
+      check(gr.on, t('pmap.grid'), v => setGrid({on: v}), t('pmap.grid-hint')),
+      ...(gr.on ? [
+        choice(t('pmap.grid.preset'), GRID_PRESET_IDS.map(k => [k, t(`pmap.grid.preset.${k}`)]), gr.preset, k => setGrid({preset: k})),
+        swatches(t('pmap.grid.colour'), look.colour, 'colour'),
+        choice(t('pmap.grid.width'), GRID_WIDTHS.map(v => [v, String(v)]), look.width, v => setGrid({width: v})),
+        choice(t('pmap.grid.opacity'), GRID_OPACITIES.map(v => [v, `${Math.round(v * 100)}%`]), look.opacity, v => setGrid({opacity: v})),
+        choice(t('pmap.grid.font'), GRID_FONTS.map(v => [v, String(v)]), look.font, v => setGrid({font: v})),
+        swatches(t('pmap.grid.label'), look.label, 'label'),
+      ] : []),
       head(t('pmap.h.buttons')),
       ...MAP_BUTTONS.map(k => check(settings.buttons[k], t(`pmap.btn.${k}`), v => change({buttons: {...settings.buttons, [k]: v}}))),
       head(t('pmap.h.screen')),
@@ -201,7 +221,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
           h('button', {type: 'button', class: 'button', onclick: () => { trail = []; saveTrail(true); trailSig = ''; drawTrail(); }}, t('pmap.trail.clear')),
         ] : []),
       ] : []),
-      h('button', {type: 'button', class: 'button pmap-reset', onclick: () => change({...MAP_DEFAULTS, buttons: {...MAP_DEFAULTS.buttons}, trail: {...MAP_DEFAULTS.trail}})}, t('pmap.reset')));
+      h('button', {type: 'button', class: 'button pmap-reset', onclick: () => change({...MAP_DEFAULTS, buttons: {...MAP_DEFAULTS.buttons}, trail: {...MAP_DEFAULTS.trail}, grid: {...MAP_DEFAULTS.grid}})}, t('pmap.reset')));
   }
 
   // D-063: the trail — kept on this phone only; the scenarist may forbid it (quest.settings.trail === false)
@@ -419,6 +439,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
       const restrict = JSON.stringify(view?.map ?? null);
       lastView = view; lastAt = now;
       if (restrict !== mapSig) { mapSig = restrict; apply(); renderPanel(); onSettings(settings); } // D-065: the scenario changed the map
+      if (settings.grid.on && screenTheme() !== gridTheme) { gridTheme = screenTheme(); grid.redraw(); } // the theme turned (sunset, red night)
       fog.set(state?.fog);
       drawTeam(team);
       drawPlaces(view, state);

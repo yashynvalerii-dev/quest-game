@@ -8,9 +8,10 @@
 //               a canvas on top takes the clicks, so the layer just switched on is the one that answers)
 //   'route'   — line through the tasks in their order
 //   'zones'   — K3 zones of the quest (above the route)
+//   'grid'    — the Geohash grid (D-105, hidden until switched on; right above the picture, under the data)
 // and one layer per task: 'task:<nodeId>'. Default order bottom → top: base, objects, route, tasks №1, №2… (last on top).
 
-export const FIXED = Object.freeze(['base', 'objects', 'ofm', 'route', 'zones']);
+export const FIXED = Object.freeze(['base', 'objects', 'ofm', 'route', 'zones', 'grid']);
 export const taskLayer = id => `task:${id}`;
 export const isTaskLayer = id => id.startsWith('task:');
 
@@ -34,9 +35,9 @@ export function normalizeStack(saved, taskIds) {
     if (seen.has(id)) continue;
     seen.add(id);
     // fixed layers keep their default place: base at the bottom, objects above it, route above objects
-    const below = {base: null, objects: 'base', ofm: 'objects', route: 'ofm', zones: 'route'}[id];
+    const below = {base: null, objects: 'base', ofm: 'objects', route: 'ofm', zones: 'route', grid: 'base'}[id];
     const at = below ? stack.findIndex(e => e.id === below) : -1;
-    const add = id === 'ofm' ? {...entry(id), visible: false} : entry(id);
+    const add = id === 'ofm' || id === 'grid' ? {...entry(id), visible: false} : entry(id);
     if (at === -1) stack.push(add); else stack.splice(at, 0, add);
   }
   // missing task layers go on top of the task layers, the later task higher (a new task = a new top layer)

@@ -1,5 +1,6 @@
 import {THEMES} from './theme.js';
 import {TRAIL_DEFAULTS, cleanTrail} from './trail.js';
+import {GRID_DEFAULTS, cleanGrid} from './grid.js';
 import {byContour, zoneRadius} from '../engine/arrival.js';
 import {zoneOutline} from '../engine/shape.js';
 
@@ -37,7 +38,7 @@ export const MAP_BUTTONS = Object.freeze(['me', 'fit', 'marks', 'zoom', 'scale',
 export const REFOLLOW = Object.freeze([0, 10, 30, 60]); // seconds after a hand move; 0 — never by itself
 const BASES = ['osm', 'topo', 'sat', 'hybrid', 'none'];
 export const MAP_DEFAULTS = Object.freeze({base: 'osm', objects: true, names: true, size: 'normal', wake: true, refollow: 0, dir: 'nose', colour: 'blue', theme: 'auto',
-  buttons: Object.freeze(Object.fromEntries(MAP_BUTTONS.map(k => [k, true]))), trail: TRAIL_DEFAULTS});
+  buttons: Object.freeze(Object.fromEntries(MAP_BUTTONS.map(k => [k, true]))), trail: TRAIL_DEFAULTS, grid: GRID_DEFAULTS});
 
 /** Settings of this phone. Game names and labels have no switch: always shown. */
 export function loadMapSettings(storage = globalThis.localStorage) {
@@ -49,7 +50,7 @@ export function loadMapSettings(storage = globalThis.localStorage) {
 /** Checked settings: unknown values fall back to the defaults; the old {osm: false} means «no picture». */
 export function cleanMapSettings(saved) {
   const o = saved && typeof saved === 'object' ? saved : {};
-  const s = {...MAP_DEFAULTS, buttons: {...MAP_DEFAULTS.buttons}, trail: cleanTrail(o.trail)};
+  const s = {...MAP_DEFAULTS, buttons: {...MAP_DEFAULTS.buttons}, trail: cleanTrail(o.trail), grid: cleanGrid(o.grid)};
   s.base = BASES.includes(o.base) ? o.base : o.osm === false ? 'none' : MAP_DEFAULTS.base;
   for (const k of ['objects', 'names', 'wake']) if (typeof o[k] === 'boolean') s[k] = o[k];
   if (Object.hasOwn(SIZES, o.size)) s.size = o.size;
