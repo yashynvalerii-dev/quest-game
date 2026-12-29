@@ -659,6 +659,7 @@ export default Object.freeze({
   'lab.team-short': '· {0}',
   'lab.note.pinged': 'метка «{id}» от {value}',
   'play.nav.m': '{0} м',
+  'play.nav.km': '{0} км',
   'play.nav.here': 'вы на месте',
   'play.nav.nogps': 'ждём GPS',
   'play.nav.north': 'север вверху',

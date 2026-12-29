@@ -68,7 +68,7 @@ export function renderPlayerScreen(root, opts) {
     gadget ? h('span', {class: 'ph-pda'}, h('b', {}, `📟 ${gadget}`), time ? h('small', {}, time) : null)
       : h('span', {}, time ? t('play.time', time) : ''),
     view.points !== null ? h('b', {}, t('play.points', view.points)) : null,
-    h('span', {}, h('span', {class: opts.online ? 'ph-online' : 'ph-offline'},
+    h('span', {class: 'ph-link'}, h('span', {class: opts.online ? 'ph-online' : 'ph-offline'},
       gadget ? (opts.online ? t('play.signal') : t('play.nosignal', opts.queued || 0)) : (opts.online ? t('play.online') : t('play.offline', opts.queued || 0))),
       gadget ? null : h('small', {class: 'ph-version'}, ` · ${build}`),
       h('button', {type: 'button', class: 'ph-help-q', 'aria-label': t('phelp.title'), onclick: () => openHandbook(root)}, '?')));
@@ -249,7 +249,7 @@ function teamBanner(team, parts) {
  */
 export function navBar(nav, heading) {
   if (!nav) return null;
-  const metres = nav.distance === null ? t('play.nav.nogps') : nav.distance === 0 ? t('play.nav.here') : t('play.nav.m', nav.distance);
+  const metres = nav.distance === null ? t('play.nav.nogps') : nav.distance === 0 ? t('play.nav.here') : (nav.distance >= 1000 ? t('play.nav.km', (Math.round(nav.distance / 100) / 10).toLocaleString('ru-RU')) : t('play.nav.m', nav.distance));
   const trend = nav.trend ? h('small', {class: `ph-nav-trend is-${nav.trend}`}, t(`play.nav.${nav.trend}`)) : null;
   if (nav.mode === 'arrow') {
     const turn = nav.bearing === null ? 0 : nav.bearing - (heading ?? 0);
