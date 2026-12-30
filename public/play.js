@@ -45,8 +45,10 @@ export function playView(root, {leaflet, geoman = null}) {
   const devPanel = h('div', {class: 'ph-dev', hidden: true});
   const handled = new Set();
   const phone = h('div', {class: 'phone'});
-  const mapHost = h('div', {class: 'ph-map'});
-  mapHost.append(devPanel);
+  // the «Карта» tab: the map, and under it the developer's panel as a block of its own — never over the map
+  // (owner 2026-12-16, scenarist's letters): the map takes the rest of the height and is resized when the panel toggles
+  const mapArea = h('div', {class: 'ph-map'});
+  const mapHost = h('div', {class: 'ph-mapwrap'}, mapArea, devPanel);
   const key = () => `qg.play.${code}.${cloud?.uid?.() || ''}`;
 
   // --- the field report (D-051): the journal of this walk, on this phone only ----------------------------------------
@@ -280,20 +282,22 @@ export function playView(root, {leaflet, geoman = null}) {
     devSave(); devPaint();
   }
   function devPaint() {
+    const was = devPanel.hidden;
     devPanel.hidden = !dev;
+    if (was !== devPanel.hidden) requestAnimationFrame(() => pmap?.resize()); // the map gives up / takes back the panel's height
     if (!dev) return;
     const s = dev.state();
     const btn = (label, title, fn, cls = '') => h('button', {type: 'button', class: `button ${cls}`, title, 'aria-label': title, onclick: () => { fn(); devSave(); devPaint(); }}, label);
+    // compact (scenarist's letter 2026-12-16): the buttons, the speed and the heading; the hints live in the handbook
     devPanel.replaceChildren(
-      h('div', {class: 'ph-dev-title'}, t('play.dev.panel', Math.round(s.heading))),
-      h('div', {class: 'ph-dev-row'},
+      h('div', {class: 'ph-dev-row', role: 'toolbar', 'aria-label': t('play.dev.panel', Math.round(s.heading))},
+        h('span', {class: 'ph-dev-head', title: t('play.dev.heading')}, `🛠 ${Math.round(s.heading)}°`),
         btn('⟳', t('play.dev.cw'), () => dev.turn(WALK_STEP)),
         btn(s.walking ? '■' : '▶', s.walking ? t('play.dev.stop') : t('play.dev.go'), () => dev.toggle(), 'primary'),
         btn('⟲', t('play.dev.ccw'), () => dev.turn(-WALK_STEP)),
         btn(`×${s.mult}`, t('play.dev.speed'), () => dev.cycleSpeed()),
         btn('🎯', t('play.dev.centre'), () => { const c = gameCentre(quest); if (c) { dev.moveTo(c); devStep(); pmap?.me?.(); } }),
-        btn('✕', t('play.dev.off'), () => devStop())),
-      h('small', {}, t('play.dev.hint')));
+        btn('✕', t('play.dev.off'), () => devStop())));
   }
   const WALK_STEP = 15;
 
@@ -423,7 +427,7 @@ export function playView(root, {leaflet, geoman = null}) {
       badgeAge: breath.since != null ? {now: Date.now() - breath.since} : {},
       onAction: ev => dispatch(ev), onRedraw: () => paint(), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools, field: field ? fieldTools : null,
       onMapShown: async () => {
-        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapHost, {objects: null, quest, onFollow: () => paint(), onSettings: () => { syncWake(); paint(); }, onOpenNow: () => { tab = 'now'; paint(); }, marksTool: geoman, onMarks: () => paint(),
+        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapArea, {objects: null, quest, onFollow: () => paint(), onSettings: () => { syncWake(); paint(); }, onOpenNow: () => { tab = 'now'; paint(); }, marksTool: geoman, onMarks: () => paint(),
           onLongPress: p => { if (dev) { dev.moveTo(p); devSave(); devStep(); } }}); } // as in the lab: long press = teleport
         pmap.resize();
         pmap.update({view, state: st, gps: fix, dir: dev ? dev.state().heading : compassHeading() ?? 0, team});

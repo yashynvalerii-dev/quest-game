@@ -76,6 +76,12 @@ export function cellLabel(hash) {
 }
 
 /** The cells in a bounding box {south, west, north, east} at a precision → {lines: {lat: [], lon: []}, cells: [{hash, lat, lon}]}. */
+/** How many cells of a level a view of spanDeg would hold (Trip Group's fix 2026-12-30: far zoom froze the page). */
+export function cellCount(spanDeg, precision) {
+  const d = cellDeg(precision);
+  return Math.ceil(spanDeg.lat / d.lat + 1) * Math.ceil(spanDeg.lon / d.lon + 1);
+}
+
 export function gridIn(box, precision) {
   const d = cellDeg(precision);
   const lat0 = Math.floor((box.south + 90) / d.lat) * d.lat - 90, lon0 = Math.floor((box.west + 180) / d.lon) * d.lon - 180;
@@ -107,7 +113,10 @@ export function createGridLayer(L, map, {style = () => GRID_PRESETS.day, pane = 
     const box = {south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast()};
     const c = map.getCenter(), size = map.getSize();
     const mpp = map.distance(map.containerPointToLatLng([0, size.y / 2]), map.containerPointToLatLng([size.x, size.y / 2])) / size.x;
-    const level = pickLevel(mpp, c.lat, {lat: box.north - box.south, lon: box.east - box.west});
+    const span = {lat: box.north - box.south, lon: box.east - box.west};
+    const level = pickLevel(mpp, c.lat, span);
+    // too far out even for sheets: no grid, as on UTM/MGRS maps at small scales (else up to ~900 000 cells)
+    if (cellCount(span, level) > MAX_CELLS) return;
     const g = gridIn(box, level);
     const line = (pts, w) => L.polyline(pts, {pane, color: s.colour, weight: w, opacity: s.opacity, interactive: false}).addTo(group);
     for (const y of g.lines.lat) line([[y, box.west - 1], [y, box.east + 1]], s.width);

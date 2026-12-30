@@ -64,3 +64,10 @@ test('grid layer waits for the map view before drawing', async () => {
   assert.equal(grid.isOn(), true);
   assert.equal(typeof handlers.load, 'function', 'draws once the map gets its view');
 });
+
+// Trip Group's report 2026-12-30: at far zoom the sheets alone ran to ~900 000 cells and froze the page
+test('cell count guards far zoom', async () => {
+  const {cellCount, MAX_CELLS} = await import('../public/player/grid.js');
+  assert.ok(cellCount({lat: 160, lon: 360}, 4) > (MAX_CELLS ?? 400));
+  assert.ok(cellCount({lat: .1, lon: .2}, 4) <= 4);
+});
