@@ -1,7 +1,7 @@
 // Lab run report (owner 2026-11-19: "you must see the results of test runs"; 2026-12-05: the scenarist sees every
 // detail — the journal in words, each virtual player's whole state, the script, the builds). No coordinates and no
 // account data: where a player is, is told by places («у задания X», «в зоне Y»). Pure; tests/lab-report.test.mjs.
-import {viewOf} from '../engine/game.js';
+import {storyText, viewOf} from '../engine/game.js';
 import {nodeOf} from '../engine/v2.js';
 
 export const REPORT_VERSION = 2;
@@ -21,7 +21,7 @@ export function withBuild(builds, build) {
 }
 
 export function buildLabReport({quest, players, log, gpsMode, speed, now, tests = null, build = null, builds = [], version = ''}) {
-  const title = id => { const n = nodeOf(quest, id); return n?.title || (n?.type === 'finish' ? n.text : '') || id; };
+  const title = (id, s = null) => { const n = nodeOf(quest, id); return (n?.title ? storyText(quest, s || {}, n.title) : '') || (n?.type === 'finish' ? n.text : '') || id; }; // {zone:…} resolved, as on the phone
   const named = (list, id) => (quest[list] || []).find(x => x.id === id)?.title || id;
   const names = new Map(players.map(p => [p.id, p.name]));
   return {
@@ -37,7 +37,7 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
         name: p.name, online: p.online, queued: p.outbox?.items?.length || 0, run: p.state?.run || null,
         walkedM: Math.round(p.stats?.walkedM || 0), teleports: p.stats?.teleports || 0, blocked: p.stats?.blocked || 0,
         started: st.startedAt ? new Date(st.startedAt).toISOString() : null,
-        finished: st.finished ? {node: st.finished.node, title: st.finished.node ? title(st.finished.node) : (quest.activities || []).find(a => a.id === st.finished.activity)?.title || st.finished.activity, minutes: Math.round((st.finished.at - st.startedAt) / 6000) / 10} : null,
+        finished: st.finished ? {node: st.finished.node, title: st.finished.node ? title(st.finished.node, st) : (quest.activities || []).find(a => a.id === st.finished.activity)?.title || st.finished.activity, minutes: Math.round((st.finished.at - st.startedAt) / 6000) / 10} : null,
         activities: (v.activities || []).map(a => ({id: a.id, title: a.title, state: a.state, points: a.points, runs: a.runs,
           minutes: a.since ? Math.round(((a.state === 'running' ? now : a.at) - a.since) / 6000) / 10 : null,
           ...(a.until && a.state === 'running' ? {leftSec: Math.max(0, Math.round((a.until - now) / 1000))} : {}), ...(a.best ? {best: a.best} : {})})),
@@ -47,8 +47,8 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
           const own = quest.nodes.filter(n => n.activity === a.id && n.type === 'task').map(n => n.id);
           const runs = [...a.history, ...(a.state === 'running' ? [{n: a.runs, since: a.since, at: null, state: 'running', reason: null, points: a.points, kp: a.kp, log: a.log}] : [])];
           return {id: a.id, title: a.title, runs: runs.map(r => ({n: r.n, state: r.state, reason: r.reason, time: mmss((r.at ?? now) - r.since), points: r.points,
-            kp: r.kp.map((k, i) => ({order: i + 1, step: k.step, title: title(k.step), time: mmss(k.at - r.since), points: k.points, checks: k.checks})),
-            missed: own.filter(id => !r.kp.some(k => k.step === id)).map(title),
+            kp: r.kp.map((k, i) => ({order: i + 1, step: k.step, title: title(k.step, st), time: mmss(k.at - r.since), points: k.points, checks: k.checks})),
+            missed: own.filter(id => !r.kp.some(k => k.step === id)).map(id => title(id, st)),
             log: r.log.map(l => ({time: mmss(l.at - r.since), n: l.n, why: l.why}))}))};
         }),
         fog: st.fog?.on || Object.keys(st.fog?.cells || {}).length ? {on: Boolean(st.fog.on), cells: Object.keys(st.fog.cells).length,
@@ -58,7 +58,7 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
         bag: (v.bag || []).map(i => ({id: i.id, title: i.title, icon: i.icon, ...(i.text ? {text: i.text} : {}), ...(i.template ? {template: i.template} : {}), props: st.items?.[i.id]?.props ?? i.props ?? {}})),
         items: Object.fromEntries(Object.entries(st.items || {}).map(([id, it]) => [id, it.at])),
         now: v.items.map(i => i.title || i.id),
-        at: [...Object.entries(st.active || {}).filter(([, a]) => a.inside).map(([id]) => `у задания «${title(id)}»`),
+        at: [...Object.entries(st.active || {}).filter(([, a]) => a.inside).map(([id]) => `у задания «${title(id, st)}»`),
           ...Object.entries(st.zones || {}).filter(([, z]) => z.inside).map(([id]) => `в зоне «${st.zones?.[id]?.title ?? named('zones', id)}»`),
           ...Object.entries(st.chars || {}).filter(([, c]) => c.inside).map(([id]) => `рядом с «${named('characters', id)}»`)],
         zones: Object.entries(st.zones || {}).filter(([, z]) => z.inside).map(([id]) => id),
@@ -69,12 +69,12 @@ export function buildLabReport({quest, players, log, gpsMode, speed, now, tests 
         commandsOff: Object.entries(st.cmds || {}).filter(([, on]) => on === false).map(([k]) => k),
         // the properties of zones, characters, activities as they are now (QA 2026-12-11: npc1.reputation was not seen)
         props: objectProps(quest, st),
-        done: Object.entries(st.done).map(([id, d]) => ({id, title: title(id), minutes: Math.round((d.ms || 0) / 6000) / 10, points: d.points ?? null, failed: Boolean(d.failed)})),
+        done: Object.entries(st.done).map(([id, d]) => ({id, title: title(id, st), minutes: Math.round((d.ms || 0) / 6000) / 10, points: d.points ?? null, failed: Boolean(d.failed)})),
         waiting: Object.keys(st.waiting).map(title),
         wrong: Object.values(st.active).reduce((s, a) => s + (a.attempts || 0), 0),
         diary: st.diary.slice(-DIARY_MAX).map(d => ({kind: d.kind, text: d.kind === 'points' ? `${d.points > 0 ? '+' : ''}${d.points}`
           : d.kind === 'item' ? `${d.got === false ? 'больше нет' : 'получил'} «${d.text}»`
-          : `${d.text || (d.node ? title(d.node) : '')}${d.insight ? ` · ${d.insight.title || '💡'} ${d.insight.text}` : ''}`})),
+          : `${d.text || (d.node ? title(d.node, st) : '')}${d.insight ? ` · ${d.insight.title || '💡'} ${d.insight.text}` : ''}`})),
       };
     }),
     // Times in the organizer's zone (Erfurt), as in the lab journal.

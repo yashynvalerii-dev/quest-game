@@ -1,3 +1,4 @@
+import {storyText} from '../engine/game.js';
 // An engine note in words — one wording for the lab journal and the field report (D-051). Moved from lab.js.
 import {t, hasKey} from '../i18n.js';
 import {nodeOf} from '../engine/v2.js';
@@ -23,7 +24,7 @@ export function nameOf(quest, id, st = null) {
   }
   const copy = s.match(/^(.+)#(\d+)$/); // a copy of an item: «Аптечка #3»
   if (copy) return `${itemOf(quest, copy[1])?.title || copy[1]} #${copy[2]}`;
-  return nodeOf(quest, s)?.title || itemOf(quest, s)?.title || zoneName((quest.zones || []).find(x => x.id === s))
+  return (nodeOf(quest, s)?.title ? storyText(quest, st || {}, nodeOf(quest, s).title) : '') || itemOf(quest, s)?.title || zoneName((quest.zones || []).find(x => x.id === s))
     || (quest.activities || []).find(x => x.id === s)?.title
     || (quest.characters || []).find(x => x.id === s)?.title || s;
 }
