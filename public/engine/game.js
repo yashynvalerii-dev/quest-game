@@ -1322,7 +1322,9 @@ function navView(quest, st) {
   const n = st.nav;
   if (!n || st.ended) return null;
   const place = goalPlace(quest, st, n.target);
-  const title = (quest.zones || []).find(z => z.id === n.target)?.title || nodeOf(quest, n.target)?.title || characterOf(quest, n.target)?.title
+  // the zone's story name (zoneTitle) — the same as on the map and in the cards (owner's demo run 2026-12-30: «Объект 31»)
+  const zone = (quest.zones || []).find(z => z.id === n.target);
+  const title = (zone ? st.zones?.[zone.id]?.title ?? zone.title : null) || (nodeOf(quest, n.target)?.title ? storyText(quest, st, nodeOf(quest, n.target).title) : '') || characterOf(quest, n.target)?.title
     || itemDef(quest, st, n.target)?.title || n.target;
   const d = goalDistance(place, st.pos);
   const c = place ? centreOf(place) : null;
