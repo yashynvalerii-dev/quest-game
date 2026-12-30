@@ -74,6 +74,29 @@ export function realTexts(objects) {
  * The scenario's texts: quest.names (an object's name for the player — needs the object, byKey: key → object) and
  * quest.labels (free text at a spot). → [{key?, kind: 'game'|'label', text, at?, path?}]
  */
+/**
+ * D-093 (owner 2026-12-19; scenarist's letters 16.12 and 18.12): labels of one place — the same text once; different
+ * texts — one label in lines (the category and the name, as a Google Maps / OSM pin), never stacked over each other.
+ * «One place» = within SAME_M metres. The first label's icon stays.
+ */
+const SAME_M = 3;
+export function mergeLabels(list) {
+  const out = [], groups = [];
+  for (const l of list) {
+    if (l.kind !== 'label' || !Array.isArray(l.at)) { out.push(l); continue; }
+    const k = 111320, near = g => Math.hypot((g.at[0] - l.at[0]) * k, (g.at[1] - l.at[1]) * k * Math.cos(l.at[0] * Math.PI / 180)) <= SAME_M;
+    const g = groups.find(near);
+    if (!g) { const ng = {...l, lines: [l.text]}; groups.push(ng); out.push(ng); continue; }
+    const t = String(l.text);
+    if (g.lines.includes(t) || g.lines.some(x => x.includes(t))) continue; // the same name, or a part of a longer one
+    const longer = g.lines.findIndex(x => t.includes(x));
+    if (longer >= 0) g.lines[longer] = t; else if (g.lines.length < 3) g.lines.push(t); // at most three lines
+    g.icon ??= l.icon;
+    g.text = g.lines.join('\n');
+  }
+  return out.map(({lines, ...l}) => l);
+}
+
 export function gameTexts(quest, byKey) {
   const out = [];
   for (const l of quest?.labels || []) out.push({kind: 'label', text: l.text, at: [l.lat, l.lon]});
@@ -131,7 +154,7 @@ export function placeTexts(cands, view) {
 
   for (const c of list) {
     const isGame = c.kind === 'game' || c.kind === 'label';
-    const tw = width(c.text, c.kind, c.icon), th = height(c.kind);
+    const tw = width(c.text, c.kind, c.icon), th = height(c.kind) * (String(c.text).split('\n').length); // D-093: a two-line label
     const tries = [];
     if (c.path) {
       // along the line: the longest nearly straight on-screen stretch (several OSM segments in a row, the line

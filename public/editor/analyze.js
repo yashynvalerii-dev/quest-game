@@ -9,6 +9,7 @@ import {BASEMAPS, allowedBasemaps} from '../map/basemaps.js';
 import {inspectScript, scriptFunctions, SCRIPT_EVENTS} from '../engine/script.js';
 import {validateQuest, upgraded} from '../quest/format.js';
 import {explore} from '../engine/robot.js';
+import {newGame, apply} from '../engine/game.js';
 
 const EVENTS = Object.keys(SCRIPT_EVENTS);
 /** id → «значок Название (id)» for every named object of a quest. */
@@ -376,12 +377,21 @@ export function buildReport(quest, code, {extra = [], robot = true, logic = true
   if (ins.ok && logic) findings.push(...logicFindings(q, code));
   // robot «off» (Free Play, owner 2026-12-05): integrity only — errors stay, logic warnings go
   if (!logic) for (let i = findings.length - 1; i >= 0; i--) if (findings[i].level !== 'error') findings.splice(i, 1);
+  // a trial start, even with the robot off (scenarist's letter 2026-12-17: a big world imported clean, then its start
+  // failed on the phone with an empty screen) — the same «smoke test» every build gets before it ships
+  if (ins.ok && !findings.some(f => f.level === 'error' && f.kind === 'build')) {
+    try {
+      const r = apply(q, newGame(q, 'check'), {type: 'start', at: Date.UTC(2026, 0, 3, 10, 0)});
+      for (const n of r.notes) if (n.type === 'script-error') findings.push({level: 'error', kind: 'run', code: 'an.start-error', params: {message: n.message}});
+    } catch (e) { findings.push({level: 'error', kind: 'run', code: 'an.start-error', params: {message: String(e?.message || e).slice(0, 200)}}); }
+  }
   let run = null;
   // a stopped check is not a passed one (scenario department 2026-12-07): it stays a warning on the report
   if (stopped) findings.push({level: 'warning', kind: 'run', code: 'an.robot-stopped', params: {states: stopped.states ?? 0}});
   if (robot && ins.ok && !stopped && !findings.some(f => f.level === 'error' && f.kind === 'build')) {
     run = given || explore(q);
-    for (const e of run.scriptErrors) findings.push({level: 'error', kind: 'run', code: 'an.run-error', params: {message: e.message, path: e.path.join(' → ')}});
+    const atStart = new Set(findings.filter(f => f.code === 'an.start-error').map(f => f.params.message));
+    for (const e of run.scriptErrors) if (!atStart.has(e.message)) findings.push({level: 'error', kind: 'run', code: 'an.run-error', params: {message: e.message, path: e.path.join(' → ')}});
     for (const s of run.stuck) findings.push({level: 'error', kind: 'run', code: 'an.stuck', params: {path: s.path.join(' → ')}});
     for (const f of run.finishes.never) findings.push({level: 'warning', kind: 'run', code: 'an.finish-never', params: {step: f}});
     for (const id of run.activities?.never || []) findings.push({level: 'warning', kind: 'run', code: 'an.activity-never', params: {id, title: (q.activities || []).find(x => x.id === id)?.title || id}});

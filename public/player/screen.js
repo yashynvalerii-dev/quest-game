@@ -124,6 +124,26 @@ export function renderPlayerScreen(root, opts) {
   if (tab === 'map') opts.onMapShown?.();
   if (scroll && !same) body.scrollTop = scroll;
   if (focusKey) root.querySelector(`input[data-key="${CSS.escape(focusKey)}"]`)?.focus();
+  focusNewAsk(root, body, tab, view);
+}
+
+// Scenarist's letter 2026-12-17: a command at the bottom of «Сейчас» («Обыскать») asked its question at the top, out of
+// sight. Focus management of dialogs (WAI-ARIA APG: focus moves into the dialog that opens): a question that a press
+// of the player just opened is scrolled into view and gets the focus. Questions the world opens by itself (GPS) and
+// ordinary redraws never move the scroll.
+const PRESS_MS = 4000;
+function focusNewAsk(root, body, tab, view) {
+  const ids = new Set((view.asks || []).map(q => q.id));
+  const before = root._asks || new Set();
+  root._asks = ids;
+  if (tab !== 'now' || Date.now() - (root._pressAt || 0) > PRESS_MS) return;
+  const fresh = [...ids].find(id => !before.has(id));
+  if (!fresh) return;
+  const card = body.querySelector(`[data-ask="${CSS.escape(fresh)}"]`);
+  if (!card) return;
+  root._pressAt = 0;
+  card.scrollIntoView?.({block: 'nearest', behavior: 'smooth'});
+  card.querySelector('button')?.focus({preventScroll: true});
 }
 
 // One press — one action (scenario department 2026-12-06): a pressed button shows it at once and stays pressed (and
@@ -133,6 +153,7 @@ function holdPresses(root) {
   if (HELD.has(root)) return;
   HELD.add(root);
   root.addEventListener('click', e => {
+    if (e.target.closest?.('.ph-commands button')) root._pressAt = Date.now(); // focusNewAsk: the player asked for it
     // not the map tab: it is never rebuilt (its own buttons switch layers, size, «ко мне»)
     const b = e.target.closest?.('.ph-body:not(.is-map) button, .ph-popup button');
     if (!b || b.disabled) return;
@@ -313,7 +334,7 @@ function nowView(opts, kept) {
   // answers — the dialogue box of RPGs); its separate card waits under the question until it is answered
   const asking = new Set((view.asks || []).map(q => q.from?.id).filter(Boolean));
   for (const q of view.asks || []) {
-    out.push(h('div', {class: `ph-card ph-ask${q.from ? ' is-from' : ''}`}, q.from ? h('h3', {class: 'ph-speaker'}, withPic(q.from.icon, q.from.title)) : q.place ? h('h3', {class: 'ph-speaker'}, withPic('📍', q.place.title)) : h('h3', {}, t('play.ask')), q.text ? gameText(q.text) : null,
+    out.push(h('div', {class: `ph-card ph-ask${q.from ? ' is-from' : ''}`, 'data-ask': q.id}, q.from ? h('h3', {class: 'ph-speaker'}, withPic(q.from.icon, q.from.title)) : q.place ? h('h3', {class: 'ph-speaker'}, withPic('📍', q.place.title)) : h('h3', {}, t('play.ask')), q.text ? gameText(q.text) : null,
       h('div', {class: 'ph-options'}, q.options.map((o, i) => h('button', {type: 'button', class: 'button',
         onclick: () => act({type: 'answer', ask: q.id, option: i})}, o)))));
   }
@@ -377,7 +398,10 @@ function taskCard(it, act, kept, opts, {focus = false, steps = null} = {}) {
   const parts = [h('h3', {}, focus ? `📌 ${it.title || t('play.task')}` : it.title || t('play.task')), gameText(it.text), ...progressLines(it)];
   // D-057: the steps of its activity (only those the player knows) — the checklist of the tracked quest
   if (steps) parts.push(h('ul', {class: 'ph-steps', 'aria-label': steps.title}, steps.steps.map(x =>
-    h('li', {class: x.done === 'ok' ? 'is-done' : x.done === 'failed' ? 'is-failed' : x.focus ? 'is-focus' : ''}, x.done === 'ok' ? '✓ ' : x.done === 'failed' ? '✖ ' : '○ ', x.title || t('play.task')))));
+    h('li', {class: x.done === 'ok' ? 'is-done' : x.done === 'failed' ? 'is-failed' : x.focus ? 'is-focus' : ''},
+      // setStepResult: the story's own mark and words («❌ … (пусто)»); the technical state stays in the class
+      x.result?.icon ? `${x.result.icon} ` : x.done === 'ok' ? '✓ ' : x.done === 'failed' ? '✖ ' : '○ ', x.title || t('play.task'),
+      x.result?.text ? h('small', {}, ` (${x.result.text})`) : null))));
   // What the player sees on the way is the organizer's choice per task (text / map point / distance) — the distance
   // is shown only in the "distance" mode, and only once.
   if (it.show === 'map-point') {
