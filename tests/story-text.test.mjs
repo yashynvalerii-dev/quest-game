@@ -64,3 +64,9 @@ test('reports name tasks with story names, not raw tokens', async () => {
   let st = apply(q, newGame(q, 'p'), {type: 'start', at: T}).state;
   assert.equal(nameOf(q, 't1', st), 'Дойти: Стоянка «Перевал-Ветер»');
 });
+
+test('the navigation bar names the zone by its story name', () => {
+  const q6 = {...q, script: {code: 'onStart(function () { zoneTitle("z45", "Тайник «Ржавый»"); navigate("z45", "arrow", "exact"); });'}};
+  const st = apply(q6, newGame(q6, 'p'), {type: 'start', at: T}).state;
+  assert.equal(viewOf(q6, st).nav.title, 'Тайник «Ржавый»');
+});
