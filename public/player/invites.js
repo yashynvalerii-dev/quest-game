@@ -77,3 +77,16 @@ export function waitingQuestions(view, unseen = []) {
   for (const i of view?.items || []) if (i.kind === 'choice' && left.has(`choice:${i.id}`)) out.push({key: `choice:${i.id}`, text: i.title || i.text || '', from: null});
   return out;
 }
+
+/**
+ * A tap on a ready badge (owner 2026-12-30, D-109): a character's «нажми» opens the talk at once — as tapping an NPC in
+ * RPGs; any other place opens «Сейчас». → the game event, or null (then «Сейчас»). Only when its talk button is there
+ * and not grey (the reason stays readable in «Сейчас»).
+ */
+export function tapAction(sp, view) {
+  if (!sp?.key?.startsWith('char:')) return null;
+  const id = sp.key.slice(5);
+  const o = (view?.near || []).find(x => x.id === id);
+  const talk = o?.commands?.find(c => c.id === 'talk');
+  return talk && talk.off == null ? {type: 'command', obj: id, command: 'talk'} : null;
+}

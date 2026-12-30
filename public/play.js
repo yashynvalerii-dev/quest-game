@@ -8,7 +8,7 @@ import {sharedCloud, PARTY_CODE_RE} from './cloud.js';
 import {newGame, apply, viewOf, sensorReading} from './engine/game.js';
 import {renderPlayerScreen} from './player/screen.js';
 import {createPlayerMap} from './player/map.js';
-import {invitesOf, badgeStep, EMPTY_BADGE, INVITE_VIBRATION} from './player/invites.js';
+import {invitesOf, badgeStep, EMPTY_BADGE, INVITE_VIBRATION, tapAction} from './player/invites.js';
 import {hintStep, badgeBreath} from './player/hints.js';
 import {startCompass, compassHeading, onHeading} from './ui/compass.js';
 import {playSound, playUi, unlockOnTouch} from './ui/sounds.js';
@@ -427,7 +427,7 @@ export function playView(root, {leaflet, geoman = null}) {
       badgeAge: breath.since != null ? {now: Date.now() - breath.since} : {},
       onAction: ev => dispatch(ev), onRedraw: () => paint(), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools, field: field ? fieldTools : null,
       onMapShown: async () => {
-        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapArea, {objects: null, quest, onFollow: () => paint(), onSettings: () => { syncWake(); paint(); }, onOpenNow: () => { tab = 'now'; paint(); }, marksTool: geoman, onMarks: () => paint(),
+        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapArea, {objects: null, quest, onFollow: () => paint(), onSettings: () => { syncWake(); paint(); }, onOpenNow: sp => { const ev = tapAction(sp, viewOf(quest, st)); if (ev) { tab = 'now'; dispatch(ev); return; } tab = 'now'; paint(); }, marksTool: geoman, onMarks: () => paint(),
           onLongPress: p => { if (dev) { dev.moveTo(p); devSave(); devStep(); } }}); } // as in the lab: long press = teleport
         pmap.resize();
         pmap.update({view, state: st, gps: fix, dir: dev ? dev.state().heading : compassHeading() ?? 0, team});

@@ -31,7 +31,7 @@ import {zoneRadius, byContour} from '../engine/arrival.js';
 import {zonePieces, zoneOutline} from '../engine/shape.js';
 import {renderPlayerScreen} from '../player/screen.js';
 import {createPlayerMap} from '../player/map.js';
-import {invitesOf, badgeStep, EMPTY_BADGE} from '../player/invites.js';
+import {invitesOf, badgeStep, EMPTY_BADGE, tapAction} from '../player/invites.js';
 import {hintStep, badgeBreath} from '../player/hints.js';
 import {buildLabReport, reportMarkdown, objectProps} from './report.js';
 import {displayVersion} from '../version.js';
@@ -639,7 +639,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
       onAction: ev => dispatch(p, ev), onRedraw: () => paintPhone(), mapHost: L ? ui.mapHost : null, heading: p.heading, // the virtual player's way = its compass
       team: teamView(p), mapTools,
       onMapShown: () => { if (!pmap) pmap = createPlayerMap(L, ui.mapHost, {objects: pack.state === 'ready' ? objects : null, quest, storage, onFollow: () => paintPhone(), onSettings: () => paintPhone(),
-        onOpenNow: () => { phoneTab = 'now'; paint(true); }}); pmap.resize(); },
+        onOpenNow: sp => { phoneTab = 'now'; const me = P(); const ev = me ? tapAction(sp, viewOf(quest, me.state)) : null; if (ev) dispatch(me, ev); paint(true); }}); pmap.resize(); },
       pack, onPack: downloadPack});
     // The phone's GPS: what the engine gets (noise in «real GPS» mode), not the true position.
     if (phoneTab === 'map' && pmap) pmap.update({view: viewOf(quest, p.state), state: p.state, dir: p.heading, team: teamView(p), now: clock.now(),
