@@ -322,7 +322,7 @@ function buy(item) { if (get("coins") < price(item)) { return false; } spawn(ite
 (скрыт), житель `local` в деревне (виден после входа).
 ```js
 onStart(function () {
-  showZone("village"); enableZone("village"); navigate("village", "arrow", "approx"); // шаг 1: найти деревню
+  showZone("village"); enableZone("village"); navigate("village", "arrow", "area"); // шаг 1: найти деревню
   hideZone("house"); enableZone("house"); hide("npc"); disableInvite("npc"); hide("local");
 });
 function found(how) { // персонаж найден — любым путём, один раз
