@@ -24,7 +24,7 @@ export function readScenario(text) {
   return {kind: 'unknown', data};
 }
 
-export function openImport({cloud, onSaved}) {
+export function openImport({cloud, onSaved, text = '', from = ''}) {
   const area = h('textarea', {class: 'imp-text', rows: 12, spellcheck: false, placeholder: t('imp.placeholder'), 'aria-label': t('imp.title')});
   const file = h('input', {type: 'file', accept: '.json,application/json', onchange: async e => {
     const f = e.target.files?.[0];
@@ -105,5 +105,7 @@ export function openImport({cloud, onSaved}) {
   dialog.addEventListener('close', () => dialog.remove());
   document.body.append(dialog);
   dialog.showModal();
+  // from the scenario catalog (owner 2026-12-30): the file already fetched — the same check and save as a pasted one
+  if (text) { area.value = text; if (from) out.before(h('p', {class: 'muted'}, t('cat.from', from))); check(); }
   return dialog;
 }
