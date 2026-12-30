@@ -28,7 +28,7 @@ export function createTextLayer(L, map, {pane = 'qg-texts', zIndex = 595, scale 
   const widths = new Map();
   const width = (text, kind, icon) => {
     const k = `${kind}\u0000${text}`;
-    if (!widths.has(k)) { ctx.font = font(kind); widths.set(k, ctx.measureText(text).width); }
+    if (!widths.has(k)) { ctx.font = font(kind); widths.set(k, Math.max(...String(text).split('\n').map(x => ctx.measureText(x).width))); }
     return widths.get(k) + (icon ? iconPx(kind) + 4 : 0);
   };
   // a label's emoji as its Fluent picture (owner 2026-12-06); until the picture has loaded — the emoji as text
@@ -75,9 +75,14 @@ export function createTextLayer(L, map, {pane = 'qg-texts', zIndex = 595, scale 
         if (img) ctx.drawImage(img, -tw / 2 - dx, -s / 2, s, s);
         else { ctx.font = `${s}px ${FONT}`; ctx.fillText(p.icon, -tw / 2 - dx + s / 2, 0); ctx.font = font(p.kind); }
       }
-      ctx.strokeText(p.text, dx, 0);
-      ctx.fillStyle = STYLE[p.kind].color;
-      ctx.fillText(p.text, dx, 0);
+      // D-093: lines of one label, centred on its point
+      const lines = String(p.text).split('\n'), lh = Math.round(STYLE[p.kind].size * scale * 1.2);
+      lines.forEach((line, i) => {
+        const y = (i - (lines.length - 1) / 2) * lh;
+        ctx.strokeText(line, dx, y);
+        ctx.fillStyle = STYLE[p.kind].color;
+        ctx.fillText(line, dx, y);
+      });
       ctx.restore();
     }
   }

@@ -53,7 +53,7 @@ export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points
   'startActivity', 'finishActivity', 'failActivity', 'activityState', 'activityPoints', 'activityTime',
   'showIndicator', 'hideIndicator', 'indicatorColor', 'indicatorMax',
   'enableInvite', 'disableInvite', 'mapOff', 'mapOn', 'mapBasemaps', 'trailOff', 'trailOn', 'tabHint', 'zoneTitle', 'mapButtonOff', 'mapButtonOn', 'enableZone', 'disableZone', 'showZone', 'hideZone', 'fogOn', 'fogOff', 'fogReveal', 'fogKnown',
-  'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'countOf', 'takeOf', 'sound', 'talk', 'navigate', 'navOff', 'distanceTo', 'showMates', 'allowPings', 'itemsIn', 'itemsOf', 'propNames', 'zones', 'characters', 'log', 'signal', 'playerName', 'playerTeam', 'error', 'minigame', 'stopMinigame', 'minigameOpen', 'completeTask', 'taskOpen', 'setProgress', 'setZoneState', 'zoneState', 'lockZone', 'unlockZone', 'zoneLocked', 'inHand']);
+  'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'countOf', 'takeOf', 'sound', 'talk', 'navigate', 'navOff', 'distanceTo', 'showMates', 'allowPings', 'itemsIn', 'itemsOf', 'propNames', 'zones', 'characters', 'log', 'signal', 'playerName', 'playerTeam', 'error', 'minigame', 'stopMinigame', 'minigameOpen', 'completeTask', 'taskOpen', 'setProgress', 'setTaskText', 'setStepResult', 'setZoneState', 'zoneState', 'lockZone', 'unlockZone', 'zoneLocked', 'inHand']);
 
 // onFinish(f) — any finish; onFinish("finishStep", f) — that finish only (an activity's own end). Before 2026-12-30
 // the step form registered the step's name as the handler: «__qgHandlers[N] is not a function» (scenarist's demo 19.12).
@@ -82,7 +82,8 @@ function sandbox(code, init) {
 
 function runLimited(interp, budget) {
   let steps = 0;
-  while (interp.step()) { if (++steps > budget.left) throw Object.assign(new Error('too long'), {code: 'script/too-long'}); }
+  // the message names the limit (scenarist's letter 2026-12-17: «too long» read as the code's length, not its work)
+  while (interp.step()) { if (++steps > budget.left) throw Object.assign(new Error(`too long: more than ${SCRIPT_LIMITS.steps} steps in one event — move work out of the top level and loops`), {code: 'script/too-long'}); }
   budget.left -= steps;
 }
 
@@ -163,12 +164,13 @@ export function runScript(code, api, triggers, {more = () => [], memory = null, 
   const kept = {};
   const interp = liveSandbox(code, api, memory, kept);
   const budget = {left: SCRIPT_LIMITS.steps};
-  let runs = 0;
+  let runs = 0, current = null; // current: the event being handled, for the error message
   const globals = memory ? topVars(interp) : [];
   try {
     wake(interp, budget, globals, memory);
     while (queue.length) {
       const t = queue.shift();
+      current = t;
       for (const {i} of matches(t)) {
         if (++runs > SCRIPT_LIMITS.runs) throw Object.assign(new Error('too many handler runs'), {code: 'script/too-many'});
         onRun(t); // the engine learns which event this handler answers (D-056: who is speaking in ask())
@@ -180,7 +182,8 @@ export function runScript(code, api, triggers, {more = () => [], memory = null, 
     sleep(interp, budget, globals, memory, kept);
     return {runs};
   } catch (e) {
-    return {runs, error: {code: e.code || 'script/error', message: String(e.message || e).slice(0, 200)}};
+    const at = current ? ` (${current.type}${current.step ? ` ${current.step}` : ''})` : ' (top level)';
+    return {runs, error: {code: e.code || 'script/error', message: `${String(e.message || e).slice(0, 200)}${at}`}};
   }
 }
 

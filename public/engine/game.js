@@ -149,13 +149,13 @@ export function apply(quest, prev, event) {
     st.active[id] = {type: node.type, since: at, progressAt: at, rev: node.revision ?? 1};
     if (node.type === 'task') {
       Object.assign(st.active[id], {checks: {}, answer: null, attempts: 0, inside: false, goodSince: null, distance: null});
-      diary('task', id, node.text || '', {title: node.title || ''});
+      diary('task', id, storyText(quest, st, node.text || ''), {title: storyText(quest, st, node.title || '')});
     } else if (node.type === 'choice') {
       st.active[id].left = (node.options || []).filter(o => !st.closed.includes(`${id}>${o}`));
-      if (node.text) diary('task', id, node.text, {title: node.title || ''});
+      if (node.text) diary('task', id, storyText(quest, st, node.text), {title: storyText(quest, st, node.title || '')});
     } else if (node.type === 'parallel') {
       st.active[id].count = 0;
-      if (node.text) diary('task', id, node.text, {title: node.title || ''});
+      if (node.text) diary('task', id, storyText(quest, st, node.text), {title: storyText(quest, st, node.title || '')});
       for (const t of node.tasks || []) enter(t, depth + 1);
     }
     note({type: 'opened', node: id});
@@ -879,6 +879,29 @@ export function apply(quest, prev, event) {
       // a closed task's counter is left as it is (false). All counters reached — «готово к сдаче», reversible: it is
       // not a completion and gives nothing; the hand-in stays the scenario's (§3.2)
       setProgress: (step, label, n, of) => setProgress(step, label, n, of),
+      // «текст задания» (scenarist's letter 2026-12-17): the instruction of an OPEN task follows the situation
+      // («возьми прибор в руку» → «ориентируйся по сигналу») — Skyrim / WoW quest objectives update their line the same
+      // way. Kept for this opening of the task only (a new opening shows the author's text again); '' or null — back
+      // to it. The same text again changes nothing; the diary is not written.
+      // «результат шага» (scenarist's letter 2026-12-17): the story result in the checklist line — «❌ Тайник 2 (пусто)» —
+      // apart from the technical state: an empty cache is still searched, nothing about done / failed / points changes
+      setStepResult: (step, icon = '', text = '') => {
+        const id = String(step);
+        const node = nodeOf(quest, id);
+        if (!node || node.type !== 'task') throw new Error(`no task ${id}`);
+        st.stepResult ??= {};
+        const ic = String(icon ?? '').slice(0, 8), tx = String(text ?? '').slice(0, 60);
+        if (!ic && !tx) delete st.stepResult[id]; else st.stepResult[id] = {icon: ic, text: tx};
+        return true;
+      },
+      setTaskText: (step, text) => {
+        const id = String(step);
+        if (!task(id)) throw new Error(`task ${id} is not active`);
+        st.taskText ??= {};
+        if (text === null || text === undefined || String(text) === '') { delete st.taskText[id]; return true; }
+        st.taskText[id] = {text: String(text).slice(0, 2000), since: st.active[id].since};
+        return true;
+      },
       completeTask: step => {
         const id = String(step);
         const node = task(id);
@@ -1462,6 +1485,25 @@ const MAP_LIMITS = Object.freeze({text: 200});
 const MAP_BUTTON_IDS = ['me', 'fit', 'zoom', 'scale', 'edge'];
 function mapButton(k) { if (!MAP_BUTTON_IDS.includes(String(k))) throw new Error(`mapButton: ${k} is not one of ${MAP_BUTTON_IDS.join(', ')}`); }
 
+/**
+ * Text tokens of task and activity texts (scenarist's letter 2026-12-16, owner: one story name everywhere): {zone:ID} —
+ * the zone's current name (zoneTitle), {var:NAME} — a variable. Resolved when shown, so the name has one source and
+ * survives a reload — as Skyrim's quest text aliases «<Alias=Location>». Unknown tokens stay as written.
+ */
+/** setTaskText()'s line for this opening of the task, or null. */
+function taskTextOf(st, id, active) {
+  const o = st.taskText?.[id];
+  return o && active && o.since === active.since ? o.text : null;
+}
+
+export function storyText(quest, st, text) {
+  if (typeof text !== 'string' || !text.includes('{')) return text ?? '';
+  return text.replace(/\{(zone|var):([^{}\s]+)\}/g, (all, kind, id) => {
+    if (kind === 'zone') { const z = (quest.zones || []).find(x => x.id === id); return z ? String(st.zones?.[id]?.title ?? z.title ?? id) : all; }
+    return st.vars && Object.hasOwn(st.vars, id) ? String(st.vars[id]) : all;
+  });
+}
+
 export function viewOf(quest, st) {
   quest = upgraded(quest);
   const settings = settingsOf(quest);
@@ -1471,7 +1513,7 @@ export function viewOf(quest, st) {
     if (!node) continue;
     if (a.type === 'task') {
       items.push({
-        id, kind: 'task', title: node.title || '', text: node.text || '', show: node.show?.mode || 'text', place: node.place,
+        id, kind: 'task', title: storyText(quest, st, node.title || ''), text: storyText(quest, st, taskTextOf(st, id, a) ?? node.text ?? ''), show: node.show?.mode || 'text', place: node.place,
         checks: checksOf(node).map(c => ({kind: c.kind, state: a.checks[c.kind] || null, confirm: c.confirm})),
         need: need(node), inside: a.inside, distance: a.distance, attempts: a.attempts,
         since: a.since, progress: progressView(st, id), ready: progressReady(st, id),
@@ -1479,11 +1521,11 @@ export function viewOf(quest, st) {
         activity: node.activity || null, main: Boolean((quest.activities || []).find(x => x.id === node.activity)?.main),
       });
     } else if (a.type === 'choice') {
-      items.push({id, kind: 'choice', title: node.title || '', text: node.text || '',
+      items.push({id, kind: 'choice', title: storyText(quest, st, node.title || ''), text: storyText(quest, st, node.text || ''),
         options: a.left.map(o => ({id: o, title: optionTitle(quest, node, o)}))});
     } else if (a.type === 'parallel') {
       const target = node.need === 'all' || node.need === undefined ? (node.tasks || []).length : Number(node.need);
-      items.push({id, kind: 'parallel', title: node.title || '', text: node.text || '', count: a.count, target});
+      items.push({id, kind: 'parallel', title: storyText(quest, st, node.title || ''), text: storyText(quest, st, node.text || ''), count: a.count, target});
     }
   }
   return {
@@ -1499,7 +1541,7 @@ export function viewOf(quest, st) {
     // Free Play stage 2: every activity and how it stands (idle = not started yet)
     activities: (quest.activities || []).map(a => {
       const s = st.acts?.[a.id] || {};
-      return {id: a.id, title: a.title || a.id, state: s.state || 'idle', since: s.since ?? null, at: s.at ?? null,
+      return {id: a.id, title: storyText(quest, st, a.title || a.id), state: s.state || 'idle', since: s.since ?? null, at: s.at ?? null,
         text: s.node ? nodeOf(quest, s.node)?.text || '' : '', points: s.points ?? 0, runs: s.runs ?? 0,
         limit: a.timeLimit > 0 ? a.timeLimit : null, until: a.timeLimit > 0 && s.state === 'running' ? s.since + a.timeLimit * 1000 : null,
         best: bestOf(s), repeat: Boolean(a.repeat), reason: s.reason ?? null,
@@ -1508,9 +1550,9 @@ export function viewOf(quest, st) {
         reward: a.reward || '', abandon: Boolean(a.abandon), abandonText: a.abandonText || '',
         // its own history (the quest log card): the diary entries of its steps and of itself, newest first
         story: (st.diary || []).filter(d => d.activity === a.id || (d.node && nodeOf(quest, d.node)?.activity === a.id)).slice(-30).reverse()
-          .map(d => ({at: d.at, kind: d.kind, text: d.text || '', title: nodeOf(quest, d.node)?.title || '', ...(d.result ? {result: d.result} : {})})),
+          .map(d => ({at: d.at, kind: d.kind, text: d.text || '', title: d.title || storyText(quest, st, nodeOf(quest, d.node)?.title || ''), ...(d.result ? {result: d.result} : {})})),
         tasks: quest.nodes.filter(n => n.type === 'task' && n.activity === a.id && (st.active[n.id] || st.done[n.id] || st.progress?.[n.id]))
-          .map(n => ({id: n.id, title: n.title || '', text: n.text || '', open: Boolean(st.active[n.id]), done: st.done[n.id] ? (st.done[n.id].failed ? 'failed' : 'ok') : null,
+          .map(n => ({id: n.id, title: storyText(quest, st, n.title || ''), text: storyText(quest, st, taskTextOf(st, n.id, st.active[n.id]) ?? n.text ?? ''), result: st.stepResult?.[n.id] || null, open: Boolean(st.active[n.id]), done: st.done[n.id] ? (st.done[n.id].failed ? 'failed' : 'ok') : null,
             progress: progressView(st, n.id), ready: progressReady(st, n.id)})),
         kp: s.kp || [], log: s.log || [], history: s.history || []};
     }),

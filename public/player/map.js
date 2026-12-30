@@ -7,7 +7,7 @@ import {h} from '../ui/h.js';
 import {t} from '../i18n.js';
 import {createObjectLayer} from '../map/layer.js';
 import {createTextLayer} from '../map/textlayer.js';
-import {realTexts, gameTexts} from '../map/text.js';
+import {realTexts, gameTexts, mergeLabels} from '../map/text.js';
 import {byContour} from '../engine/arrival.js';
 import {THEMES} from './theme.js';
 import {playerPlaces, placeShapes, loadMapSettings, saveMapSettings, cleanMapSettings, SIZES, ME_DIRS, ME_COLOURS, MAP_BUTTONS, MAP_DEFAULTS, REFOLLOW} from './mapdata.js';
@@ -115,11 +115,17 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   // D-100 step 1: «Мои пометки» — the player's own drawings on this phone (Trip Group's tool, Leaflet-Geoman)
   const myMarks = marksTool ? attachMarks(L, map, host, {storage, say: text => say(text), loadTool: marksTool, onBusy: () => onMarks()}) : null;
 
+  let readySpots = []; // D-055 badges in range: texts keep out of them (scenarist's letter 2026-12-18 — «нажми» over the name)
   function meBox() {
-    if (!fix) return [];
+    const k = SIZES[settings.size];
+    const out = readySpots.map(sp => {
+      const p = map.latLngToContainerPoint([sp.place.lat, sp.place.lon]), s = Math.round(44 * k);
+      return {x: p.x, y: p.y - s / 2 - 34, hw: s / 2 + 4, hh: s / 2 + 12, a: 0};
+    });
+    if (!fix) return out;
     const p = map.latLngToContainerPoint([fix.lat, fix.lon]);
-    const r = 14 * SIZES[settings.size];
-    return [{x: p.x, y: p.y, hw: r, hh: r, a: 0}];
+    const r = 14 * k;
+    return [...out, {x: p.x, y: p.y, hw: r, hh: r, a: 0}];
   }
 
   function apply() {
@@ -312,6 +318,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
   // tap target over its label (the label itself is drawn by the text layer). The game never switches the tab itself.
   function drawSpots(list) {
     spots.clearLayers();
+    readySpots = list.filter(sp => sp.ready && Number.isFinite(sp.place?.lat));
     const k = SIZES[settings.size];
     for (const sp of list) {
       const s = Math.round((sp.ready ? 44 : 36) * k);
@@ -400,9 +407,9 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     const things = (view?.onMap || []).map(i => ({kind: 'label', text: i.title, icon: i.icon, at: [i.place.lat, i.place.lon]}));
     // K4: characters — their emoji and name where they stand
     const people = (view?.chars || []).filter(c => Number.isFinite(c.place?.lat)).map(c => ({kind: 'label', text: c.title, icon: c.icon, at: [c.place.lat, c.place.lon]}));
-    texts.setGame([...gameBase, ...goal, ...teamTexts, ...things, ...people, ...(view?.zones || []).filter(z => z.title).map(z => ({kind: 'label', text: z.title, at: [z.place.lat, z.place.lon]})),
+    texts.setGame(mergeLabels([...gameBase, ...goal, ...teamTexts, ...things, ...people, ...(view?.zones || []).filter(z => z.title).map(z => ({kind: 'label', text: z.title, at: [z.place.lat, z.place.lon]})),
       ...list.filter(p => p.status !== 'done' && p.title)
-      .map(p => ({kind: 'label', text: p.title, at: [p.place.lat, p.place.lon]}))]);
+      .map(p => ({kind: 'label', text: p.title, at: [p.place.lat, p.place.lon]}))]));
   }
 
   apply();

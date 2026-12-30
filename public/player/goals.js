@@ -41,7 +41,7 @@ export function stepsOf(view, task) {
   const act = (view?.activities || []).find(a => a.id === task?.activity);
   const steps = act?.tasks || [];
   if (steps.length < 2) return null;
-  return {title: act.title, steps: steps.map(s => ({id: s.id, title: s.title, done: s.done, open: s.open, focus: s.id === task.id}))};
+  return {title: act.title, steps: steps.map(s => ({id: s.id, title: s.title, done: s.done, open: s.open, focus: s.id === task.id, result: s.result || null}))};
 }
 
 /** The last story line of the diary — what to show when nothing is open (a recap instead of «nothing to do»). */
