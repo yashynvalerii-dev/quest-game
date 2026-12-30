@@ -55,7 +55,9 @@ export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points
   'enableInvite', 'disableInvite', 'mapOff', 'mapOn', 'mapBasemaps', 'trailOff', 'trailOn', 'tabHint', 'zoneTitle', 'mapButtonOff', 'mapButtonOn', 'enableZone', 'disableZone', 'showZone', 'hideZone', 'fogOn', 'fogOff', 'fogReveal', 'fogKnown',
   'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'countOf', 'takeOf', 'sound', 'talk', 'navigate', 'navOff', 'distanceTo', 'showMates', 'allowPings', 'itemsIn', 'itemsOf', 'propNames', 'zones', 'characters', 'log', 'signal', 'playerName', 'playerTeam', 'error', 'minigame', 'stopMinigame', 'minigameOpen', 'completeTask', 'taskOpen', 'setProgress', 'setZoneState', 'zoneState', 'lockZone', 'unlockZone', 'zoneLocked', 'inHand']);
 
-const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'onStart' || name === 'onFinish'
+// onFinish(f) — any finish; onFinish("finishStep", f) — that finish only (an activity's own end). Before 2026-12-30
+// the step form registered the step's name as the handler: «__qgHandlers[N] is not a function» (scenarist's demo 19.12).
+const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'onStart'
   ? `function ${name}(f) { __qgOn('${type}', null, f); }`
   : name === 'onCommand' // the «step» of a command is «object>command»
     ? `function onCommand(o, c, f) { if (typeof o === 'function') { f = o; o = null; } else if (typeof c === 'function') { f = c; c = null; } __qgOn('${type}', o === null ? null : (c === null ? String(o) + '>' : String(o) + '>' + String(c)), f); }`
@@ -69,7 +71,7 @@ const PRELUDE = Object.entries(SCRIPT_EVENTS).map(([name, type]) => (name === 'o
   + '\nfunction __qgDel(t, k) { if (t && typeof t === "object") delete t[String(k)]; }'
   // «только чтение» (owner 2026-12-07, D-035): pure("price") — the function only reads, Ink may use it in text and labels
   + '\nfunction pure(name) { __qgMeta("pure", String(name)); }'
-  + '\nvar __qgHandlers = [];\nfunction __qgOn(type, step, f) { __qgHandlers.push(f); __qgMeta(type, step === null ? null : String(step)); }\n';
+  + '\nvar __qgHandlers = [];\nfunction __qgOn(type, step, f) { if (typeof f !== "function") throw new TypeError("on…(" + (step === null ? "" : JSON.stringify(String(step)) + ", ") + "…): the last argument must be a function"); __qgHandlers.push(f); __qgMeta(type, step === null ? null : String(step)); }\n';
 
 // the prelude's own functions (onStart…, __qg…) are not the scenarist's
 const PRELUDE_FUNCS = new Set([...PRELUDE.matchAll(/function (\w+)/g)].map(m => m[1]));
