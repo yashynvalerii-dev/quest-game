@@ -58,3 +58,9 @@ test('setStepResult marks the checklist line and leaves the technical state alon
   st = apply(q5, newGame(q5, 'p'), {type: 'start', at: T}).state;
   assert.equal(viewOf(q5, st).activities[0].tasks[0].result, null);
 });
+
+test('reports name tasks with story names, not raw tokens', async () => {
+  const {nameOf} = await import('../public/lab/notes.js');
+  let st = apply(q, newGame(q, 'p'), {type: 'start', at: T}).state;
+  assert.equal(nameOf(q, 't1', st), 'Дойти: Стоянка «Перевал-Ветер»');
+});
