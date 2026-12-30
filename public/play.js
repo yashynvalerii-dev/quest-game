@@ -11,9 +11,9 @@ import {createPlayerMap} from './player/map.js';
 import {invitesOf, badgeStep, EMPTY_BADGE, INVITE_VIBRATION} from './player/invites.js';
 import {hintStep, badgeBreath} from './player/hints.js';
 import {startCompass, compassHeading, onHeading} from './ui/compass.js';
-import {playSound, unlockOnTouch} from './ui/sounds.js';
+import {playSound, playUi, unlockOnTouch} from './ui/sounds.js';
 import {accepted, accept, AGREEMENT_BOXES} from './agreements.js';
-import {UI_SOUNDS, DETECTOR_SOUND, SENSOR_SOUND_FILES, sensorClickMs} from './engine/sounds.js';
+import {SENSOR_SOUND_FILES, sensorClickMs} from './engine/sounds.js';
 import {beepMs} from './engine/nav.js';
 import {PING_KINDS, PING_TTL_MS, PING_EVERY_MS, TEAMS, visibleMembers} from './party/team.js';
 import {distanceM} from './engine/v2.js';
@@ -227,7 +227,7 @@ export function playView(root, {leaflet, geoman = null}) {
     bootPending = Boolean(deviceOf(quest)); // D-103: the device switches on once per entry
     root.append(h('div', {class: 'play'}, h('div', {class: 'phone-frame play-frame'}, phone)));
     unlockOnTouch(phone);
-    phone.addEventListener('pointerdown', e => { if (e.target.closest?.('button, summary, .button')) playSound(UI_SOUNDS.press); }, {capture: true});
+    phone.addEventListener('pointerdown', e => { if (e.target.closest?.('button, summary, .button')) playUi('press'); }, {capture: true});
     startCompass();
     onHeading(() => { if (!document.hidden) paint(); });
     fieldStart();
@@ -325,7 +325,7 @@ export function playView(root, {leaflet, geoman = null}) {
     const kinds = notes.map(n => n.type === 'item-got' ? 'got' : n.type === 'item-lost' ? 'lost' : n.type === 'popup' ? 'popup' : n.type === 'asked' ? 'ask'
       : n.type === 'refused' && !['not-inside', 'finished'].includes(n.reason) ? 'refused' : null).filter(Boolean);
     const pick = ['refused', 'got', 'popup', 'ask', 'lost'].find(k => kinds.includes(k));
-    if (pick) playSound(UI_SOUNDS[pick]);
+    if (pick) playUi(pick);
   }
   // D-079: clicks of the sensor in hand — only while the game is on screen (foreground-only, D-078); the rate follows the
   // reading the engine gives (smoothstep of the distance), the same playSound as every interface sound
@@ -342,7 +342,7 @@ export function playView(root, {leaflet, geoman = null}) {
   function detector() {
     const nav = st ? viewOf(quest, st).nav : null;
     if (nav?.mode !== 'detector' || nav.distance === null) return;
-    if (performance.now() - lastBeep >= beepMs(nav.distance)) { lastBeep = performance.now(); playSound(DETECTOR_SOUND); }
+    if (performance.now() - lastBeep >= beepMs(nav.distance)) { lastBeep = performance.now(); playUi('detector'); }
   }
 
   // --- the team through the cloud ---------------------------------------------------------------------------------
@@ -360,7 +360,7 @@ export function playView(root, {leaflet, geoman = null}) {
       if (handled.has(id) || p.team !== me.team || Date.now() - p.t > PING_TTL_MS) continue;
       handled.add(id);
       const mine = p.by === uid;
-      if (!mine) playSound(UI_SOUNDS.ping);
+      if (!mine) playUi('ping');
       dispatch({type: 'ping', kind: p.kind, by: live.mem?.[p.by]?.name || '?', mine});
     }
   }

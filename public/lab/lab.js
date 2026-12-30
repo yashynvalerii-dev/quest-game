@@ -6,8 +6,7 @@
 import {skinOf, deviceOf} from '../player/skin.js';
 import {h} from '../ui/h.js';
 import {cacheQuestEmoji, ASSET_CACHE} from '../ui/emoji.js';
-import {playSound, unlockOnTouch, soundOn, setSoundOn, cacheSounds} from '../ui/sounds.js';
-import {UI_SOUNDS, DETECTOR_SOUND} from '../engine/sounds.js';
+import {playSound, playUi, unlockOnTouch, soundOn, setSoundOn, cacheSounds} from '../ui/sounds.js';
 import {beepMs} from '../engine/nav.js';
 import {newParty, addPing, seePing, unPing, pingsFor, visibleMembers, PING_KINDS, TEAMS} from '../party/team.js';
 import {t, hasKey} from '../i18n.js';
@@ -214,7 +213,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     party = r.party;
     journal(p, t('lab.log.ping', {kind: t(`play.ping.${kind}`), team: teamOf(p)}));
     for (const q of players.filter(x => teamOf(x) === teamOf(p))) {
-      if (q !== p && q === P()) playSound(UI_SOUNDS.ping);
+      if (q !== p && q === P()) playUi('ping');
       dispatch(q, {type: 'ping', kind, by: p.name, mine: q === p});
     }
     paint(true);
@@ -243,7 +242,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     const nav = viewOf(quest, p.state).nav;
     if (nav?.mode !== 'detector' || nav.distance === null) return;
     const gap = beepMs(nav.distance);
-    if (performance.now() - lastBeep >= gap) { lastBeep = performance.now(); playSound(DETECTOR_SOUND); }
+    if (performance.now() - lastBeep >= gap) { lastBeep = performance.now(); playUi('detector'); }
   }
   function tick() {
     detector();
@@ -510,7 +509,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
         h('aside', {class: 'lab-right'}, h('div', {class: 'phone-frame', 'data-skin': skinOf(quest)}, ui.phone), soundToggle(), motionNote(), ui.side, testsPanel())));
     // interface sounds (owner 2026-12-06): a press on the phone clicks; the first touch allows sound at all
     unlockOnTouch(ui.phone);
-    ui.phone.addEventListener('pointerdown', e => { if (e.target.closest?.('button, summary, .button')) playSound(UI_SOUNDS.press); }, {capture: true});
+    ui.phone.addEventListener('pointerdown', e => { if (e.target.closest?.('button, summary, .button')) playUi('press'); }, {capture: true});
   }
   // D-067 (owner 2026-12-13): the system or the browser asks for less motion → the phone's marks stand still; say so
   // here, so a still dot is not taken for a bug. Shown only in that mode, follows the setting live.
@@ -536,7 +535,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     const kinds = notes.map(n => n.type === 'item-got' ? 'got' : n.type === 'item-lost' ? 'lost' : n.type === 'popup' ? 'popup' : n.type === 'asked' ? 'ask'
       : n.type === 'refused' && !['not-inside', 'finished'].includes(n.reason) ? 'refused' : null).filter(Boolean);
     const pick = ["refused", "got", "popup", "ask", "lost"].find(k => kinds.includes(k));
-    if (pick) playSound(UI_SOUNDS[pick]);
+    if (pick) playUi(pick);
   }
 
   function paint(force = false) {

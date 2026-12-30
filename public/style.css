@@ -1162,3 +1162,8 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .ph-status .ph-online, .ph-status .ph-offline { white-space: nowrap; }
 .ph-status .ph-version { grid-column: 1 / -1; grid-row: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .ph-status .ph-help-q { grid-column: 2; grid-row: 1; }
+
+/* D-107: the player's own sounds in the gear */
+.pmap-sound small { color: var(--ph-muted, #5b6b63); overflow-wrap: anywhere; }
+.pmap-sound .pmap-sound-err { display: block; color: var(--ph-bad, #b3261e); margin-top: 2px; }
+.pmap-hint { margin: 2px 0 6px; font-size: 12px; color: var(--ph-muted, #5b6b63); }

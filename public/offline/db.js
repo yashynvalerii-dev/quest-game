@@ -2,8 +2,8 @@
 // game needs without a connection: the game pack (quest + area) now, the player's game state with the real player
 // (Э3). Without IndexedDB (old browser, private mode, tests) it falls back to memory — the game still runs.
 const DB = 'QuestGameDB';
-const VERSION = 1;
-const STORES = ['packs', 'games'];
+const VERSION = 2; // 2: 'sounds' — the player's own notification sounds (D-107)
+const STORES = ['packs', 'games', 'sounds'];
 
 function request(r) {
   return new Promise((resolve, reject) => { r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error); });
@@ -29,7 +29,7 @@ function open(idb) {
   }));
 }
 
-/** store name: 'packs' | 'games'. idb is injectable for tests. */
+/** store name: 'packs' | 'games' | 'sounds'. idb is injectable for tests. */
 export function openStore(name, {idb = globalThis.indexedDB} = {}) {
   if (!STORES.includes(name)) throw new Error(`unknown store ${name}`);
   if (!idb) return memoryStore();

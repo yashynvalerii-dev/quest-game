@@ -10,7 +10,7 @@ import {HINT_TABS} from './hints.js';
 /** The tabs of the player's screen (screen.js shows the ones the game needs). */
 export const PLAYER_TABS = Object.freeze(['now', ...HINT_TABS]);
 /** Settings of the gear that the player meets (the buttons' switches are the map buttons' own topics). */
-const GEAR = Object.keys(MAP_DEFAULTS).filter(k => k !== 'buttons');
+const GEAR = [...Object.keys(MAP_DEFAULTS).filter(k => k !== 'buttons'), 'sounds']; // D-107: «Звуки» live on the phone, not in the map settings
 
 export const HELP_SECTIONS = Object.freeze([
   {id: 'start', topics: ['start.join', 'start.gps', 'start.screen']},
