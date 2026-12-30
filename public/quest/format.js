@@ -499,7 +499,7 @@ const okSensor = v => isObj(v) && typeof v.tag === 'string' && v.tag.trim() && v
 
 // Zones (K3, docs/SCENARIO_LANGUAGE.md §13): a named place on the map with no task — a circle or an object's contour
 // (the same place record as a task's, so the same arrival rules and drawing), as Wherigo Zone / GDevelop regions.
-export const ZONE_DEFAULTS = Object.freeze({radiusM: 50, playerRadiusM: 10, exitBufferPct: 15});
+export const ZONE_DEFAULTS = Object.freeze({radiusM: 50, playerRadiusM: 15, exitBufferPct: 15}); // D-097: 10 → 15 m after the field («под стенку впритык»)
 // Mini-games of the quest (D-050): settings by id — kind, difficulty, title, rules, colours; the logic calls them by id.
 function checkMinigames(quest, err) {
   if (quest.minigames === undefined) return;
