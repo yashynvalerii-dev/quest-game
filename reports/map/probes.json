@@ -205,7 +205,7 @@
     "players": "Игрок 1 · A\nДве тропы\n10",
     "pmap": {
       "normal": {
-        "street": 2,
+        "street": 3,
         "place": 4
       },
       "me": 1,
