@@ -1,6 +1,8 @@
 // Plays the interface sounds (public/engine/sounds.js) with Web Audio: decoded once, short, no delay. A phone lets a
 // page sound only after a touch — the first press unlocks it. The player can switch sounds off (stored on the device).
 import {SOUNDS} from '../engine/sounds.js';
+import {loadPrefs, modeOf, MY_SOUND_DEFAULT, VIBRATE_EVENTS} from '../player/my-sounds.js';
+import {openStore} from '../offline/db.js';
 
 const KEY = 'qg.sound';
 let ctx = null;
@@ -36,6 +38,46 @@ export async function playSound(name, {force = false} = {}) {
   src.connect(a.destination);
   src.start();
   return true;
+}
+
+// D-107: interface events through the player's own choice (player/my-sounds.js) — the standard sound, his file, silence
+const fileBuffers = new Map();
+let soundStore = null;
+const store = async () => (soundStore ??= openStore('sounds'));
+
+/** Decode audio bytes with the page's audio context (to check a picked file's length and to play it). */
+export async function decodeSound(bytes) {
+  const a = audio();
+  if (!a) throw new Error('no audio');
+  return a.decodeAudioData(bytes.slice(0));
+}
+/** Keep / forget the player's file for an event (bytes as an ArrayBuffer). */
+export async function saveMySound(event, {name, type, bytes}) {
+  await (await store()).set(event, {name, type, bytes});
+  fileBuffers.delete(event);
+}
+export async function dropMySound(event) {
+  await (await store()).del(event);
+  fileBuffers.delete(event);
+}
+async function fileBuffer(event) {
+  if (!fileBuffers.has(event)) {
+    fileBuffers.set(event, store().then(s => s.get(event)).then(r => (r?.bytes ? decodeSound(r.bytes) : null)).catch(() => { fileBuffers.delete(event); return null; }));
+  }
+  return fileBuffers.get(event);
+}
+
+/** Play an interface event (popup, ask, got, lost, refused, ping, detector, press) as the player set it. */
+export async function playUi(event, {force = false} = {}) {
+  const prefs = loadPrefs();
+  if (prefs.vibrate && VIBRATE_EVENTS.includes(event) && !force) try { globalThis.navigator?.vibrate?.(80); } catch { /* not every browser */ }
+  const mode = modeOf(prefs, event);
+  if (mode === 'off' || (!force && !soundOn())) return false;
+  if (mode === 'file') {
+    const a = audio(), b = a ? await fileBuffer(event) : null;
+    if (b) { const src = a.createBufferSource(); src.buffer = b; src.connect(a.destination); src.start(); return true; }
+  }
+  return playSound(MY_SOUND_DEFAULT[event], {force});
 }
 
 /** The first touch anywhere allows sound on a phone (browser rule) and warms the press sound. */

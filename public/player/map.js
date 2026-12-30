@@ -19,6 +19,7 @@ import {spotsOf} from './invites.js';
 import {goalsOf} from './goals.js';
 import {goalDistance} from '../engine/nav.js';
 import {attachMarks} from './marks-host.js';
+import {soundRows} from './my-sounds-panel.js';
 
 const COLOR = {active: '#e67700', other: '#d9a066', done: '#868e96'};
 const CHAR_COLOUR = '#a61e4d'; // as the lab draws characters
@@ -207,6 +208,8 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
       choice(t('pmap.size'), Object.keys(SIZES).map(k => [k, t(`pmap.size.${k}`)]), settings.size, k => change({size: k})),
       choice(t('pmap.dir'), ME_DIRS.map(k => [k, t(`pmap.dir.${k}`)]), settings.dir, k => change({dir: k})),
       choice(t('pmap.colour'), Object.keys(ME_COLOURS).map(k => [k, t(`pmap.colour.${k}`)]), settings.colour, k => change({colour: k})),
+      // D-107: the player's own notification sounds and vibration (kept on this phone)
+      ...soundRows({check, head, redraw: renderPanel}),
       ...(trailAllowed() ? [
         head(t('pmap.h.trail')),
         check(tr.on, t('pmap.trail'), v => setTrail({on: v}), trailShown() ? t('pmap.trail-hint') : t('pmap.trail-hidden')),
