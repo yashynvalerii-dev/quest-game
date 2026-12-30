@@ -101,7 +101,7 @@ test('service worker: in a game the app comes from the cache and a new version w
   const self = {addEventListener: (n, f) => { listeners[n] = f; }, skipWaiting: async () => { skipped++; }, clients: {claim: async () => {}}, location: {origin: 'https://site'}};
   const caches = {open, keys: async () => [...stores.keys()], delete: async n => stores.delete(n)};
   let network = 0;
-  const ctx = {self, caches, Response, Request: class { constructor(u) { this.url = u; } }, URL, Date, JSON, Number, Boolean,
+  const ctx = {self, caches, Response, Request: class { constructor(u) { this.url = u; } }, URL, Date, JSON, Number, Boolean, setTimeout, Promise,
     fetch: async () => { network++; return new Response('fresh'); }};
   vm.runInNewContext(src, ctx);
   const wait = async ev => { await ev.p; };
@@ -123,4 +123,30 @@ test('service worker: in a game the app comes from the cache and a new version w
   for (const n of ['quest-game-b0001', 'quest-game-areas', 'quest-game-flags']) await open(n);
   ev = event(); listeners.activate(ev); await wait(ev);
   assert.ok(!stores.has('quest-game-b0001') && stores.has('quest-game-areas') && stores.has('quest-game-flags'));
+});
+
+test('service worker: a slow network gives the cached app after the wait, a CDN library comes from its cache', async () => {
+  const src = readFileSync(new URL('../public/service-worker.js', import.meta.url), 'utf8').replace('const NETWORK_WAIT_MS = 3000;', 'const NETWORK_WAIT_MS = 20;');
+  const stores = new Map();
+  const open = async name => {
+    if (!stores.has(name)) stores.set(name, new Map());
+    const m = stores.get(name);
+    const k = r => (typeof r === 'string' ? r : r.url);
+    return {match: async r => m.get(k(r))?.clone(), put: async (r, res) => { m.set(k(r), res); }, addAll: async () => {}};
+  };
+  const listeners = {};
+  const self = {addEventListener: (n, f) => { listeners[n] = f; }, skipWaiting: async () => {}, clients: {claim: async () => {}}, location: {origin: 'https://site'}};
+  let calls = 0;
+  const ctx = {self, caches: {open, keys: async () => [...stores.keys()], delete: async n => stores.delete(n)}, Response, URL, Date, JSON, Number, Boolean, setTimeout, Promise,
+    fetch: async () => { calls++; return new Promise(r => setTimeout(() => r(new Response('slow')), 200)); }};
+  vm.runInNewContext(src, ctx);
+  const cacheName = src.match(/const CACHE_NAME = '([^']+)'/)[1];
+  (await open(cacheName)).put('https://site/app.js', new Response('cached'));
+  const ev = {respondWith: p => { ev.p = p; }, request: {method: 'GET', url: 'https://site/app.js', mode: 'cors'}};
+  listeners.fetch(ev);
+  assert.equal(await (await ev.p).text(), 'cached', 'no endless wait in the forest');
+  (await open('quest-game-libs')).put('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', new Response('lib'));
+  const lib = {respondWith: p => { lib.p = p; }, request: {method: 'GET', url: 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', mode: 'no-cors'}};
+  calls = 0; listeners.fetch(lib);
+  assert.equal(await (await lib.p).text(), 'lib'); assert.equal(calls, 0);
 });
