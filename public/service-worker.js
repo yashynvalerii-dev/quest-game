@@ -2,7 +2,7 @@
 // Network-first keeps every phone on the newest build; Firebase reserved paths (/__/) always go to the network.
 // During a game (Э2 step 4, public/offline/update.js) the app comes from the cache and a new version waits until
 // the game ends: the page sends {type: 'qg-game', until}; the mark lives in the 'quest-game-flags' cache.
-const CACHE_NAME = 'quest-game-b0189';
+const CACHE_NAME = 'quest-game-b0190';
 const APP_SHELL = [
   '/', '/index.html', '/style.css', '/app.js', '/version.js', '/i18n.js', '/locales/ru.js',
   '/organizer.js', '/constructor.js', '/cloud.js', '/diagnostics.js', '/quest/format.js', '/quest/edit.js', '/quest/nodered.js', '/quest/store.js', '/quest/remove.js',
@@ -19,6 +19,14 @@ const APP_SHELL = [
 
 const FLAGS = 'quest-game-flags';
 const ASSETS = 'quest-game-assets'; // = public/ui/emoji.js ASSET_CACHE
+// Libraries from CDNs by exact version (Leaflet, Geoman, Firebase SDK, QR, Blockly): the URL never changes its content,
+// so the cache first, kept across app updates (Workbox CacheFirst for versioned CDN files). Without it a reload in the
+// forest had the page from the cache but no map and no sign-in (field test 2026-12-30).
+const LIBS = 'quest-game-libs';
+const LIB_PREFIXES = ['https://unpkg.com/', 'https://www.gstatic.com/firebasejs/', 'https://cdn.jsdelivr.net/npm/'];
+const isLib = href => LIB_PREFIXES.some(p => href.startsWith(p)) && /@?\d+\.\d+\.\d+/.test(href);
+// Workbox NetworkFirst with networkTimeoutSeconds: in a weak network the app opens from the cache after this wait
+const NETWORK_WAIT_MS = 3000;
 const MARK = '/__qg/game-mark';
 const markActive = (mark, now) => Boolean(mark && Number(mark.until) > now); // = public/offline/update.js
 async function gameMark() {
@@ -63,7 +71,19 @@ function cacheKey(request, url) {
 self.addEventListener('fetch', event => {
   const request = event.request;
   const url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+  if (request.method !== 'GET') return;
+  if (url.origin !== self.location.origin) {
+    if (!isLib(request.url)) return;
+    event.respondWith((async () => {
+      const cache = await caches.open(LIBS);
+      const cached = await cache.match(request.url);
+      if (cached) return cached;
+      const response = await fetch(request);
+      if (response.ok || response.type === 'opaque') cache.put(request.url, response.clone());
+      return response;
+    })());
+    return;
+  }
   if (url.pathname.startsWith('/__/') || url.pathname.startsWith('/downloads/')) return; // files to save, not the app
   // pictures of the free library (Fluent Emoji): they never change — the cache first, kept across app updates
   if (url.pathname.startsWith('/assets/')) {
@@ -86,14 +106,15 @@ self.addEventListener('fetch', event => {
       const cached = await cache.match(key);
       if (cached) return cached;
     }
-    try {
-      const response = await fetch(request, {cache: 'no-store'});
+    const network = fetch(request, {cache: 'no-store'}).then(response => {
       if (response.ok) cache.put(key, response.clone());
       return response;
-    } catch (error) {
-      const cached = await cache.match(key);
-      if (cached) return cached;
-      throw error;
-    }
+    });
+    network.catch(() => {}); // a lost race is not an error
+    const cached = await cache.match(key);
+    if (!cached) return network;
+    // the network if it answers within NETWORK_WAIT_MS, else the cached copy (the fetch still refreshes the cache)
+    const late = new Promise(resolve => setTimeout(() => resolve(null), NETWORK_WAIT_MS));
+    try { return (await Promise.race([network, late])) || cached; } catch { return cached; }
   })());
 });
