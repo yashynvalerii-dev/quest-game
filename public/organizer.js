@@ -5,6 +5,7 @@ import {sharedCloud} from './cloud.js';
 import {record, errorData} from './diagnostics.js';
 import {createQuest} from './quest/edit.js';
 import {openImport} from './import.js';
+import {openCatalog} from './catalog.js';
 import {removeQuest, canDelete} from './quest/remove.js';
 import {renderPlan} from './plan.js';
 
@@ -18,6 +19,7 @@ export function organizerView(root, {createCloudImpl = sharedCloud, online = () 
     list: root.querySelector('[data-org="list"]'),
     create: root.querySelector('[data-org="create"]'),
     import: root.querySelector('[data-org="import"]'),
+    catalog: root.querySelector('[data-org="catalog"]'),
   };
   const planList = root.querySelector('[data-org="plan"]');
   if (planList) renderPlan(planList);
@@ -142,6 +144,9 @@ export function organizerView(root, {createCloudImpl = sharedCloud, online = () 
     } catch (error) { fail('quests.create', error); } finally { el.create.disabled = false; }
   });
 
+  el.catalog?.addEventListener('click', () => {
+    if (cloud && state === 'organizer') openCatalog({cloud, onSaved: id => { location.hash = `#edit/${id}`; }});
+  });
   el.import?.addEventListener('click', () => {
     if (cloud && state === 'organizer') openImport({cloud, onSaved: id => { location.hash = `#edit/${id}`; }});
   });

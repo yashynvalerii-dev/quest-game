@@ -1173,3 +1173,22 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .pmap-sound small { color: var(--ph-muted, #5b6b63); overflow-wrap: anywhere; }
 .pmap-sound .pmap-sound-err { display: block; color: var(--ph-bad, #b3261e); margin-top: 2px; }
 .pmap-hint { margin: 2px 0 6px; font-size: 12px; color: var(--ph-muted, #5b6b63); }
+
+/* «📚 Каталог сценариев» (owner 2026-12-30) */
+.cat .cat-search { width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit; margin: 4px 0 8px; }
+.cat-filters { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 6px; }
+.cat-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.cat-chips .button { padding: 4px 10px; min-height: 32px; }
+.cat-chips .button.is-on { background: var(--accent, #2f7d4f); color: #fff; }
+.cat-area { padding: 6px; font: inherit; }
+.cat-list { display: grid; gap: 8px; max-height: 60vh; overflow: auto; }
+.cat-card { display: flex; gap: 10px; padding: 10px; border: 1px solid rgba(255,255,255,.15); border-radius: 10px; background: rgba(255,255,255,.04); }
+.cat-icon { font-size: 30px; line-height: 1; flex: none; width: 40px; text-align: center; }
+.cat-body { min-width: 0; flex: 1; }
+.cat-body h3 { margin: 0 0 2px; font-size: 16px; }
+.cat-body h3 small { font-weight: 400; opacity: .7; }
+.cat-meta { margin: 0; font-size: 12px; opacity: .75; }
+.cat-desc { margin: 4px 0 6px; font-size: 14px; }
+.cat-card .actions { display: flex; gap: 8px; align-items: center; }
+.cat-mine.is-update { color: #f5e3b8; font-weight: 700; }
+.cat-mine.is-have { color: #b9f0cd; }
