@@ -195,7 +195,7 @@
   },
   "editor": {
     "codeChars": 267,
-    "blocks": 205,
+    "blocks": 207,
     "playing": "#lab",
     "findings": []
   },
@@ -205,7 +205,7 @@
     "players": "Игрок 1 · A\nДве тропы\n10",
     "pmap": {
       "normal": {
-        "street": 3,
+        "street": 2,
         "place": 4
       },
       "me": 1,
