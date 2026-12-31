@@ -96,6 +96,7 @@ export function apply(quest, prev, event) {
   quest = upgraded(quest); // a quest saved before activities plays as a world with one activity
   const st = structuredClone(prev);
   const notes = [];
+  let inDialog = false, handOff = null; // showOnMap: only from a dialogue — the player chose that answer
   const talksLater = []; // talk() from the script starts after the handlers (their memory is saved first)
   let speaker = null; // D-056: the character whose button the running handler answers (ask() names it)
   let source = 'script'; // D-065: whose map restriction a command sets — a zone's entry/exit handler, else the script
@@ -534,6 +535,8 @@ export function apply(quest, prev, event) {
       }
       diary('talk', null, st.talk.choices[i], {char: st.talk.char, me: true});
       talkStep(st.talk.char, d => d.choose(i));
+      // owner 2026-12-31 (D-112): the last answer with nothing said after it closes the talk — no «Закончить разговор»
+      if (st.talk?.ended && !st.talk.lines.length) { const char = st.talk.char; delete st.talk; note({type: 'dialog-ended', node: char}); }
       break;
     }
     // a teammate's (or own) ping reached this phone (stage 5a): the scenario hears it — onPing(kind, function (who) {…})
@@ -557,6 +560,12 @@ export function apply(quest, prev, event) {
       const save = String(event.save ?? '');
       if (!m || m.name !== String(event.name ?? '') || save.length > MINIGAME_LIMITS.save) { refuse('no-minigame'); break; }
       m.save = save;
+      break;
+    }
+    // «Показать на карте» from a dialogue was done: the phone opened the map on the place
+    case 'map-ask-done': {
+      if (!st.mapAsk) { refuse('no-map-ask'); break; }
+      delete st.mapAsk;
       break;
     }
     case 'talk-close': {
@@ -791,6 +800,8 @@ export function apply(quest, prev, event) {
     let own = null;
     const mem = {load: () => st.mem ?? {}, save: m => { if (Object.keys(m).length) st.mem = m; else delete st.mem; }};
     const tx = begin(); // one step of a talk is one transaction (D-034)
+    const miniBefore = st.mini;
+    handOff = null; inDialog = true;
     try {
       const d = openDialog(c.dialog, {saved: st.talks?.[char] ?? null, seed: (st.seed ?? 1) + (st.rand ?? 0), functions: scriptFunctions(code),
         call: (name, args) => {
@@ -803,6 +814,12 @@ export function apply(quest, prev, event) {
       (st.talks ??= {})[char] = r.state;
       for (const l of r.lines) diary('talk', null, l, {char});
       st.talk = {char, lines: r.lines, choices: r.choices, ended: !r.choices.length, ...(st.talk?.char === char && st.talk.local ? {local: true} : {})};
+      // the talk hands the screen to the game (owner 2026-12-31, D-112; Ink + game commands as in inkle's Unity games):
+      // showOnMap — the talk closes, the map opens on the place; a mini-game started here — the talk closes, the puzzle opens
+      if (handOff || (st.mini && st.mini !== miniBefore)) {
+        if (handOff) st.mapAsk = {id: handOff, at};
+        delete st.talk; note({type: 'dialog-ended', node: char});
+      }
     } catch (e) {
       rollback(tx); // nothing of this step stays: no price taken, no thing given
       delete st.talk;
@@ -811,12 +828,18 @@ export function apply(quest, prev, event) {
       note(inText
         ? {type: 'script-error', reason: 'dialog/action-in-text', message: `${char}: ${inText[1]}() is called inside text or an answer label — only functions that only read may be there (pure("${inText[1]}")), an action goes on its own line «~ ${inText[1]}(…)»`}
         : {type: 'script-error', reason: e?.code || 'dialog/run', message: `${char}: ${String(e?.message || e).slice(0, 300)}`});
-    }
+    } finally { inDialog = false; handOff = null; }
   }
 
   // the game's functions — for the scenario script and for Ink dialogues (the same API)
   function gameApi() {
     const api = {
+      showOnMap: where => {
+        const w = String(where ?? '');
+        if (!inDialog) throw new Error('showOnMap: only in a dialogue (~ showOnMap("id")); a message shows a place with popup(…, {map: "id"})');
+        if (!(quest.zones || []).some(z => z.id === w) && !characterOf(quest, w)) throw new Error(`showOnMap: no zone or character «${w}»`);
+        handOff = w;
+      },
       get: name => st.vars[String(name)] ?? null,
       set: (name, value) => { st.vars[String(name)] = value ?? null; },
       add: (name, n) => { st.vars[String(name)] = Number(st.vars[String(name)] ?? 0) + (Number(n) || 0); },
@@ -1597,6 +1620,7 @@ export function viewOf(quest, st) {
     // team (stage 5a): the scenario's choice — whom to show, may the team ping
     party: {mates: st.party?.mates ?? 'team', pings: st.party?.pings ?? true},
     // an Ink dialogue on the screen: the character, its lines, the player's answers (or «Закончить»)
+    mapAsk: st.mapAsk && !st.ended ? st.mapAsk.id : null,
     talk: st.ended || !st.talk ? null : (() => { const c = characterOf(quest, st.talk.char) || {};
       return {char: st.talk.char, title: c.title || st.talk.char, icon: c.icon || '🧑', lines: st.talk.lines, choices: st.talk.choices, ended: st.talk.ended}; })(),
     // «сообщение на экране»: the queue, oldest first (the screen shows the first one)

@@ -80,7 +80,8 @@ export function renderPlayerScreen(root, opts) {
   const nav = navBar(view.nav, opts.heading ?? null);
   const team = teamBar(opts.team, tab, opts.mapTools);
   // a message first; otherwise an open talk with a character (Ink) — both over any tab
-  const popup = popupView(view, ev => opts.onAction?.(ev), opts.now, opts.onShowOnMap || null) || talkView(view, ev => opts.onAction?.(ev));
+  // a message never covers a talk: it waits for the talk's end (owner 2026-12-31, D-112)
+  const popup = talkView(view, ev => opts.onAction?.(ev)) || popupView(view, ev => opts.onAction?.(ev), opts.now, opts.onShowOnMap || null);
   // a question waits while the player looks at the map: a strip with «Ответить» → «Сейчас» (never switched by itself)
   const asking = tab === 'map' ? askStrip(view, opts) : null;
   if (tab === 'map' && opts.mapHost && prevBody?.dataset.tab === 'map' && prevBody.contains(opts.mapHost)) {

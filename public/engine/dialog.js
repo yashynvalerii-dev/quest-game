@@ -8,7 +8,7 @@ import {Compiler, Story} from '../vendor/inkjs/ink-full.js';
 export const TALK = 'talk';
 export const DIALOG_LIMIT = 20000;
 /** Game functions a dialogue may call (the same as in the blocks). */
-export const DIALOG_API = Object.freeze(['has', 'give', 'take', 'get', 'set', 'add', 'sound', 'countOf', 'takeOf', 'points', 'spawn', 'playerName', 'playerTeam', 'taskOpen', 'zoneState', 'zoneLocked', 'setZoneState']);
+export const DIALOG_API = Object.freeze(['has', 'give', 'take', 'get', 'set', 'add', 'sound', 'countOf', 'takeOf', 'points', 'spawn', 'playerName', 'playerTeam', 'taskOpen', 'zoneState', 'zoneLocked', 'setZoneState', 'showOnMap']);
 const ARITY = {set: 'a, b', add: 'a, b', takeOf: 'a, b', points: 'a, b', spawn: 'a, b', playerName: '', playerTeam: '', setZoneState: 'a, b'};
 const ENTRY = '__talk'; // every talk starts at the top of the text
 const MAX_LINES = 60;

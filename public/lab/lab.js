@@ -626,6 +626,8 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     if (!p) { ui.phone.textContent = ''; return; }
     // D-055: the invitations of this player — a counter on «Сейчас»; a new one buzzes (here: a line in the journal)
     const pv = viewOf(quest, p.state);
+    // «Показать на карте» from a dialogue (D-112): the phone's map opens on the place, once
+    if (pv.mapAsk) { labMapAsk = pv.mapAsk; phoneTab = 'map'; dispatch(p, {type: 'map-ask-done'}); return; }
     // D-067: the tab the scenario points at is open now — its dot goes (the dispatch paints again)
     if (pv.tabHints.includes(phoneTab)) { dispatch(p, {type: 'tab-seen', tab: phoneTab}); return; }
     const hs = hintStep(p.hint ?? null, pv.tabHints, Date.now(), pv.tabHintIds); // real time: the glow is a CSS animation
