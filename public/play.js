@@ -38,6 +38,7 @@ export function playView(root, {leaflet, geoman = null}) {
   let code = null, cloud = null, meta = null, quest = null, me = null, st = null, fix = null, tab = 'now', badge = EMPTY_BADGE, hint = null, breath = null; // hint, breath: D-067 (null — a fresh screen: no glow for the save's dots)
   let live = {mem: {}, pos: {}, ping: {}, seen: {}}, stopWatch = null, watchId = null, timer = null, lastSent = null, lastPing = -Infinity, lastBeep = 0;
   let pmap = null;
+  let mapAsk = null; // «Показать на карте»: the place to frame once the map is drawn
   let bootPending = false; // D-103: the device's start screen is owed on the first paint of a game
   // Developer mode (owner 2026-12-16, public/player/devwalk.js): the organizer walks a virtual figure at home in the
   // real player screens. Only for the organizer account; off by default and after «Начать заново»; marked in the report.
@@ -425,12 +426,13 @@ export function playView(root, {leaflet, geoman = null}) {
     renderPlayerScreen(phone, {view, diary: st.diary, scenarioRev: publish?.rev, device: deviceOf(quest), now: Date.now(), online: navigator.onLine, queued: 0, tab, onTab: k => { tab = k; paint(); },
       badges: {now: inv.count}, unseen: inv.state.unseen, hints: view.tabHints, hintStyles: view.tabHintStyles, glow: hs.glow, hintAge: hs.age,
       badgeAge: breath.since != null ? {now: Date.now() - breath.since} : {},
-      onAction: ev => dispatch(ev), onRedraw: () => paint(), mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools, field: field ? fieldTools : null,
+      onAction: ev => dispatch(ev), onRedraw: () => paint(), onShowOnMap: id => { mapAsk = id; tab = 'map'; paint(); }, mapHost: leaflet ? mapHost : null, heading: compassHeading(), team, mapTools, field: field ? fieldTools : null,
       onMapShown: async () => {
-        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapArea, {objects: null, quest, onFollow: () => paint(), onSettings: () => { syncWake(); paint(); }, onOpenNow: sp => { const ev = tapAction(sp, viewOf(quest, st)); if (ev) { tab = 'now'; dispatch(ev); return; } tab = 'now'; paint(); }, marksTool: geoman, onMarks: () => paint(),
+        if (!pmap) { const L = await leaflet(); pmap = createPlayerMap(L, mapArea, {objects: null, quest, onFollow: () => paint(), onSettings: () => { syncWake(); paint(); }, onOpenNow: sp => { const ev = tapAction(sp, viewOf(quest, st)); if (ev) { dispatch(ev); return; } tab = 'now'; paint(); }, marksTool: geoman, onMarks: () => paint(),
           onLongPress: p => { if (dev) { dev.moveTo(p); devSave(); devStep(); } }}); } // as in the lab: long press = teleport
         pmap.resize();
         pmap.update({view, state: st, gps: fix, dir: dev ? dev.state().heading : compassHeading() ?? 0, team});
+        if (mapAsk) { pmap.show(mapAsk); mapAsk = null; }
       }});
     if (tab === 'map' && pmap) pmap.update({view, state: st, gps: fix, dir: dev ? dev.state().heading : compassHeading() ?? 0, team});
   }

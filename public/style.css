@@ -1196,3 +1196,4 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .cat-card .actions { display: flex; gap: 8px; align-items: center; }
 .cat-mine.is-update { color: #f5e3b8; font-weight: 700; }
 .cat-mine.is-have { color: #b9f0cd; }
+.ph-popup-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }

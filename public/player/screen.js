@@ -80,7 +80,7 @@ export function renderPlayerScreen(root, opts) {
   const nav = navBar(view.nav, opts.heading ?? null);
   const team = teamBar(opts.team, tab, opts.mapTools);
   // a message first; otherwise an open talk with a character (Ink) — both over any tab
-  const popup = popupView(view, ev => opts.onAction?.(ev), opts.now) || talkView(view, ev => opts.onAction?.(ev));
+  const popup = popupView(view, ev => opts.onAction?.(ev), opts.now, opts.onShowOnMap || null) || talkView(view, ev => opts.onAction?.(ev));
   // a question waits while the player looks at the map: a strip with «Ответить» → «Сейчас» (never switched by itself)
   const asking = tab === 'map' ? askStrip(view, opts) : null;
   if (tab === 'map' && opts.mapHost && prevBody?.dataset.tab === 'map' && prevBody.contains(opts.mapHost)) {
@@ -212,7 +212,7 @@ function tabBadge(n, age) {
 }
 
 /** «Сообщение на экране»: the first message of the queue over any tab; OK (or × for a timed one) closes it. */
-function popupView(view, act, now) {
+function popupView(view, act, now, showOnMap = null) {
   const m = view.popups?.[0];
   if (!m) return null;
   const left = m.timed && Number.isFinite(now) ? Math.max(0, Math.ceil((m.until - now) / 1000)) : null;
@@ -224,7 +224,10 @@ function popupView(view, act, now) {
       h('div', {class: 'ph-popup-foot'},
         view.popups.length > 1 ? h('small', {}, t('play.popup.more', view.popups.length - 1)) : h('span'),
         left !== null ? h('small', {}, t('play.popup.left', left)) : null,
-        h('button', {type: 'button', class: 'button primary', onclick: () => act({type: 'close-popup', name: m.name})}, m.timed ? '×' : t('play.popup.ok')))));
+        m.map && showOnMap ? h('span', {class: 'ph-popup-actions'},
+          h('button', {type: 'button', class: 'button', onclick: () => act({type: 'close-popup', name: m.name})}, t('play.popup.ok')),
+          h('button', {type: 'button', class: 'button primary', onclick: () => { act({type: 'close-popup', name: m.name}); showOnMap(m.map); }}, t('play.popup.map')))
+          : h('button', {type: 'button', class: 'button primary', onclick: () => act({type: 'close-popup', name: m.name})}, m.timed ? '×' : t('play.popup.ok')))));
 }
 
 /**
