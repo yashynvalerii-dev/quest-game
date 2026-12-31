@@ -3,7 +3,7 @@
 // The same module draws the phone in the lab and (Э3) the real player's screen; it only reads the engine's view
 // (public/engine/game.js viewOf) and reports actions — it never changes the game itself.
 import {h} from '../ui/h.js';
-import {badgeText, waitingQuestions} from './invites.js';
+import {badgeText, quickAnswers, waitingQuestions} from './invites.js';
 import {goalsOf, stepsOf, knownDistance, recapOf} from './goals.js';
 import {pic, withPic} from '../ui/emoji.js';
 import {t} from '../i18n.js';
@@ -187,9 +187,12 @@ function askStrip(view, opts) {
   // Russian plural by the CLDR rule (2–4 «вопроса», 5+ «вопросов», but 11–14 «вопросов»)
   const n = list.length, few = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
   const words = n > 1 ? t(few ? 'play.askbar.few' : 'play.askbar.many', n) : (q.text.length > 90 ? `${q.text.slice(0, 88).trimEnd()}…` : q.text);
-  return h('div', {class: 'ph-askbar', role: 'status'},
+  const quick = quickAnswers(list);
+  return h('div', {class: `ph-askbar${quick ? ' is-quick' : ''}`, role: 'status'},
     h('span', {class: 'ph-askbar-text'}, list.length === 1 && q.from ? [withPic(q.from.icon, q.from.title), ': '] : '❓ ', words),
-    h('button', {type: 'button', class: 'button primary', onclick: () => opts.onTab?.('now')}, (list.length === 1 && q.button) || t('play.askbar.answer')));
+    quick ? h('span', {class: 'ph-askbar-answers'}, quick.map(a => h('button', {type: 'button', class: 'button primary',
+      onclick: () => opts.onAction?.({type: 'answer', ask: q.id, option: a.option})}, a.label)))
+      : h('button', {type: 'button', class: 'button primary', onclick: () => opts.onTab?.('now')}, (list.length === 1 && q.button) || t('play.askbar.answer')));
 }
 
 /**
