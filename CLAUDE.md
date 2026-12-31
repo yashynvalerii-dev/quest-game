@@ -44,6 +44,12 @@ Node-RED prototype log: `docs/NODE_RED_EXPERIMENT.md`.
 After every key update prepare clear demo examples of the new features, so the owner and the scenarist can learn them
 (industry: sample projects of Unity / Godot / GDevelop, «What's new» tours).
 
+## Strict, laconic player interface (owner rule, 2026-12-31, D-112)
+Never tire the player: no extra confirmations, tab jumps or duplicate elements (two labels, two reactions, an extra screen).
+The action happens where the player is (tap «нажми» → talk; «Ответить» → the question over the map). Every new feature —
+the fewest steps; any clutter found → the «Мелочи» list and cleaned; every D-028 audit has the item «extra steps and UI
+elements» (Nielsen's heuristics, Krug's «Don't make me think»).
+
 ## Reuse before inventing (owner principle, 2026-11-30)
 Before building anything of our own, look for a ready, proven, **free** solution (library, plugin, standard, concept of
 mature tools — Wherigo, GDevelop, MakeCode, Blockly, Leaflet plugins…) and adapt it. Free licences only (MIT, BSD,
