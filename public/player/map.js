@@ -433,6 +433,15 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
       map.fitBounds(L.latLngBounds(pts), {padding: [48, 48], maxZoom: 18, animate: false});
       return true;
     },
+    /** «Показать на карте» (D-112): the player and this zone / character on one screen; false when it is not on the map. */
+    show(id) {
+      const p = playerPlaces(quest, lastView, null).find(x => x.id === id);
+      if (!Number.isFinite(p?.place?.lat)) return false;
+      const pts = [[p.place.lat, p.place.lon], ...(fix ? [[fix.lat, fix.lon]] : [])];
+      if (follow) { follow = false; onFollow(false); }
+      map.fitBounds(L.latLngBounds(pts), {padding: [48, 48], maxZoom: 18, animate: false});
+      return true;
+    },
     /** The buttons the player chose to see (D-063). */
     buttons: () => Object.fromEntries(MAP_BUTTONS.map(k => [k, buttonOn(k)])),
     following: () => follow,

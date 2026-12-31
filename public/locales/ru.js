@@ -646,6 +646,7 @@ export default Object.freeze({
   'play.ask': 'Ваш ответ?',
   'play.popup': 'Сообщение',
   'play.popup.ok': 'OK',
+  'play.popup.map': '🗺 Показать на карте',
   'play.insight': '💡 Озарение',
   'play.popup.more': 'ещё сообщений: {0}',
   'play.popup.left': 'закроется через {0} с',

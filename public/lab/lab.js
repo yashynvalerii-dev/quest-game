@@ -70,6 +70,7 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
   const markers = new Map();
   let zoneLayer = null;
   let pmap = null; // the player's map in the phone (Э2 step 3)
+  let labMapAsk = null; // «Показать на карте» (D-112): framed once the phone's map is drawn
   // Э2 step 4: the game pack (quest + whole Broker area) the phone downloads before the game
   let pack = {state: 'none'}, areaEntry = null, packPaint = 0;
   const ui = {};
@@ -636,14 +637,15 @@ export function labView(root, {ensureCloud, getCloud = ensureCloud, leaflet, pac
     renderPlayerScreen(ui.phone, {view: pv, device: deviceOf(quest), diary: p.state.diary, now: clock.now(), online: p.online, badges: {now: inv.count}, unseen: inv.state.unseen, hints: pv.tabHints, hintStyles: pv.tabHintStyles, glow: hs.glow, hintAge: hs.age,
       badgeAge: p.breath.since != null ? {now: Date.now() - p.breath.since} : {},
       queued: p.outbox.items?.length || 0, tab: phoneTab, onTab: tab => { phoneTab = tab; paint(true); },
-      onAction: ev => dispatch(p, ev), onRedraw: () => paintPhone(), mapHost: L ? ui.mapHost : null, heading: p.heading, // the virtual player's way = its compass
+      onAction: ev => dispatch(p, ev), onRedraw: () => paintPhone(), onShowOnMap: id => { labMapAsk = id; phoneTab = 'map'; paint(true); }, mapHost: L ? ui.mapHost : null, heading: p.heading, // the virtual player's way = its compass
       team: teamView(p), mapTools,
       onMapShown: () => { if (!pmap) pmap = createPlayerMap(L, ui.mapHost, {objects: pack.state === 'ready' ? objects : null, quest, storage, onFollow: () => paintPhone(), onSettings: () => paintPhone(),
-        onOpenNow: sp => { phoneTab = 'now'; const me = P(); const ev = me ? tapAction(sp, viewOf(quest, me.state)) : null; if (ev) dispatch(me, ev); paint(true); }}); pmap.resize(); },
+        onOpenNow: sp => { const me = P(); const ev = me ? tapAction(sp, viewOf(quest, me.state)) : null; if (ev) dispatch(me, ev); else phoneTab = 'now'; paint(true); }}); pmap.resize(); },
       pack, onPack: downloadPack});
     // The phone's GPS: what the engine gets (noise in «real GPS» mode), not the true position.
     if (phoneTab === 'map' && pmap) pmap.update({view: viewOf(quest, p.state), state: p.state, dir: p.heading, team: teamView(p), now: clock.now(),
       gps: {...(p.fix || {lat: p.pos.lat, lon: p.pos.lon, accuracy: 3}), at: p.fix?.at ?? clock.now()}});
+    if (phoneTab === 'map' && pmap && labMapAsk) { pmap.show(labMapAsk); labMapAsk = null; }
   }
 
   function paintSide() {
