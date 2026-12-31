@@ -6,10 +6,13 @@ import {h} from './ui/h.js';
 import {t} from './i18n.js';
 import {openImport} from './import.js';
 import {record, errorData} from './diagnostics.js';
+import {openAroundMe} from './world/around-me-ui.js';
 
 export const CATALOG_BASE = 'https://raw.githubusercontent.com/yashynvalerii-dev/quest-game-scenarios/main/CATALOG/';
 export const CATALOG_PAGE = 'https://github.com/yashynvalerii-dev/quest-game-scenarios/tree/main/CATALOG';
 export const SECTIONS = ['all', 'quest', 'training', 'demo'];
+/** Templates the site can lay out around the player (D-088): «📍 Собрать вокруг меня». */
+export const GENERATORS = ['kordon-v1'];
 
 /** The catalog as received → its items, cleaned (unknown fields dropped, the newest first). */
 export function cleanCatalog(raw) {
@@ -17,7 +20,8 @@ export function cleanCatalog(raw) {
   return list.filter(i => i && typeof i.slug === 'string' && /^[a-z0-9-]{1,60}$/.test(i.slug) && typeof i.file === 'string' && /^items\/[a-z0-9-]+\/quest\.json$/.test(i.file))
     .map(i => ({slug: i.slug, title: String(i.title || i.slug).slice(0, 80), icon: String(i.icon || '📄').slice(0, 4), description: String(i.description || '').slice(0, 220),
       section: SECTIONS.includes(i.section) ? i.section : 'quest', area: String(i.area || '').slice(0, 60), author: String(i.author || ''), status: ['draft', 'lab', 'field'].includes(i.status) ? i.status : 'draft',
-      version: String(i.version || ''), updated: String(i.updated || ''), questId: String(i.questId || ''), questTitle: String(i.questTitle || ''), file: i.file}))
+      version: String(i.version || ''), updated: String(i.updated || ''), questId: String(i.questId || ''), questTitle: String(i.questTitle || ''), file: i.file,
+      generator: GENERATORS.includes(i.generator) ? i.generator : ''}))
     .sort((a, b) => b.updated.localeCompare(a.updated) || a.title.localeCompare(b.title));
 }
 
@@ -63,15 +67,17 @@ export function openCatalog({cloud, onSaved, fetcher = globalThis.fetch?.bind(gl
         i.description ? h('p', {class: 'cat-desc'}, i.description) : null,
         h('div', {class: 'actions'},
           h('button', {type: 'button', class: `button${st === 'have' ? '' : ' primary'}`, onclick: e => take(i, e.currentTarget)}, t(`cat.take.${st}`)),
+          i.generator ? h('button', {type: 'button', class: 'button primary', onclick: e => take(i, e.currentTarget, true)}, t('cat.around')) : null,
           st !== 'new' ? h('small', {class: `cat-mine is-${st}`}, t(`cat.mine.${st}`)) : null)));
   }
-  async function take(i, btn) {
+  async function take(i, btn, around = false) {
     btn.disabled = true;
     try {
       const r = await fetcher(`${CATALOG_BASE}${i.file}`, {cache: 'no-store'});
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
       const text = await r.text();
       dialog.close();
+      if (around) { openAroundMe({cloud, onSaved, templateText: text, item: i}); return; }
       openImport({cloud, onSaved, text, from: `${i.icon} ${i.title}${i.version ? ` v${i.version}` : ''}`});
     } catch (error) {
       record('catalog.take', errorData(error));

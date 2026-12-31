@@ -147,9 +147,9 @@ export function createOfmLoader({fetchFn = globalThis.fetch?.bind(globalThis), t
     return objects;
   }
   return {
-    async load(bounds) {
+    async load(bounds, {max = 6} = {}) {
       if (Date.now() < brokenUntil) throw new Error('OpenFreeMap is not answering — a minute pause');
-      const list = tilesFor(bounds).slice(0, 6); // a studio view at zoom ≥ 16 covers 1–4 tiles
+      const list = tilesFor(bounds).slice(0, max); // a studio view at zoom ≥ 16 covers 1–4 tiles; «вокруг меня» ~1 km — up to 9
       try {
         const all = (await Promise.all(list.map(tile))).flat();
         const seen = new Set();
