@@ -413,6 +413,8 @@ export function playView(root, {leaflet, geoman = null}) {
     if (frame && frame.dataset.skin !== skinOf(quest)) frame.dataset.skin = skinOf(quest);
     if (frame && bootPending) { bootPending = false; bootSplash(frame, deviceOf(quest), {online: navigator.onLine}); }
     const view = viewOf(quest, st);
+    // «Показать на карте» from a dialogue (D-112): the map opens on the place, once
+    if (view.mapAsk) { mapAsk = view.mapAsk; tab = 'map'; dispatch({type: 'map-ask-done'}); return; }
     // D-067: the tab the scenario points at is open now — its dot goes (the dispatch paints again)
     if (view.tabHints.includes(tab)) { dispatch({type: 'tab-seen', tab}); return; }
     const hs = hintStep(hint, view.tabHints, Date.now(), view.tabHintIds);

@@ -1,6 +1,6 @@
 # Справочник кубиков — Quest Game
 
-> Создан автоматически из кода редактора (`scripts/blocks-reference.mjs`) для версии 0.99.36 b0199. Не править руками:
+> Создан автоматически из кода редактора (`scripts/blocks-reference.mjs`) для версии 0.99.37 b0200. Не править руками:
 > тест `tests/blocks-reference.test.mjs` сверяет файл с кодом; обновить — `node scripts/blocks-reference.mjs`.
 
 Категории — в том же порядке, что в панели кубиков. Для каждого кубика: надпись, подсказка из редактора, код JavaScript,
@@ -380,7 +380,7 @@ function buy(item) {
 
 ## Диалоги Ink
 
-Функции игры, доступные в Ink без объявлений: `has`, `give`, `take`, `get`, `set`, `add`, `sound`, `countOf`, `takeOf`, `points`, `spawn`, `playerName`, `playerTeam`, `taskOpen`, `zoneState`, `zoneLocked`, `setZoneState`.
+Функции игры, доступные в Ink без объявлений: `has`, `give`, `take`, `get`, `set`, `add`, `sound`, `countOf`, `takeOf`, `points`, `spawn`, `playerName`, `playerTeam`, `taskOpen`, `zoneState`, `zoneLocked`, `setZoneState`, `showOnMap`.
 Плюс свои функции сценария верхнего уровня (категории «Функции» и «Библиотека»), если имя — латиницей: `{price("ammo")}` — чтение,
 `~ buy("ammo")` — действие отдельной строкой. Подробно — `SCENARIO_LANGUAGE.md`, раздел 35.
 
