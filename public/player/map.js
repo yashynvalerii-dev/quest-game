@@ -401,13 +401,16 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     // navigation (owner 2026-12-06): the goal's marker — a ring «примерно» (the goal is somewhere inside) or a 🎯 label
     const mk = view?.nav?.marker;
     if (mk && !mk.exact) L.circle([mk.lat, mk.lon], {pane: 'pmap-zones', radius: mk.radiusM, color: '#f08c2e', weight: 2, dashArray: '4 6', fillColor: '#f5b13d', fillOpacity: 0.12, interactive: false}).addTo(zones);
-    const goal = mk ? [{kind: 'label', text: view.nav.title, icon: '🎯', at: [mk.lat, mk.lon]}] : [];
+    // the goal's name once (owner 2026-12-31: «Тайник «Ржавый»» twice — the goal's label and the zone's own, a few metres
+    // apart): a target zone that has its label shows the 🎯 on it, no second label
+    const goalZone = (view?.zones || []).find(z => z.id === view?.nav?.target && z.title);
+    const goal = mk && !goalZone ? [{kind: 'label', text: view.nav.title, icon: '🎯', at: [mk.lat, mk.lon]}] : [];
     // the current tasks' titles go with the game texts: always shown, never hidden behind real names
     // K2: things lying at steps' places show with their emoji (always, like the scenario's own labels)
     const things = (view?.onMap || []).map(i => ({kind: 'label', text: i.title, icon: i.icon, at: [i.place.lat, i.place.lon]}));
     // K4: characters — their emoji and name where they stand
     const people = (view?.chars || []).filter(c => Number.isFinite(c.place?.lat)).map(c => ({kind: 'label', text: c.title, icon: c.icon, at: [c.place.lat, c.place.lon]}));
-    texts.setGame(mergeLabels([...gameBase, ...goal, ...teamTexts, ...things, ...people, ...(view?.zones || []).filter(z => z.title).map(z => ({kind: 'label', text: z.title, at: [z.place.lat, z.place.lon]})),
+    texts.setGame(mergeLabels([...gameBase, ...goal, ...teamTexts, ...things, ...people, ...(view?.zones || []).filter(z => z.title).map(z => ({kind: 'label', text: z.title, ...(z === goalZone ? {icon: '🎯'} : {}), at: [z.place.lat, z.place.lon]})),
       ...list.filter(p => p.status !== 'done' && p.title)
       .map(p => ({kind: 'label', text: p.title, at: [p.place.lat, p.place.lon]}))]));
   }
