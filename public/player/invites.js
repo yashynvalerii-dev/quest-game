@@ -73,9 +73,23 @@ export function spotsOf(view, shownTasks = []) {
 export function waitingQuestions(view, unseen = []) {
   const left = new Set(unseen);
   const out = [];
-  for (const q of view?.asks || []) if (left.has(`ask:${q.id}`)) out.push({key: `ask:${q.id}`, text: q.text || '', from: q.from || null});
+  for (const q of view?.asks || []) if (left.has(`ask:${q.id}`)) out.push({key: `ask:${q.id}`, id: q.id, text: q.text || '', from: q.from || null, options: q.options || []});
   for (const i of view?.items || []) if (i.kind === 'choice' && left.has(`choice:${i.id}`)) out.push({key: `choice:${i.id}`, text: i.title || i.text || '', from: null});
   return out;
+}
+
+/** The longest answer that still fits as a button on the map strip, and how many of them. */
+export const QUICK_ANSWERS = {max: 3, chars: 16};
+/**
+ * D-112 (owner 2026-12-31): one short question waiting over the map is answered right on the strip — the contextual
+ * prompt of games («Обыскать?» → [Обыскать] [Отмена]), no jump to «Сейчас». Several questions, a choice of the story or
+ * long answers keep «Ответить». → [{label, option}] or null.
+ */
+export function quickAnswers(list) {
+  if (list?.length !== 1 || !list[0].key?.startsWith('ask:')) return null;
+  const opts = list[0].options || [];
+  if (!opts.length || opts.length > QUICK_ANSWERS.max || opts.some(o => String(o).length > QUICK_ANSWERS.chars)) return null;
+  return opts.map((label, option) => ({label: String(label), option}));
 }
 
 /**
