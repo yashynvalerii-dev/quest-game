@@ -1,0 +1,188 @@
+// «Собрать вокруг меня» (D-088 slice 1, owner 2026-12-31): a tester world is laid out around the player from the real map.
+// Industry pattern: location-based games place their points from OpenStreetMap tags (Pokémon GO, Ingress — walkable,
+// public, away from danger); our filters are the Radar Fox placement rules (copy approved): points only ON walkable ways,
+// away from big roads, railways and water, never in private or military land. Runs on the phone: the player's position
+// never leaves it (D-088). Pure: objects in, places out — tested without the network.
+//
+// The template says which places it needs (meta generator «kordon-v1»): a village of homes with its points, a second
+// place of work («АТП») 150–450 m from it with its points, and a checkpoint on the way in.
+
+export const AROUND = Object.freeze({
+  radiusM: 900,          // the whole world in about 1 km (owner 2026-12-31)
+  stepM: 15,             // a candidate point every 15 m along a walkable way
+  roadGapM: 15,          // from motorways, trunk, primary, secondary roads
+  railGapM: 15,
+  village: {minM: 120, maxM: 600, radiusM: 95, homesM: 100, minHomes: 4},
+  work: {minM: 150, maxM: 450, radiusM: 90, nearM: 80},
+  pointGapM: 35,         // points of one place at least this far apart
+  zoneM: 10,             // a point zone's radius
+});
+
+const WALK = new Set(['footway', 'path', 'pedestrian', 'living_street', 'residential', 'service', 'track', 'cycleway', 'steps', 'unclassified', 'tertiary', 'bridleway']);
+const BIG_ROAD = new Set(['motorway', 'trunk', 'primary', 'secondary', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link']);
+const NO_GO_LAND = new Set(['military', 'railway', 'quarry', 'landfill', 'construction']);
+const HOME = new Set(['house', 'residential', 'apartments', 'detached', 'semidetached_house', 'terrace', 'bungalow', 'dormitory']);
+const WORK_LAND = new Set(['industrial', 'garages', 'commercial', 'depot', 'brownfield']);
+const WORK_BUILDING = new Set(['industrial', 'warehouse', 'garages', 'garage', 'hangar', 'service', 'storage_tank', 'shed', 'manufacture', 'barn']);
+
+/** A seeded random 0…1 (mulberry32): the same seed, the same world. */
+export function seeded(seed) {
+  let a = (Number(seed) >>> 0) || 1;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+function projector(c) {
+  const k = Math.cos(c.lat * Math.PI / 180);
+  return {
+    to: (lat, lon) => ({x: (lon - c.lon) * 111320 * k, y: (lat - c.lat) * 110540}),
+    back: p => ({lat: c.lat + p.y / 110540, lon: c.lon + p.x / (111320 * k)}),
+  };
+}
+const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+function segDist(p, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, l = dx * dx + dy * dy;
+  const t = l ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l)) : 0;
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+}
+function inRing(p, ring) {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+const outerRing = o => (Array.isArray(o.latlngs?.[0]?.[0]) ? o.latlngs[0] : o.latlngs);
+function centroid(pts) { const n = pts.length || 1; return {x: pts.reduce((s, p) => s + p.x, 0) / n, y: pts.reduce((s, p) => s + p.y, 0) / n}; }
+const isPrivate = t => ['private', 'no', 'customers'].includes(t.access);
+
+/** The map's objects → what the layout needs, in metres around the centre. */
+export function survey(objects, center) {
+  const P = projector(center);
+  const walk = [], blockLines = [], blockAreas = [], homes = [], work = [];
+  for (const o of objects || []) {
+    const t = o.tags || {};
+    const pts = o.shape === 'point' ? [P.to(o.latlngs[0], o.latlngs[1])] : (outerRing(o) || []).map(([la, lo]) => P.to(la, lo));
+    if (!pts.length) continue;
+    if (o.shape === 'line') {
+      if (t.railway && !['abandoned', 'disused', 'razed'].includes(t.railway)) blockLines.push({pts, gap: AROUND.railGapM});
+      else if (BIG_ROAD.has(t.highway)) blockLines.push({pts, gap: AROUND.roadGapM});
+      else if (t.waterway) blockLines.push({pts, gap: 8});
+      else if (WALK.has(t.highway) && !isPrivate(t) && !t.tunnel) walk.push(pts);
+      continue;
+    }
+    if (o.shape === 'area') {
+      if (t.natural === 'water' || t.natural === 'wetland' || t.waterway || NO_GO_LAND.has(t.landuse) || t.aeroway === 'runway' || isPrivate(t)) blockAreas.push(pts);
+      if (t.building) {
+        const c = centroid(pts);
+        if (HOME.has(t.building) || (t.building === 'yes')) homes.push({...c, sure: HOME.has(t.building)});
+        if (WORK_BUILDING.has(t.building)) work.push({...c, what: 'building'});
+      }
+      if (t.landuse === 'residential') homes.push({...centroid(pts), area: pts});
+      if (WORK_LAND.has(t.landuse)) work.push({...centroid(pts), area: pts, what: t.landuse});
+      if (t.amenity === 'parking') work.push({...centroid(pts), area: pts, what: 'parking'});
+    } else if (t.amenity === 'parking' || t.amenity === 'fuel') work.push({...pts[0], what: t.amenity});
+  }
+  // a home building counts once a residential land is around it, or when it says it is a home (OpenFreeMap: «yes»)
+  const lands = homes.filter(h => h.area);
+  const houses = homes.filter(h => !h.area).filter(h => h.sure || lands.some(l => inRing(h, l.area)) || !lands.length);
+  return {P, walk, blockLines, blockAreas, houses, lands, work};
+}
+
+/** Candidate points on walkable ways inside the world circle, away from every danger. */
+export function candidates(s) {
+  const out = [];
+  for (const line of s.walk) {
+    for (let i = 1; i < line.length; i++) {
+      const a = line[i - 1], b = line[i], len = dist(a, b);
+      for (let d = 0; d < len; d += AROUND.stepM) {
+        const p = {x: a.x + (b.x - a.x) * d / len, y: a.y + (b.y - a.y) * d / len};
+        if (Math.hypot(p.x, p.y) > AROUND.radiusM) continue;
+        if (s.blockLines.some(l => l.pts.some((q, j) => j > 0 && segDist(p, l.pts[j - 1], q) < l.gap))) continue;
+        if (s.blockAreas.some(r => inRing(p, r))) continue;
+        if (out.some(q => dist(q, p) < 8)) continue;
+        out.push(p);
+      }
+    }
+  }
+  return out;
+}
+
+function pickSpread(pool, n, rnd, gap) {
+  const left = [...pool], got = [];
+  for (let i = left.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [left[i], left[j]] = [left[j], left[i]]; } // Fisher–Yates
+  for (const p of left) { if (got.every(q => dist(q, p) >= gap)) got.push(p); if (got.length === n) break; }
+  return got.length === n ? got : null;
+}
+const DIRS = ['восточнее', 'северо-восточнее', 'севернее', 'северо-западнее', 'западнее', 'юго-западнее', 'южнее', 'юго-восточнее'];
+/** «северо-восточнее» — where b lies from a, in words. */
+export function direction(a, b) {
+  const ang = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+  return DIRS[((Math.round(ang / 45) % 8) + 8) % 8];
+}
+
+/**
+ * The layout of «Кордон» around the centre → {ok, places: {id: {lat, lon}}, where: {campWhere, sigWhere, mechWhere},
+ * report: {homes, work, points}} or {ok: false, reason: 'few-ways' | 'no-village' | 'no-work'}.
+ */
+export function layoutKordon(objects, center, seed = 1) {
+  const rnd = seeded(seed);
+  const s = survey(objects, center);
+  const pool = candidates(s);
+  if (pool.length < 30) return {ok: false, reason: 'few-ways', report: {points: pool.length}};
+  const V = AROUND.village, W = AROUND.work;
+  const homesNear = p => s.houses.filter(h => dist(h, p) <= V.homesM).length + 3 * s.lands.filter(l => inRing(p, l.area)).length;
+  const workAt = p => s.work.find(w => (w.area && inRing(p, w.area)) || dist(w, p) <= W.nearM);
+  const workNear = p => s.work.filter(w => (w.area && inRing(p, w.area)) || dist(w, p) <= W.nearM).length;
+  const roomy = (p, r) => pool.filter(q => dist(q, p) <= r - AROUND.zoneM).length >= 8; // room for four points
+  // ranked choices (the best first, ties broken by the seed); the first village + work place whose points all fit wins
+  const ranked = (list, score) => list.map(p => ({p, score: score(p) + rnd() * 0.5})).sort((a, b) => b.score - a.score);
+  const spaced = (list, gap, n) => { const got = []; for (const c of list) { if (got.every(g => dist(g.p, c.p) >= gap)) got.push(c); if (got.length === n) break; } return got; };
+  const villages = spaced(ranked(pool.filter(p => { const r = Math.hypot(p.x, p.y); return r >= V.minM && r <= V.maxM && roomy(p, V.radiusM); }), homesNear), 40, 12)
+    .filter(c => homesNear(c.p) >= V.minHomes);
+  if (!villages.length) return {ok: false, reason: 'no-village', report: {points: pool.length, homes: Math.max(0, ...pool.map(homesNear))}};
+  let found = null;
+  for (const vc of villages) {
+    const village = vc.p;
+    const works = spaced(ranked(pool.filter(p => { const d = dist(p, village); return d >= W.minM && d <= W.maxM && Math.hypot(p.x, p.y) >= 60 && roomy(p, W.radiusM); }),
+      p => workNear(p) * 2 - homesNear(p) * 0.2), 40, 6);
+    for (const wc of works) {
+      const atp = wc.p;
+      const vp = pickSpread(pool.filter(q => dist(q, village) <= V.radiusM - AROUND.zoneM - 5), 4, rnd, AROUND.pointGapM);
+      const wp = pickSpread(pool.filter(q => dist(q, atp) <= W.radiusM - AROUND.zoneM - 5 && dist(q, village) > V.radiusM + 30), 4, rnd, AROUND.pointGapM);
+      const mech = pickSpread(pool.filter(q => { const d = dist(q, atp); return d > W.radiusM - 20 && d < W.radiusM + 50 && dist(q, village) > V.radiusM + 30; }), 1, rnd, 0);
+      // the checkpoint on the way in: just outside the village, the nearest to the player, away from the work place
+      const post = pool.filter(q => { const d = dist(q, village); return d > V.radiusM + 35 && d < V.radiusM + 125 && dist(q, atp) > W.radiusM + 20; })
+        .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
+      if (vp && wp && mech && post) { found = {village, atp, vp, wp, mech, post, homes: homesNear(village), work: workNear(atp) ? workAt(atp)?.what || 'work' : 'open'}; break; }
+    }
+    if (found) break;
+  }
+  if (!found) return {ok: false, reason: 'few-ways', report: {points: pool.length, homes: homesNear(villages[0].p)}};
+  const {village, atp, vp, wp, mech} = found;
+  const postPool = [found.post], best = {homes: found.homes}, wbest = {kind: found.work};
+  const [camp, stash, signal, local] = vp, [sci, zp1, zp3, zp4] = wp;
+  const pt = p => { const g = s.P.back(p); return {lat: +g.lat.toFixed(6), lon: +g.lon.toFixed(6)}; };
+  const places = {village: pt(village), atp: pt(atp), post: pt(postPool[0]), camp: pt(camp), stash: pt(stash), signal: pt(signal), local: pt(local),
+    curator: pt(camp), sci: pt(sci), zp1: pt(zp1), zp3: pt(zp3), zp4: pt(zp4), mech: pt(mech[0])};
+  const mid = p => (dist(p, village) < 25 ? 'в самом центре деревни' : `${direction(village, p)} центра деревни`);
+  return {ok: true, places,
+    where: {campWhere: `${mid(camp)}, у дорожки`, sigWhere: mid(signal), mechWhere: `${direction(atp, mech[0])} АТП, у края`},
+    report: {homes: best.homes, work: wbest.kind, points: pool.length, villageM: Math.round(Math.hypot(village.x, village.y)), workM: Math.round(dist(village, atp))}};
+}
+
+/** A «Кордон» template (meta generator kordon-v1) + a layout → the player's own quest: places, words, a fresh id. */
+export function applyKordon(template, layout, {id = 'q-kordon-here', title = 'Кордон · вокруг меня'} = {}) {
+  const q = structuredClone(template);
+  const circle = (p, r) => ({kind: 'circle', lat: p.lat, lon: p.lon, radiusM: r, playerRadiusM: 15, exitBufferPct: 15});
+  for (const z of q.zones || []) {
+    const p = layout.places[z.id];
+    if (!p) continue;
+    z.place = circle(p, z.id === 'village' ? AROUND.village.radiusM : z.id === 'atp' ? AROUND.work.radiusM : AROUND.zoneM);
+  }
+  for (const c of q.characters || []) if (layout.places[c.id]) c.place = circle(layout.places[c.id], AROUND.zoneM);
+  for (const v of q.vars || []) if (layout.where[v.id] !== undefined) v.initial = layout.where[v.id];
+  if (q.settings) delete q.settings.areas; // the Brand map is not here: the light map of the place serves
+  q.id = id; q.title = title;
+  return q;
+}
