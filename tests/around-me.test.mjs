@@ -25,7 +25,7 @@ function town() {
 const toXY = p => ({x: (p.lon - C.lon) * 111320 * k, y: (p.lat - C.lat) * 110540});
 const d = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 
-test('the village goes where the homes are, the ATP to the garages, every point on a way and away from danger', () => {
+test('the village goes where the homes are, the ATP to the garages, every point on a way and away from danger', async () => {
   const r = layoutKordon(town(), C, 7);
   assert.ok(r.ok, r.reason);
   const v = toXY(r.places.village), a = toXY(r.places.atp);
@@ -42,6 +42,8 @@ test('the village goes where the homes are, the ATP to the garages, every point 
   for (const id of ['safe', 'signal']) { const q = d(toXY(r.places[id]), v); assert.ok(q >= AROUND.outer.minM && q <= AROUND.outer.maxM, `${id} ${q}`); }
   assert.ok(d(toXY(r.places.safe), toXY(r.places.signal)) >= AROUND.outer.gapM);
   assert.deepEqual(r.places.soldier, r.places.post);
+  const {sectorCover, sectorDistance} = await import('../public/engine/nav.js');
+  assert.ok(sectorDistance(sectorCover({kind: 'circle', ...r.places.village, radiusM: AROUND.village.radiusM}, 'x').cells, r.places.post) > 0, 'the blockpost is outside the village sectors');
   for (const id of ['sci', 'zp1', 'zp3', 'zp4']) assert.ok(d(toXY(r.places[id]), a) <= AROUND.work.radiusM);
   assert.ok(d(toXY(r.places.post), v) > AROUND.village.radiusM + 15);
 });
