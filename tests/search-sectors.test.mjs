@@ -52,6 +52,9 @@ test('navigate(…, "cells"): the arrow to the sectors, out inside them, back af
   nav = go(aim.lat, aim.lon);
   assert.equal(nav.sectors.inside, true);
   assert.equal(nav.bearing, null);
+  assert.ok(['hot', 'warm', 'cool', 'cold'].includes(nav.level), 'inside: warmth to the goal itself');
+  const v = go(C.lat, C.lon); // at the goal
+  assert.equal(v.level, 'hot');
   nav = go(C.lat + 0.0035, C.lon); // a little out, then well out
   const far = go(C.lat + 0.01, C.lon);
   assert.equal(far.sectors.inside, false);

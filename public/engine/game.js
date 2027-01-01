@@ -332,8 +332,10 @@ export function apply(quest, prev, event) {
           if (out === 0) { if (!st.nav.inArea) st.nav.left = false; st.nav.inArea = true; }
           else if (out > SECTOR_MARGIN_M && st.nav.inArea) { st.nav.inArea = false; st.nav.left = true; }
         }
-        // the trend of a search area is against its sectors' centre: «ближе» must not give the goal away
-        const d = st.nav.cells ? distanceM(st.pos, st.nav.aim) : goalDistance(goalPlace(quest, st, st.nav.target), st.pos);
+        // the trend of a search area: outside — against its sectors' centre («ближе» must not give the goal away);
+        // inside — against the goal itself: «тепло / холодно» is the search (owner 2027-01-01: «не могу найти тайник»)
+        const d = st.nav.cells && !st.nav.inArea ? distanceM(st.pos, st.nav.aim) : goalDistance(goalPlace(quest, st, st.nav.target), st.pos);
+        if (st.nav.cells && st.nav.was !== st.nav.inArea) { st.nav.was = st.nav.inArea; st.nav.last = d; st.nav.trend = null; }
         if (d === null) st.nav.trend = null;
         else if (!Number.isFinite(st.nav.last)) st.nav.last = d;
         else if (Math.abs(d - st.nav.last) >= TREND_M) { st.nav.trend = d < st.nav.last ? 'closer' : 'farther'; st.nav.last = d; }
@@ -1377,7 +1379,7 @@ function navView(quest, st) {
     edge: st.pos ? Math.round(sectorDistance(n.cells, st.pos)) : null} : null;
   if (sectors) {
     const toAim = st.pos ? Math.round(distanceM(st.pos, n.aim)) : null;
-    return {target: n.target, title, mode: n.mode, distance: sectors.inside ? null : toAim, level: null, trend: sectors.inside ? null : n.trend ?? null,
+    return {target: n.target, title, mode: n.mode, distance: sectors.inside ? null : toAim, level: sectors.inside && d !== null ? navLevel(d) : null, trend: n.trend ?? null,
       bearing: n.mode === 'arrow' && !sectors.inside && st.pos ? Math.round(bearingDeg(st.pos, n.aim)) : null, marker: null, sectors};
   }
   return {target: n.target, title, mode: n.mode, distance: d === null ? null : Math.round(d), level: d === null ? null : navLevel(d), trend: n.trend ?? null,
