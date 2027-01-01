@@ -53,6 +53,9 @@ Interaction rule for every scenario (D-109, owner 2027-01-01, «важный м�
 on the ground) — a question on arrival with its buttons on the strip over the map; a character — «нажми» on the map. The player
 enters, hears the sound and sees the action at once — never «switch to Сейчас, read, find the button». Only an extra condition
 (a grey button with a reason, a choice of several actions) is an exception. Check it in every scenario I build and at every audit.
+Clear goal rule (D-117, owner 2027-01-01): the player always sees and understands the current step's goal. Every change of a step
+(got, opened, found, handed in, lost) rewrites the task text at once — what he has now and where it goes — plus the step result.
+No texts without an object and a reason («Подтверди взятие», «Вернись»). Walk every scenario step by step against it before release.
 
 ## Reuse before inventing (owner principle, 2026-11-30)
 Before building anything of our own, look for a ready, proven, **free** solution (library, plugin, standard, concept of
