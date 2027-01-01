@@ -1614,6 +1614,7 @@ export function viewOf(quest, st) {
     started: Boolean(st.startedAt), finished: st.finished ? {...st.finished, text: nodeOf(quest, st.finished.node)?.text || ''} : null,
     ended: st.ended ? {...st.ended} : null,
     // Free Play stage 4: «Панель игрока» — indicators with their values now
+    me: st.me ? {name: st.me.name || ''} : null,
     hud: st.ended ? [] : [...hudView(quest, st, {distanceTo: id => { const d = goalDistance(goalPlace(quest, st, id), st.pos); return d === null ? null : Math.round(d); }}),
       // D-079: the plaque of the sensor in hand — on the same «Панель игрока» (one HUD mechanism)
       ...(() => { const r = sensorReading(quest, st, st.lastAt); return r ? [{id: 'hand-sensor', title: r.label ? `${r.title} · ${r.label}` : r.title, icon: r.icon, show: 'percent', value: r.value}] : []; })()],

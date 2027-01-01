@@ -30,13 +30,15 @@ export function hudValue(ind, st, {distanceTo = () => null} = {}) {
 }
 
 /** The panel as the phone draws it: visible indicators in order, with the blocks' changes (shown, colour, max). */
+/** Where an indicator lives: on the bar over the map, or in the player's passport (the «Рюкзак» tab). */
+export const HUD_PLACES = Object.freeze(['bar', 'passport']);
 export function hudView(quest, st, opts = {}) {
   const out = [];
   for (const ind of quest.hud || []) {
     const over = st.hud?.[ind.id] || {};
     if (!(over.shown ?? ind.visible !== false)) continue;
     const max = num(over.max ?? ind.max);
-    out.push({id: ind.id, title: ind.title || '', icon: ind.icon || '', show: ind.show || 'number',
+    out.push({id: ind.id, title: ind.title || '', icon: ind.icon || '', show: ind.show || 'number', place: ind.place || 'bar',
       clock: ['actTime', 'timer'].includes(ind.source?.kind),
       ...hudValue(ind, st, opts), ...(Number.isFinite(max) && max > 0 ? {max} : {}),
       ...(Number.isFinite(num(ind.low)) && ind.low !== undefined && ind.low !== null ? {low: num(ind.low)} : {}),
@@ -78,6 +80,8 @@ export function checkHud(quest, err) {
     if (typeof ind.title !== 'string' || !ind.title.trim() || ind.title.length > HUD_LIMITS.title) err('hud.title', {id});
     if (ind.icon !== undefined && (typeof ind.icon !== 'string' || ind.icon.length > HUD_LIMITS.icon)) err('hud.title', {id});
     if (ind.show !== undefined && !HUD_SHOWS.includes(ind.show)) err('hud.show', {id: name});
+    // owner 2027-01-01: where it lives — «bar» over the map (what the next step depends on) or «passport» (rank, reputation)
+    if (ind.place !== undefined && !HUD_PLACES.includes(ind.place)) err('hud.show', {id: name});
     const s = ind.source;
     if (!s || !HUD_SOURCES.includes(s.kind)) { err('hud.source', {id: name}); continue; }
     if (s.kind === 'var' && !vars.has(s.ref)) err('hud.ref', {id: name, ref: String(s.ref ?? '')});

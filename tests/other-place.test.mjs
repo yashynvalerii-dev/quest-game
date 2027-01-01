@@ -42,3 +42,17 @@ test('no spare spots left, or already there — refused', () => {
   assert.ok(r.notes.some(n => n.type === 'refused' && n.reason === 'no-other-place'));
   assert.equal(viewOf(quest, st).nav.other, false);
 });
+
+test('the passport: indicators placed «passport» leave the bar and go to the «Рюкзак» card', async () => {
+  const {checkHud} = await import('../public/engine/hud.js');
+  const q = {...quest, vars: [{id: 'rank', kind: 'text', initial: 'Отмычка'}],
+    hud: [{id: 'rank', title: 'Звание', show: 'text', place: 'passport', source: {kind: 'var', ref: 'rank'}}]};
+  const errs = []; checkHud(q, (code, p) => errs.push(code));
+  assert.deepEqual(errs, []);
+  const bad = []; checkHud({...q, hud: [{...q.hud[0], place: 'wall'}]}, code => bad.push(code));
+  assert.ok(bad.length);
+  const st = apply(q, newGame(q, 'p1', {name: 'Валерий'}), {type: 'start', at: 1}).state;
+  const v = viewOf(q, st);
+  assert.equal(v.hud.find(i => i.id === 'rank').place, 'passport');
+  assert.equal(v.me.name, 'Валерий');
+});
