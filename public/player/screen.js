@@ -354,8 +354,23 @@ function nowView(opts, kept) {
   const out = packInfo ? [packInfo] : [];
   // D-110 «Не могу подойти → другое место» lives here, with the goal (Pokémon GO / Ingress: a spot's report is in its card,
   // never on the map — a rare action does not take the map's room)
-  if (view.nav?.other) out.push(h('div', {class: 'ph-card ph-goal'}, h('span', {}, '🎯 ', h('b', {}, view.nav.title)),
-    h('button', {type: 'button', class: 'button', title: t('play.nav.other.tip'), onclick: () => act({type: 'relocate', target: view.nav.target})}, t('play.nav.other'))));
+  // owner 2027-01-01: the move cannot be undone, so the card asks once, in place — what will happen and why (the reason goes
+  // to the report: the organizer learns what blocks the layout). Nielsen: error prevention for an irreversible step.
+  if (view.nav?.other) {
+    const card = h('div', {class: 'ph-card ph-goal'});
+    const plain = () => card.replaceChildren(h('span', {}, '🎯 ', h('b', {}, view.nav.title)),
+      h('button', {type: 'button', class: 'button', title: t('play.nav.other.tip'), onclick: asking}, t('play.nav.other')));
+    const go = why => () => act({type: 'relocate', target: view.nav.target, why});
+    function asking() {
+      card.replaceChildren(h('p', {}, t('play.nav.other.ask', view.nav.title)),
+        h('div', {class: 'ph-goal-why'},
+          h('button', {type: 'button', class: 'button primary', onclick: go('closed')}, t('play.nav.other.closed')),
+          h('button', {type: 'button', class: 'button primary', onclick: go('danger')}, t('play.nav.other.danger')),
+          h('button', {type: 'button', class: 'button', onclick: plain}, t('play.nav.other.cancel'))));
+    }
+    plain();
+    out.push(card);
+  }
   // …an ended activity (Free Play stage 2): «выполнена» / «провалена»; the world and the other activities go on
   // fresh ones (2 minutes) on «Сейчас»; all of them stay in the journal («Дневник»)
   // until the player closes it («Ознакомлен», QA 2026-12-09): the result stays in «Поручения» and the diary; the id is
