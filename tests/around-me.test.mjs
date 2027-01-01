@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {layoutKordon, applyKordon, direction, AROUND} from '../public/world/around-me.js';
+import {layoutKordon, applyKordon, direction, sectorCode, AROUND} from '../public/world/around-me.js';
 
 // a synthetic town around (50.98, 11.03): a street grid every 60 m, homes in the north-east, garages in the west,
 // a primary road along y = -300 m, a railway along x = 500 m
@@ -41,6 +41,14 @@ test('the village goes where the homes are, the ATP to the garages, every point 
   for (const id of ['camp', 'stash', 'local', 'trader', 'lhome']) assert.ok(d(toXY(r.places[id]), v) <= AROUND.village.radiusM);
   for (const id of ['safe', 'signal']) { const q = d(toXY(r.places[id]), v); assert.ok(q >= AROUND.outer.minM && q <= AROUND.outer.maxM, `${id} ${q}`); }
   assert.ok(d(toXY(r.places.safe), toXY(r.places.signal)) >= AROUND.outer.gapM);
+  // the caches ladder (owner 2027-01-01): out of the village, 100 m from each other; the first nearer; the beacon in the detector's reach
+  const out = ['safe', 'signal', 'hide1', 'hide2', 'hide3', 'beacon'];
+  for (const x of out) for (const y of out) if (x < y) assert.ok(d(toXY(r.places[x]), toXY(r.places[y])) >= AROUND.outer.gapM, `${x}–${y}`);
+  const h1 = d(toXY(r.places.hide1), v); assert.ok(h1 >= AROUND.firstM[0] && h1 <= AROUND.firstM[1], `hide1 ${h1}`);
+  assert.ok(d(toXY(r.places.beacon), toXY(r.places.camp)) <= AROUND.beaconM, 'the beacon is heard from the trader');
+  for (const id of ['hide2', 'hide3', 'beacon']) assert.ok(r.alternates[id].length, `${id} has spare spots`);
+  assert.equal(r.where.stashCell, sectorCode({kind: 'circle', ...r.places.stash, radiusM: AROUND.zoneM}));
+  assert.match(r.where.stashCell, /^[0-9b-hjkmnp-z]{7}$/);
   for (const [id, list] of Object.entries(r.alternates)) for (const a of list) { const q = d(toXY(a), toXY(r.places[id === 'lhome' ? 'lhome' : id])); assert.ok(q >= 29 && q <= 151, `${id} spare ${q}`); }
   assert.ok(Object.values(r.alternates).some(l => l.length), 'spare spots exist');
   assert.deepEqual(r.places.soldier, r.places.post);

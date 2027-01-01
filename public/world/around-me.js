@@ -1,4 +1,5 @@
-import {sectorCover, sectorDistance} from '../engine/nav.js';
+import {sectorCover, sectorDistance, centreOf} from '../engine/nav.js';
+import Geohash from '../vendor/latlon-geohash/latlon-geohash.js';
 // «Собрать вокруг меня» (D-088 slice 1, owner 2026-12-31): a tester world is laid out around the player from the real map.
 // Industry pattern: location-based games place their points from OpenStreetMap tags (Pokémon GO, Ingress — walkable,
 // public, away from danger); our filters are the Radar Fox placement rules (copy approved): points only ON walkable ways,
@@ -17,7 +18,9 @@ export const AROUND = Object.freeze({
   village: {minM: 120, maxM: 600, radiusM: 95, homesM: 100, minHomes: 4},
   work: {minM: 150, maxM: 450, radiusM: 90, nearM: 80},
   pointGapM: 35,         // points of one place at least this far apart
-  outer: {minM: 150, maxM: 400, gapM: 100}, // the old shelter (safe) and the hot source — out of the village
+  outer: {minM: 150, maxM: 400, gapM: 100}, // the old shelter (safe), the hot source and the caches — out of the village
+  firstM: [120, 300],    // the first cache (shown on the map) — nearer the village
+  beaconM: 330,          // the beacon cache from the trader: inside the detector's 400 m
   zoneM: 10,             // a point zone's radius
 });
 
@@ -162,22 +165,30 @@ export function layoutKordon(objects, center, seed = 1) {
       // the old shelter with the safe and the hot source: out in the open, 150–400 m from the village, apart from all else
       const away = q => dist(q, village) > V.radiusM + 40 && dist(q, atp) > W.radiusM + 40 && dist(q, post || q) > 60;
       const outer = pool.filter(q => { const d = dist(q, village); return d >= AROUND.outer.minM && d <= AROUND.outer.maxM && away(q); });
-      const safeSpot = pickSpread(outer, 1, rnd, 0)?.[0];
-      const source = safeSpot && pickSpread(outer.filter(q => dist(q, safeSpot) >= AROUND.outer.gapM), 1, rnd, 0)?.[0];
-      if (vp && wp && mech && post && safeSpot && source) { found = {village, atp, vp, wp, mech, post, safeSpot, source, homes: homesNear(village), work: workNear(atp) ? workAt(atp)?.what || 'work' : 'open'}; break; }
+      // owner 2027-01-01, the caches ladder: on the map → by the arrow (a locked crate) → by the arrow (an empty one) → …
+      // → the beacon by the detector; every point 100 m from every other, so no two answer at once
+      const apart = (q, got) => got.every(o => dist(o, q) >= AROUND.outer.gapM);
+      const got = [];
+      const one = list => { const p = pickSpread(list.filter(q => apart(q, got)), 1, rnd, 0)?.[0]; if (p) got.push(p); return p; };
+      const safeSpot = one(outer), source = safeSpot && one(outer);
+      const first = source && one(pool.filter(q => { const d = dist(q, village); return d >= AROUND.firstM[0] && d <= AROUND.firstM[1] && away(q); }));
+      const crate = first && one(outer), empty = crate && one(outer);
+      const beacon = empty && vp && one(outer.filter(q => dist(q, vp[0]) <= AROUND.beaconM));
+      if (vp && wp && mech && post && beacon) { found = {village, atp, vp, wp, mech, post, safeSpot, source, first, crate, empty, beacon, homes: homesNear(village), work: workNear(atp) ? workAt(atp)?.what || 'work' : 'open'}; break; }
     }
     if (found) break;
   }
   if (!found) return {ok: false, reason: 'few-ways', report: {points: pool.length, homes: homesNear(villages[0].p)}};
-  const {village, atp, vp, wp, mech, safeSpot, source} = found;
+  const {village, atp, vp, wp, mech, safeSpot, source, first, crate, empty, beacon} = found;
   const postPool = [found.post], best = {homes: found.homes}, wbest = {kind: found.work};
   const [camp, stash, local] = vp, [sci, zp1, zp3, zp4] = wp;
   const pt = p => { const g = s.P.back(p); return {lat: +g.lat.toFixed(6), lon: +g.lon.toFixed(6)}; };
   const places = {village: pt(village), atp: pt(atp), post: pt(postPool[0]), soldier: pt(postPool[0]), camp: pt(camp), trader: pt(camp),
     stash: pt(stash), lhome: pt(local), local: pt(local), safe: pt(safeSpot), signal: pt(source),
+    hide1: pt(first), hide2: pt(crate), hide3: pt(empty), beacon: pt(beacon),
     sci: pt(sci), zp1: pt(zp1), zp3: pt(zp3), zp4: pt(zp4), mech: pt(mech[0])};
   // D-110 «другое место»: two spare spots per point, on the same ways and by the same rules as the point itself
-  const taken = [camp, stash, local, sci, zp1, zp3, zp4, mech[0], safeSpot, source, postPool[0]];
+  const taken = [camp, stash, local, sci, zp1, zp3, zp4, mech[0], safeSpot, source, postPool[0], first, crate, empty, beacon];
   const spare = (p, rule) => pickSpread(pool.filter(q => { const d = dist(q, p); return d >= 30 && d <= 150 && rule(q) && taken.every(o => dist(o, q) >= 25); }), 2, rnd, 30)
     ?? pickSpread(pool.filter(q => { const d = dist(q, p); return d >= 30 && d <= 150 && rule(q) && taken.every(o => dist(o, q) >= 25); }), 1, rnd, 30) ?? [];
   const inVillage = q => dist(q, village) <= V.radiusM - AROUND.zoneM - 5;
@@ -186,12 +197,20 @@ export function layoutKordon(objects, center, seed = 1) {
   const vcells = sectorCover({kind: 'circle', ...s.P.back(village), radiusM: V.radiusM}, 'layout').cells;
   const outPost = q => dist(q, village) > V.radiusM + 35 && sectorDistance(vcells, s.P.back(q)) > 20;
   const alternates = {camp: spare(camp, inVillage), stash: spare(stash, inVillage), lhome: spare(local, inVillage),
-    zp1: spare(zp1, inWork), zp3: spare(zp3, inWork), zp4: spare(zp4, inWork), safe: spare(safeSpot, outer), signal: spare(source, outer), post: spare(postPool[0], outPost)};
+    zp1: spare(zp1, inWork), zp3: spare(zp3, inWork), zp4: spare(zp4, inWork), safe: spare(safeSpot, outer), signal: spare(source, outer), post: spare(postPool[0], outPost),
+    hide2: spare(crate, outer), hide3: spare(empty, outer), beacon: spare(beacon, q => outer(q) && dist(q, camp) <= AROUND.beaconM)};
   for (const k of Object.keys(alternates)) alternates[k] = alternates[k].map(pt);
   const mid = p => (dist(p, village) < 25 ? 'в самом центре деревни' : `${direction(village, p)} центра деревни`);
   return {ok: true, places, alternates,
-    where: {campWhere: `${mid(camp)}, у дорожки`, sigWhere: `${direction(village, source)} деревни, метрах в ${Math.round(dist(village, source) / 50) * 50}`, mechWhere: `${direction(atp, mech[0])} АТП, у края`},
+    where: {campWhere: `${mid(camp)}, у дорожки`, sigWhere: `${direction(village, source)} деревни, метрах в ${Math.round(dist(village, source) / 50) * 50}`, mechWhere: `${direction(atp, mech[0])} АТП, у края`,
+      beaconWhere: `${direction(village, beacon)} деревни, метрах в ${Math.round(dist(village, beacon) / 50) * 50}`, stashCell: sectorCode({kind: 'circle', ...pt(stash), radiusM: AROUND.zoneM})},
     report: {homes: best.homes, work: wbest.kind, points: pool.length, villageM: Math.round(Math.hypot(village.x, village.y)), workM: Math.round(dist(village, atp))}};
+}
+
+/** The grid sector (GH7, «лист u1pf · сектор 4mm» as on the map's grid) of a place's centre — a cipher note names it (owner 2027-01-01). */
+export function sectorCode(place) {
+  const c = centreOf(place);
+  return Geohash.encode(c.lat, c.lon, 7);
 }
 
 /** A «Кордон» template (meta generator kordon-v1) + a layout → the player's own quest: places, words, a fresh id. */
