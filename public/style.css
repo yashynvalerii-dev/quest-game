@@ -1217,7 +1217,9 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 .ph-nav-text .ph-nav-sectors.is-inline { flex: 0 1 auto; }
 .ph-nav-state { flex: 1 1 100%; white-space: normal !important; }
 /* D-110: the goal's card in «Сейчас» with «Не могу подойти» */
-.ph-goal { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ph-goal { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.ph-goal p { margin: 0; flex: 1 1 100%; }
+.ph-goal-why { display: flex; flex-wrap: wrap; gap: 8px; }
 /* «🪪 Паспорт сталкера» at the top of «Рюкзак» */
 .ph-passport dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 6px 0 0; }
 .ph-passport dt { opacity: .8; } .ph-passport dd { margin: 0; font-weight: 600; }
