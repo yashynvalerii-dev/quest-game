@@ -70,3 +70,13 @@ test('the app: reload outside a game, a bar in a game or the lab; «Начать
   const play = readFileSync(new URL('../public/play.js', import.meta.url), 'utf8');
   assert.match(play, /if \(updatePending\(\)\) applyUpdate\(\);/);
 });
+
+test('outside a game the reload is quiet only before the first touch and with no dialog open (owner 2027-01-01)', async () => {
+  const {quietReload, QUIET_RELOAD_MS} = await import(`../public/offline/update.js?q=${Math.random()}`);
+  assert.equal(quietReload({loadedAt: 0, now: 3000, touched: false, dialogOpen: false}), true);
+  assert.equal(quietReload({loadedAt: 0, now: 3000, touched: true, dialogOpen: false}), false);
+  assert.equal(quietReload({loadedAt: 0, now: 3000, touched: false, dialogOpen: true}), false);
+  assert.equal(quietReload({loadedAt: 0, now: QUIET_RELOAD_MS + 1, touched: false, dialogOpen: false}), false);
+  const app = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.match(app, /showUpdateBar\('update.ready.page'\)/);
+});
