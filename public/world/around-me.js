@@ -1,3 +1,4 @@
+import {sectorCover, sectorDistance} from '../engine/nav.js';
 // «Собрать вокруг меня» (D-088 slice 1, owner 2026-12-31): a tester world is laid out around the player from the real map.
 // Industry pattern: location-based games place their points from OpenStreetMap tags (Pokémon GO, Ingress — walkable,
 // public, away from danger); our filters are the Radar Fox placement rules (copy approved): points only ON walkable ways,
@@ -154,7 +155,9 @@ export function layoutKordon(objects, center, seed = 1) {
       const wp = pickSpread(pool.filter(q => dist(q, atp) <= W.radiusM - AROUND.zoneM - 5 && dist(q, village) > V.radiusM + 30), 4, rnd, AROUND.pointGapM);
       const mech = pickSpread(pool.filter(q => { const d = dist(q, atp); return d > W.radiusM - 20 && d < W.radiusM + 50 && dist(q, village) > V.radiusM + 30; }), 1, rnd, 0);
       // the checkpoint on the way in: just outside the village, the nearest to the player, away from the work place
-      const post = pool.filter(q => { const d = dist(q, village); return d > V.radiusM + 35 && d < V.radiusM + 125 && dist(q, atp) > W.radiusM + 20; })
+      // D-115: the village is found by its search sectors — the blockpost stands outside them, else the arrow is out at once
+      const vc = sectorCover({kind: 'circle', ...s.P.back(village), radiusM: V.radiusM}, 'layout').cells;
+      const post = pool.filter(q => { const d = dist(q, village); return d > V.radiusM + 35 && d < V.radiusM + 400 && dist(q, atp) > W.radiusM + 20 && sectorDistance(vc, s.P.back(q)) > 20; })
         .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
       // the old shelter with the safe and the hot source: out in the open, 150–400 m from the village, apart from all else
       const away = q => dist(q, village) > V.radiusM + 40 && dist(q, atp) > W.radiusM + 40 && dist(q, post || q) > 60;

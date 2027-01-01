@@ -4,9 +4,10 @@
 // Pure: the engine keeps the mode, the phone draws it (the compass and the beeps live on the phone).
 import {distanceM} from './v2.js';
 import {zoneDistance, byContour} from './arrival.js';
+import Geohash from '../vendor/latlon-geohash/latlon-geohash.js';
 
 export const NAV_MODES = Object.freeze(['arrow', 'hotcold', 'detector']);
-export const NAV_MARKERS = Object.freeze(['none', 'exact', 'area']);
+export const NAV_MARKERS = Object.freeze(['none', 'exact', 'area', 'cells']);
 /** «горячо» … «холодно» by metres to the goal's edge */
 export const NAV_LEVELS = Object.freeze([['hot', 15], ['warm', 50], ['cool', 150], ['cold', Infinity]]);
 export const TREND_M = 3; // a step closer / farther counts from 3 m
@@ -51,4 +52,76 @@ export function areaMarker(place, key) {
 export function beepMs(d) {
   if (!Number.isFinite(d)) return null;
   return Math.round(Math.max(250, Math.min(3000, 250 + d * 12)));
+}
+
+// ── «Район поиска секторами» (owner 2027-01-01, D-115) ──────────────────────────────────────────────────────────────
+// A goal that is not a point is shown as Geohash sectors that cover its figure with the 15 m margin: the way military
+// maps name a square, and the search areas of Red Dead Redemption / GTA — never centred on the goal (at least two
+// sectors, the second picked by the game's seed). The arrow leads to the sectors' centre and goes out inside them;
+// the place opens only when the player crosses its own figure. Reading: «лист u1pf · сектор 4mm» as on the grid (D-105).
+export const SECTOR_MARGIN_M = 15;
+export const SECTOR_MAX = 9; // up to a 3 × 3 block: a cell is not square (GH7 ≈ 150 m tall, ≈ 95 m wide at 51° N) and the grid does not follow the place
+export const SECTOR_LEVELS = Object.freeze([8, 7, 6]);
+export const SECTOR_SHEET = 4;
+
+/** The box of a place: a circle with its radius, a contour by its points. */
+export function placeBox(place) {
+  if (byContour(place)) {
+    const pts = place.shape.type === 'area' ? place.shape.rings.flat() : place.shape.path;
+    return {south: Math.min(...pts.map(p => p[0])), north: Math.max(...pts.map(p => p[0])), west: Math.min(...pts.map(p => p[1])), east: Math.max(...pts.map(p => p[1]))};
+  }
+  const r = Number(place.radiusM) || 0, dLat = r / 110540, dLon = r / (111320 * Math.cos(place.lat * Math.PI / 180));
+  return {south: place.lat - dLat, north: place.lat + dLat, west: place.lon - dLon, east: place.lon + dLon};
+}
+function grow(box, m) {
+  const dLat = m / 110540, dLon = m / (111320 * Math.cos(((box.south + box.north) / 2) * Math.PI / 180));
+  return {south: box.south - dLat, north: box.north + dLat, west: box.west - dLon, east: box.east + dLon};
+}
+/** The Geohash cells of one level that cover a box, row by row (null when more than `max`). */
+function cover(box, level, max) {
+  const cells = [];
+  let row = Geohash.encode(box.south, box.west, level);
+  for (let guard = 0; guard < 50; guard++) {
+    let cell = row;
+    for (let g2 = 0; g2 < 50; g2++) {
+      cells.push(cell); if (cells.length > max) return null;
+      if (Geohash.bounds(cell).ne.lon >= box.east) break;
+      cell = Geohash.adjacent(cell, 'e');
+    }
+    if (Geohash.bounds(row).ne.lat >= box.north) return cells;
+    row = Geohash.adjacent(row, 'n');
+  }
+  return null;
+}
+function hash(key) { let h = 2166136261; for (const ch of String(key)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
+/**
+ * The sectors of a search area → {level, cells, sheets, centre}: the finest level where 2…9 cells hold the place with
+ * the margin; a single cell gets a neighbour picked by the key (the same for one game, another in another game).
+ */
+export function sectorCover(place, key = '') {
+  const box = grow(placeBox(place), SECTOR_MARGIN_M);
+  let level = SECTOR_LEVELS[SECTOR_LEVELS.length - 1], cells = null;
+  for (const l of SECTOR_LEVELS) { const c = cover(box, l, SECTOR_MAX); if (c) { level = l; cells = c; break; } }
+  cells ??= [Geohash.encode((box.south + box.north) / 2, (box.west + box.east) / 2, level)];
+  if (cells.length === 1) cells.push(Geohash.adjacent(cells[0], ['n', 's', 'e', 'w'][hash(key) % 4]));
+  const bs = cells.map(c => Geohash.bounds(c));
+  const centre = {lat: (Math.min(...bs.map(b => b.sw.lat)) + Math.max(...bs.map(b => b.ne.lat))) / 2,
+    lon: (Math.min(...bs.map(b => b.sw.lon)) + Math.max(...bs.map(b => b.ne.lon))) / 2};
+  return {level, cells, sheets: [...new Set(cells.map(c => c.slice(0, SECTOR_SHEET)))], centre};
+}
+/** Metres from a point to the nearest of the cells (0 inside one). */
+export function sectorDistance(cells, pt) {
+  let best = Infinity;
+  for (const c of cells) {
+    const b = Geohash.bounds(c);
+    const lat = Math.min(Math.max(pt.lat, b.sw.lat), b.ne.lat), lon = Math.min(Math.max(pt.lon, b.sw.lon), b.ne.lon);
+    best = Math.min(best, lat === pt.lat && lon === pt.lon ? 0 : distanceM(pt, {lat, lon}));
+  }
+  return best;
+}
+/** «лист u1pf · сектора 4mm, 4mq» — the words of a search area (both sheets when it lies on a sheet's edge). */
+export function sectorWords(cells) {
+  const bySheet = new Map();
+  for (const c of cells) { const s = c.slice(0, SECTOR_SHEET); if (!bySheet.has(s)) bySheet.set(s, []); bySheet.get(s).push(c.slice(SECTOR_SHEET)); }
+  return [...bySheet].map(([s, list]) => `лист ${s} · ${list.length > 1 ? 'сектора' : 'сектор'} ${list.join(', ')}`).join('; ');
 }

@@ -17,7 +17,8 @@ import {createGridLayer, gridStyle, changeGrid, GRID_PRESET_IDS, GRID_COLOURS, G
 import {createFogLayer} from '../map/foglayer.js';
 import {spotsOf} from './invites.js';
 import {goalsOf} from './goals.js';
-import {goalDistance} from '../engine/nav.js';
+import {goalDistance, SECTOR_SHEET} from '../engine/nav.js';
+import Geohash from '../vendor/latlon-geohash/latlon-geohash.js';
 import {attachMarks} from './marks-host.js';
 import {soundRows} from './my-sounds-panel.js';
 
@@ -349,7 +350,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     const focusId = goalsOf(view).focus?.id ?? null;
     const list = playerPlaces(quest, view, state).map(p => (p.status === 'active' && p.id !== focusId ? {...p, status: 'other'} : p));
     const spotList = spotsOf(view, list.filter(p => p.status !== 'done').map(p => p.id));
-    const sig = JSON.stringify([spotList.map(x => [x.key, x.ready, x.place.lat, x.place.lon]), settings.size, list.map(p => [p.id, p.status]), (view?.onMap || []).map(i => i.id + i.at), (view?.zones || []).map(z => [z.id, z.inside, z.state, z.locked]), (view?.chars || []).map(c => [c.id, c.near, c.place?.lat, c.place?.lon]), view?.nav?.marker ?? null]);
+    const sig = JSON.stringify([spotList.map(x => [x.key, x.ready, x.place.lat, x.place.lon]), settings.size, list.map(p => [p.id, p.status]), (view?.onMap || []).map(i => i.id + i.at), (view?.zones || []).map(z => [z.id, z.inside, z.state, z.locked]), (view?.chars || []).map(c => [c.id, c.near, c.place?.lat, c.place?.lon]), view?.nav?.marker ?? null, view?.nav?.sectors?.cells ?? null]);
     if (sig === placesSig) return;
     placesSig = sig;
     zones.clearLayers();
@@ -403,14 +404,22 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     if (mk && !mk.exact) L.circle([mk.lat, mk.lon], {pane: 'pmap-zones', radius: mk.radiusM, color: '#f08c2e', weight: 2, dashArray: '4 6', fillColor: '#f5b13d', fillOpacity: 0.12, interactive: false}).addTo(zones);
     // the goal's name once (owner 2026-12-31: «Тайник «Ржавый»» twice — the goal's label and the zone's own, a few metres
     // apart): a target zone that has its label shows the 🎯 on it, no second label
-    const goalZone = (view?.zones || []).find(z => z.id === view?.nav?.target && z.title);
+    // D-115: a search area — its Geohash sectors lit, each with its sector name; the goal itself stays hidden
+    const sectors = view?.nav?.sectors?.cells || [];
+    const sectorTexts = [];
+    for (const cell of sectors) {
+      const b = Geohash.bounds(cell);
+      L.rectangle([[b.sw.lat, b.sw.lon], [b.ne.lat, b.ne.lon]], {pane: 'pmap-zones', color: '#f08c2e', weight: 2, dashArray: '6 4', fillColor: '#f5b13d', fillOpacity: 0.14, interactive: false, className: 'qg-sector'}).addTo(zones);
+      sectorTexts.push({kind: 'label', text: cell.slice(SECTOR_SHEET), at: [(b.sw.lat + b.ne.lat) / 2, (b.sw.lon + b.ne.lon) / 2]});
+    }
+    const goalZone = !sectors.length && (view?.zones || []).find(z => z.id === view?.nav?.target && z.title);
     const goal = mk && !goalZone ? [{kind: 'label', text: view.nav.title, icon: '🎯', at: [mk.lat, mk.lon]}] : [];
     // the current tasks' titles go with the game texts: always shown, never hidden behind real names
     // K2: things lying at steps' places show with their emoji (always, like the scenario's own labels)
     const things = (view?.onMap || []).map(i => ({kind: 'label', text: i.title, icon: i.icon, at: [i.place.lat, i.place.lon]}));
     // K4: characters — their emoji and name where they stand
     const people = (view?.chars || []).filter(c => Number.isFinite(c.place?.lat)).map(c => ({kind: 'label', text: c.title, icon: c.icon, at: [c.place.lat, c.place.lon]}));
-    texts.setGame(mergeLabels([...gameBase, ...goal, ...teamTexts, ...things, ...people, ...(view?.zones || []).filter(z => z.title).map(z => ({kind: 'label', text: z.title, ...(z === goalZone ? {icon: '🎯'} : {}), at: [z.place.lat, z.place.lon]})),
+    texts.setGame(mergeLabels([...gameBase, ...goal, ...sectorTexts, ...teamTexts, ...things, ...people, ...(view?.zones || []).filter(z => z.title).map(z => ({kind: 'label', text: z.title, ...(z === goalZone ? {icon: '🎯'} : {}), at: [z.place.lat, z.place.lon]})),
       ...list.filter(p => p.status !== 'done' && p.title)
       .map(p => ({kind: 'label', text: p.title, at: [p.place.lat, p.place.lon]}))]));
   }

@@ -15,7 +15,7 @@ const GEAR = [...Object.keys(MAP_DEFAULTS).filter(k => k !== 'buttons'), 'sounds
 export const HELP_SECTIONS = Object.freeze([
   {id: 'start', topics: ['start.join', 'start.gps', 'start.screen']},
   {id: 'tabs', topics: PLAYER_TABS.map(k => `tab.${k}`)},
-  {id: 'map', topics: [...MAP_BUTTONS.map(k => `map.btn.${k}`), 'map.tap', 'map.toolbar']},
+  {id: 'map', topics: ['map.nav', ...MAP_BUTTONS.map(k => `map.btn.${k}`), 'map.tap', 'map.toolbar']},
   {id: 'gear', topics: GEAR.map(k => `gear.${k}`)},
   {id: 'team', topics: [...Object.keys(PING_KINDS).map(k => `ping.${k}`), 'team.mates']},
   {id: 'world', topics: ['world.zone', 'world.card', 'world.off', 'world.locked', 'world.char', 'world.ask', 'world.popup']},
