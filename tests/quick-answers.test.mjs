@@ -25,3 +25,19 @@ test('a question already seen in «Сейчас» is not on the strip', () => {
   const v = view([{id: 'a', text: 'x', options: ['Да', 'Нет']}]);
   assert.equal(quickAnswers(waitingQuestions(v, [])), null);
 });
+
+// owner 2027-01-01 («Кордон», the bundle in the cache): the one action where the player stands is on the strip too
+import {nearActions} from '../public/player/invites.js';
+test('a thing to take or a zone with one button — its button on the strip; characters, grey and several buttons — not', () => {
+  const v = {near: [
+    {id: 'bundle1', kind: 'item', title: 'Свёрток', icon: '📦', invite: true, commands: [{id: 'take', title: null}]},
+    {id: 'crate', kind: 'zone', title: 'Ящик', invite: true, commands: [{id: 'open', title: 'Вскрыть', off: 'нужен набор'}]},
+    {id: 'safe', kind: 'zone', title: 'Сейф', invite: true, commands: [{id: 'crack', title: 'Вскрыть сейф'}]},
+    {id: 'door', kind: 'zone', title: 'Дверь', invite: true, commands: [{id: 'a', title: 'A'}, {id: 'b', title: 'B'}]},
+    {id: 'term', kind: 'zone', title: 'Терминал', invite: true, commands: [{id: 'use', title: 'Применить', with: 'decoder'}]},
+    {id: 'quiet', kind: 'zone', title: 'Тихо', invite: false, commands: [{id: 'x', title: 'X'}]},
+    {id: 'npc', kind: 'char', title: 'Торговец', invite: true, commands: [{id: 'talk', title: null}]}]};
+  assert.deepEqual(nearActions(v).map(a => `${a.obj}>${a.command}`), ['bundle1>take', 'safe>crack']);
+  assert.equal(nearActions(v)[0].label, null, 'the engine word «Взять» comes from the locale');
+  assert.deepEqual(nearActions({ended: true, near: v.near}), []);
+});

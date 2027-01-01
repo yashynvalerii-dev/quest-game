@@ -67,6 +67,25 @@ export function spotsOf(view, shownTasks = []) {
 }
 
 /**
+ * The one action where the player stands (owner 2027-01-01: the contextual invitation covers every cache and every
+ * interaction without extra conditions) — a thing to take, a zone with a single button on: [{key, obj, command, title,
+ * icon, label}]. The contextual action prompt of games («[E] Подобрать», Pokémon GO's stop in range). Characters are
+ * left out (their «нажми» on the map), as are grey buttons, buttons that need a thing to use (their target is chosen in
+ * «Сейчас») and objects with more than one button on — there the choice is the player's, in «Сейчас».
+ */
+export function nearActions(view) {
+  const out = [];
+  if (!view || view.ended) return out;
+  for (const n of view.near || []) {
+    if (n.kind === 'char' || n.invite === false || n.locked) continue;
+    const on = (n.commands || []).filter(c => !c.off);
+    if (on.length !== 1 || on[0].with) continue;
+    out.push({key: `${n.kind}:${n.id}`, obj: n.id, command: on[0].id, title: n.title || n.id, icon: n.icon || '', label: on[0].title || null});
+  }
+  return out;
+}
+
+/**
  * The questions not seen yet, for the strip over the map (the heads-up notification with an action, Material
  * snackbar): [{key, text, from}] — the question's own words only (a hidden zone is never named or marked).
  */
