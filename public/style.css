@@ -1212,3 +1212,6 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
   .ph-nav.is-new, .ph-nav.is-new .ph-nav-arrow { animation: none; }
   .ph-nav.is-new { box-shadow: 0 0 0 4px rgba(240, 140, 46, 0.55); }
 }
+
+/* D-110: «Не могу подойти» on the nav bar — small, at its end */
+.ph-nav-other { flex: none; font-size: 0.8rem; padding: 4px 8px; min-height: 36px; }
