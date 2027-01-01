@@ -38,6 +38,16 @@ let pending = false, reloading = false;
 /** Is a new version downloaded and waiting to be applied? */
 export const updatePending = () => pending;
 
+/**
+ * Owner 2027-01-01: the page reloaded by itself while he was in the catalog dialog. A reload outside a game is quiet only
+ * before the person has touched the page (a fresh open, the new version came in its first seconds) and with no dialog
+ * open; otherwise the bar «Доступна новая версия» waits for his tap — the game-industry «apply at a safe point».
+ */
+export const QUIET_RELOAD_MS = 15000;
+export function quietReload({loadedAt, now, touched, dialogOpen}) {
+  return !touched && !dialogOpen && now - loadedAt <= QUIET_RELOAD_MS;
+}
+
 /** Applies the downloaded version: switches the waiting worker on and reloads (once). */
 export async function applyUpdate({sw = globalThis.navigator?.serviceWorker, reload = () => globalThis.location.reload()} = {}) {
   if (reloading) return;

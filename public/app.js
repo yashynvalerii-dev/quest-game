@@ -7,7 +7,7 @@ import {helpView} from './help.js';
 import {labView} from './lab/lab.js';
 import {scriptEditorView} from './editor/editor.js';
 import {playView} from './play.js';
-import {watchForUpdates, applyUpdate} from './offline/update.js';
+import {watchForUpdates, applyUpdate, quietReload} from './offline/update.js';
 import {lastGame} from './player/last-game.js';
 
 const screens = {
@@ -107,22 +107,27 @@ registerServiceWorker();
 // Self-update (owner 2026-12-14; Radar Fox b0038 + «apply at a safe point»): outside a game — reload by itself (the
 // editor saves first); in a street game or the lab — a bar «Доступна новая версия», applied by the player's tap or at
 // «Начать заново» (the game is saved and continues after the reload).
+const loadedAt = Date.now();
+let touched = false;
+for (const k of ['pointerdown', 'keydown']) window.addEventListener(k, () => { touched = true; }, {once: true, capture: true});
 watchForUpdates({onReady: async () => {
   const name = location.hash.startsWith('#play') ? 'play' : location.hash.startsWith('#lab') ? 'lab' : location.hash.startsWith('#edit') ? 'editor' : 'other';
   if ((name === 'play' && play?.inGame) || name === 'lab') { showUpdateBar(); return; }
+  // the person is already at work (a dialog, a tap): never pull the page from under his hand — the bar waits
+  if (!quietReload({loadedAt, now: Date.now(), touched, dialogOpen: Boolean(document.querySelector('dialog[open]'))})) { showUpdateBar('update.ready.page'); return; }
   if (name === 'editor') await editor?.flush?.().catch?.(() => {});
   applyUpdate();
 }});
-function showUpdateBar() {
+function showUpdateBar(words = 'update.ready') {
   if (document.querySelector('.qg-update-bar')) return;
   const bar = document.createElement('div');
   bar.className = 'qg-update-bar';
   bar.setAttribute('role', 'status');
   const text = document.createElement('span');
-  text.textContent = t('update.ready');
+  text.textContent = t(words);
   const go = document.createElement('button');
   go.type = 'button'; go.className = 'button primary'; go.textContent = t('update.apply');
-  go.onclick = () => { go.disabled = true; applyUpdate(); };
+  go.onclick = async () => { go.disabled = true; if (location.hash.startsWith('#edit')) await editor?.flush?.().catch?.(() => {}); applyUpdate(); };
   bar.append(text, go);
   document.body.append(bar);
 }
