@@ -38,7 +38,10 @@ test('the village goes where the homes are, the ATP to the garages, every point 
     assert.ok(Math.abs(q.x - 500) >= AROUND.railGapM, `${id} by the railway`);
     if (!['village', 'atp'].includes(id)) assert.ok(Math.abs(((q.y % 60) + 60) % 60) < 1 || Math.abs(((q.x % 60) + 60) % 60) < 1 || Math.abs(((q.y % 60) + 60) % 60 - 60) < 1 || Math.abs(((q.x % 60) + 60) % 60 - 60) < 1, `${id} not on a way`);
   }
-  for (const id of ['camp', 'stash', 'signal', 'local']) assert.ok(d(toXY(r.places[id]), v) <= AROUND.village.radiusM);
+  for (const id of ['camp', 'stash', 'local', 'trader', 'lhome']) assert.ok(d(toXY(r.places[id]), v) <= AROUND.village.radiusM);
+  for (const id of ['safe', 'signal']) { const q = d(toXY(r.places[id]), v); assert.ok(q >= AROUND.outer.minM && q <= AROUND.outer.maxM, `${id} ${q}`); }
+  assert.ok(d(toXY(r.places.safe), toXY(r.places.signal)) >= AROUND.outer.gapM);
+  assert.deepEqual(r.places.soldier, r.places.post);
   for (const id of ['sci', 'zp1', 'zp3', 'zp4']) assert.ok(d(toXY(r.places[id]), a) <= AROUND.work.radiusM);
   assert.ok(d(toXY(r.places.post), v) > AROUND.village.radiusM + 15);
 });
@@ -53,18 +56,18 @@ test('no ways or no homes — a plain reason, not a broken world', () => {
 });
 test('the template gets the places, the words and its own id; the Brand map is dropped', () => {
   const tpl = {id: 'q-kordon', title: 'Кордон', settings: {areas: ['x'], scoring: 'none'},
-    zones: [{id: 'village', place: {kind: 'object'}}, {id: 'camp', place: {}}, {id: 'other', place: {kind: 'object', keep: 1}}],
-    characters: [{id: 'curator', place: {}}], vars: [{id: 'campWhere', initial: 'Brand'}, {id: 'rank', initial: 'Отмычка'}]};
+    zones: [{id: 'village', place: {kind: 'object'}}, {id: 'camp', place: {}}],
+    characters: [{id: 'trader', place: {}}], vars: [{id: 'campWhere', initial: 'Brand'}, {id: 'rank', initial: 'Отмычка'}]};
   const r = layoutKordon(town(), C, 7);
   const q = applyKordon(tpl, r);
   assert.equal(q.id, 'q-kordon-here');
   assert.equal(q.settings.areas, undefined);
   assert.equal(q.zones[0].place.radiusM, AROUND.village.radiusM);
   assert.equal(q.zones[1].place.radiusM, AROUND.zoneM);
-  assert.equal(q.zones[2].place.keep, 1);
-  assert.equal(q.characters[0].place.lat, r.places.curator.lat);
+  assert.equal(q.characters[0].place.lat, r.places.trader.lat);
   assert.equal(q.vars[0].initial, r.where.campWhere);
   assert.equal(tpl.id, 'q-kordon', 'the template stays as it was');
+  assert.throws(() => applyKordon({...tpl, zones: [...tpl.zones, {id: 'other', place: {}}]}, r), /other/);
 });
 test('directions in words', () => {
   assert.equal(direction({x: 0, y: 0}, {x: 10, y: 10}), 'северо-восточнее');
