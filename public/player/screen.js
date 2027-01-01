@@ -3,7 +3,7 @@
 // The same module draws the phone in the lab and (Э3) the real player's screen; it only reads the engine's view
 // (public/engine/game.js viewOf) and reports actions — it never changes the game itself.
 import {h} from '../ui/h.js';
-import {badgeText, quickAnswers, waitingQuestions} from './invites.js';
+import {badgeText, quickAnswers, waitingQuestions, nearActions} from './invites.js';
 import {goalsOf, stepsOf, knownDistance, recapOf} from './goals.js';
 import {pic, withPic} from '../ui/emoji.js';
 import {t} from '../i18n.js';
@@ -189,7 +189,7 @@ export function hudBar(items, now, onDevice = null) {
 /** The strip over the map (D-064): the first question waiting (its speaker, its first words) or «N вопроса ждут». */
 function askStrip(view, opts) {
   const list = waitingQuestions(view, opts.unseen || []);
-  if (!list.length) return null;
+  if (!list.length) return actionStrip(view, opts);
   const q = list[0];
   // Russian plural by the CLDR rule (2–4 «вопроса», 5+ «вопросов», but 11–14 «вопросов»)
   const n = list.length, few = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
@@ -200,6 +200,18 @@ function askStrip(view, opts) {
     quick ? h('span', {class: 'ph-askbar-answers'}, quick.map(a => h('button', {type: 'button', class: 'button primary',
       onclick: () => opts.onAction?.({type: 'answer', ask: q.id, option: a.option})}, a.label)))
       : h('button', {type: 'button', class: 'button primary', onclick: () => opts.onTab?.('now')}, (list.length === 1 && q.button) || t('play.askbar.answer')));
+}
+
+/** No question waits: the one action where the player stands, as a button on the strip (D-112: no tab jump). */
+function actionStrip(view, opts) {
+  const list = nearActions(view);
+  if (!list.length) return null;
+  const a = list[0];
+  return h('div', {class: 'ph-askbar is-quick is-action', role: 'status'},
+    h('span', {class: 'ph-askbar-text'}, withPic(a.icon, a.title), list.length > 1 ? ` · ${t('play.askbar.more', list.length - 1)}` : ''),
+    h('span', {class: 'ph-askbar-answers'}, h('button', {type: 'button', class: 'button primary',
+      onclick: () => opts.onAction?.({type: 'command', obj: a.obj, command: a.command})}, a.label || t('play.take'))),
+    list.length > 1 ? h('button', {type: 'button', class: 'button', onclick: () => opts.onTab?.('now')}, t('play.askbar.all')) : null);
 }
 
 /**
