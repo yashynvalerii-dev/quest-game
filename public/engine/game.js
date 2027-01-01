@@ -57,6 +57,9 @@ function seededRandom(st) {
 /** Empty value of each variable kind (K1: number, text, bool, list; flag = text, counter = number). */
 /** «Вопрос игроку с вариантами»: name, question, buttons. */
 export const ASK_LIMITS = Object.freeze({id: 40, text: 500, options: 12, option: 100});
+// owner 2027-01-01: how loudly an interactive panel calls the player — ready levels, never the scenario's own CSS (D-068),
+// as notification importance in Android; the list is open for more levels when a game needs them
+export const EMPHASIS = Object.freeze(['quiet', 'normal', 'strong']);
 export const POPUP_LIMITS = Object.freeze({text: 1000, queue: 10});
 
 export const VAR_EMPTY = Object.freeze({counter: 0, number: 0, flag: null, text: null, bool: false, list: []});
@@ -1065,8 +1068,11 @@ export function apply(quest, prev, event) {
         // owner 2026-12-14: the word on the map bar's button — the action at this place («Обыскать», «Осмотреть»;
         // a context prompt as «Press E to Search»); none → «Ответить»
         const button = o && typeof o === 'object' && o.button != null ? String(o.button).trim().slice(0, 24) : '';
+        const emphasis = o && typeof o === 'object' && o.emphasis != null ? String(o.emphasis) : '';
+        if (emphasis && !EMPHASIS.includes(emphasis)) throw new Error(`ask ${key}: emphasis is one of ${EMPHASIS.join(', ')}`);
+        const tag = o && typeof o === 'object' && o.tag != null ? String(o.tag).trim().slice(0, 24) : '';
         st.asks ??= {};
-        st.asks[key] = {text: String(text ?? '').slice(0, ASK_LIMITS.text), options: opts, ...(vals ? {values: vals} : {}), ...(from ? {from} : {}), ...(near ? {near} : {}), ...(button ? {button} : {}), at};
+        st.asks[key] = {text: String(text ?? '').slice(0, ASK_LIMITS.text), options: opts, ...(vals ? {values: vals} : {}), ...(from ? {from} : {}), ...(near ? {near} : {}), ...(button ? {button} : {}), ...(emphasis && emphasis !== 'normal' ? {emphasis} : {}), ...(tag ? {tag} : {}), at};
         // the diary keeps a question once (field test 2): asked again after the player walked away and came back, the
         // same unanswered question is not written a second time
         const said = String(text ?? '').slice(0, ASK_LIMITS.text);
@@ -1688,6 +1694,7 @@ export function viewOf(quest, st) {
         // D-077: a question of a zone is headed by the place's name (as a character's by his name, D-056)
         const z = !c && q.near?.zone ? zoneDef(quest, q.near.zone) : null;
         return {id, text: q.text, options: q.options, from: c ? {id: c.id, title: c.title || c.id, icon: c.icon || '🧑'} : null, ...(q.button ? {button: q.button} : {}),
+          emphasis: q.emphasis || 'normal', ...(q.tag ? {tag: q.tag} : {}),
           ...(z ? {place: {id: z.id, title: st.zones?.[z.id]?.title ?? z.title ?? z.id}} : {})}; }),
     // K2: the backpack and the things lying at steps' places (for the phone's «Рюкзак» tab and map)
     bag: itemsWhere(quest, st, at => at === 'player').map(i => ({...i, commands: st.ended ? [] : commandsView(quest, st, i.id, itemDef(quest, st, i.id)?.commands),

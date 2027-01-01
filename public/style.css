@@ -477,6 +477,21 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-distance { font-weight: 700; color: var(--ph-ok-text, #1c6b46); }
 .ph-hint-line, .ph-need, .ph-eggs { color: var(--ph-muted, #6b776f); font-size: 13px; }
 .ph-check { padding: 8px; border-radius: 8px; background: var(--ph-surface-2, #f1f4ef); display: flex; flex-direction: column; gap: 6px; }
+/* owner 2027-01-01: «засчитается, когда…» is a caption, not a field or a button */
+.ph-check:has(> small:only-child) { background: none; padding: 2px 0 0; }
+.ph-check > small:only-child { color: var(--ph-muted, #536459); }
+/* the interactive panel (owner 2027-01-01): an accent frame and stripe, a lifted surface, one flash when it appears */
+.ph-card.ph-act { border: 1.5px solid var(--ph-accent, #c98a12); border-left-width: 5px;
+  background: color-mix(in srgb, var(--ph-accent, #c98a12) 9%, var(--ph-surface, #fff)); animation: ph-flash 1.2s ease-out var(--flash-at, -1.2s) 1 both; }
+.ph-card.ph-act.is-quiet { border: 1px solid var(--ph-line, #c8d2ca); background: var(--ph-surface, #fff); animation: none; }
+.ph-card.ph-act.is-strong { animation: ph-strong 1.6s ease-in-out infinite; }
+.ph-now.has-strong > .ph-card:not(.is-strong) { opacity: .55; }
+.ph-act-tag { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 4px; background: var(--ph-accent, #c98a12); color: #1a1408; }
+.ph-act .ph-options .button.is-ghost { background: transparent; border-color: transparent; color: var(--ph-muted, #536459); }
+.ph-askbar.is-strong { animation: ph-strong 1.6s ease-in-out infinite; }
+@keyframes ph-flash { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ph-accent, #c98a12) 60%, transparent); } 100% { box-shadow: 0 0 0 12px transparent; } }
+@keyframes ph-strong { 0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--ph-accent, #c98a12) 45%, transparent); } 50% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--ph-accent, #c98a12) 12%, transparent); } }
+@media (prefers-reduced-motion: reduce) { .ph-card.ph-act, .ph-card.ph-act.is-strong, .ph-askbar.is-strong { animation: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ph-accent, #c98a12) 35%, transparent); } .ph-card.ph-act.is-normal { box-shadow: none; } }
 .ph-check.is-done { color: var(--ph-ok, #2f9e44); font-weight: 700; }
 .ph-here { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--ph-ok, #2f9e44); }
 .ph-row { display: flex; gap: 6px; }

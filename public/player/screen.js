@@ -3,7 +3,7 @@
 // The same module draws the phone in the lab and (Э3) the real player's screen; it only reads the engine's view
 // (public/engine/game.js viewOf) and reports actions — it never changes the game itself.
 import {h} from '../ui/h.js';
-import {badgeText, quickAnswers, waitingQuestions, nearActions} from './invites.js';
+import {badgeText, quickAnswers, waitingQuestions, nearActions, withoutTitle} from './invites.js';
 import {goalsOf, stepsOf, knownDistance, recapOf} from './goals.js';
 import {pic, withPic} from '../ui/emoji.js';
 import {t} from '../i18n.js';
@@ -195,7 +195,7 @@ function askStrip(view, opts) {
   const n = list.length, few = n % 10 >= 2 && n % 10 <= 4 && !(n % 100 >= 12 && n % 100 <= 14);
   const words = n > 1 ? t(few ? 'play.askbar.few' : 'play.askbar.many', n) : (q.text.length > 90 ? `${q.text.slice(0, 88).trimEnd()}…` : q.text);
   const quick = quickAnswers(list);
-  return h('div', {class: `ph-askbar${quick ? ' is-quick' : ''}`, role: 'status'},
+  return h('div', {class: `ph-askbar${quick ? ' is-quick' : ''}${q.emphasis === 'strong' ? ' is-strong' : ''}`, role: 'status'},
     h('span', {class: 'ph-askbar-text'}, list.length === 1 && q.from ? [withPic(q.from.icon, q.from.title), ': '] : '❓ ', words),
     quick ? h('span', {class: 'ph-askbar-answers'}, quick.map(a => h('button', {type: 'button', class: 'button primary',
       onclick: () => opts.onAction?.({type: 'answer', ask: q.id, option: a.option})}, a.label)))
@@ -405,9 +405,18 @@ function nowView(opts, kept) {
   // D-056: a character's question starts with the character's own plate (who speaks, then the line, then the
   // answers — the dialogue box of RPGs); its separate card waits under the question until it is answered
   const asking = new Set((view.asks || []).map(q => q.from?.id).filter(Boolean));
+  // owner 2027-01-01: the interactive panel looks interactive (an accent frame, one filled main button, the rest quiet)
+  // and the story around it stays calm — visual hierarchy; «strong» is the scenario's «ткнуть носом»
   for (const q of view.asks || []) {
-    out.push(h('div', {class: `ph-card ph-ask${q.from ? ' is-from' : ''}`, 'data-ask': q.id}, q.from ? h('h3', {class: 'ph-speaker'}, withPic(q.from.icon, q.from.title)) : q.place ? h('h3', {class: 'ph-speaker'}, withPic('📍', q.place.title)) : h('h3', {}, t('play.ask')), q.text ? gameText(q.text) : null,
-      h('div', {class: 'ph-options'}, q.options.map((o, i) => h('button', {type: 'button', class: 'button',
+    const head = q.from?.title || q.place?.title || '';
+    const em = q.emphasis || 'normal';
+    const tag = q.tag || (em === 'strong' ? t('play.act.tag.strong') : '');
+    out.push(h('div', {class: `ph-card ph-ask ph-act is-${em}${q.from ? ' is-from' : ''}`, 'data-ask': q.id, style: flashStyle(`ask:${q.id}`, opts.now)},
+      tag ? h('span', {class: 'ph-act-tag'}, tag) : null,
+      q.from ? h('h3', {class: 'ph-speaker'}, withPic(q.from.icon, q.from.title)) : q.place ? h('h3', {class: 'ph-speaker'}, withPic('📍', q.place.title)) : h('h3', {}, t('play.ask')),
+      q.text ? gameText(withoutTitle(q.text, head)) : null,
+      h('div', {class: 'ph-options'}, q.options.map((o, i) => h('button', {type: 'button',
+        class: i === 0 ? 'button primary' : q.options.length === 2 ? 'button is-ghost' : 'button',
         onclick: () => act({type: 'answer', ask: q.id, option: i})}, o)))));
   }
   // choices of the story («развилка»): a decision waits — as a question, before the goals
@@ -449,7 +458,17 @@ function nowView(opts, kept) {
       : h('p', {}, view.waiting ? t('play.waiting') : t('play.nothing'))));
   }
   if (idle.length) out.push(h('p', {class: 'ph-near-line'}, t('play.near-line'), ' ', idle.map((o, i) => [i ? ', ' : '', withPic(o.icon, o.title)])));
-  return h('div', {class: 'ph-now'}, out);
+  return h('div', {class: `ph-now${(view.asks || []).some(q => q.emphasis === 'strong') ? ' has-strong' : ''}`}, out);
+}
+
+// a panel that appears flashes once (~1.2 s); the screen is redrawn every GPS fix, so the animation goes on from where
+// it was (a negative delay), as the navigation bar's pulse
+const FLASH_MS = 1200;
+const flashes = new Map();
+function flashStyle(key, now = Date.now()) {
+  if (!flashes.has(key)) { flashes.set(key, now); if (flashes.size > 200) flashes.delete(flashes.keys().next().value); }
+  const age = now - flashes.get(key);
+  return age < FLASH_MS ? `--flash-at: -${age}ms` : null;
 }
 
 /** The game map in the background — pack: {state: 'none'|'changed'|'loading'|'ready'|'error'|'no-area', size, done, total, error}.
@@ -518,7 +537,8 @@ export function nearCard(o, act) {
   // a zone as an object (D-049): «в зоне», its story state (or the state table's label), «заблокировано»
   const zone = o.kind === 'zone';
   const stateText = o.stateLabel || (o.state !== 'new' ? t(`blk.zstate.${o.state}`) : null);
-  return h('div', {class: `ph-card ph-near${zone ? ` ph-zone is-${o.locked ? 'locked' : o.state}` : ''}`}, h('h3', {}, withPic(o.icon, o.title)),
+  const live = !(zone && o.locked) && o.commands.some(c => !c.off);
+  return h('div', {class: `ph-card ph-near${zone ? ` ph-zone is-${o.locked ? 'locked' : o.state}` : ''}${live ? ' ph-act is-normal' : ''}`}, h('h3', {}, withPic(o.icon, o.title)),
     zone ? h('small', {class: 'ph-zone-state'}, [t('play.zone.inside'), stateText, o.locked ? t('play.zone.locked') : null].filter(Boolean).join(' · ')) : null,
     o.text ? gameText(o.text) : null,
     o.commands.length ? (zone && o.locked ? h('div', {class: 'ph-cmds is-locked'}, o.commands.map(c => h('button', {type: 'button', class: 'button', disabled: true}, c.title || c.id))) : commandButtons(o, act)) : null);
