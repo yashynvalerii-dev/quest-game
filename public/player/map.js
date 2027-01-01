@@ -350,7 +350,7 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     const focusId = goalsOf(view).focus?.id ?? null;
     const list = playerPlaces(quest, view, state).map(p => (p.status === 'active' && p.id !== focusId ? {...p, status: 'other'} : p));
     const spotList = spotsOf(view, list.filter(p => p.status !== 'done').map(p => p.id));
-    const sig = JSON.stringify([spotList.map(x => [x.key, x.ready, x.place.lat, x.place.lon]), settings.size, list.map(p => [p.id, p.status]), (view?.onMap || []).map(i => i.id + i.at), (view?.zones || []).map(z => [z.id, z.inside, z.state, z.locked]), (view?.chars || []).map(c => [c.id, c.near, c.place?.lat, c.place?.lon]), view?.nav?.marker ?? null, view?.nav?.sectors?.cells ?? null]);
+    const sig = JSON.stringify([spotList.map(x => [x.key, x.ready, x.place.lat, x.place.lon]), settings.size, list.map(p => [p.id, p.status]), (view?.onMap || []).map(i => i.id + i.at), (view?.zones || []).map(z => [z.id, z.inside, z.state, z.locked]), (view?.chars || []).map(c => [c.id, c.near, c.place?.lat, c.place?.lon]), view?.nav?.marker ?? null, view?.nav?.sectors?.cells ?? null, settings.grid.on]);
     if (sig === placesSig) return;
     placesSig = sig;
     zones.clearLayers();
@@ -410,7 +410,8 @@ export function createPlayerMap(L, host, {objects = null, quest, storage = globa
     for (const cell of sectors) {
       const b = Geohash.bounds(cell);
       L.rectangle([[b.sw.lat, b.sw.lon], [b.ne.lat, b.ne.lon]], {pane: 'pmap-zones', color: '#f08c2e', weight: 2, dashArray: '6 4', fillColor: '#f5b13d', fillOpacity: 0.14, interactive: false, className: 'qg-sector'}).addTo(zones);
-      sectorTexts.push({kind: 'label', text: cell.slice(SECTOR_SHEET), at: [(b.sw.lat + b.ne.lat) / 2, (b.sw.lon + b.ne.lon) / 2]});
+      // the grid names the cells itself when it is on: one name per cell, never two (D-112)
+      if (!settings.grid.on) sectorTexts.push({kind: 'label', text: cell.slice(SECTOR_SHEET), at: [(b.sw.lat + b.ne.lat) / 2, (b.sw.lon + b.ne.lon) / 2]});
     }
     const goalZone = !sectors.length && (view?.zones || []).find(z => z.id === view?.nav?.target && z.title);
     const goal = mk && !goalZone ? [{kind: 'label', text: view.nav.title, icon: '🎯', at: [mk.lat, mk.lon]}] : [];

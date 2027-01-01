@@ -119,9 +119,12 @@ export function sectorDistance(cells, pt) {
   }
   return best;
 }
-/** «лист u1pf · сектора 4mm, 4mq» — the words of a search area (both sheets when it lies on a sheet's edge). */
+/** Sectors named in words at most; more — «6 секторов», the map shows them (owner 2027-01-01: the list did not fit). */
+export const SECTOR_WORDS_MAX = 3;
+const plural = n => (n % 10 === 1 && n % 100 !== 11 ? 'сектор' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'сектора' : 'секторов');
+/** «лист u1pf · сектора 4mm, 4mq» / «лист u1pf · 6 секторов» — the words of a search area (both sheets on a sheet's edge). */
 export function sectorWords(cells) {
   const bySheet = new Map();
   for (const c of cells) { const s = c.slice(0, SECTOR_SHEET); if (!bySheet.has(s)) bySheet.set(s, []); bySheet.get(s).push(c.slice(SECTOR_SHEET)); }
-  return [...bySheet].map(([s, list]) => `лист ${s} · ${list.length > 1 ? 'сектора' : 'сектор'} ${list.join(', ')}`).join('; ');
+  return [...bySheet].map(([s, list]) => `лист ${s} · ${list.length > SECTOR_WORDS_MAX ? `${list.length} ${plural(list.length)}` : `${plural(list.length)} ${list.join(', ')}`}`).join('; ');
 }
