@@ -353,7 +353,7 @@ export function apply(quest, prev, event) {
       for (const z of quest.zones || []) {
         const prevZ = st.zones[z.id] || {inside: false, goodSince: null};
         if (prevZ.off) continue; // «выключить зону»: it does not fire even with the player inside
-        const r = arrivalStep(z.place, st.pos, at, prevZ);
+        const r = arrivalStep(zonePlace(quest, st, z), st.pos, at, prevZ);
         if (r.inside && !prevZ.inside) {
           note({type: 'zone-in', node: z.id});
           // «звук при входе» (D-049): the player notices the object; once per entering, never for a hidden zone
@@ -569,6 +569,26 @@ export function apply(quest, prev, event) {
       const save = String(event.save ?? '');
       if (!m || m.name !== String(event.name ?? '') || save.length > MINIGAME_LIMITS.save) { refuse('no-minigame'); break; }
       m.save = save;
+      break;
+    }
+    // D-110 «Не могу подойти → другое место»: the goal's zone moves to its next spare spot on the same ways; the
+    // characters standing there go with it; the search area is laid anew. Logged for the organizer (the report).
+    case 'relocate': {
+      const id = String(event.target ?? st.nav?.target ?? '');
+      const z = zoneDef(quest, id);
+      const used = st.zones?.[id]?.moved ?? 0;
+      if (!z || !(z.alternates || []).length || used >= z.alternates.length || st.zones?.[id]?.inside) { refuse('no-other-place'); break; }
+      const from = zonePlace(quest, st, z), to = z.alternates[used];
+      const zs = (st.zones ??= {})[id] ??= {};
+      zs.place = {...structuredClone(z.place), lat: to.lat, lon: to.lon}; zs.moved = used + 1;
+      for (const c of z.carries || []) { const ch = (st.chars ??= {})[c] ??= {}; ch.place = structuredClone(zs.place); ch.inside = false; ch.goodSince = null; }
+      if (st.nav?.target === id && st.nav.cells) {
+        const sc = sectorCover(zs.place, `${st.seed}|${id}|${used + 1}`);
+        st.nav.cells = sc.cells; st.nav.aim = sc.centre; st.nav.inArea = st.pos ? sectorDistance(sc.cells, st.pos) === 0 : false; st.nav.left = false;
+        st.nav.last = st.pos ? distanceM(st.pos, sc.centre) : null; st.nav.trend = null;
+      }
+      note({type: 'relocated', node: id, value: String(event.why ?? ''), from: {lat: from.lat, lon: from.lon}});
+      diary('relocated', null, z.title || id, {zone: id});
       break;
     }
     // «Показать на карте» from a dialogue was done: the phone opened the map on the place
@@ -1149,7 +1169,8 @@ export function apply(quest, prev, event) {
       hide: c => { charOf(c).shown = false; },
       moveTo: (c, where) => {
         const w = String(where);
-        const place = nodeOf(quest, w)?.place || (quest.zones || []).find(z => z.id === w)?.place;
+        const zw = (quest.zones || []).find(z => z.id === w);
+        const place = nodeOf(quest, w)?.place || (zw ? zonePlace(quest, st, zw) : null);
         if (!Number.isFinite(place?.lat)) throw new Error(`moveTo: no place ${where}`);
         const ch = charOf(c);
         ch.place = structuredClone(place); ch.inside = false; ch.goodSince = null;
@@ -1349,6 +1370,8 @@ export const ZONE_ALERT_SOUND = 'maximize_004';
 /** The story state of a zone (D-049): not explored / being explored / explored — independent of the player being inside. */
 export const ZONE_STATES = Object.freeze(['new', 'active', 'done']);
 const zoneDef = (quest, id) => (quest.zones || []).find(z => z.id === id) || null;
+/** A zone's place now: moved by «другое место» (D-110) or its own. */
+export const zonePlace = (quest, st, z) => st.zones?.[z.id]?.place || z.place;
 const zoneShown = (quest, st, id) => st.zones?.[id]?.shown ?? Boolean(zoneDef(quest, id)?.visible);
 /** A goal of navigation: a zone, a step, a character, or a thing lying at a place (its place now; null if carried). */
 export function isGoal(quest, st, id) {
@@ -1356,7 +1379,7 @@ export function isGoal(quest, st, id) {
 }
 export function goalPlace(quest, st, id) {
   const z = (quest.zones || []).find(x => x.id === id);
-  if (z) return z.place;
+  if (z) return zonePlace(quest, st, z);
   const n = nodeOf(quest, id);
   if (n?.place) return n.place;
   if (characterOf(quest, id)) return charPlace(quest, st, id);
@@ -1375,14 +1398,16 @@ function navView(quest, st) {
   const d = goalDistance(place, st.pos);
   // D-115: the arrow and the metres lead to the sectors' centre, never to the goal itself
   const c = n.cells ? n.aim : place ? centreOf(place) : null;
+  const zd = zoneDef(quest, n.target);
+  const other = Boolean(zd && (zd.alternates || []).length > (st.zones?.[zd.id]?.moved ?? 0) && !st.zones?.[zd.id]?.inside);
   const sectors = n.cells ? {cells: n.cells, words: sectorWords(n.cells), inside: Boolean(n.inArea), left: Boolean(n.left),
     edge: st.pos ? Math.round(sectorDistance(n.cells, st.pos)) : null} : null;
   if (sectors) {
     const toAim = st.pos ? Math.round(distanceM(st.pos, n.aim)) : null;
     return {target: n.target, title, mode: n.mode, distance: sectors.inside ? null : toAim, level: sectors.inside && d !== null ? navLevel(d) : null, trend: n.trend ?? null,
-      bearing: n.mode === 'arrow' && !sectors.inside && st.pos ? Math.round(bearingDeg(st.pos, n.aim)) : null, marker: null, sectors};
+      bearing: n.mode === 'arrow' && !sectors.inside && st.pos ? Math.round(bearingDeg(st.pos, n.aim)) : null, marker: null, sectors, other};
   }
-  return {target: n.target, title, mode: n.mode, distance: d === null ? null : Math.round(d), level: d === null ? null : navLevel(d), trend: n.trend ?? null,
+  return {target: n.target, title, mode: n.mode, other, distance: d === null ? null : Math.round(d), level: d === null ? null : navLevel(d), trend: n.trend ?? null,
     bearing: n.mode === 'arrow' && c && st.pos ? Math.round(bearingDeg(st.pos, c)) : null,
     marker: !c || n.marker === 'none' ? null : n.marker === 'exact' ? {exact: true, lat: c.lat, lon: c.lon} : {exact: false, ...areaMarker(place, `${st.seed}|${n.target}`)}};
 }
@@ -1454,7 +1479,8 @@ export function sensorReading(quest, st, now) {
   let best = null;
   for (const z of quest.zones || []) {
     if (z.sense !== s.tag || st.zones?.[z.id]?.off) continue;
-    const d = st.zones?.[z.id]?.inside ? 0 : Math.max(0, zoneDistance(z.place, fix) - zoneRadius(z.place));
+    const zp = zonePlace(quest, st, z);
+    const d = st.zones?.[z.id]?.inside ? 0 : Math.max(0, zoneDistance(zp, fix) - zoneRadius(zp));
     if (best === null || d < best.d) best = {d, id: z.id, title: z.title};
   }
   if (!best) return {...base, value: 0, near: null};
@@ -1638,7 +1664,7 @@ export function viewOf(quest, st) {
             : commandReason(quest, st, id, TAKE) !== null ? [{id: TAKE, title: null, with: null, targets: [], off: commandReason(quest, st, id, TAKE)}] : []})),
     ],
     // K3: zones the player sees on the map (the organizer chose «видна игроку»)
-    zones: (quest.zones || []).filter(z => st.zones?.[z.id]?.shown ?? z.visible).map(z => ({id: z.id, title: st.zones?.[z.id]?.title ?? z.title, place: z.place, inside: Boolean(st.zones?.[z.id]?.inside),
+    zones: (quest.zones || []).filter(z => st.zones?.[z.id]?.shown ?? z.visible).map(z => ({id: z.id, title: st.zones?.[z.id]?.title ?? z.title, place: zonePlace(quest, st, z), inside: Boolean(st.zones?.[z.id]?.inside),
       state: st.zones?.[z.id]?.story || 'new', locked: Boolean(st.zones?.[z.id]?.locked), icon: z.icon || '',
       card: Boolean(z.text || z.commands?.length), off: Boolean(st.zones?.[z.id]?.off), invite: inviteOn(quest, st, z.id)})),
     nav: navView(quest, st),

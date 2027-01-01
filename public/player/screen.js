@@ -77,7 +77,7 @@ export function renderPlayerScreen(root, opts) {
   const toggleDevice = () => { if (deviceOpen.has(root)) deviceOpen.delete(root); else deviceOpen.add(root); opts.onRedraw?.(); };
   const hud = hudBar(view.hud || [], opts.now, view.sensor ? toggleDevice : null);
   const device = deviceOpen.has(root) && view.sensor ? deviceView(view, ev => opts.onAction?.(ev), toggleDevice) : null;
-  const nav = navBar(view.nav, opts.heading ?? null);
+  const nav = navBar(view.nav, opts.heading ?? null, ev => opts.onAction?.(ev));
   const popupUp = Boolean(view.talk || view.popups?.length);
   const team = teamBar(opts.team, tab, opts.mapTools);
   // a message first; otherwise an open talk with a character (Ink) — both over any tab
@@ -288,8 +288,19 @@ const pulse = {key: null, until: 0};
 export const navKey = nav => (nav ? [nav.target, nav.mode, (nav.sectors?.cells || []).join(',')].join('|') : null);
 /** A tap on the bar opens the handbook at «Стрелка и навигация» (owner 2027-01-01). */
 const navHelp = e => e.currentTarget.dispatchEvent(new CustomEvent('qg-help', {bubbles: true, detail: {topic: 'map.nav'}}));
-export function navBar(nav, heading) {
+/** D-110 «Не могу подойти → другое место»: one tap on the bar, the goal's point moves to a spare one (the bar itself opens the help). */
+let relocateAct = null;
+const otherButton = nav => (nav.other && relocateAct ? h('button', {type: 'button', class: 'button ph-nav-other', title: t('play.nav.other.tip'), 'aria-label': t('play.nav.other.tip'),
+  onclick: e => { e.stopPropagation(); relocateAct({type: 'relocate', target: nav.target}); }}, t('play.nav.other')) : null);
+export function navBar(nav, heading, act = null) {
   if (!nav) return null;
+  relocateAct = act;
+  const bar = navBarOf(nav, heading);
+  const other = otherButton(nav);
+  if (other) bar.append(other);
+  return bar;
+}
+function navBarOf(nav, heading) {
   // D-115: a search area of sectors — the arrow to their centre; inside them it goes out: «ищи»
   if (nav.sectors) {
     const sec = nav.sectors;

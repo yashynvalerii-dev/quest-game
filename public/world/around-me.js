@@ -176,8 +176,20 @@ export function layoutKordon(objects, center, seed = 1) {
   const places = {village: pt(village), atp: pt(atp), post: pt(postPool[0]), soldier: pt(postPool[0]), camp: pt(camp), trader: pt(camp),
     stash: pt(stash), lhome: pt(local), local: pt(local), safe: pt(safeSpot), signal: pt(source),
     sci: pt(sci), zp1: pt(zp1), zp3: pt(zp3), zp4: pt(zp4), mech: pt(mech[0])};
+  // D-110 «другое место»: two spare spots per point, on the same ways and by the same rules as the point itself
+  const taken = [camp, stash, local, sci, zp1, zp3, zp4, mech[0], safeSpot, source, postPool[0]];
+  const spare = (p, rule) => pickSpread(pool.filter(q => { const d = dist(q, p); return d >= 30 && d <= 150 && rule(q) && taken.every(o => dist(o, q) >= 25); }), 2, rnd, 30)
+    ?? pickSpread(pool.filter(q => { const d = dist(q, p); return d >= 30 && d <= 150 && rule(q) && taken.every(o => dist(o, q) >= 25); }), 1, rnd, 30) ?? [];
+  const inVillage = q => dist(q, village) <= V.radiusM - AROUND.zoneM - 5;
+  const inWork = q => dist(q, atp) <= W.radiusM - AROUND.zoneM - 5 && dist(q, village) > V.radiusM + 30;
+  const outer = q => { const d = dist(q, village); return d >= AROUND.outer.minM && d <= AROUND.outer.maxM && dist(q, atp) > W.radiusM + 40; };
+  const vcells = sectorCover({kind: 'circle', ...s.P.back(village), radiusM: V.radiusM}, 'layout').cells;
+  const outPost = q => dist(q, village) > V.radiusM + 35 && sectorDistance(vcells, s.P.back(q)) > 20;
+  const alternates = {camp: spare(camp, inVillage), stash: spare(stash, inVillage), lhome: spare(local, inVillage),
+    zp1: spare(zp1, inWork), zp3: spare(zp3, inWork), zp4: spare(zp4, inWork), safe: spare(safeSpot, outer), signal: spare(source, outer), post: spare(postPool[0], outPost)};
+  for (const k of Object.keys(alternates)) alternates[k] = alternates[k].map(pt);
   const mid = p => (dist(p, village) < 25 ? 'в самом центре деревни' : `${direction(village, p)} центра деревни`);
-  return {ok: true, places,
+  return {ok: true, places, alternates,
     where: {campWhere: `${mid(camp)}, у дорожки`, sigWhere: `${direction(village, source)} деревни, метрах в ${Math.round(dist(village, source) / 50) * 50}`, mechWhere: `${direction(atp, mech[0])} АТП, у края`},
     report: {homes: best.homes, work: wbest.kind, points: pool.length, villageM: Math.round(Math.hypot(village.x, village.y)), workM: Math.round(dist(village, atp))}};
 }
@@ -195,6 +207,14 @@ export function applyKordon(template, layout, {id = 'q-kordon-here', title = 'К
   }
   for (const c of q.characters || []) c.place = circle(layout.places[c.id], AROUND.zoneM);
   for (const v of q.vars || []) if (layout.where[v.id] !== undefined) v.initial = layout.where[v.id];
+  // «Не могу подойти → другое место» (D-110): spare spots, and the people who stand at a point move with it
+  const CARRIES = {post: ['soldier'], camp: ['trader'], lhome: ['local'], safe: ['local']};
+  for (const z of q.zones || []) {
+    const alt = layout.alternates?.[z.id];
+    if (alt?.length) z.alternates = alt; else delete z.alternates;
+    const with_ = (CARRIES[z.id] || []).filter(c => (q.characters || []).some(ch => ch.id === c));
+    if (alt?.length && with_.length) z.carries = with_;
+  }
   if (q.settings) delete q.settings.areas; // the Brand map is not here: the light map of the place serves
   q.id = id; q.title = title;
   return q;

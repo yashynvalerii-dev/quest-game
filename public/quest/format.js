@@ -546,8 +546,14 @@ function checkZones(quest, err) {
     checkCommands(z.commands, id, err);
     checkZoneStates(z, id, err, quest);
     if (z.sense !== undefined && !(typeof z.sense === 'string' && z.sense.trim() && z.sense.length <= SENSOR_LIMITS.tag)) err('zone.sense', undefined, {id});
+    // D-110: «Не могу подойти → другое место» — spare spots of a point zone (the layout picks them on the same ways)
+    if (z.alternates !== undefined && !(Array.isArray(z.alternates) && z.alternates.length <= ALTERNATES_MAX && p?.kind === 'circle'
+      && z.alternates.every(a => isObj(a) && num(a.lat, -90, 90) && num(a.lon, -180, 180)))) err('zone.place', undefined, {id});
+    if (z.carries !== undefined && !(Array.isArray(z.carries) && z.carries.length <= 4 && z.carries.every(c => (quest.characters || []).some(ch => ch.id === c)))) err('zone.place', undefined, {id});
   }
 }
+/** Spare spots a point zone may have (D-110). */
+export const ALTERNATES_MAX = 3;
 
 // D-078 доп. (owner 14.12 13:33): a zone's state table — per story state (new / active / done) its label for the player,
 // its card text and its buttons: 'on' / 'hidden' / {off: reason}. A data-driven state machine of an interactable.

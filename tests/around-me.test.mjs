@@ -41,6 +41,8 @@ test('the village goes where the homes are, the ATP to the garages, every point 
   for (const id of ['camp', 'stash', 'local', 'trader', 'lhome']) assert.ok(d(toXY(r.places[id]), v) <= AROUND.village.radiusM);
   for (const id of ['safe', 'signal']) { const q = d(toXY(r.places[id]), v); assert.ok(q >= AROUND.outer.minM && q <= AROUND.outer.maxM, `${id} ${q}`); }
   assert.ok(d(toXY(r.places.safe), toXY(r.places.signal)) >= AROUND.outer.gapM);
+  for (const [id, list] of Object.entries(r.alternates)) for (const a of list) { const q = d(toXY(a), toXY(r.places[id === 'lhome' ? 'lhome' : id])); assert.ok(q >= 29 && q <= 151, `${id} spare ${q}`); }
+  assert.ok(Object.values(r.alternates).some(l => l.length), 'spare spots exist');
   assert.deepEqual(r.places.soldier, r.places.post);
   const {sectorCover, sectorDistance} = await import('../public/engine/nav.js');
   assert.ok(sectorDistance(sectorCover({kind: 'circle', ...r.places.village, radiusM: AROUND.village.radiusM}, 'x').cells, r.places.post) > 0, 'the blockpost is outside the village sectors');
