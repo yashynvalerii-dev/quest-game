@@ -8,7 +8,7 @@ import {sharedCloud, PARTY_CODE_RE} from './cloud.js';
 import {newGame, apply, viewOf, sensorReading} from './engine/game.js';
 import {renderPlayerScreen} from './player/screen.js';
 import {createPlayerMap} from './player/map.js';
-import {invitesOf, badgeStep, EMPTY_BADGE, INVITE_VIBRATION, tapAction} from './player/invites.js';
+import {invitesOf, badgeStep, EMPTY_BADGE, INVITE_VIBRATION, STRONG_VIBRATION, tapAction} from './player/invites.js';
 import {hintStep, badgeBreath} from './player/hints.js';
 import {startCompass, compassHeading, onHeading} from './ui/compass.js';
 import {playSound, playUi, unlockOnTouch} from './ui/sounds.js';
@@ -424,7 +424,8 @@ export function playView(root, {leaflet, geoman = null}) {
     const inv = badgeStep(badge, invitesOf(view), tab === 'now');
     badge = inv.state;
     breath = badgeBreath(breath, inv.count, inv.added.length > 0, Date.now());
-    if (inv.added.length) try { navigator.vibrate?.(INVITE_VIBRATION); } catch { /* not every browser */ }
+    const strong = inv.added.some(k => k.startsWith('ask:') && (view.asks || []).some(q => `ask:${q.id}` === k && q.emphasis === 'strong'));
+    if (inv.added.length) try { navigator.vibrate?.(strong ? STRONG_VIBRATION : INVITE_VIBRATION); } catch { /* not every browser */ }
     renderPlayerScreen(phone, {view, diary: st.diary, scenarioRev: publish?.rev, device: deviceOf(quest), now: Date.now(), online: navigator.onLine, queued: 0, tab, onTab: k => { tab = k; paint(); },
       badges: {now: inv.count}, unseen: inv.state.unseen, hints: view.tabHints, hintStyles: view.tabHintStyles, glow: hs.glow, hintAge: hs.age,
       badgeAge: breath.since != null ? {now: Date.now() - breath.since} : {},

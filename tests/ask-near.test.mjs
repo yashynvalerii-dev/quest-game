@@ -85,3 +85,26 @@ test('the diary keeps a question once when it is asked again after walking away 
   assert.ok(r.st.asks.search, 'asked again');
   assert.equal(r.st.diary.filter(d => d.kind === 'ask' && d.ask === 'search').length, 1);
 });
+
+// owner 2027-01-01: how loudly the panel calls — ready levels (quiet / normal / strong) and a label, never CSS
+import {EMPHASIS} from '../public/engine/game.js';
+import {withoutTitle, waitingQuestions} from '../public/player/invites.js';
+test('emphasis: normal by default, strong with its label; an unknown level is a script error, nothing asked', () => {
+  const q = quest(`onEnter("cache", function () { ask("search", "Тайник: обыскать?", ["Да", "Отмена"], null, {emphasis: "strong", tag: "Важно"}); });
+onStart(function () { ask("intro", "Готов?", ["Да"]); });`);
+  const r = run(q, [[0, {type: 'start'}], ...at(50.0, 1000)]);
+  const s = r.view.asks.find(a => a.id === 'search');
+  assert.equal(s.emphasis, 'strong'); assert.equal(s.tag, 'Важно');
+  assert.equal(r.view.asks.find(a => a.id === 'intro').emphasis, 'normal');
+  const bad = run(quest(`onStart(function () { ask("odd", "?", ["Да"], null, {emphasis: "loud"}); });`), [[0, {type: 'start'}]]);
+  assert.ok(!bad.st.asks.odd, 'an unknown level asks nothing');
+  assert.ok(bad.notes.some(n => /emphasis/.test(JSON.stringify(n))));
+  assert.deepEqual([...EMPHASIS], ['quiet', 'normal', 'strong']);
+  assert.equal(waitingQuestions(r.view, ['ask:search'])[0].emphasis, 'strong', 'the strip pulses too');
+});
+test('the question does not repeat its heading (D-112)', () => {
+  assert.equal(withoutTitle('Почтовый тайник: забрать и оставить шифровку?', 'Почтовый тайник'), 'Забрать и оставить шифровку?');
+  assert.equal(withoutTitle('Тайник — обыскать?', 'Тайник'), 'Обыскать?');
+  assert.equal(withoutTitle('Тайники рядом?', 'Тайник'), 'Тайники рядом?', 'a word that only starts the same stays');
+  assert.equal(withoutTitle('Обыскать?', ''), 'Обыскать?');
+});

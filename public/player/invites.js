@@ -20,6 +20,16 @@ export function invitesOf(view) {
 
 // its own vibration pattern (owner 22:16): short-short-long — unlike the zone's double buzz [120, 60, 120]
 export const INVITE_VIBRATION = Object.freeze([60, 50, 60, 50, 220]);
+// a «strong» question (owner 2027-01-01, «ткнуть носом»): the same call, twice — unlike any other buzz
+export const STRONG_VIBRATION = Object.freeze([60, 50, 60, 50, 220, 120, 60, 50, 60, 50, 220]);
+
+/** The question text without its own heading (D-112: no double labels): «Почтовый тайник: забрать?» under «Почтовый тайник» → «Забрать?». */
+export function withoutTitle(text, title) {
+  const s = String(text || ''), tt = String(title || '').trim();
+  if (!tt || !s.toLowerCase().startsWith(tt.toLowerCase())) return s;
+  const rest = s.slice(tt.length).replace(/^\s*[:—–-]\s*/, '');
+  return rest && rest !== s.slice(tt.length) ? rest.charAt(0).toUpperCase() + rest.slice(1) : s;
+}
 
 export const EMPTY_BADGE = Object.freeze({seen: [], unseen: []});
 
@@ -92,7 +102,7 @@ export function nearActions(view) {
 export function waitingQuestions(view, unseen = []) {
   const left = new Set(unseen);
   const out = [];
-  for (const q of view?.asks || []) if (left.has(`ask:${q.id}`)) out.push({key: `ask:${q.id}`, id: q.id, text: q.text || '', from: q.from || null, options: q.options || []});
+  for (const q of view?.asks || []) if (left.has(`ask:${q.id}`)) out.push({key: `ask:${q.id}`, id: q.id, text: q.text || '', from: q.from || null, options: q.options || [], emphasis: q.emphasis || 'normal'});
   for (const i of view?.items || []) if (i.kind === 'choice' && left.has(`choice:${i.id}`)) out.push({key: `choice:${i.id}`, text: i.title || i.text || '', from: null});
   return out;
 }

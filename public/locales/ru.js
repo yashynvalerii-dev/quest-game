@@ -430,6 +430,7 @@ export default Object.freeze({
   'play.nav.other.danger': '⚠️ Опасно',
   'play.nav.other.cancel': 'Отмена',
   'play.askbar.more': 'ещё {0}',
+  'play.act.tag.strong': 'Сделай это',
   'play.askbar.all': 'Все',
   'lab.note.script-error': 'Ошибка сценария: {message} ({reason})',
   'issue.quest.script': 'Сценарий-скрипт: код — текст до 50 000 знаков.',
