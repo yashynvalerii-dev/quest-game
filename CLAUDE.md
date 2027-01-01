@@ -49,6 +49,10 @@ Never tire the player: no extra confirmations, tab jumps or duplicate elements (
 The action happens where the player is (tap «нажми» → talk; «Ответить» → the question over the map). Every new feature —
 the fewest steps; any clutter found → the «Мелочи» list and cleaned; every D-028 audit has the item «extra steps and UI
 elements» (Nielsen's heuristics, Krug's «Don't make me think»).
+Interaction rule for every scenario (D-109, owner 2027-01-01, «важный момент»): a place to act on (cache, crate, safe, source, a thing
+on the ground) — a question on arrival with its buttons on the strip over the map; a character — «нажми» on the map. The player
+enters, hears the sound and sees the action at once — never «switch to Сейчас, read, find the button». Only an extra condition
+(a grey button with a reason, a choice of several actions) is an exception. Check it in every scenario I build and at every audit.
 
 ## Reuse before inventing (owner principle, 2026-11-30)
 Before building anything of our own, look for a ready, proven, **free** solution (library, plugin, standard, concept of
