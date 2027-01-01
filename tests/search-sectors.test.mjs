@@ -31,6 +31,7 @@ test('a contour is covered by its points; a single sector gets a seeded neighbou
 });
 test('words: sheet and sectors; distance 0 inside', () => {
   assert.equal(sectorWords(['u4pruydq', 'u4pruydr']), 'лист u4pr · сектора uydq, uydr');
+  assert.equal(sectorWords(['u1pf4m5', 'u1pf4m7', 'u1pf4mh', 'u1pf4mk', 'u1pf4mj', 'u1pf4mm']), 'лист u1pf · 6 секторов');
   assert.equal(sectorWords(['u4prz', 'u4r0b']), 'лист u4pr · сектор z; лист u4r0 · сектор b');
   const s = sectorCover(circle(40), 'k');
   assert.equal(sectorDistance(s.cells, s.centre), 0);

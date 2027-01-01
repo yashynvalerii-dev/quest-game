@@ -806,6 +806,9 @@ body.ed-logic-full { overflow: hidden; }
 .ph-nav-text { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; }
 .ph-nav-text small { white-space: nowrap; flex: none; }
 .ph-nav-text b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a search area (D-115): the state and the sectors on a second row, never past the screen */
+.ph-nav-text:has(.ph-nav-sectors) { flex-wrap: wrap; row-gap: 0; }
+.ph-nav-text .ph-nav-sectors { flex: 1 1 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ph-nav-level { font-weight: 700; padding: 2px 10px; border-radius: 12px; white-space: nowrap; }
 .ph-nav.is-hot .ph-nav-level { background: #d9412b; color: #fff; }
 .ph-nav.is-warm .ph-nav-level { background: #f08c2e; color: #1b1b1b; }
