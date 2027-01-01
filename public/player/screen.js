@@ -308,8 +308,9 @@ function navBarOf(nav, heading) {
     if (sec.inside) {
       return h('div', {class: 'ph-nav is-arrow is-search', role: 'button', tabindex: '0', 'aria-label': t('play.nav.help'), onclick: navHelp},
         h('span', {class: 'ph-nav-arrow', 'aria-hidden': 'true'}, '🔍'),
-        h('span', {class: 'ph-nav-text'}, h('b', {}, nav.title), h('small', {}, t('play.nav.search'), nav.level ? ` · 🌡️ ${t(`play.nav.${nav.level}`)}` : ''), where),
-        nav.trend ? h('small', {class: `ph-nav-trend is-${nav.trend}`}, t(`play.nav.${nav.trend}`)) : null);
+        // one line of state: «ищи · 🌡️ тепло · ближе» — the trend inside it, never a separate label over the text (owner 2027-01-01)
+        h('span', {class: 'ph-nav-text'}, h('b', {}, nav.title), h('small', {class: 'ph-nav-state'}, t('play.nav.search'), nav.level ? ` · 🌡️ ${t(`play.nav.${nav.level}`)}` : '',
+          nav.trend ? h('span', {class: `ph-nav-trend is-${nav.trend}`}, ` · ${t(`play.nav.${nav.trend}`)}`) : null), where));
     }
     const turn = nav.bearing === null ? 0 : nav.bearing - (heading ?? 0);
     const m = nav.distance === null ? t('play.nav.nogps') : nav.distance >= 1000 ? t('play.nav.km', (Math.round(nav.distance / 100) / 10).toLocaleString('ru-RU')) : t('play.nav.m', nav.distance);
