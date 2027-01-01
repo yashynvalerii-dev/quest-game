@@ -4,8 +4,9 @@
 // away from big roads, railways and water, never in private or military land. Runs on the phone: the player's position
 // never leaves it (D-088). Pure: objects in, places out — tested without the network.
 //
-// The template says which places it needs (meta generator «kordon-v1»): a village of homes with its points, a second
-// place of work («АТП») 150–450 m from it with its points, and a checkpoint on the way in.
+// The template says which places it needs (meta generator «kordon-v1»): a village of homes with the trader, the local
+// and a cache; a blockpost with a soldier on the way in; an old shelter with a safe and a hot source out of the village;
+// a second place of work («АТП») 150–450 m from the village with the Experimenter's points.
 
 export const AROUND = Object.freeze({
   radiusM: 900,          // the whole world in about 1 km (owner 2026-12-31)
@@ -15,6 +16,7 @@ export const AROUND = Object.freeze({
   village: {minM: 120, maxM: 600, radiusM: 95, homesM: 100, minHomes: 4},
   work: {minM: 150, maxM: 450, radiusM: 90, nearM: 80},
   pointGapM: 35,         // points of one place at least this far apart
+  outer: {minM: 150, maxM: 400, gapM: 100}, // the old shelter (safe) and the hot source — out of the village
   zoneM: 10,             // a point zone's radius
 });
 
@@ -148,39 +150,47 @@ export function layoutKordon(objects, center, seed = 1) {
       p => workNear(p) * 2 - homesNear(p) * 0.2), 40, 6);
     for (const wc of works) {
       const atp = wc.p;
-      const vp = pickSpread(pool.filter(q => dist(q, village) <= V.radiusM - AROUND.zoneM - 5), 4, rnd, AROUND.pointGapM);
+      const vp = pickSpread(pool.filter(q => dist(q, village) <= V.radiusM - AROUND.zoneM - 5), 3, rnd, AROUND.pointGapM);
       const wp = pickSpread(pool.filter(q => dist(q, atp) <= W.radiusM - AROUND.zoneM - 5 && dist(q, village) > V.radiusM + 30), 4, rnd, AROUND.pointGapM);
       const mech = pickSpread(pool.filter(q => { const d = dist(q, atp); return d > W.radiusM - 20 && d < W.radiusM + 50 && dist(q, village) > V.radiusM + 30; }), 1, rnd, 0);
       // the checkpoint on the way in: just outside the village, the nearest to the player, away from the work place
       const post = pool.filter(q => { const d = dist(q, village); return d > V.radiusM + 35 && d < V.radiusM + 125 && dist(q, atp) > W.radiusM + 20; })
         .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))[0];
-      if (vp && wp && mech && post) { found = {village, atp, vp, wp, mech, post, homes: homesNear(village), work: workNear(atp) ? workAt(atp)?.what || 'work' : 'open'}; break; }
+      // the old shelter with the safe and the hot source: out in the open, 150–400 m from the village, apart from all else
+      const away = q => dist(q, village) > V.radiusM + 40 && dist(q, atp) > W.radiusM + 40 && dist(q, post || q) > 60;
+      const outer = pool.filter(q => { const d = dist(q, village); return d >= AROUND.outer.minM && d <= AROUND.outer.maxM && away(q); });
+      const safeSpot = pickSpread(outer, 1, rnd, 0)?.[0];
+      const source = safeSpot && pickSpread(outer.filter(q => dist(q, safeSpot) >= AROUND.outer.gapM), 1, rnd, 0)?.[0];
+      if (vp && wp && mech && post && safeSpot && source) { found = {village, atp, vp, wp, mech, post, safeSpot, source, homes: homesNear(village), work: workNear(atp) ? workAt(atp)?.what || 'work' : 'open'}; break; }
     }
     if (found) break;
   }
   if (!found) return {ok: false, reason: 'few-ways', report: {points: pool.length, homes: homesNear(villages[0].p)}};
-  const {village, atp, vp, wp, mech} = found;
+  const {village, atp, vp, wp, mech, safeSpot, source} = found;
   const postPool = [found.post], best = {homes: found.homes}, wbest = {kind: found.work};
-  const [camp, stash, signal, local] = vp, [sci, zp1, zp3, zp4] = wp;
+  const [camp, stash, local] = vp, [sci, zp1, zp3, zp4] = wp;
   const pt = p => { const g = s.P.back(p); return {lat: +g.lat.toFixed(6), lon: +g.lon.toFixed(6)}; };
-  const places = {village: pt(village), atp: pt(atp), post: pt(postPool[0]), camp: pt(camp), stash: pt(stash), signal: pt(signal), local: pt(local),
-    curator: pt(camp), sci: pt(sci), zp1: pt(zp1), zp3: pt(zp3), zp4: pt(zp4), mech: pt(mech[0])};
+  const places = {village: pt(village), atp: pt(atp), post: pt(postPool[0]), soldier: pt(postPool[0]), camp: pt(camp), trader: pt(camp),
+    stash: pt(stash), lhome: pt(local), local: pt(local), safe: pt(safeSpot), signal: pt(source),
+    sci: pt(sci), zp1: pt(zp1), zp3: pt(zp3), zp4: pt(zp4), mech: pt(mech[0])};
   const mid = p => (dist(p, village) < 25 ? 'в самом центре деревни' : `${direction(village, p)} центра деревни`);
   return {ok: true, places,
-    where: {campWhere: `${mid(camp)}, у дорожки`, sigWhere: mid(signal), mechWhere: `${direction(atp, mech[0])} АТП, у края`},
+    where: {campWhere: `${mid(camp)}, у дорожки`, sigWhere: `${direction(village, source)} деревни, метрах в ${Math.round(dist(village, source) / 50) * 50}`, mechWhere: `${direction(atp, mech[0])} АТП, у края`},
     report: {homes: best.homes, work: wbest.kind, points: pool.length, villageM: Math.round(Math.hypot(village.x, village.y)), workM: Math.round(dist(village, atp))}};
 }
 
 /** A «Кордон» template (meta generator kordon-v1) + a layout → the player's own quest: places, words, a fresh id. */
 export function applyKordon(template, layout, {id = 'q-kordon-here', title = 'Кордон · вокруг меня'} = {}) {
   const q = structuredClone(template);
+  // every place of the template moves, or nothing is made: no zone may stay at the template's own spot
+  const left = [...(q.zones || []), ...(q.characters || [])].map(o => o.id).filter(i => !layout.places[i]);
+  if (left.length) throw new Error(`the template has places the layout does not know: ${left.join(', ')}`);
   const circle = (p, r) => ({kind: 'circle', lat: p.lat, lon: p.lon, radiusM: r, playerRadiusM: 15, exitBufferPct: 15});
   for (const z of q.zones || []) {
     const p = layout.places[z.id];
-    if (!p) continue;
     z.place = circle(p, z.id === 'village' ? AROUND.village.radiusM : z.id === 'atp' ? AROUND.work.radiusM : AROUND.zoneM);
   }
-  for (const c of q.characters || []) if (layout.places[c.id]) c.place = circle(layout.places[c.id], AROUND.zoneM);
+  for (const c of q.characters || []) c.place = circle(layout.places[c.id], AROUND.zoneM);
   for (const v of q.vars || []) if (layout.where[v.id] !== undefined) v.initial = layout.where[v.id];
   if (q.settings) delete q.settings.areas; // the Brand map is not here: the light map of the place serves
   q.id = id; q.title = title;

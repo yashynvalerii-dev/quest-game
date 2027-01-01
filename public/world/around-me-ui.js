@@ -42,6 +42,12 @@ export function openAroundMe({cloud, onSaved, templateText, item, geo, loader = 
 
   function show(text, buttons = []) { status.textContent = text; actions.replaceChildren(...buttons, close); }
   function lay() {
+    try { layOnce(); } catch (error) {
+      record('around.lay', errorData(error));
+      show(t('around.failed', error?.message || 'error'), [h('button', {type: 'button', class: 'button', onclick: () => start()}, t('around.again'))]);
+    }
+  }
+  function layOnce() {
     const r = layoutKordon(objects, fix, seed);
     if (!r.ok) {
       report.replaceChildren();
