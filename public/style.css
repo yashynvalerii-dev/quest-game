@@ -1213,8 +1213,11 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
   .ph-nav.is-new { box-shadow: 0 0 0 4px rgba(240, 140, 46, 0.55); }
 }
 
-/* D-110: «Не могу подойти» on the nav bar — on its own row under the text, small, at the right: never over the words */
-.ph-nav:has(.ph-nav-other) { flex-wrap: wrap; row-gap: 4px; }
-.ph-nav-other { flex: none; margin-left: auto; font-size: 0.8rem; padding: 2px 10px; min-height: 32px; order: 9; }
-.ph-nav:has(.ph-nav-other) .ph-nav-text { flex: 1 1 calc(100% - 60px); }
-.ph-nav-state { white-space: normal !important; }
+/* a search area: «title · sheet · sectors» on the first line, the state on the second (owner 2027-01-01) */
+.ph-nav-text .ph-nav-sectors.is-inline { flex: 0 1 auto; }
+.ph-nav-state { flex: 1 1 100%; white-space: normal !important; }
+/* D-110: the goal's card in «Сейчас» with «Не могу подойти» */
+.ph-goal { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+/* «🪪 Паспорт сталкера» at the top of «Рюкзак» */
+.ph-passport dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 6px 0 0; }
+.ph-passport dt { opacity: .8; } .ph-passport dd { margin: 0; font-weight: 600; }

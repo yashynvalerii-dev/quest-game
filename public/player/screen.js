@@ -75,7 +75,7 @@ export function renderPlayerScreen(root, opts) {
   // D-079: the device in hand, unfolded over the screen (a view mode of this screen; the thing stays in hand)
   if (!view.sensor) deviceOpen.delete(root);
   const toggleDevice = () => { if (deviceOpen.has(root)) deviceOpen.delete(root); else deviceOpen.add(root); opts.onRedraw?.(); };
-  const hud = hudBar(view.hud || [], opts.now, view.sensor ? toggleDevice : null);
+  const hud = hudBar((view.hud || []).filter(i => i.place !== 'passport'), opts.now, view.sensor ? toggleDevice : null);
   const device = deviceOpen.has(root) && view.sensor ? deviceView(view, ev => opts.onAction?.(ev), toggleDevice) : null;
   const nav = navBar(view.nav, opts.heading ?? null, ev => opts.onAction?.(ev));
   const popupUp = Boolean(view.talk || view.popups?.length);
@@ -111,7 +111,7 @@ export function renderPlayerScreen(root, opts) {
   holdPresses(root);
   const fresh = h('div', {class: `ph-body${tab === 'map' ? ' is-map' : ''}`, 'data-tab': tab});
   if (tab === 'map' && opts.mapHost) fresh.append(opts.mapHost);
-  else if (tab === 'bag') fresh.append(...handSlot(view, ev => opts.onAction?.(ev), toggleDevice), bagView(view.bag || [], ev => opts.onAction?.(ev)));
+  else if (tab === 'bag') fresh.append(...passportCard(view, opts), ...handSlot(view, ev => opts.onAction?.(ev), toggleDevice), bagView(view.bag || [], ev => opts.onAction?.(ev)));
   else if (tab === 'quests') fresh.append(...questLog(view.activities || [], ev => opts.onAction?.(ev), opts));
   else if (tab === 'diary') fresh.append(diaryView(opts.diary || []), ...(opts.field ? [fieldButtons(opts.field)] : []));
   else fresh.append(nowView(opts, kept));
@@ -288,17 +288,9 @@ const pulse = {key: null, until: 0};
 export const navKey = nav => (nav ? [nav.target, nav.mode, (nav.sectors?.cells || []).join(',')].join('|') : null);
 /** A tap on the bar opens the handbook at «Стрелка и навигация» (owner 2027-01-01). */
 const navHelp = e => e.currentTarget.dispatchEvent(new CustomEvent('qg-help', {bubbles: true, detail: {topic: 'map.nav'}}));
-/** D-110 «Не могу подойти → другое место»: one tap on the bar, the goal's point moves to a spare one (the bar itself opens the help). */
-let relocateAct = null;
-const otherButton = nav => (nav.other && relocateAct ? h('button', {type: 'button', class: 'button ph-nav-other', title: t('play.nav.other.tip'), 'aria-label': t('play.nav.other.tip'),
-  onclick: e => { e.stopPropagation(); relocateAct({type: 'relocate', target: nav.target}); }}, t('play.nav.other')) : null);
 export function navBar(nav, heading, act = null) {
   if (!nav) return null;
-  relocateAct = act;
-  const bar = navBarOf(nav, heading);
-  const other = otherButton(nav);
-  if (other) bar.append(other);
-  return bar;
+  return navBarOf(nav, heading);
 }
 function navBarOf(nav, heading) {
   // D-115: a search area of sectors — the arrow to their centre; inside them it goes out: «ищи»
@@ -308,9 +300,10 @@ function navBarOf(nav, heading) {
     if (sec.inside) {
       return h('div', {class: 'ph-nav is-arrow is-search', role: 'button', tabindex: '0', 'aria-label': t('play.nav.help'), onclick: navHelp},
         h('span', {class: 'ph-nav-arrow', 'aria-hidden': 'true'}, '🔍'),
-        // one line of state: «ищи · 🌡️ тепло · ближе» — the trend inside it, never a separate label over the text (owner 2027-01-01)
-        h('span', {class: 'ph-nav-text'}, h('b', {}, nav.title), h('small', {class: 'ph-nav-state'}, t('play.nav.search'), nav.level ? ` · 🌡️ ${t(`play.nav.${nav.level}`)}` : '',
-          nav.trend ? h('span', {class: `ph-nav-trend is-${nav.trend}`}, ` · ${t(`play.nav.${nav.trend}`)}`) : null), where));
+        // two lines (owner 2027-01-01: the map's room): «Тайник · лист u1pf · 4mh, 4mk» / «ищи · 🌡️ тепло · ближе»
+        h('span', {class: 'ph-nav-text'}, h('b', {}, nav.title), h('small', {class: 'ph-nav-sectors is-inline'}, sec.words),
+          h('small', {class: 'ph-nav-state'}, t('play.nav.search'), nav.level ? ` · 🌡️ ${t(`play.nav.${nav.level}`)}` : '',
+            nav.trend ? h('span', {class: `ph-nav-trend is-${nav.trend}`}, ` · ${t(`play.nav.${nav.trend}`)}`) : null)));
     }
     const turn = nav.bearing === null ? 0 : nav.bearing - (heading ?? 0);
     const m = nav.distance === null ? t('play.nav.nogps') : nav.distance >= 1000 ? t('play.nav.km', (Math.round(nav.distance / 100) / 10).toLocaleString('ru-RU')) : t('play.nav.m', nav.distance);
@@ -359,6 +352,10 @@ function nowView(opts, kept) {
       view.points !== null ? h('p', {class: 'ph-big'}, t('play.points', view.points)) : null);
   }
   const out = packInfo ? [packInfo] : [];
+  // D-110 «Не могу подойти → другое место» lives here, with the goal (Pokémon GO / Ingress: a spot's report is in its card,
+  // never on the map — a rare action does not take the map's room)
+  if (view.nav?.other) out.push(h('div', {class: 'ph-card ph-goal'}, h('span', {}, '🎯 ', h('b', {}, view.nav.title)),
+    h('button', {type: 'button', class: 'button', title: t('play.nav.other.tip'), onclick: () => act({type: 'relocate', target: view.nav.target})}, t('play.nav.other'))));
   // …an ended activity (Free Play stage 2): «выполнена» / «провалена»; the world and the other activities go on
   // fresh ones (2 minutes) on «Сейчас»; all of them stay in the journal («Дневник»)
   // until the player closes it («Ознакомлен», QA 2026-12-09): the result stays in «Поручения» and the diary; the id is
@@ -552,6 +549,15 @@ function deviceView(view, act, close) {
 }
 
 /** K2: the backpack — the things the player carries, with their properties. */
+/** «🪪 Паспорт сталкера» (owner 2027-01-01): the player's name and the indicators the scenario keeps off the map — the
+ *  character sheet of games (Pip-Boy STAT, the PDA statistics of the stalker games). */
+export function passportCard(view, opts = {}) {
+  const rows = (view.hud || []).filter(i => i.place === 'passport');
+  if (!rows.length) return [];
+  return [h('section', {class: 'ph-card ph-passport', 'aria-label': t('play.passport')},
+    h('h3', {}, t('play.passport'), view.me?.name ? h('small', {}, ` · ${view.me.name}`) : null),
+    h('dl', {}, rows.flatMap(it => [h('dt', {}, withPic(it.icon, it.title)), h('dd', {}, hudShown(it, opts.now).text)])))];
+}
 function bagView(bag, act) {
   if (!bag.length) return h('p', {class: 'ph-empty'}, t('play.bag.empty'));
   return h('ul', {class: 'ph-bag'}, bag.map(it => h('li', {},
