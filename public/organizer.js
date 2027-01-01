@@ -10,7 +10,9 @@ import {removeQuest, canDelete} from './quest/remove.js';
 import {renderPlan} from './plan.js';
 
 // state: loading | signed-out | signing | checking | organizer | not-organizer | error | offline | unavailable
-export function organizerView(root, {createCloudImpl = sharedCloud, online = () => navigator.onLine} = {}) {
+/** Owner 2027-01-01: «Подключение…» hung for good. The sign-in service gets this long, then a plain error and a retry. */
+export const CONNECT_WAIT_MS = 20000;
+export function organizerView(root, {createCloudImpl = sharedCloud, online = () => navigator.onLine, waitMs = CONNECT_WAIT_MS} = {}) {
   const el = {
     status: root.querySelector('[data-org="status"]'),
     signin: root.querySelector('[data-org="signin"]'),
@@ -43,8 +45,10 @@ export function organizerView(root, {createCloudImpl = sharedCloud, online = () 
     };
     el.status.textContent = lines[state] ?? '';
     el.status.dataset.state = state;
-    el.signin.hidden = !['signed-out', 'error'].includes(state) || !cloud;
-    el.signin.disabled = !cloud;
+    // no cloud after an error: the same button tries to connect again
+    el.signin.hidden = !['signed-out', 'error'].includes(state) || (!cloud && state !== 'error');
+    el.signin.disabled = false;
+    el.signin.textContent = cloud ? t('org.signin') : t('org.retry');
     el.signout.hidden = !['organizer', 'not-organizer'].includes(state);
     if (el.quests) el.quests.hidden = state !== 'organizer';
     root.dataset.state = state;
@@ -109,12 +113,14 @@ export function organizerView(root, {createCloudImpl = sharedCloud, online = () 
     if (!online()) { set('offline'); return; }
     loading ??= (async () => {
       try {
-        cloud = await createCloudImpl();
+        let timer;
+        cloud = await Promise.race([createCloudImpl(), new Promise((_, no) => { timer = setTimeout(() => no(Object.assign(new Error('timeout'), {code: 'connect/timeout'})), waitMs); })])
+          .finally(() => clearTimeout(timer));
         if (cloud.redirectError) record('signin.redirect', errorData(cloud.redirectError));
         await check();
       } catch (error) {
         record('cloud.load', errorData(error));
-        set(String(error?.code || '').startsWith('config/') ? 'unavailable' : 'error', t('org.error', error?.code || 'load'));
+        set(String(error?.code || '').startsWith('config/') ? 'unavailable' : 'error', error?.code === 'connect/timeout' ? t('org.timeout') : t('org.error', error?.code || 'load'));
       } finally {
         loading = null;
       }
@@ -123,7 +129,7 @@ export function organizerView(root, {createCloudImpl = sharedCloud, online = () 
   }
 
   el.signin.addEventListener('click', async () => {
-    if (!cloud) return;
+    if (!cloud) { set('loading'); await open(); return; }
     set('signing');
     try {
       const how = await cloud.signIn(); // popup straight from the click
