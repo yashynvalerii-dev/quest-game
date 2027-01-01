@@ -8,7 +8,7 @@
 // waiting · refused.
 import {arrivalStep, zoneDistance, zoneRadius} from './arrival.js';
 import {MATES_MODES, PING_KINDS} from '../party/team.js';
-import {NAV_MODES, NAV_MARKERS, TREND_M, navLevel, goalDistance, bearingDeg, centreOf, areaMarker} from './nav.js';
+import {NAV_MODES, NAV_MARKERS, TREND_M, navLevel, goalDistance, bearingDeg, centreOf, areaMarker, sectorCover, sectorDistance, sectorWords, SECTOR_MARGIN_M} from './nav.js';
 import {TALK, openDialog, DIALOG_API} from './dialog.js';
 import {MINIGAMES, MINIGAME_LIMITS, cleanParams, presetOf, leaveRule, lookOverride} from './minigames.js';
 import {BASEMAPS, allowedBasemaps} from '../map/basemaps.js';
@@ -17,7 +17,7 @@ import {SOUNDS} from './sounds.js';
 import {evaluate} from './conditions.js';
 import {calc} from './logic.js';
 import {runScript, scriptSession, scriptFunctions, SCRIPT_EVENTS} from './script.js';
-import {settingsOf, normalizeAnswer, nodeOf, edgesFrom} from './v2.js';
+import {settingsOf, normalizeAnswer, nodeOf, edgesFrom, distanceM} from './v2.js';
 import {LIMITS, upgraded} from '../quest/format.js';
 import {hudView} from './hud.js';
 import {newFog, fogVisit, fogReveal, fogRankAt} from './fog.js';
@@ -326,7 +326,14 @@ export function apply(quest, prev, event) {
       if (st.fog?.on) fogVisit(st.fog, st.pos); // Free Play stage 3: the fog opens around the walked way
       // navigation (owner 2026-12-06): «ближе / дальше» against the last distance that differed by TREND_M
       if (st.nav) {
-        const d = goalDistance(goalPlace(quest, st, st.nav.target), st.pos);
+        // D-115: inside the sectors — the arrow goes out; out of them by more than the margin — it comes back
+        if (st.nav.cells) {
+          const out = sectorDistance(st.nav.cells, st.pos);
+          if (out === 0) { if (!st.nav.inArea) st.nav.left = false; st.nav.inArea = true; }
+          else if (out > SECTOR_MARGIN_M && st.nav.inArea) { st.nav.inArea = false; st.nav.left = true; }
+        }
+        // the trend of a search area is against its sectors' centre: «ближе» must not give the goal away
+        const d = st.nav.cells ? distanceM(st.pos, st.nav.aim) : goalDistance(goalPlace(quest, st, st.nav.target), st.pos);
         if (d === null) st.nav.trend = null;
         else if (!Number.isFinite(st.nav.last)) st.nav.last = d;
         else if (Math.abs(d - st.nav.last) >= TREND_M) { st.nav.trend = d < st.nav.last ? 'closer' : 'farther'; st.nav.last = d; }
@@ -1070,7 +1077,15 @@ export function apply(quest, prev, event) {
         if (!NAV_MARKERS.includes(String(marker))) throw new Error(`navigate: marker ${marker}`);
         if (!isGoal(quest, st, t)) throw new Error(`navigate: no place ${t}`);
         st.nav = {target: t, mode: String(mode), marker: String(marker), last: null, trend: null};
-        const d = goalDistance(goalPlace(quest, st, t), st.pos);
+        // D-115: a search area of sectors — fixed when the navigation starts (the place may move later: the search does not)
+        if (marker === 'cells') {
+          const place = goalPlace(quest, st, t);
+          if (!place) throw new Error(`navigate: ${t} has no place for sectors`);
+          const sc = sectorCover(place, `${st.seed}|${t}`);
+          st.nav.cells = sc.cells; st.nav.aim = sc.centre;
+          st.nav.inArea = st.pos ? sectorDistance(sc.cells, st.pos) === 0 : false;
+        }
+        const d = st.nav.cells ? (st.pos ? distanceM(st.pos, st.nav.aim) : null) : goalDistance(goalPlace(quest, st, t), st.pos);
         if (d !== null) st.nav.last = d;
       },
       navOff: () => { delete st.nav; },
@@ -1356,7 +1371,15 @@ function navView(quest, st) {
   const title = (zone ? st.zones?.[zone.id]?.title ?? zone.title : null) || (nodeOf(quest, n.target)?.title ? storyText(quest, st, nodeOf(quest, n.target).title) : '') || characterOf(quest, n.target)?.title
     || itemDef(quest, st, n.target)?.title || n.target;
   const d = goalDistance(place, st.pos);
-  const c = place ? centreOf(place) : null;
+  // D-115: the arrow and the metres lead to the sectors' centre, never to the goal itself
+  const c = n.cells ? n.aim : place ? centreOf(place) : null;
+  const sectors = n.cells ? {cells: n.cells, words: sectorWords(n.cells), inside: Boolean(n.inArea), left: Boolean(n.left),
+    edge: st.pos ? Math.round(sectorDistance(n.cells, st.pos)) : null} : null;
+  if (sectors) {
+    const toAim = st.pos ? Math.round(distanceM(st.pos, n.aim)) : null;
+    return {target: n.target, title, mode: n.mode, distance: sectors.inside ? null : toAim, level: null, trend: sectors.inside ? null : n.trend ?? null,
+      bearing: n.mode === 'arrow' && !sectors.inside && st.pos ? Math.round(bearingDeg(st.pos, n.aim)) : null, marker: null, sectors};
+  }
   return {target: n.target, title, mode: n.mode, distance: d === null ? null : Math.round(d), level: d === null ? null : navLevel(d), trend: n.trend ?? null,
     bearing: n.mode === 'arrow' && c && st.pos ? Math.round(bearingDeg(st.pos, c)) : null,
     marker: !c || n.marker === 'none' ? null : n.marker === 'exact' ? {exact: true, lat: c.lat, lon: c.lon} : {exact: false, ...areaMarker(place, `${st.seed}|${n.target}`)}};

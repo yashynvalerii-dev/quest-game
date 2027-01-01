@@ -78,10 +78,16 @@ export function renderPlayerScreen(root, opts) {
   const hud = hudBar(view.hud || [], opts.now, view.sensor ? toggleDevice : null);
   const device = deviceOpen.has(root) && view.sensor ? deviceView(view, ev => opts.onAction?.(ev), toggleDevice) : null;
   const nav = navBar(view.nav, opts.heading ?? null);
+  const popupUp = Boolean(view.talk || view.popups?.length);
   const team = teamBar(opts.team, tab, opts.mapTools);
   // a message first; otherwise an open talk with a character (Ink) — both over any tab
   // a message never covers a talk: it waits for the talk's end (owner 2026-12-31, D-112)
   const popup = talkView(view, ev => opts.onAction?.(ev)) || popupView(view, ev => opts.onAction?.(ev), opts.now, opts.onShowOnMap || null);
+  // owner 2027-01-01: a new goal's bar pulses for ~3 s once the screen is free (no message or talk over it)
+  if (nav) { const key = navKey(view.nav); if (key !== pulse.key && !popupUp) { pulse.key = key; pulse.until = (opts.now ?? Date.now()) + PULSE_MS; }
+    // the bar is redrawn every fix: the animation goes on from where it was (a negative delay), not from the start
+    const left = pulse.until - (opts.now ?? Date.now());
+    if (key === pulse.key && left > 0) { nav.classList.add('is-new'); nav.style.setProperty('--pulse-at', `${left - PULSE_MS}ms`); } }
   // a question waits while the player looks at the map: a strip with «Ответить» → «Сейчас» (never switched by itself)
   const asking = tab === 'map' ? askStrip(view, opts) : null;
   if (tab === 'map' && opts.mapHost && prevBody?.dataset.tab === 'map' && prevBody.contains(opts.mapHost)) {
@@ -275,18 +281,40 @@ function teamBanner(team, parts) {
  * Navigation to a goal (owner 2026-12-06): an arrow with metres (turned by the compass; without one — north up),
  * «горячо-холодно» (a coloured bar, a word, closer / farther), a detector (the same; it also beeps — the lab / phone).
  */
+/** How long a new goal's bar pulses (three soft flashes). */
+export const PULSE_MS = 3000;
+const pulse = {key: null, until: 0};
+/** What makes a goal new: its target, its mode and its search area. */
+export const navKey = nav => (nav ? [nav.target, nav.mode, (nav.sectors?.cells || []).join(',')].join('|') : null);
+/** A tap on the bar opens the handbook at «Стрелка и навигация» (owner 2027-01-01). */
+const navHelp = e => e.currentTarget.dispatchEvent(new CustomEvent('qg-help', {bubbles: true, detail: {topic: 'map.nav'}}));
 export function navBar(nav, heading) {
   if (!nav) return null;
+  // D-115: a search area of sectors — the arrow to their centre; inside them it goes out: «ищи»
+  if (nav.sectors) {
+    const sec = nav.sectors;
+    const where = h('small', {class: 'ph-nav-sectors'}, sec.words);
+    if (sec.inside) {
+      return h('div', {class: 'ph-nav is-arrow is-search', role: 'button', tabindex: '0', 'aria-label': t('play.nav.help'), onclick: navHelp},
+        h('span', {class: 'ph-nav-arrow', 'aria-hidden': 'true'}, '🔍'),
+        h('span', {class: 'ph-nav-text'}, h('b', {}, nav.title), h('small', {}, t('play.nav.search')), where));
+    }
+    const turn = nav.bearing === null ? 0 : nav.bearing - (heading ?? 0);
+    const m = nav.distance === null ? t('play.nav.nogps') : nav.distance >= 1000 ? t('play.nav.km', (Math.round(nav.distance / 100) / 10).toLocaleString('ru-RU')) : t('play.nav.m', nav.distance);
+    return h('div', {class: 'ph-nav is-arrow', role: 'button', tabindex: '0', 'aria-label': t('play.nav.help'), onclick: navHelp},
+      h('span', {class: 'ph-nav-arrow', style: {transform: `rotate(${Math.round(turn)}deg)`}, 'aria-hidden': 'true'}, '⬆'),
+      h('span', {class: 'ph-nav-text'}, h('b', {}, nav.title), h('small', {}, sec.left ? `${t('play.nav.left')} · ${m}` : m, heading === null && nav.bearing !== null ? ` · ${t('play.nav.north')}` : ''), where));
+  }
   const metres = nav.distance === null ? t('play.nav.nogps') : nav.distance === 0 ? t('play.nav.here') : (nav.distance >= 1000 ? t('play.nav.km', (Math.round(nav.distance / 100) / 10).toLocaleString('ru-RU')) : t('play.nav.m', nav.distance));
   const trend = nav.trend ? h('small', {class: `ph-nav-trend is-${nav.trend}`}, t(`play.nav.${nav.trend}`)) : null;
   if (nav.mode === 'arrow') {
     const turn = nav.bearing === null ? 0 : nav.bearing - (heading ?? 0);
-    return h('div', {class: 'ph-nav is-arrow'},
+    return h('div', {class: 'ph-nav is-arrow', role: 'button', tabindex: '0', 'aria-label': t('play.nav.help'), onclick: navHelp},
       h('span', {class: 'ph-nav-arrow', style: {transform: `rotate(${Math.round(turn)}deg)`}, 'aria-hidden': 'true'}, '⬆'),
       h('span', {class: 'ph-nav-text'}, h('b', {}, nav.title), h('small', {}, metres, heading === null && nav.bearing !== null ? ` · ${t('play.nav.north')}` : '')), trend);
   }
   const level = nav.level || 'cold';
-  return h('div', {class: `ph-nav is-${nav.mode} is-${level}`},
+  return h('div', {class: `ph-nav is-${nav.mode} is-${level}`, role: 'button', tabindex: '0', 'aria-label': t('play.nav.help'), onclick: navHelp},
     h('span', {class: 'ph-nav-level'}, nav.mode === 'detector' ? '📡' : '🌡️', ' ', t(`play.nav.${level}`)),
     h('span', {class: 'ph-nav-text'}, h('b', {}, nav.title)), trend);
 }
