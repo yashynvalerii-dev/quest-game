@@ -459,7 +459,14 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 /* D-057: the goal tracker — the goal in focus, its steps, the other goals as rows, idle neighbours as a line */
 .ph-card.is-focus { border-left: 4px solid var(--ph-accent, #c98a12); }
 .ph-steps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--ph-muted, #4b5a51); }
-.ph-steps li.is-done { color: var(--ph-ok, #2f9e44); }
+.ph-steps li.is-done { color: var(--ph-done, #6f8a6a); }
+.ph-steps li.is-done small { color: var(--ph-done-soft, #8a9a86); }
+.ph-goal-text { background: color-mix(in srgb, var(--ph-accent, #c98a12) 14%, var(--ph-surface, #fff)); border-left: 5px solid var(--ph-accent, #c98a12);
+  padding: 9px 11px; font-size: 1.06em; font-weight: 600; animation: ph-flash 1.2s ease-out var(--flash-at, -1.2s) 1 both; }
+.ph-goal-text > :is(p, div) { display: inline; margin: 0; }
+.ph-goal-mark { display: inline-block; transform-origin: 50% 50%; animation: ph-goal-pulse 1s ease-in-out var(--pulse-at, -3s) 3 both; }
+@keyframes ph-goal-pulse { 0%, 100% { transform: scale(1); filter: none; } 50% { transform: scale(1.35); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ph-accent, #c98a12) 90%, transparent)); } }
+@media (prefers-reduced-motion: reduce) { .ph-goal-text, .ph-goal-mark { animation: none; } }
 .ph-steps li.is-failed { color: var(--ph-bad, #c92a2a); }
 .ph-steps li.is-focus { color: var(--ph-text, #14231c); font-weight: 700; }
 .ph-goals { display: flex; flex-direction: column; gap: 6px; }
@@ -1033,12 +1040,14 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
    Google Maps at night (dark grey surfaces, softened white); black — true black and dimmer text, the owner's choice
    for filming at night. */
 .phone-frame[data-theme=grey] {
+  --ph-done: #7f9a7a; --ph-done-soft: #6b8067;
   --ph-bg: #121212; --ph-surface: #1e1f20; --ph-surface-2: #2a2b2d; --ph-text: #e3e3e3; --ph-muted: #9aa0a6;
   --ph-line: #3c4043; --ph-line-strong: #5f6368; --ph-link: #8ab4f8;
   --ph-ok-bg: #1d3326; --ph-bad-bg: #3a1f1f; --ph-warn-bg: #3a3016; --ph-warn-text: #f2c46d; --ph-ok-text: #81c995;
   border-color: #000; color-scheme: dark;
 }
 .phone-frame[data-theme=black] {
+  --ph-done: #7f9a7a; --ph-done-soft: #6b8067;
   --ph-bg: #000; --ph-surface: #0a0a0a; --ph-surface-2: #151515; --ph-text: #c4c4c4; --ph-muted: #858585;
   --ph-line: #262626; --ph-line-strong: #3d3d3d; --ph-link: #6f9ed8;
   --ph-ok-bg: #0d2116; --ph-bad-bg: #261010; --ph-warn-bg: #221b08; --ph-warn-text: #c9a24a; --ph-ok-text: #5fae7c;
@@ -1121,6 +1130,7 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
    and the tone of the emoji and of the map picture — no markup of its own. «Пустошь» (post-apocalypse): faded sand and
    rust by day, a dim amber field-device screen at night (S.T.A.L.K.E.R. PDA, Fallout Pip-Boy, Metro). */
 .phone-frame[data-skin=wasteland] {
+  --ph-done: #6f7550; --ph-done-soft: #857d5e;
   --ph-bg: #d6ccb2; --ph-surface: #e4dcc6; --ph-surface-2: #cdc1a2; --ph-text: #2a2317; --ph-muted: #685a42;
   --ph-line: #b0a27f; --ph-line-strong: #857654; --ph-link: #8a3b12;
   --ph-ok-bg: #c8cca0; --ph-ok-text: #3d561b; --ph-bad-bg: #dfb59f; --ph-warn-bg: #e4c98c; --ph-warn-text: #74450a;
@@ -1128,12 +1138,14 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
   border-color: #1a170f;
 }
 .phone-frame[data-skin=wasteland][data-theme=grey] {
+  --ph-done: #8a9268; --ph-done-soft: #72704f;
   --ph-bg: #13120d; --ph-surface: #1c1b14; --ph-surface-2: #26241a; --ph-text: #d8c89c; --ph-muted: #8f8364;
   --ph-line: #393525; --ph-line-strong: #595237; --ph-link: #d9a24a;
   --ph-ok-bg: #1e2913; --ph-ok-text: #a3bf6c; --ph-bad-bg: #3a1a11; --ph-warn-bg: #33270d; --ph-warn-text: #e0a84a;
   --ph-ok: #8fa84a; --ph-bad: #d0603e; --ph-info: #c98f4a; --ph-accent: #d98a2b;
 }
 .phone-frame[data-skin=wasteland][data-theme=black] {
+  --ph-done: #8a9268; --ph-done-soft: #72704f;
   --ph-bg: #000; --ph-surface: #0b0a06; --ph-surface-2: #15130c; --ph-text: #b8a67a; --ph-muted: #756a50;
   --ph-line: #25221a; --ph-line-strong: #3d382a; --ph-link: #b88a3e;
   --ph-ok-bg: #121a0b; --ph-ok-text: #86a05a; --ph-bad-bg: #24100a; --ph-warn-bg: #1f1808; --ph-warn-text: #b98a3c;
