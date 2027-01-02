@@ -105,12 +105,14 @@ service cloud.firestore {
       allow get, list: if organizer();
       allow create, update: if request.auth != null
         && reportId.matches('[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}')
-        && request.resource.data.keys().hasOnly(['uid', 'code', 'questId', 'title', 'name', 'version', 'startedAt', 'md', 'kml', 'updatedAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'code', 'questId', 'title', 'name', 'version', 'startedAt', 'md', 'kml', 'layout', 'updatedAt'])
         && request.resource.data.keys().hasAll(['uid', 'md', 'updatedAt'])
         && request.resource.data.uid == request.auth.uid
         && (resource == null || resource.data.uid == request.auth.uid)
         && request.resource.data.md is string && request.resource.data.md.size() <= 200000
         && (!('kml' in request.resource.data) || (request.resource.data.kml is string && request.resource.data.kml.size() <= 300000))
+        // the tester's world for the studio's «Раскладка у тестировщика» (D-110, owner 2027-01-02): a JSON text
+        && (!('layout' in request.resource.data) || (request.resource.data.layout is string && request.resource.data.layout.size() <= 60000))
         && (!('code' in request.resource.data) || (request.resource.data.code is string && request.resource.data.code.size() <= 12))
         && (!('questId' in request.resource.data) || (request.resource.data.questId is string && request.resource.data.questId.size() <= 40))
         && (!('title' in request.resource.data) || (request.resource.data.title is string && request.resource.data.title.size() <= 120))

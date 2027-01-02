@@ -121,6 +121,9 @@ await assertFails(setDoc(doc(guest2, 'testReports', R), rep('G1')));
 await assertFails(setDoc(doc(nobody, 'testReports', R), rep('G1')));
 await assertFails(setDoc(doc(guest, 'testReports', 'not-a-uuid'), rep('G1')));
 await assertFails(setDoc(doc(guest, 'testReports', R), rep('G1', {extra: 1})));
+await assertSucceeds(setDoc(doc(guest, 'testReports', R), rep('G1', {layout: '{"zones":[]}'})));         // D-110: the world's layout
+await assertFails(setDoc(doc(guest, 'testReports', R), rep('G1', {layout: 'x'.repeat(60001)})));
+await assertFails(setDoc(doc(guest, 'testReports', R), rep('G1', {layout: {zones: []}})));             // a text, not a map
 await assertFails(setDoc(doc(guest, 'testReports', R), rep('G1', {md: 'x'.repeat(200001)})));
 await assertFails(setDoc(doc(guest, 'testReports', R), rep('G1', {updatedAt: 5})));
 await assertFails(deleteDoc(doc(guest, 'testReports', R)));
