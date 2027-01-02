@@ -49,6 +49,13 @@ test('the village goes where the homes are, the ATP to the garages, every point 
   for (const id of ['hide2', 'hide3', 'beacon']) assert.ok(r.alternates[id].length, `${id} has spare spots`);
   assert.equal(r.where.stashCell, sectorCode({kind: 'circle', ...r.places.stash, radiusM: AROUND.zoneM}));
   assert.match(r.where.stashCell, /^[0-9b-hjkmnp-z]{7}$/);
+  // the trader's board (owner 2027-01-02): 8 practice spots, apart from the story and each other; «pd» = «pr»; words per spot
+  const pr = Array.from({length: 8}, (_, i) => r.places[`pr${i + 1}`]);
+  assert.equal(r.where.prCount, 8);
+  for (let i = 0; i < 8; i++) { assert.deepEqual(r.places[`pd${i + 1}`], pr[i]); for (const o of out) assert.ok(d(toXY(pr[i]), toXY(r.places[o])) >= AROUND.outer.gapM, `pr${i + 1}–${o}`); }
+  for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) assert.ok(d(toXY(pr[i]), toXY(pr[j])) >= AROUND.practice.gapM);
+  assert.equal(r.where.prProj.split(';').length, 8); assert.match(r.where.prProj, /^(\d{1,3}:\d+;){7}\d{1,3}:\d+$/);
+  assert.equal(r.where.prWords.split('|').length, 8);
   for (const [id, list] of Object.entries(r.alternates)) for (const a of list) { const q = d(toXY(a), toXY(r.places[id === 'lhome' ? 'lhome' : id])); assert.ok(q >= 29 && q <= 151, `${id} spare ${q}`); }
   assert.ok(Object.values(r.alternates).some(l => l.length), 'spare spots exist');
   assert.deepEqual(r.places.soldier, r.places.post);
