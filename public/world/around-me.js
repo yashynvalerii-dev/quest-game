@@ -279,8 +279,8 @@ export function layoutKordon(objects, center, seed = 1) {
 }
 
 /**
- * The board's words for its spots (owner 2027-01-02): «prProj» — from the trader's house, «азимут:метры;…» (a projection,
- * as in geocaching), «prWords» — «северо-восточнее деревни, метрах в 250|…», «prCount» — how many spots are distinct.
+ * The board's words for its spots (owner 2027-01-02), lists of one line per spot: «prProj» — from the trader's house,
+ * «азимут:метры» (a projection), «prWords» — «северо-восточнее деревни, метрах в 250», «prCount» — how many are distinct.
  */
 export function practiceVars(village, camp, spots, legs = spots.map(() => [])) {
   const xy = (o, p) => ({x: (p.lon - o.lon) * 111320 * Math.cos(o.lat * Math.PI / 180), y: (p.lat - o.lat) * 110540});
@@ -291,7 +291,8 @@ export function practiceVars(village, camp, spots, legs = spots.map(() => [])) {
   const far = (a, b) => Math.hypot(xy(a, b).x, xy(a, b).y) > AROUND.legs.maxM + 20;
   const prLegs = spots.map((p, i) => { const pts = [camp, ...legs[i], p]; return far(pts.at(-2), p) ? '' : pts.slice(1).map((q, k) => `${leg(pts[k], q)}${k < legs[i].length ? `:${legs[i][k].word}` : ''}`).join('|'); });
   const words = spots.map(p => { const v = xy(village, p); return `${direction({x: 0, y: 0}, v)} деревни, метрах в ${Math.round(Math.hypot(v.x, v.y) / 50) * 50}`; });
-  return {prProj: proj.join(';'), prWords: words.join('|'), prCount: spots.length, prLegs: prLegs.join(';')};
+  // lists, one line per spot: a text variable holds 200 signs, a list 200 lines (format.js)
+  return {prProj: proj, prWords: words, prCount: spots.length, prLegs};
 }
 
 /** The grid sector (GH7, «лист u1pf · сектор 4mm» as on the map's grid) of a place's centre — a cipher note names it (owner 2027-01-01). */
