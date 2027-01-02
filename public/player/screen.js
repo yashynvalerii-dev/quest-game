@@ -465,10 +465,10 @@ function nowView(opts, kept) {
 // it was (a negative delay), as the navigation bar's pulse
 const FLASH_MS = 1200;
 const flashes = new Map();
-function flashStyle(key, now = Date.now()) {
+function flashStyle(key, now = Date.now(), ms = FLASH_MS, prop = '--flash-at') {
   if (!flashes.has(key)) { flashes.set(key, now); if (flashes.size > 200) flashes.delete(flashes.keys().next().value); }
   const age = now - flashes.get(key);
-  return age < FLASH_MS ? `--flash-at: -${age}ms` : null;
+  return age < ms ? `${prop}: -${age}ms` : null;
 }
 
 /** The game map in the background — pack: {state: 'none'|'changed'|'loading'|'ready'|'error'|'no-area', size, done, total, error}.
@@ -486,13 +486,20 @@ function packLine(pk, opts) {
 }
 
 function taskCard(it, act, kept, opts, {focus = false, steps = null} = {}) {
-  const parts = [h('h3', {}, focus ? `📌 ${it.title || t('play.task')}` : it.title || t('play.task')), gameText(it.text), ...progressLines(it)];
+  // owner 2027-01-02: the goal itself is what the player reads first — a plate under the heading (🎯, an accent tint and
+  // stripe), one flash when the text changes (D-117: every change of the step rewrites it); calmer than an action panel
+  // …and the 🎯 pulses three times (3 × 1 s, as the navigation bar), then rests (owner 2027-01-02)
+  const gkey = `goal:${it.id}:${String(it.text).length}:${String(it.text).slice(0, 40)}`;
+  const goal = it.text ? h('div', {class: 'ph-goal-text', style: flashStyle(gkey, opts.now)},
+    h('span', {class: 'ph-goal-mark', 'aria-hidden': 'true', style: flashStyle(`${gkey}:mark`, opts.now, 3000, '--pulse-at')}, '🎯'), ' ', gameText(it.text)) : null;
+  const parts = [h('h3', {}, focus ? `📌 ${it.title || t('play.task')}` : it.title || t('play.task')), goal, ...progressLines(it)];
   // D-057: the steps of its activity (only those the player knows) — the checklist of the tracked quest
   if (steps) parts.push(h('ul', {class: 'ph-steps', 'aria-label': steps.title}, steps.steps.map(x =>
     h('li', {class: x.done === 'ok' ? 'is-done' : x.done === 'failed' ? 'is-failed' : x.focus ? 'is-focus' : ''},
       // setStepResult: the story's own mark and words («❌ … (пусто)»); the technical state stays in the class
-      x.result?.icon ? `${x.result.icon} ` : x.done === 'ok' ? '✓ ' : x.done === 'failed' ? '✖ ' : '○ ', x.title || t('play.task'),
-      x.result?.text ? h('small', {}, ` (${x.result.text})`) : null))));
+      // the past is calm (grey-green, the story's emoji kept), the current step leads with ▶
+      x.focus && x.done !== 'ok' && x.done !== 'failed' ? '▶ ' : '', x.result?.icon ? `${x.result.icon} ` : x.done === 'ok' ? '✓ ' : x.done === 'failed' ? '✖ ' : x.focus ? '' : '○ ', x.title || t('play.task'),
+      x.result?.text && !x.focus ? h('small', {}, ` · ${x.result.text}`) : null))));
   // What the player sees on the way is the organizer's choice per task (text / map point / distance) — the distance
   // is shown only in the "distance" mode, and only once.
   if (it.show === 'map-point') {
