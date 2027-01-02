@@ -150,6 +150,12 @@ export async function createCloud({sdk, config} = {}) {
 
     // Field report of a playthrough (D-089): one document per playthrough, overwritten with the whole report; any signed-in
     // player writes only their own (firestore.rules), only the read-only reader reads (private repo quest-game-reports).
+    // D-110: the organizer's «🧪 Тестировщики» — the newest field reports (their layouts) first
+    async listTestReports(n = 30) {
+      const snap = await sdk.getDocs(sdk.query(sdk.collection(db, 'testReports'), sdk.orderBy('updatedAt', 'desc'), sdk.limit(n)));
+      return snap.docs.map(d => { const x = d.data(); return {id: d.id, title: x.title, name: x.name, version: x.version, questId: x.questId, startedAt: x.startedAt,
+        updatedAt: x.updatedAt?.toMillis?.() ?? 0, layout: x.layout || null}; });
+    },
     async saveTestReport(id, data) {
       const uid = user()?.uid;
       if (!uid) throw cloudError('auth/not-signed-in', 'not signed in');

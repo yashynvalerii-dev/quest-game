@@ -20,6 +20,7 @@ import {distanceM} from './engine/v2.js';
 import {upgraded} from './quest/format.js';
 import {record, errorData, entries as diagEntries} from './diagnostics.js';
 import {createUploader, reportDoc, newReportId, REPORT_ID_RE} from './player/cloudreport.js';
+import {layoutOf, layoutText} from './player/layout.js';
 import {createDevWalker, DEV, devStartAt, gameCentre} from './player/devwalk.js';
 import {FIELD, newFieldLog, addEvent, gpsFix, devFix, engineNotes, fieldMarkdown, fieldKml, deviceFromUserAgent, sensorSample} from './player/fieldlog.js';
 import {APP} from './version.js';
@@ -80,7 +81,8 @@ export function playView(root, {leaflet, geoman = null}) {
   // D-089: the cloud copy of the report (public/player/cloudreport.js) — for players who ticked the test agreement
   const cloudReport = createUploader({
     put: (id, data) => cloud.saveTestReport(id, data),
-    build: () => (field?.id ? {id: field.id, data: reportDoc(field, {md: fieldText(), kml: fieldKml(field, quest), name: me?.name, version: verText()})} : null),
+    build: () => (field?.id ? {id: field.id, data: reportDoc(field, {md: fieldText(), kml: fieldKml(field, quest), name: me?.name, version: verText(),
+      layout: (() => { try { return layoutText(layoutOf(quest, st, viewOf(quest, st), field.track || [])); } catch (e) { record('play.layout', errorData(e)); return ''; } })()})} : null),
     allowed: () => Boolean(accepted('player')) && Boolean(cloud?.uid?.()),
     online: () => navigator.onLine,
     onError: code => record('play.cloud-report', {code}),
