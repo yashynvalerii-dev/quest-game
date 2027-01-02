@@ -464,6 +464,11 @@ body.is-editor > .top, body.is-editor > .bottom { display: none; }
 .ph-goal-text { background: color-mix(in srgb, var(--ph-accent, #c98a12) 14%, var(--ph-surface, #fff)); border-left: 5px solid var(--ph-accent, #c98a12);
   padding: 9px 11px; font-size: 1.06em; font-weight: 600; animation: ph-flash 1.2s ease-out var(--flash-at, -1.2s) 1 both; }
 .ph-goal-text > :is(p, div) { display: inline; margin: 0; }
+/* an action inside the text (owner 2027-01-02): a button in the sentence, the player's finger-sized tap target */
+.ph-textact { display: inline-flex; align-items: center; min-height: 36px; margin: 2px 0; padding: 2px 12px; border-radius: 999px; font: inherit; font-weight: 700;
+  border: 1.5px solid var(--ph-accent, #c98a12); background: var(--ph-accent, #c98a12); color: #1a1408; cursor: pointer; }
+.ph-textact.is-done { background: transparent; color: var(--ph-ok-text, #1f6b34); border-color: var(--ph-ok, #2f9e44); cursor: default; }
+.ph-textact.is-off { background: transparent; color: var(--ph-muted, #536459); border-style: dashed; border-color: var(--ph-line, #c8d2ca); cursor: default; }
 .ph-goal-mark { display: inline-block; transform-origin: 50% 50%; animation: ph-goal-pulse 1s ease-in-out var(--pulse-at, -3s) 3 both; }
 @keyframes ph-goal-pulse { 0%, 100% { transform: scale(1); filter: none; } 50% { transform: scale(1.35); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--ph-accent, #c98a12) 90%, transparent)); } }
 @media (prefers-reduced-motion: reduce) { .ph-goal-text, .ph-goal-mark { animation: none; } }
