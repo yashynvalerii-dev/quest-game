@@ -21,6 +21,9 @@ export const AROUND = Object.freeze({
   outer: {minM: 150, maxM: 400, gapM: 100}, // the old shelter (safe), the hot source and the caches — out of the village
   firstM: [120, 300],    // the first cache (shown on the map) — nearer the village
   beaconM: 330,          // the beacon cache from the trader: inside the detector's 400 m
+  // owner 2027-01-02: the trader's board (a practice range) — spots every recipe takes from at random (spawn points;
+  // the places from the Broker's map come with D-052)
+  practice: {n: 8, min: 3, minM: 120, maxM: 450, gapM: 80},
   zoneM: 10,             // a point zone's radius
 });
 
@@ -200,11 +203,30 @@ export function layoutKordon(objects, center, seed = 1) {
     zp1: spare(zp1, inWork), zp3: spare(zp3, inWork), zp4: spare(zp4, inWork), safe: spare(safeSpot, outer), signal: spare(source, outer), post: spare(postPool[0], outPost),
     hide2: spare(crate, outer), hide3: spare(empty, outer), beacon: spare(beacon, q => outer(q) && dist(q, camp) <= AROUND.beaconM)};
   for (const k of Object.keys(alternates)) alternates[k] = alternates[k].map(pt);
+  // the practice range: as many spots as fit (8 … 3), apart from the story and from each other; short — the rest repeat
+  const P_ = AROUND.practice;
+  const rangePool = pool.filter(q => { const d = dist(q, village); return d >= P_.minM && d <= P_.maxM && dist(q, atp) > W.radiusM + 40 && taken.every(o => dist(o, q) >= AROUND.outer.gapM); });
+  let prac = [];
+  for (let n = P_.n; n >= P_.min && !prac.length; n--) prac = pickSpread(rangePool, n, rnd, P_.gapM) ?? [];
+  if (!prac.length) prac = [safeSpot, source, crate, empty]; // a cramped place: the board reuses the story's outer points
+  for (let i = 0; i < P_.n; i++) { places[`pr${i + 1}`] = pt(prac[i % prac.length]); places[`pd${i + 1}`] = places[`pr${i + 1}`]; }
   const mid = p => (dist(p, village) < 25 ? 'в самом центре деревни' : `${direction(village, p)} центра деревни`);
   return {ok: true, places, alternates,
     where: {campWhere: `${mid(camp)}, у дорожки`, sigWhere: `${direction(village, source)} деревни, метрах в ${Math.round(dist(village, source) / 50) * 50}`, mechWhere: `${direction(atp, mech[0])} АТП, у края`,
-      beaconWhere: `${direction(village, beacon)} деревни, метрах в ${Math.round(dist(village, beacon) / 50) * 50}`, stashCell: sectorCode({kind: 'circle', ...pt(stash), radiusM: AROUND.zoneM})},
+      beaconWhere: `${direction(village, beacon)} деревни, метрах в ${Math.round(dist(village, beacon) / 50) * 50}`, stashCell: sectorCode({kind: 'circle', ...pt(stash), radiusM: AROUND.zoneM}),
+      ...practiceVars(pt(village), pt(camp), prac.map(pt))},
     report: {homes: best.homes, work: wbest.kind, points: pool.length, villageM: Math.round(Math.hypot(village.x, village.y)), workM: Math.round(dist(village, atp))}};
+}
+
+/**
+ * The board's words for its spots (owner 2027-01-02): «prProj» — from the trader's house, «азимут:метры;…» (a projection,
+ * as in geocaching), «prWords» — «северо-восточнее деревни, метрах в 250|…», «prCount» — how many spots are distinct.
+ */
+export function practiceVars(village, camp, spots) {
+  const xy = (o, p) => ({x: (p.lon - o.lon) * 111320 * Math.cos(o.lat * Math.PI / 180), y: (p.lat - o.lat) * 110540});
+  const proj = spots.map(p => { const v = xy(camp, p); return `${(Math.round(((Math.atan2(v.x, v.y) * 180 / Math.PI) + 360) % 360 / 5) * 5) % 360}:${Math.round(Math.hypot(v.x, v.y) / 10) * 10}`; });
+  const words = spots.map(p => { const v = xy(village, p); return `${direction({x: 0, y: 0}, v)} деревни, метрах в ${Math.round(Math.hypot(v.x, v.y) / 50) * 50}`; });
+  return {prProj: proj.join(';'), prWords: words.join('|'), prCount: spots.length};
 }
 
 /** The grid sector (GH7, «лист u1pf · сектор 4mm» as on the map's grid) of a place's centre — a cipher note names it (owner 2027-01-01). */
