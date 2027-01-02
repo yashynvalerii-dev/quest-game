@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {layoutKordon, applyKordon, direction, sectorCode, AROUND} from '../public/world/around-me.js';
+import {layoutKordon, applyKordon, direction, sectorCode, azimuthLegs, practiceVars, AROUND} from '../public/world/around-me.js';
 
 // a synthetic town around (50.98, 11.03): a street grid every 60 m, homes in the north-east, garages in the west,
 // a primary road along y = -300 m, a railway along x = 500 m
@@ -56,6 +56,16 @@ test('the village goes where the homes are, the ATP to the garages, every point 
   for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) assert.ok(d(toXY(pr[i]), toXY(pr[j])) >= AROUND.practice.gapM);
   assert.equal(r.where.prProj.split(';').length, 8); assert.match(r.where.prProj, /^(\d{1,3}:\d+;){7}\d{1,3}:\d+$/);
   assert.equal(r.where.prWords.split('|').length, 8);
+  // the legends (owner 2027-01-02): КП places for every spot, legs 40–160 m, the last ≤ 150 m; an empty legend = unfit spot
+  const legends = r.where.prLegs.split(';');
+  assert.equal(legends.length, 8);
+  for (let i = 0; i < 8; i++) for (const k of 'abcd') assert.ok(r.places[`pk${i + 1}${k}`], `pk${i + 1}${k}`);
+  for (const L of legends.filter(Boolean)) {
+    const legs = L.split('|').map(x => x.split(':'));
+    assert.ok(legs.length <= AROUND.legs.most + 1);
+    legs.slice(0, -1).forEach(([b, m, w]) => { assert.ok(+m >= 40 && +m <= 160, `leg ${m}`); assert.ok(w); assert.ok(+b >= 0 && +b < 360); });
+    assert.ok(+legs.at(-1)[1] <= AROUND.legs.maxM + 20 && legs.at(-1).length === 2, 'the cache leg has no landmark word');
+  }
   for (const [id, list] of Object.entries(r.alternates)) for (const a of list) { const q = d(toXY(a), toXY(r.places[id === 'lhome' ? 'lhome' : id])); assert.ok(q >= 29 && q <= 151, `${id} spare ${q}`); }
   assert.ok(Object.values(r.alternates).some(l => l.length), 'spare spots exist');
   assert.deepEqual(r.places.soldier, r.places.post);
@@ -104,4 +114,17 @@ test('the catalog keeps only known generators; the box and the best GPS fix', as
   const geo = {watchPosition: ok => { for (const f of fixes) ok({coords: {latitude: 50, longitude: 11, accuracy: f.accuracy}}); return 1; }, clearWatch: () => {}};
   assert.equal((await bestFix(geo, 50)).accuracy, 12);
   assert.equal(await bestFix(null, 10), null);
+});
+
+test('a legend: legs from landmark to landmark toward the target; a plain point only where no landmark reaches', () => {
+  const start = {lat: 52, lon: 13}, m = (dy, dx) => ({lat: 52 + dy / 110540, lon: 13 + dx / (111320 * Math.cos(52 * Math.PI / 180))});
+  const target = m(400, 0);
+  const marks = [{...m(110, 5), word: 'перекрёсток дорожек'}, {...m(220, -5), word: 'остановка'}, {...m(330, 0), word: 'перекрёсток улиц'}, {...m(100, 300), word: 'в стороне'}];
+  const legs = azimuthLegs(start, target, marks);
+  assert.deepEqual(legs.map(l => l.word), ['перекрёсток дорожек', 'остановка', 'перекрёсток улиц']);
+  const plain = azimuthLegs(start, target, [], [m(120, 0), m(240, 0), m(350, 0)]);
+  assert.ok(plain.length && plain.every(l => l.word === 'контрольная точка'));
+  const v = practiceVars(start, start, [target], [legs]);
+  assert.match(v.prLegs, /^\d+:110:перекрёсток дорожек\|\d+:\d+:остановка\|\d+:\d+:перекрёсток улиц\|\d+:\d+$/);
+  assert.equal(practiceVars(start, start, [m(600, 0)], [[]]).prLegs, '', 'no legs and far — not for a legend');
 });
