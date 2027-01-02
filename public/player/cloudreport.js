@@ -20,7 +20,7 @@ export const newReportId = (c = globalThis.crypto) => (c?.randomUUID ? c.randomU
 export const REPORT_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 /** The document fields (without uid and updatedAt, which cloud.js adds). Too long a text is cut at the end with a note. */
-export function reportDoc(field, {md = '', kml = '', name = '', version = ''} = {}) {
+export function reportDoc(field, {md = '', kml = '', name = '', version = '', layout = ''} = {}) {
   const cut = (s, n) => (s.length > n ? `${s.slice(0, n - 80)}\n\n… (отчёт обрезан: длиннее ${n} знаков)\n` : s);
   return {
     code: String(field.code || '').slice(0, 12),
@@ -31,6 +31,8 @@ export function reportDoc(field, {md = '', kml = '', name = '', version = ''} = 
     startedAt: Number(field.startedAt) || 0,
     md: cut(String(md), CLOUD_REPORT.md),
     ...(kml && kml.length <= CLOUD_REPORT.kml ? {kml: String(kml)} : {}),
+    // D-110: the world's layout for the studio (firestore.rules: a text ≤ 60 000)
+    ...(layout && layout.length <= 60000 ? {layout: String(layout)} : {}),
   };
 }
 

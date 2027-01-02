@@ -6,6 +6,8 @@ import {record, errorData} from './diagnostics.js';
 import {createQuest} from './quest/edit.js';
 import {openImport} from './import.js';
 import {openCatalog} from './catalog.js';
+import {openTesters, testersCount} from './testers.js';
+import {loadLeaflet} from './constructor.js';
 import {removeQuest, canDelete} from './quest/remove.js';
 import {renderPlan} from './plan.js';
 
@@ -22,6 +24,8 @@ export function organizerView(root, {createCloudImpl = sharedCloud, online = () 
     create: root.querySelector('[data-org="create"]'),
     import: root.querySelector('[data-org="import"]'),
     catalog: root.querySelector('[data-org="catalog"]'),
+    testers: root.querySelector('[data-org="testers"]'),
+    testersCount: root.querySelector('[data-org="testers_count"]'),
   };
   const planList = root.querySelector('[data-org="plan"]');
   if (planList) renderPlan(planList);
@@ -51,6 +55,8 @@ export function organizerView(root, {createCloudImpl = sharedCloud, online = () 
     el.signin.textContent = cloud ? t('org.signin') : t('org.retry');
     el.signout.hidden = !['organizer', 'not-organizer'].includes(state);
     if (el.quests) el.quests.hidden = state !== 'organizer';
+    // D-110: how many tester reports changed since the window was last opened
+    if (state === 'organizer' && el.testersCount && cloud?.listTestReports) testersCount(cloud).then(n => { el.testersCount.textContent = String(n); el.testersCount.hidden = !n; });
     root.dataset.state = state;
   }
 
@@ -152,6 +158,9 @@ export function organizerView(root, {createCloudImpl = sharedCloud, online = () 
 
   el.catalog?.addEventListener('click', () => {
     if (cloud && state === 'organizer') openCatalog({cloud, onSaved: id => { location.hash = `#edit/${id}`; }});
+  });
+  el.testers?.addEventListener('click', () => {
+    if (cloud && state === 'organizer') { openTesters({cloud, leaflet: loadLeaflet}); if (el.testersCount) el.testersCount.hidden = true; }
   });
   el.import?.addEventListener('click', () => {
     if (cloud && state === 'organizer') openImport({cloud, onSaved: id => { location.hash = `#edit/${id}`; }});

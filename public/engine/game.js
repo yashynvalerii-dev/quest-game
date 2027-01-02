@@ -590,7 +590,7 @@ export function apply(quest, prev, event) {
       if (!z || !(z.alternates || []).length || used >= z.alternates.length || st.zones?.[id]?.inside) { refuse('no-other-place'); break; }
       const from = zonePlace(quest, st, z), to = z.alternates[used];
       const zs = (st.zones ??= {})[id] ??= {};
-      zs.place = {...structuredClone(z.place), lat: to.lat, lon: to.lon}; zs.moved = used + 1;
+      zs.place = {...structuredClone(z.place), lat: to.lat, lon: to.lon}; zs.moved = used + 1; zs.why = String(event.why ?? '').slice(0, 20); // the studio's layout shows the reason
       for (const c of z.carries || []) { const ch = (st.chars ??= {})[c] ??= {}; ch.place = structuredClone(zs.place); ch.inside = false; ch.goodSince = null; }
       if (st.nav?.target === id && st.nav.cells) {
         const sc = sectorCover(zs.place, `${st.seed}|${id}|${used + 1}`);

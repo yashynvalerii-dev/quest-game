@@ -1261,3 +1261,15 @@ body.is-play .play-screen { min-height: 0; height: 100dvh; }
 /* «🪪 Паспорт сталкера» at the top of «Рюкзак» */
 .ph-passport dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 6px 0 0; }
 .ph-passport dt { opacity: .8; } .ph-passport dd { margin: 0; font-weight: 600; }
+
+/* «🧪 Тестировщики» (D-110) — the testers' worlds in the studio */
+.tst-list { display: grid; gap: 6px; max-height: 24vh; overflow: auto; }
+.tst-row { text-align: left; padding: 8px 10px; border: 1px solid var(--line, #ccc); border-radius: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.tst-row.is-on { border-color: #e8590c; box-shadow: 0 0 0 1px #e8590c inset; }
+.tst-tools { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+.tst-map { height: 50vh; min-height: 260px; border-radius: 8px; }
+.tst-legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: .85em; }
+.tst-legend span::before { content: ''; display: inline-block; width: .8em; height: .8em; border-radius: 50%; background: var(--c); margin-right: 4px; vertical-align: -1px; }
+.tst-char { font-size: 20px; line-height: 24px; text-align: center; }
+.tst-badge { background: #e8590c; color: #fff; border-radius: 10px; padding: 0 6px; font-size: .8em; }
+.imp.tst { width: min(900px, 96vw); }
