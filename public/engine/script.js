@@ -53,7 +53,7 @@ export const SCRIPT_ACTIONS = Object.freeze(['get', 'set', 'add', 'say', 'points
   'startActivity', 'finishActivity', 'failActivity', 'activityState', 'activityPoints', 'activityTime',
   'showIndicator', 'hideIndicator', 'indicatorColor', 'indicatorMax',
   'enableInvite', 'disableInvite', 'mapOff', 'mapOn', 'mapBasemaps', 'trailOff', 'trailOn', 'tabHint', 'zoneTitle', 'mapButtonOff', 'mapButtonOn', 'enableZone', 'disableZone', 'showZone', 'hideZone', 'fogOn', 'fogOff', 'fogReveal', 'fogKnown',
-  'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'countOf', 'takeOf', 'sound', 'talk', 'navigate', 'navOff', 'distanceTo', 'showMates', 'allowPings', 'itemsIn', 'itemsOf', 'propNames', 'zones', 'characters', 'log', 'signal', 'playerName', 'playerTeam', 'error', 'minigame', 'stopMinigame', 'minigameOpen', 'completeTask', 'taskOpen', 'setProgress', 'setTaskText', 'setStepResult', 'setZoneState', 'zoneState', 'lockZone', 'unlockZone', 'zoneLocked', 'inHand']);
+  'setItemTitle', 'setItemIcon', 'setItemText', 'setItemHidden', 'itemIcon', 'itemText', 'countOf', 'takeOf', 'sound', 'talk', 'navigate', 'navOff', 'course', 'courseOff', 'distanceTo', 'showMates', 'allowPings', 'itemsIn', 'itemsOf', 'propNames', 'zones', 'characters', 'log', 'signal', 'playerName', 'playerTeam', 'error', 'minigame', 'stopMinigame', 'minigameOpen', 'completeTask', 'taskOpen', 'setProgress', 'setTaskText', 'setStepResult', 'setZoneState', 'zoneState', 'lockZone', 'unlockZone', 'zoneLocked', 'inHand']);
 
 // onFinish(f) — any finish; onFinish("finishStep", f) — that finish only (an activity's own end). Before 2026-12-30
 // the step form registered the step's name as the handler: «__qgHandlers[N] is not a function» (scenarist's demo 19.12).

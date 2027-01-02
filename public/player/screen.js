@@ -78,7 +78,7 @@ export function renderPlayerScreen(root, opts) {
   const toggleDevice = () => { if (deviceOpen.has(root)) deviceOpen.delete(root); else deviceOpen.add(root); opts.onRedraw?.(); };
   const hud = hudBar((view.hud || []).filter(i => i.place !== 'passport'), opts.now, view.sensor ? toggleDevice : null);
   const device = deviceOpen.has(root) && view.sensor ? deviceView(view, ev => opts.onAction?.(ev), toggleDevice) : null;
-  const nav = navBar(view.nav, opts.heading ?? null, ev => opts.onAction?.(ev));
+  const nav = navBar(view.nav, opts.heading ?? null, ev => opts.onAction?.(ev)) || courseBar(view.course, opts.heading ?? null);
   const popupUp = Boolean(view.talk || view.popups?.length);
   const team = teamBar(opts.team, tab, opts.mapTools);
   // a message first; otherwise an open talk with a character (Ink) — both over any tab
@@ -321,6 +321,28 @@ const pulse = {key: null, until: 0};
 export const navKey = nav => (nav ? [nav.target, nav.mode, (nav.sectors?.cells || []).join(',')].join('|') : null);
 /** A tap on the bar opens the handbook at «Стрелка и навигация» (owner 2027-01-01). */
 const navHelp = e => e.currentTarget.dispatchEvent(new CustomEvent('qg-help', {bubbles: true, detail: {topic: 'map.nav'}}));
+/**
+ * A course (owner 2027-01-02): the leg of a legend on the bar — «КП1 · азимут 75° · 120 м · перекрёсток» — with the
+ * phone's heading next to a needle: the needle points along the bearing, the number turns green within 10° («на курсе»);
+ * without a bearing («дорога словами») the needle points north. «пройдено 60 из 120 м» — the pace count. The goal's
+ * place is never shown: an arrow to the goal comes only from navigate() (the hint ladder), which takes the bar's place.
+ */
+export const ON_COURSE_DEG = 10;
+export function courseBar(c, heading) {
+  if (!c) return null;
+  const h0 = heading === null || heading === undefined ? null : Math.round(((heading % 360) + 360) % 360);
+  const diff = c.bearing === null || h0 === null ? null : Math.abs((((c.bearing - h0) % 360) + 540) % 360 - 180);
+  const on = diff !== null && diff <= ON_COURSE_DEG;
+  const turn = c.bearing === null ? -(h0 ?? 0) : c.bearing - (h0 ?? 0);
+  const walked = c.of ? t('play.course.walked', Math.min(c.walked, 9999), c.of) : c.walked ? t('play.course.walked-only', c.walked) : '';
+  return h('div', {class: `ph-nav is-arrow is-course${on ? ' is-on' : ''}`, role: 'button', tabindex: '0', 'aria-label': t('play.nav.help'), onclick: navHelp},
+    h('span', {class: 'ph-nav-arrow', style: {transform: `rotate(${Math.round(turn)}deg)`}, 'aria-hidden': 'true'}, c.bearing === null ? '🧭' : '⬆'),
+    // three short lines (the map's room): «КП1 · азимут 75°» / «120 м · перекрёсток» / «пройдено 60 из 120 м»
+    h('span', {class: 'ph-nav-text is-course'},
+      h('b', {}, c.label || t('play.course.leg'), c.bearing !== null ? ` · ${t('play.course.bearing', c.bearing)}` : ''),
+      c.text ? gameText(c.text, 'small', 'ph-course-text') : null, walked ? h('small', {class: 'ph-course-walked'}, walked) : null),
+    c.bearing === null ? null : h('span', {class: 'ph-course-head'}, h0 === null ? t('play.course.nocompass') : on ? t('play.course.on', h0) : `${h0}°`));
+}
 export function navBar(nav, heading, act = null) {
   if (!nav) return null;
   return navBarOf(nav, heading);
