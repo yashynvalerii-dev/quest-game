@@ -7,6 +7,8 @@ import {t} from '../i18n.js';
 import {openImport} from '../import.js';
 import {record, errorData} from '../diagnostics.js';
 import {createOfmLoader} from '../map/ofm.js';
+import {createAreaSource} from '../map/areas.js';
+import {aroundObjects} from './around-map.js';
 import {layoutKordon, applyKordon, AROUND} from './around-me.js';
 
 export const GPS_GOOD_M = 30;
@@ -33,11 +35,11 @@ export function boxAround(c, r) {
   return {south: c.lat - dLat, north: c.lat + dLat, west: c.lon - dLon, east: c.lon + dLon};
 }
 
-export function openAroundMe({cloud, onSaved, templateText, item, geo, loader = createOfmLoader()}) {
+export function openAroundMe({cloud, onSaved, templateText, item, geo, loader = createOfmLoader(), areas = createAreaSource()}) {
   const status = h('p', {role: 'status'}, t('around.gps'));
   const report = h('div', {class: 'around-report'});
   const actions = h('div', {class: 'actions'});
-  let template = null, fix = null, objects = null, seed = Math.floor(Math.random() * 1e9);
+  let template = null, fix = null, objects = null, source = null, skip = false, seed = Math.floor(Math.random() * 1e9);
   const close = h('button', {type: 'button', class: 'button', onclick: () => dialog.close()}, t('imp.close'));
 
   function show(text, buttons = []) { status.textContent = text; actions.replaceChildren(...buttons, close); }
@@ -58,7 +60,8 @@ export function openAroundMe({cloud, onSaved, templateText, item, geo, loader = 
     report.replaceChildren(
       h('p', {}, t('around.village', rep.villageM, rep.homes)),
       h('p', {}, t('around.work', t(`around.work.${['garages', 'industrial', 'parking', 'commercial', 'building', 'open'].includes(rep.work) ? rep.work : 'work'}`), rep.workM)),
-      h('p', {class: 'muted'}, t('around.points', rep.points, AROUND.radiusM)));
+      h('p', {class: 'muted'}, t('around.points', rep.points, AROUND.radiusM)),
+      h('p', {class: 'muted'}, source?.source === 'broker' ? t('around.src.broker') : t('around.src.light', t(`around.why.${source?.why || 'other'}`))));
     const quest = applyKordon(template, r);
     show(t('around.ready'), [
       h('button', {type: 'button', class: 'button', onclick: () => { seed += 1; lay(); }}, t('around.other')),
@@ -76,7 +79,17 @@ export function openAroundMe({cloud, onSaved, templateText, item, geo, loader = 
       if (!fix) { show(t('around.no-gps'), [h('button', {type: 'button', class: 'button', onclick: () => start()}, t('around.again'))]); return; }
       if (fix.accuracy > GPS_GOOD_M * 2) { show(t('around.weak-gps', Math.round(fix.accuracy)), [h('button', {type: 'button', class: 'button', onclick: () => start()}, t('around.again'))]); return; }
       show(t('around.map'));
-      objects = await loader.load(boxAround(fix, AROUND.radiusM + 50), {max: 9});
+      skip = false;
+      const noWait = h('button', {type: 'button', class: 'button', onclick: () => { skip = true; noWait.disabled = true; }}, t('around.nowait'));
+      const got = await aroundObjects({box: boxAround(fix, AROUND.radiusM + 50), areas, light: loader, skipped: () => skip || !dialog.open,
+        onStatus: (code, d = {}) => {
+          if (code === 'broker-load') show(t('around.broker.load'));
+          else if (code === 'broker-order') show(t('around.broker.order'), [noWait]);
+          else if (code === 'broker-wait') show(t('around.broker.wait', Math.floor((d.waitedMs || 0) / 60000)), [noWait]);
+          else if (code === 'light') show(t('around.light.load'));
+        }});
+      if (!dialog.open) return;
+      objects = got.objects; source = got;
       lay();
     } catch (error) {
       record('around.start', errorData(error));
