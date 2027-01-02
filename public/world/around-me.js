@@ -24,9 +24,13 @@ export const AROUND = Object.freeze({
   // owner 2027-01-02: the trader's board (a practice range) — spots every recipe takes from at random (spawn points;
   // the places from the Broker's map come with D-052)
   practice: {n: 8, min: 3, minM: 120, maxM: 450, gapM: 80},
+  // owner 2027-01-02: a projection is a legend of short legs from landmark to landmark (orienteering, the army's march on
+  // bearings): 60–130 m each, at most 3 control points on the way, the last leg ends at the cache
+  legs: {minM: 60, maxM: 130, most: 4},
   zoneM: 10,             // a point zone's radius
 });
 
+const PATHLIKE = new Set(['footway', 'path', 'pedestrian', 'cycleway', 'steps', 'track', 'bridleway']);
 const WALK = new Set(['footway', 'path', 'pedestrian', 'living_street', 'residential', 'service', 'track', 'cycleway', 'steps', 'unclassified', 'tertiary', 'bridleway']);
 const BIG_ROAD = new Set(['motorway', 'trunk', 'primary', 'secondary', 'motorway_link', 'trunk_link', 'primary_link', 'secondary_link']);
 const NO_GO_LAND = new Set(['military', 'railway', 'quarry', 'landfill', 'construction']);
@@ -68,7 +72,7 @@ const isPrivate = t => ['private', 'no', 'customers'].includes(t.access);
 /** The map's objects → what the layout needs, in metres around the centre. */
 export function survey(objects, center) {
   const P = projector(center);
-  const walk = [], blockLines = [], blockAreas = [], homes = [], work = [];
+  const walk = [], walkStreet = [], blockLines = [], blockAreas = [], homes = [], work = [], marks = [];
   for (const o of objects || []) {
     const t = o.tags || {};
     const pts = o.shape === 'point' ? [P.to(o.latlngs[0], o.latlngs[1])] : (outerRing(o) || []).map(([la, lo]) => P.to(la, lo));
@@ -77,7 +81,7 @@ export function survey(objects, center) {
       if (t.railway && !['abandoned', 'disused', 'razed'].includes(t.railway)) blockLines.push({pts, gap: AROUND.railGapM});
       else if (BIG_ROAD.has(t.highway)) blockLines.push({pts, gap: AROUND.roadGapM});
       else if (t.waterway) blockLines.push({pts, gap: 8});
-      else if (WALK.has(t.highway) && !isPrivate(t) && !t.tunnel) walk.push(pts);
+      else if (WALK.has(t.highway) && !isPrivate(t) && !t.tunnel) { walk.push(pts); walkStreet.push(!PATHLIKE.has(t.highway)); }
       continue;
     }
     if (o.shape === 'area') {
@@ -91,11 +95,63 @@ export function survey(objects, center) {
       if (WORK_LAND.has(t.landuse)) work.push({...centroid(pts), area: pts, what: t.landuse});
       if (t.amenity === 'parking') work.push({...centroid(pts), area: pts, what: 'parking'});
     } else if (t.amenity === 'parking' || t.amenity === 'fuel') work.push({...pts[0], what: t.amenity});
+    // a legend's landmark a passer-by can see (owner 2027-01-02): a bus stop, a named thing (a shop, a monument…)
+    if (o.shape === 'point') { const w = landmarkWord(t); if (w) marks.push({...pts[0], word: w}); }
   }
   // a home building counts once a residential land is around it, or when it says it is a home (OpenFreeMap: «yes»)
   const lands = homes.filter(h => h.area);
   const houses = homes.filter(h => !h.area).filter(h => h.sure || lands.some(l => inRing(h, l.area)) || !lands.length);
-  return {P, walk, blockLines, blockAreas, houses, lands, work};
+  return {P, walk, walkStreet, blockLines, blockAreas, houses, lands, work, marks};
+}
+
+const LANDMARK_KIND = {bus_stop: 'остановка', platform: 'остановка', bench: 'скамейка', fountain: 'фонтан', post_box: 'почтовый ящик',
+  drinking_water: 'колонка', waste_basket: null, memorial: 'памятная доска', monument: 'памятник', playground: 'детская площадка'};
+function landmarkWord(t) {
+  const kind = LANDMARK_KIND[t.highway] ?? LANDMARK_KIND[t.public_transport] ?? LANDMARK_KIND[t.amenity] ?? LANDMARK_KIND[t.historic] ?? LANDMARK_KIND[t.leisure];
+  if (t.name && String(t.name).length <= 40) return kind ? `${kind} «${t.name}»` : `«${t.name}»`;
+  return kind || '';
+}
+
+/**
+ * Landmarks a legend can name (owner 2027-01-02): the junctions of walkable ways — a node two ways share (OSM keeps the
+ * shared node; vector tiles round it, so 2 m is «the same») — on a fit candidate point, so every filter holds there too.
+ * Words after the IOF control descriptions: «перекрёсток дорожек / улиц / улицы и дорожки». The Broker's full map adds more.
+ */
+export function junctions(s, pool) {
+  const seen = new Map();
+  s.walk.forEach((line, i) => {
+    const keys = new Set();
+    for (const p of line) { const k = `${Math.round(p.x / 2)}:${Math.round(p.y / 2)}`; if (keys.has(k)) continue; keys.add(k);
+      const got = seen.get(k) || {p, lines: new Set()}; got.lines.add(i); seen.set(k, got); }
+  });
+  const out = [];
+  for (const {p, lines} of seen.values()) {
+    if (lines.size < 2 || !pool.some(q => dist(q, p) <= 10) || out.some(o => dist(o, p) < 20)) continue;
+    const st = [...lines].map(i => s.walkStreet[i]);
+    out.push({...p, word: st.every(Boolean) ? 'перекрёсток улиц' : st.some(Boolean) ? 'перекрёсток улицы и дорожки' : 'перекрёсток дорожек'});
+  }
+  // and the things a passer-by sees, on a fit point too
+  for (const m of s.marks || []) if (pool.some(q => dist(q, m) <= 12) && !out.some(o => dist(o, m) < 20)) out.push(m);
+  return out;
+}
+
+/**
+ * A legend to a target (lat/lon): from the start, each leg 60–130 m to the landmark that brings the player nearest the
+ * target, until the target itself is within a leg; at most 3 control points. No landmark fits — the leg ends at a plain
+ * control point on the straight line's nearest fit spot (`spots`), named «контрольная точка». → [{lat, lon, word}] (КП).
+ */
+export function azimuthLegs(start, target, marks, spots = []) {
+  const L = AROUND.legs, km = (a, b) => Math.hypot((b.lon - a.lon) * 111320 * Math.cos(a.lat * Math.PI / 180), (b.lat - a.lat) * 110540);
+  const out = []; let cur = start;
+  while (km(cur, target) > L.maxM && out.length < L.most) {
+    const fit = (list, lo, hi) => list.filter(m => { const d = km(cur, m); return d >= lo && d <= hi && km(m, target) < km(cur, target) - 25; })
+      .sort((a, b) => km(a, target) - km(b, target))[0];
+    // a real landmark first, even a bit shorter or longer (40–160 m); a plain point only where none is in reach
+    const next = fit(marks, L.minM, L.maxM) || fit(marks, 40, 160) || (() => { const s = fit(spots, L.minM, L.maxM); return s && {...s, word: 'контрольная точка'}; })();
+    if (!next) break;
+    out.push({lat: next.lat, lon: next.lon, word: next.word}); cur = next;
+  }
+  return out;
 }
 
 /** Candidate points on walkable ways inside the world circle, away from every danger. */
@@ -210,11 +266,15 @@ export function layoutKordon(objects, center, seed = 1) {
   for (let n = P_.n; n >= P_.min && !prac.length; n--) prac = pickSpread(rangePool, n, rnd, P_.gapM) ?? [];
   if (!prac.length) prac = [safeSpot, source, crate, empty]; // a cramped place: the board reuses the story's outer points
   for (let i = 0; i < P_.n; i++) { places[`pr${i + 1}`] = pt(prac[i % prac.length]); places[`pd${i + 1}`] = places[`pr${i + 1}`]; }
+  // the legends of «от дома на азимут»: КП «pk1a…pk8d»; an unused КП stands at its cache (it is never switched on)
+  const marks = junctions(s, pool).map(m => ({...pt(m), word: m.word})), plain = pool.map(pt);
+  const legs = prac.map(q => azimuthLegs(pt(camp), pt(q), marks, plain));
+  for (let i = 0; i < P_.n; i++) for (let k = 0; k < AROUND.legs.most; k++) places[`pk${i + 1}${'abcd'[k]}`] = legs[i % prac.length][k] ? {lat: legs[i % prac.length][k].lat, lon: legs[i % prac.length][k].lon} : places[`pr${i + 1}`];
   const mid = p => (dist(p, village) < 25 ? 'в самом центре деревни' : `${direction(village, p)} центра деревни`);
   return {ok: true, places, alternates,
     where: {campWhere: `${mid(camp)}, у дорожки`, sigWhere: `${direction(village, source)} деревни, метрах в ${Math.round(dist(village, source) / 50) * 50}`, mechWhere: `${direction(atp, mech[0])} АТП, у края`,
       beaconWhere: `${direction(village, beacon)} деревни, метрах в ${Math.round(dist(village, beacon) / 50) * 50}`, stashCell: sectorCode({kind: 'circle', ...pt(stash), radiusM: AROUND.zoneM}),
-      ...practiceVars(pt(village), pt(camp), prac.map(pt))},
+      ...practiceVars(pt(village), pt(camp), prac.map(pt), legs)},
     report: {homes: best.homes, work: wbest.kind, points: pool.length, villageM: Math.round(Math.hypot(village.x, village.y)), workM: Math.round(dist(village, atp))}};
 }
 
@@ -222,11 +282,16 @@ export function layoutKordon(objects, center, seed = 1) {
  * The board's words for its spots (owner 2027-01-02): «prProj» — from the trader's house, «азимут:метры;…» (a projection,
  * as in geocaching), «prWords» — «северо-восточнее деревни, метрах в 250|…», «prCount» — how many spots are distinct.
  */
-export function practiceVars(village, camp, spots) {
+export function practiceVars(village, camp, spots, legs = spots.map(() => [])) {
   const xy = (o, p) => ({x: (p.lon - o.lon) * 111320 * Math.cos(o.lat * Math.PI / 180), y: (p.lat - o.lat) * 110540});
-  const proj = spots.map(p => { const v = xy(camp, p); return `${(Math.round(((Math.atan2(v.x, v.y) * 180 / Math.PI) + 360) % 360 / 5) * 5) % 360}:${Math.round(Math.hypot(v.x, v.y) / 10) * 10}`; });
+  const leg = (a, b) => { const v = xy(a, b); return `${(Math.round(((Math.atan2(v.x, v.y) * 180 / Math.PI) + 360) % 360 / 5) * 5) % 360}:${Math.round(Math.hypot(v.x, v.y) / 10) * 10}`; };
+  const proj = spots.map(p => leg(camp, p));
+  // «prLegs»: per spot «азимут:метры:ориентир|…|азимут:метры» — from the trader's house through the КП to the cache
+  // a legend whose last leg is still long (a river, a fence between) is left empty: that spot is not for the projection
+  const far = (a, b) => Math.hypot(xy(a, b).x, xy(a, b).y) > AROUND.legs.maxM + 20;
+  const prLegs = spots.map((p, i) => { const pts = [camp, ...legs[i], p]; return far(pts.at(-2), p) ? '' : pts.slice(1).map((q, k) => `${leg(pts[k], q)}${k < legs[i].length ? `:${legs[i][k].word}` : ''}`).join('|'); });
   const words = spots.map(p => { const v = xy(village, p); return `${direction({x: 0, y: 0}, v)} деревни, метрах в ${Math.round(Math.hypot(v.x, v.y) / 50) * 50}`; });
-  return {prProj: proj.join(';'), prWords: words.join('|'), prCount: spots.length};
+  return {prProj: proj.join(';'), prWords: words.join('|'), prCount: spots.length, prLegs: prLegs.join(';')};
 }
 
 /** The grid sector (GH7, «лист u1pf · сектор 4mm» as on the map's grid) of a place's centre — a cipher note names it (owner 2027-01-01). */
