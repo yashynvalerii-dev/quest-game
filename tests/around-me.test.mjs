@@ -54,10 +54,10 @@ test('the village goes where the homes are, the ATP to the garages, every point 
   assert.equal(r.where.prCount, 8);
   for (let i = 0; i < 8; i++) { assert.deepEqual(r.places[`pd${i + 1}`], pr[i]); for (const o of out) assert.ok(d(toXY(pr[i]), toXY(r.places[o])) >= AROUND.outer.gapM, `pr${i + 1}–${o}`); }
   for (let i = 0; i < 8; i++) for (let j = i + 1; j < 8; j++) assert.ok(d(toXY(pr[i]), toXY(pr[j])) >= AROUND.practice.gapM);
-  assert.equal(r.where.prProj.split(';').length, 8); assert.match(r.where.prProj, /^(\d{1,3}:\d+;){7}\d{1,3}:\d+$/);
-  assert.equal(r.where.prWords.split('|').length, 8);
+  assert.equal(r.where.prProj.length, 8); for (const x of r.where.prProj) assert.match(x, /^\d{1,3}:\d+$/);
+  assert.equal(r.where.prWords.length, 8);
   // the legends (owner 2027-01-02): КП places for every spot, legs 40–160 m, the last ≤ 150 m; an empty legend = unfit spot
-  const legends = r.where.prLegs.split(';');
+  const legends = r.where.prLegs;
   assert.equal(legends.length, 8);
   for (let i = 0; i < 8; i++) for (const k of 'abcd') assert.ok(r.places[`pk${i + 1}${k}`], `pk${i + 1}${k}`);
   for (const L of legends.filter(Boolean)) {
@@ -116,6 +116,13 @@ test('the catalog keeps only known generators; the box and the best GPS fix', as
   assert.equal(await bestFix(null, 10), null);
 });
 
+test('the board\'s words fit the variables of a quest (format check)', async () => {
+  const {validateQuest} = await import('../public/quest/format.js');
+  const r = layoutKordon(town(), C, 11); assert.ok(r.ok);
+  const vars = ['prProj', 'prWords', 'prLegs'].map(id => ({id, kind: 'list', initial: r.where[id]})).concat({id: 'prCount', kind: 'number', initial: r.where.prCount});
+  const issues = validateQuest({format: 'quest-game/scenario', formatVersion: 2, id: 'q-x', title: 'x', status: 'draft', vars, nodes: [], edges: []}).issues;
+  assert.ok(!issues.some(i => i.code === 'var.initial'), JSON.stringify(issues.filter(i => i.code === 'var.initial')));
+});
 test('a legend: legs from landmark to landmark toward the target; a plain point only where no landmark reaches', () => {
   const start = {lat: 52, lon: 13}, m = (dy, dx) => ({lat: 52 + dy / 110540, lon: 13 + dx / (111320 * Math.cos(52 * Math.PI / 180))});
   const target = m(400, 0);
@@ -125,6 +132,6 @@ test('a legend: legs from landmark to landmark toward the target; a plain point 
   const plain = azimuthLegs(start, target, [], [m(120, 0), m(240, 0), m(350, 0)]);
   assert.ok(plain.length && plain.every(l => l.word === 'контрольная точка'));
   const v = practiceVars(start, start, [target], [legs]);
-  assert.match(v.prLegs, /^\d+:110:перекрёсток дорожек\|\d+:\d+:остановка\|\d+:\d+:перекрёсток улиц\|\d+:\d+$/);
-  assert.equal(practiceVars(start, start, [m(600, 0)], [[]]).prLegs, '', 'no legs and far — not for a legend');
+  assert.match(v.prLegs[0], /^\d+:110:перекрёсток дорожек\|\d+:\d+:остановка\|\d+:\d+:перекрёсток улиц\|\d+:\d+$/);
+  assert.deepEqual(practiceVars(start, start, [m(600, 0)], [[]]).prLegs, [''], 'no legs and far — not for a legend');
 });
