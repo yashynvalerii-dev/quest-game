@@ -327,6 +327,13 @@ export function apply(quest, prev, event) {
     case 'gps': {
       st.pos = {lat: event.lat, lon: event.lon, accuracy: event.accuracy, at};
       if (st.fog?.on) fogVisit(st.fog, st.pos); // Free Play stage 3: the fog opens around the walked way
+      // a course (owner 2027-01-02): the metres walked since the leg began — pace counting of orienteering; a fix
+      // counts when it is sure (±25 m) and moved ≥ 3 m, so a standing phone's jitter adds nothing
+      if (st.course && Number.isFinite(event.lat) && !(event.accuracy > COURSE_ACC_M)) {
+        const c = st.course;
+        if (!c.last) c.last = {lat: event.lat, lon: event.lon};
+        else { const d = distanceM(c.last, st.pos); if (d >= COURSE_STEP_M) { c.walked = (c.walked || 0) + d; c.last = {lat: event.lat, lon: event.lon}; } }
+      }
       // navigation (owner 2026-12-06): «ближе / дальше» against the last distance that differed by TREND_M
       if (st.nav) {
         // D-115: inside the sectors — the arrow goes out; out of them by more than the margin — it comes back
@@ -1117,6 +1124,17 @@ export function apply(quest, prev, event) {
         if (d !== null) st.nav.last = d;
       },
       navOff: () => { delete st.nav; },
+      // a course (owner 2027-01-02, a legend of orienteering): the bar shows the leg — its bearing (or none: «по словам»),
+      // its length and its words — and the phone's own heading; where the goal is stays unsaid (Garmin «Sight 'N Go»)
+      course: (label, bearing = null, lengthM = 0, text = '') => {
+        const b = bearing === null || bearing === undefined || bearing === '' ? null : Number(bearing);
+        if (b !== null && !(Number.isFinite(b) && b >= 0 && b < 360)) throw new Error(`course: bearing ${bearing} is not 0…359`);
+        const of = Number(lengthM);
+        if (!(Number.isFinite(of) && of >= 0 && of <= 5000)) throw new Error(`course: length ${lengthM} is not 0…5000 m`);
+        st.course = {label: String(label ?? '').slice(0, 40), bearing: b === null ? null : Math.round(b), of: Math.round(of), text: String(text ?? '').slice(0, 120), walked: 0,
+          ...(st.pos ? {last: {lat: st.pos.lat, lon: st.pos.lon}} : {})};
+      },
+      courseOff: () => { delete st.course; },
       // team (stage 5a): whom the player sees on the map, may the team put pings
       showMates: mode => { if (!MATES_MODES.includes(String(mode))) throw new Error(`showMates: ${mode}`); (st.party ??= {}).mates = String(mode); },
       allowPings: on => { (st.party ??= {}).pings = Boolean(on); },
@@ -1492,6 +1510,8 @@ export function sensorReading(quest, st, now) {
   if (!best) return {...base, value: 0, near: null};
   return {...base, value: sensorStrength(best.d, s.range), near: best.id, nearTitle: st.zones?.[best.id]?.title ?? best.title ?? best.id, distM: Math.round(best.d)};
 }
+/** A course counts the walked metres from sure fixes (±25 m) that moved at least 3 m. */
+export const COURSE_ACC_M = 25, COURSE_STEP_M = 3;
 /** The longest reason of an unavailable button: one short line next to the button. */
 export const COMMAND_REASON_LIMIT = 60;
 /** The place a thing can lie at: a step's place or a zone (Free Play). */
@@ -1675,6 +1695,7 @@ export function viewOf(quest, st) {
       state: st.zones?.[z.id]?.story || 'new', locked: Boolean(st.zones?.[z.id]?.locked), icon: z.icon || '',
       card: Boolean(z.text || z.commands?.length), off: Boolean(st.zones?.[z.id]?.off), invite: inviteOn(quest, st, z.id)})),
     nav: navView(quest, st),
+    course: st.course && !st.ended ? {label: st.course.label, bearing: st.course.bearing, of: st.course.of, text: st.course.text, walked: Math.round(st.course.walked || 0)} : null,
     // team (stage 5a): the scenario's choice — whom to show, may the team ping
     party: {mates: st.party?.mates ?? 'team', pings: st.party?.pings ?? true},
     // an Ink dialogue on the screen: the character, its lines, the player's answers (or «Закончить»)
