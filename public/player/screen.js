@@ -39,6 +39,7 @@ export function renderPlayerScreen(root, opts) {
   const prevBody = root.querySelector('.ph-body');
   const scroll = prevBody && prevBody.dataset.tab === (opts.tab || 'now') ? prevBody.scrollTop : 0;
   const {view, tab = 'now'} = opts;
+  live = {view, act: ev => opts.onAction?.(ev)}; // the actions inside texts ({hand:…}) act through this render
   // «Поручения» (D-043): the quest log apart from the diary — «что сделать» / «что было» (Witcher 3, Skyrim, WoW)
   const names = [...(opts.mapHost ? ['now', 'map'] : ['now']), ...(view.bag ? ['bag'] : []), ...((view.activities || []).length ? ['quests'] : []), 'diary'];
   const tabs = h('nav', {class: 'ph-tabs', role: 'tablist', style: {gridTemplateColumns: `repeat(${names.length}, 1fr)`}},
@@ -218,8 +219,28 @@ function actionStrip(view, opts) {
  * The one text of the game (D-068 step 1): every scenario text the player reads goes through it — line breaks kept
  * (an empty line = a new paragraph), long words and links wrap to the phone's width. Later: markup, named styles, CLS links.
  */
-function gameText(text, tag = 'p', cls = '') {
-  return h(tag, {class: cls ? `ph-text ${cls}` : 'ph-text'}, text);
+// owner 2027-01-02: an action inside the text — «{hand:dF|Возьми детектор в руку}» is a button in the sentence: one touch,
+// the thing is in hand (the links of Twine / Ink, the item links of RPG quest texts). Live in the current goal and the
+// quest log; elsewhere (the diary, the past) — its words only. ID: a thing of the backpack worn in hand.
+const TEXT_ACTION = /\{hand:([A-Za-z0-9_#-]{1,40})\|([^{}|]{1,60})\}/g;
+let live = null;
+export function plainText(text) { return typeof text === 'string' ? text.replace(TEXT_ACTION, (_, id, words) => words) : text; }
+function handLink(id, words) {
+  const view = live?.view || {}, held = view.hand?.id === id;
+  const it = (view.bag || []).find(x => x.id === id);
+  if (held) return h('span', {class: 'ph-textact is-done'}, t('play.textact.held', it?.title || view.hand?.title || words));
+  if (!it || it.wear !== 'hand') return h('span', {class: 'ph-textact is-off', title: t('play.textact.missing')}, `✋ ${words}`);
+  return h('button', {type: 'button', class: 'ph-textact', onclick: () => live?.act({type: 'hand', item: id})}, `✋ ${words}`);
+}
+function withActions(text) {
+  const out = []; let at = 0;
+  for (const m of text.matchAll(TEXT_ACTION)) { if (m.index > at) out.push(text.slice(at, m.index)); out.push(handLink(m[1], m[2])); at = m.index + m[0].length; }
+  if (at < text.length) out.push(text.slice(at));
+  return out;
+}
+function gameText(text, tag = 'p', cls = '', {actions = false} = {}) {
+  const body = typeof text === 'string' && text.includes('{hand:') ? (actions ? withActions(text) : plainText(text)) : text;
+  return h(tag, {class: cls ? `ph-text ${cls}` : 'ph-text'}, body);
 }
 
 /** A tab's counter (D-055): nothing at 0, a number, «9+»; age — ms since it rose (breathes a few seconds; none with «reduce motion»). */
@@ -491,7 +512,7 @@ function taskCard(it, act, kept, opts, {focus = false, steps = null} = {}) {
   // …and the 🎯 pulses three times (3 × 1 s, as the navigation bar), then rests (owner 2027-01-02)
   const gkey = `goal:${it.id}:${String(it.text).length}:${String(it.text).slice(0, 40)}`;
   const goal = it.text ? h('div', {class: 'ph-goal-text', style: flashStyle(gkey, opts.now)},
-    h('span', {class: 'ph-goal-mark', 'aria-hidden': 'true', style: flashStyle(`${gkey}:mark`, opts.now, 3000, '--pulse-at')}, '🎯'), ' ', gameText(it.text)) : null;
+    h('span', {class: 'ph-goal-mark', 'aria-hidden': 'true', style: flashStyle(`${gkey}:mark`, opts.now, 3000, '--pulse-at')}, '🎯'), ' ', gameText(it.text, 'p', '', {actions: true})) : null;
   const parts = [h('h3', {}, focus ? `📌 ${it.title || t('play.task')}` : it.title || t('play.task')), goal, ...progressLines(it)];
   // D-057: the steps of its activity (only those the player knows) — the checklist of the tracked quest
   if (steps) parts.push(h('ul', {class: 'ph-steps', 'aria-label': steps.title}, steps.steps.map(x =>
@@ -674,7 +695,7 @@ function questCard(a, act, now) {
       sub ? h('small', {}, sub) : null,
       h('small', {}, [status, short || null, a.until && a.state === 'running' ? t('play.act.left', fmtTime(Math.max(0, a.until - now))) : null,
         a.points ? t('play.points', a.points) : null].filter(Boolean).join(' · '))),
-    a.state === 'running' ? open.map(x => h('div', {class: 'ph-quest-task'}, h('span', {}, x.title || x.text), x.text && x.title ? gameText(x.text, 'small') : null, ...progressLines(x))) : null,
+    a.state === 'running' ? open.map(x => h('div', {class: 'ph-quest-task'}, h('span', {}, x.title || plainText(x.text)), x.text && x.title ? gameText(x.text, 'small', '', {actions: true}) : null, ...progressLines(x))) : null,
     a.state !== 'running' && a.text ? gameText(a.text) : null,
     ready && a.customer ? h('p', {class: 'ph-ready'}, t('play.ready.back-short', a.customer)) : null,
     a.abandon && a.abandonText && a.state === 'running' ? h('small', {}, t('play.quests.abandon-cost', a.abandonText)) : null,

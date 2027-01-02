@@ -586,6 +586,8 @@ export default Object.freeze({
   'play.hand.slot': 'В руке',
   'play.hand.empty': 'пусто — «✋ Взять в руку» у вещи ниже',
   'play.hand.take': '✋ Взять в руку',
+  'play.textact.held': '✓ {0} в руке',
+  'play.textact.missing': 'Этой вещи нет в рюкзаке',
   'play.hand.put': 'Убрать в рюкзак',
   'play.hand.in': '✋ в руке',
   'play.dev.open': 'Развернуть',
